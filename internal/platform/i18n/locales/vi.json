@@ -9,6 +9,7 @@
   "login.denied.tag": "KHI EMAIL KHÔNG ĐƯỢC PHÉP",
   "login.denied.title": "Tài khoản này chưa được cho phép",
   "login.denied.body": "%s không có trong danh sách cho phép. Nhờ chủ máy thêm email này vào cấu hình.",
+  "login.denied.generic": "Email này không có trong danh sách cho phép. Nhờ chủ máy thêm email này vào cấu hình.",
   "login.denied.other": "Đăng nhập bằng tài khoản khác",
   "login.failed": "Đăng nhập không thành công. Vui lòng thử lại.",
   "nav.logout": "Đăng xuất"

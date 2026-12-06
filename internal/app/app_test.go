@@ -3,6 +3,8 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
@@ -10,9 +12,21 @@ import (
 
 const testBaseURL = "http://127.0.0.1:8090"
 
+func validConfig(t *testing.T) config.Config {
+	t.Helper()
+	return config.Config{
+		BaseURL:            testBaseURL,
+		SessionSecret:      strings.Repeat("s", 32),
+		GoogleClientID:     "client-id",
+		GoogleClientSecret: "client-secret",
+		AllowedEmails:      []string{"dev@example.com"},
+		RevocationsFile:    filepath.Join(t.TempDir(), "revocations.jsonl"),
+	}
+}
+
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	handler, err := New(config.Config{BaseURL: testBaseURL})
+	handler, err := New(validConfig(t))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -43,7 +57,7 @@ func TestNewRejectsUnsafeRequestsFromForeignOrigin(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "foreign origin is forbidden", origin: "http://evil.example", wantStatus: http.StatusForbidden},
-		{name: "same origin passes the origin check", origin: testBaseURL, wantStatus: http.StatusMethodNotAllowed},
+		{name: "same origin passes the origin check and an unmatched method is treated as protected", origin: testBaseURL, wantStatus: http.StatusUnauthorized},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -58,5 +72,84 @@ func TestNewRejectsUnsafeRequestsFromForeignOrigin(t *testing.T) {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}
 		})
+	}
+}
+
+func TestNewRejectsShortSessionSecret(t *testing.T) {
+	cfg := validConfig(t)
+	cfg.SessionSecret = "short"
+
+	if _, err := New(cfg); err == nil {
+		t.Fatal("New() error = nil, want short secret error")
+	}
+}
+
+func TestNewFailsFastOnMissingGoogleCredentialsOrAllowlist(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(*config.Config)
+		wantErr string
+	}{
+		{name: "empty google client id", mutate: func(c *config.Config) { c.GoogleClientID = "" }, wantErr: "GOOGLE_CLIENT_ID"},
+		{name: "empty google client secret", mutate: func(c *config.Config) { c.GoogleClientSecret = "" }, wantErr: "GOOGLE_CLIENT_SECRET"},
+		{name: "empty allowlist", mutate: func(c *config.Config) { c.AllowedEmails = nil }, wantErr: "QW_ALLOWED_EMAILS"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validConfig(t)
+			tt.mutate(&cfg)
+
+			_, err := New(cfg)
+
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("New() error = %v, want mention of %s", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestNewFailsFastWhenRevocationsFileCannotBeOpened(t *testing.T) {
+	cfg := validConfig(t)
+	cfg.RevocationsFile = t.TempDir()
+
+	_, err := New(cfg)
+
+	if err == nil || !strings.Contains(err.Error(), "session revocations") {
+		t.Fatalf("New() error = %v, want session revocations failure", err)
+	}
+}
+
+func TestProtectedRoutesRedirectToLoginWhileLoginAndHealthStayPublic(t *testing.T) {
+	handler := newTestHandler(t)
+	tests := []struct {
+		path       string
+		wantStatus int
+	}{
+		{"/", http.StatusSeeOther},
+		{"/login", http.StatusOK},
+		{"/health", http.StatusOK},
+		{"/static/app.css", http.StatusOK},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+
+		if rec.Code != tt.wantStatus {
+			t.Errorf("GET %s status = %d, want %d", tt.path, rec.Code, tt.wantStatus)
+		}
+	}
+}
+
+func TestLogoutFromForeignOriginIsForbidden(t *testing.T) {
+	handler := newTestHandler(t)
+	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	req.Header.Set("Origin", "http://evil.example")
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
 	}
 }

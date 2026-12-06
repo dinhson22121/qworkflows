@@ -12,12 +12,13 @@ import (
 )
 
 const (
-	defaultAddr           = "127.0.0.1:8090"
-	defaultQgateURL       = "http://127.0.0.1:8080"
-	defaultTeamMap        = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
-	defaultPrices         = "opus=38,sonnet=15,haiku=8"
-	teamOther             = "other"
-	minSessionSecretBytes = 32
+	defaultAddr            = "127.0.0.1:8090"
+	defaultQgateURL        = "http://127.0.0.1:8080"
+	defaultTeamMap         = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
+	defaultPrices          = "opus=38,sonnet=15,haiku=8"
+	defaultRevocationsFile = "data/session-revocations.jsonl"
+	teamOther              = "other"
+	minSessionSecretBytes  = 32
 )
 
 type Config struct {
@@ -33,6 +34,7 @@ type Config struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	SessionSecret      string
+	RevocationsFile    string
 	LeadProjects       []string
 	ClaudeBin          string
 }
@@ -52,6 +54,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
 		AllowedEmails:      splitLower(getenv("QW_ALLOWED_EMAILS")),
 		SessionSecret:      getenv("QW_SESSION_SECRET"),
+		RevocationsFile:    valueOr(getenv("QW_REVOCATIONS_FILE"), defaultRevocationsFile),
 		LeadProjects:       splitList(getenv("QW_LEAD_PROJECTS")),
 		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
 	}
@@ -70,6 +73,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.PricePerMillion = prices
+	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
+	if err != nil {
+		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
+	}
 	rawBaseURL := getenv("QW_BASE_URL")
 	if rawBaseURL == "" {
 		rawBaseURL, err = deriveBaseURL(cfg.Addr)
@@ -82,10 +89,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.BaseURL = baseURL
-	return cfg, cfg.validate()
+	return cfg, cfg.Validate()
 }
 
-func (c Config) validate() error {
+func (c Config) Validate() error {
 	var missing []string
 	if c.GoogleClientID == "" {
 		missing = append(missing, "GOOGLE_CLIENT_ID")
@@ -95,6 +102,9 @@ func (c Config) validate() error {
 	}
 	if len(c.AllowedEmails) == 0 {
 		missing = append(missing, "QW_ALLOWED_EMAILS")
+	}
+	if c.BaseURL == "" {
+		missing = append(missing, "QW_BASE_URL")
 	}
 	if c.SessionSecret == "" {
 		missing = append(missing, "QW_SESSION_SECRET")

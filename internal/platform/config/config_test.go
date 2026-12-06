@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -412,5 +413,50 @@ func TestFromEnvValidatesQgateURL(t *testing.T) {
 				t.Fatalf("QgateURL = %q, err = %v, want %q", cfg.QgateURL, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestValidateNamesEveryMissingRequiredSetting(t *testing.T) {
+	cfg := Config{}
+
+	err := cfg.Validate()
+
+	for _, name := range []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "QW_ALLOWED_EMAILS", "QW_SESSION_SECRET", "QW_BASE_URL"} {
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Fatalf("Validate() error = %v, want mention of %s", err, name)
+		}
+	}
+}
+
+func TestValidateAcceptsCompleteSettings(t *testing.T) {
+	cfg := Config{
+		BaseURL:            "http://127.0.0.1:8090",
+		GoogleClientID:     "client-id",
+		GoogleClientSecret: "client-secret",
+		AllowedEmails:      []string{"dev@example.com"},
+		SessionSecret:      strings.Repeat("s", minSessionSecretBytes),
+	}
+
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate() error = %v", err)
+	}
+}
+
+func TestFromEnvRevocationsFileDefaultsAndOverrides(t *testing.T) {
+	defaulted, err := FromEnv(envFrom(requiredEnv()), "/home/dev")
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	overridden, err := FromEnv(envFrom(withEnv(map[string]string{"QW_REVOCATIONS_FILE": "/var/lib/qw/revocations.jsonl"})), "/home/dev")
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+
+	wantDefault, _ := filepath.Abs("data/session-revocations.jsonl")
+	if defaulted.RevocationsFile != wantDefault {
+		t.Errorf("RevocationsFile = %q, want default", defaulted.RevocationsFile)
+	}
+	if overridden.RevocationsFile != "/var/lib/qw/revocations.jsonl" {
+		t.Errorf("RevocationsFile = %q, want override", overridden.RevocationsFile)
 	}
 }
