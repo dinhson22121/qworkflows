@@ -73,6 +73,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.PricePerMillion = prices
+	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
+	if err != nil {
+		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
+	}
 	rawBaseURL := getenv("QW_BASE_URL")
 	if rawBaseURL == "" {
 		rawBaseURL, err = deriveBaseURL(cfg.Addr)
@@ -98,6 +102,9 @@ func (c Config) Validate() error {
 	}
 	if len(c.AllowedEmails) == 0 {
 		missing = append(missing, "QW_ALLOWED_EMAILS")
+	}
+	if c.BaseURL == "" {
+		missing = append(missing, "QW_BASE_URL")
 	}
 	if c.SessionSecret == "" {
 		missing = append(missing, "QW_SESSION_SECRET")

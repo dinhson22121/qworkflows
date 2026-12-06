@@ -125,14 +125,37 @@ func appendRevocation(path string, record revocationRecord) error {
 	if err != nil {
 		return fmt.Errorf("marshal revocation record: %w", err)
 	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY|os.O_CREATE, revocationsFileMode)
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_RDWR|os.O_CREATE, revocationsFileMode)
 	if err != nil {
 		return fmt.Errorf("open revocations file: %w", err)
 	}
+	prefix, err := tornTailPrefix(file)
+	if err != nil {
+		_ = file.Close()
+		return err
+	}
 	return writeAndSync(file, func(f *os.File) error {
-		if _, err := f.Write(append(line, '\n')); err != nil {
+		if _, err := f.Write(append(append(prefix, line...), '\n')); err != nil {
 			return fmt.Errorf("append revocation record: %w", err)
 		}
 		return nil
 	})
+}
+
+func tornTailPrefix(file *os.File) ([]byte, error) {
+	info, err := file.Stat()
+	if err != nil {
+		return nil, fmt.Errorf("stat revocations file: %w", err)
+	}
+	if info.Size() == 0 {
+		return nil, nil
+	}
+	last := make([]byte, 1)
+	if _, err := file.ReadAt(last, info.Size()-1); err != nil {
+		return nil, fmt.Errorf("read revocations tail: %w", err)
+	}
+	if last[0] == '\n' {
+		return nil, nil
+	}
+	return []byte{'\n'}, nil
 }

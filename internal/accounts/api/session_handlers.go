@@ -12,7 +12,6 @@ import (
 func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
 	err := h.deps.EndSession.Execute(h.cookies.sessionToken(r))
-	h.cookies.clearSession(w)
 	if errors.Is(err, domain.ErrSessionStoreUnavailable) {
 		slog.Error("logout: revoke session failed", "err", err)
 		http.Error(w, "logout failed", http.StatusInternalServerError)
@@ -21,6 +20,7 @@ func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Debug("logout without a usable session", "err", err)
 	}
+	h.cookies.clearSession(w)
 	http.Redirect(w, r, loginPath, http.StatusSeeOther)
 }
 

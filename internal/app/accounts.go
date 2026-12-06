@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"log"
 	"net/http"
 	"time"
 
@@ -20,6 +21,7 @@ func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	if err != nil {
 		return accountsapi.Deps{}, err
 	}
+	log.Printf("session revocations file: %s", cfg.RevocationsFile)
 	revocations, err := accountsinfra.NewFileSessionRevocations(cfg.RevocationsFile, clock)
 	if err != nil {
 		return accountsapi.Deps{}, fmt.Errorf("open session revocations: %w", err)

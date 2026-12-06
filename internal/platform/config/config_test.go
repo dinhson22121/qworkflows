@@ -1,6 +1,7 @@
 package config
 
 import (
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -420,7 +421,7 @@ func TestValidateNamesEveryMissingRequiredSetting(t *testing.T) {
 
 	err := cfg.Validate()
 
-	for _, name := range []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "QW_ALLOWED_EMAILS", "QW_SESSION_SECRET"} {
+	for _, name := range []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "QW_ALLOWED_EMAILS", "QW_SESSION_SECRET", "QW_BASE_URL"} {
 		if err == nil || !strings.Contains(err.Error(), name) {
 			t.Fatalf("Validate() error = %v, want mention of %s", err, name)
 		}
@@ -429,6 +430,7 @@ func TestValidateNamesEveryMissingRequiredSetting(t *testing.T) {
 
 func TestValidateAcceptsCompleteSettings(t *testing.T) {
 	cfg := Config{
+		BaseURL:            "http://127.0.0.1:8090",
 		GoogleClientID:     "client-id",
 		GoogleClientSecret: "client-secret",
 		AllowedEmails:      []string{"dev@example.com"},
@@ -450,7 +452,8 @@ func TestFromEnvRevocationsFileDefaultsAndOverrides(t *testing.T) {
 		t.Fatalf("FromEnv() error = %v", err)
 	}
 
-	if defaulted.RevocationsFile != "data/session-revocations.jsonl" {
+	wantDefault, _ := filepath.Abs("data/session-revocations.jsonl")
+	if defaulted.RevocationsFile != wantDefault {
 		t.Errorf("RevocationsFile = %q, want default", defaulted.RevocationsFile)
 	}
 	if overridden.RevocationsFile != "/var/lib/qw/revocations.jsonl" {

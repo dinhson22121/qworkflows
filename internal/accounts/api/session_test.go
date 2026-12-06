@@ -215,7 +215,7 @@ func TestSessionFromReportsMissingSession(t *testing.T) {
 	}
 }
 
-func TestLogoutReturns500AndClearsCookieWhenRevokeFails(t *testing.T) {
+func TestLogoutReturns500AndKeepsCookieWhenRevokeFails(t *testing.T) {
 	fx := newFixtureWithRevocations(t, true, failingRevocations{revokeErr: errFakeExchange}, testOwner)
 
 	rec := fx.serve(fx.root, newRequest(http.MethodPost, "/auth/logout", fx.sessionCookie(t, testOwner, testNow)))
@@ -223,8 +223,8 @@ func TestLogoutReturns500AndClearsCookieWhenRevokeFails(t *testing.T) {
 	if rec.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", rec.Code)
 	}
-	if cleared := cookieNamed(rec, fx.sessionName); cleared == nil || cleared.MaxAge >= 0 {
-		t.Fatalf("session cookie not cleared: %+v", cleared)
+	if cleared := cookieNamed(rec, fx.sessionName); cleared != nil {
+		t.Fatalf("session cookie must be kept for retry: %+v", cleared)
 	}
 }
 
