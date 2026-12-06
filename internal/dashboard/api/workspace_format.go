@@ -4,13 +4,11 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
-	"time"
 )
 
 const (
-	tokenUnit   = 1000
-	resetLayout = "02/01 15:04"
-	fillBase    = "ws-fill"
+	tokenUnit = 1000
+	fillBase  = "ws-fill"
 )
 
 func tokenShort(n int64) string {
@@ -38,10 +36,6 @@ func backgroundClass(family string) string {
 
 func fillClass(percent int) string {
 	return joinNonEmpty(" ", fillBase, pctClass(percent))
-}
-
-func resetDate(t time.Time) string {
-	return t.Local().Format(resetLayout)
 }
 
 func agentSelectHref(id string) string {

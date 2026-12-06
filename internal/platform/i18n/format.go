@@ -57,3 +57,14 @@ func (b *Bundle) Duration(lang Lang, d time.Duration) string {
 func (b *Bundle) Clock(lang Lang, t time.Time) string {
 	return t.Local().Format("15:04")
 }
+
+func (b *Bundle) Date(lang Lang, t time.Time) string {
+	if lang == VI {
+		return t.Local().Format("02/01/2006")
+	}
+	return t.Local().Format("01/02/2006")
+}
+
+func (b *Bundle) DateTime(lang Lang, t time.Time) string {
+	return b.Date(lang, t) + " " + b.Clock(lang, t)
+}

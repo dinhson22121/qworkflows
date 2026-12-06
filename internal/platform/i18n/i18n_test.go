@@ -122,3 +122,24 @@ func TestMoneyAndClock(t *testing.T) {
 		t.Fatalf("money=%q clock=%q", b.Money(VI, 1.724), b.Clock(EN, at))
 	}
 }
+
+func TestDateFormatsFollowLocale(t *testing.T) {
+	b := mustLoad(t)
+	at := time.Date(2026, 12, 6, 20, 31, 0, 0, time.Local)
+
+	cases := []struct {
+		lang Lang
+		got  string
+		want string
+	}{
+		{VI, b.Date(VI, at), "06/12/2026"},
+		{EN, b.Date(EN, at), "12/06/2026"},
+		{VI, b.DateTime(VI, at), "06/12/2026 20:31"},
+		{EN, b.DateTime(EN, at), "12/06/2026 20:31"},
+	}
+	for _, c := range cases {
+		if c.got != c.want {
+			t.Errorf("%s: got %q want %q", c.lang, c.got, c.want)
+		}
+	}
+}
