@@ -13,8 +13,8 @@ func TestClassifySourceRecognisesTranscriptLayouts(t *testing.T) {
 	}{
 		{
 			name: "main session file",
-			path: transcriptRoot + "/-Users-x-linhtinh/abc.jsonl",
-			want: Source{Kind: SourceMain, ProjectDir: "-Users-x-linhtinh", SessionID: "abc"},
+			path: transcriptRoot + "/-Users-x-demo/abc.jsonl",
+			want: Source{Kind: SourceMain, ProjectDir: "-Users-x-demo", SessionID: "abc"},
 			ok:   true,
 		},
 		{
@@ -78,7 +78,7 @@ func TestProjectFromDirReturnsLastSegment(t *testing.T) {
 		dirName string
 		want    string
 	}{
-		{name: "encoded cwd", dirName: "-Users-dinhson-Projects-linhtinh", want: "linhtinh"},
+		{name: "encoded cwd", dirName: "-Users-alice-Projects-demo", want: "demo"},
 		{name: "no leading dash", dirName: "plain-name", want: "name"},
 		{name: "single segment", dirName: "solo", want: "solo"},
 		{name: "only dash", dirName: "-", want: ""},

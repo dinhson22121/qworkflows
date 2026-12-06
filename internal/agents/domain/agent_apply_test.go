@@ -98,7 +98,7 @@ func TestApplyEntryUpdatesProjectAndBranchFromCwd(t *testing.T) {
 		{
 			name:        "entries without cwd keep the directory fallback",
 			entries:     []Entry{{GitBranch: "main"}},
-			wantProject: "linhtinh",
+			wantProject: "demo",
 			wantCwd:     "",
 			wantBranch:  "main",
 		},
@@ -112,7 +112,7 @@ func TestApplyEntryUpdatesProjectAndBranchFromCwd(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			lead := NewLead("s", "-Users-dinhson-Projects-linhtinh")
+			lead := NewLead("s", "-Users-alice-Projects-demo")
 			for _, entry := range tt.entries {
 				lead.ApplyEntry(entry)
 			}

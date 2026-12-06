@@ -10,12 +10,12 @@ var (
 )
 
 func TestNewLeadSetsIdentityAndProjectFromDir(t *testing.T) {
-	lead := NewLead("sess-1", "-Users-dinhson-Projects-linhtinh")
+	lead := NewLead("sess-1", "-Users-alice-Projects-demo")
 
 	if lead.Kind != KindLead || lead.ID != "sess-1" || lead.ParentID != "" {
 		t.Fatalf("unexpected lead identity: %+v", lead)
 	}
-	if lead.Project != "linhtinh" || lead.ProjectDir != "-Users-dinhson-Projects-linhtinh" {
+	if lead.Project != "demo" || lead.ProjectDir != "-Users-alice-Projects-demo" {
 		t.Fatalf("unexpected lead project: %+v", lead)
 	}
 	if lead.Tokens == nil || lead.Messages != nil {
