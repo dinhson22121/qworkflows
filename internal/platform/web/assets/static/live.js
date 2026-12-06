@@ -1,0 +1,108 @@
+(function (root) {
+  const DEBOUNCE_MS = 1500;
+  const STREAM_URL = '/api/events';
+  const LIVE_ID = 'live';
+  const INDICATOR_ID = 'live-indicator';
+  const OFFLINE_CLASS = 'is-offline';
+  const HTML_ACCEPT = 'text/html';
+  const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens'];
+
+  function createDebouncer(setTimeoutFn, clearTimeoutFn, ms) {
+    let timer = null;
+    return {
+      schedule(task) {
+        if (timer !== null) {
+          clearTimeoutFn(timer);
+        }
+        timer = setTimeoutFn(() => {
+          timer = null;
+          task();
+        }, ms);
+      },
+      cancel() {
+        if (timer !== null) {
+          clearTimeoutFn(timer);
+        }
+        timer = null;
+      },
+    };
+  }
+
+  function refreshRequest(href) {
+    return [href, { credentials: 'same-origin', headers: { Accept: HTML_ACCEPT } }];
+  }
+
+  function parseHtml(parser, html) {
+    return parser.parseFromString(html, 'text/html');
+  }
+
+  function replaceLive(currentDoc, nextDoc) {
+    const current = currentDoc.getElementById(LIVE_ID);
+    const next = nextDoc.getElementById(LIVE_ID);
+    if (!current || !next) {
+      return false;
+    }
+    current.replaceChildren(...Array.from(next.childNodes));
+    return true;
+  }
+
+  function syncIndicator(currentDoc, nextDoc) {
+    const current = currentDoc.getElementById(INDICATOR_ID);
+    const next = nextDoc.getElementById(INDICATOR_ID);
+    if (current && next) {
+      current.textContent = next.textContent;
+    }
+  }
+
+  function setOffline(indicator, offline) {
+    if (indicator) {
+      indicator.classList.toggle(OFFLINE_CLASS, offline);
+    }
+  }
+
+  async function refreshLive(env) {
+    const [url, init] = refreshRequest(env.location.href);
+    const response = await env.fetch(url, init);
+    if (!response.ok) {
+      throw new Error(`refresh failed: ${response.status}`);
+    }
+    const nextDoc = parseHtml(new env.DOMParser(), await response.text());
+    replaceLive(env.document, nextDoc);
+    syncIndicator(env.document, nextDoc);
+  }
+
+  function start(env) {
+    const doc = env.document;
+    if (!doc.getElementById(LIVE_ID)) {
+      return null;
+    }
+    const indicator = () => doc.getElementById(INDICATOR_ID);
+    const debouncer = createDebouncer(env.setTimeout, env.clearTimeout, DEBOUNCE_MS);
+    const refresh = () => refreshLive(env).then(
+      () => setOffline(indicator(), false),
+      () => setOffline(indicator(), true),
+    );
+    const source = new env.EventSource(STREAM_URL);
+    source.addEventListener('open', () => setOffline(indicator(), false));
+    source.addEventListener('error', () => setOffline(indicator(), true));
+    REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => debouncer.schedule(refresh)));
+    return source;
+  }
+
+  const api = {
+    createDebouncer,
+    refreshRequest,
+    parseHtml,
+    replaceLive,
+    syncIndicator,
+    setOffline,
+    refreshLive,
+    start,
+  };
+  root.QWLive = api;
+  if (typeof module !== 'undefined') {
+    module.exports = api;
+  } else if (typeof document !== 'undefined') {
+    start(root);
+  }
+})(globalThis);

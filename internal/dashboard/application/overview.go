@@ -1,0 +1,146 @@
+package application
+
+import "time"
+
+type Range string
+
+const (
+	RangeLive  Range = "live"
+	RangeToday Range = "today"
+	RangeWeek  Range = "week"
+)
+
+func ParseRange(raw string) Range {
+	switch Range(raw) {
+	case RangeToday:
+		return RangeToday
+	case RangeWeek:
+		return RangeWeek
+	default:
+		return RangeLive
+	}
+}
+
+type StageState string
+
+const (
+	StageDone    StageState = "done"
+	StageNow     StageState = "now"
+	StageTodo    StageState = "todo"
+	StageFailed  StageState = "failed"
+	StageSkipped StageState = "skipped"
+)
+
+type Overview struct {
+	Range          Range
+	QgateConnected bool
+	KPIs           KPIs
+	Rooms          []Room
+	Models         []ModelUsage
+	TotalTokens    int64
+	TotalCost      float64
+	Work           []WorkCard
+	Agents         []AgentRow
+}
+
+type KPIs struct {
+	RunningAgents    int
+	Leads            int
+	Subagents        int
+	QgateRuns        int
+	StaffedTeams     int
+	TotalTeams       int
+	EmptyTeams       []string
+	Tokens           int64
+	TopFamily        string
+	TopFamilyPercent int
+	Sessions         int
+	Projects         int
+}
+
+type Room struct {
+	Team   string
+	Count  int
+	Agents []AgentCard
+}
+
+type AgentCard struct {
+	ID       string
+	Type     string
+	Family   string
+	Task     string
+	Project  string
+	Source   string
+	Duration time.Duration
+	Tokens   int64
+	Partial  bool
+}
+
+type ModelUsage struct {
+	Family  string
+	Tokens  int64
+	Agents  int
+	Percent int
+	Cost    float64
+}
+
+type Stage struct {
+	Key   string
+	State StageState
+}
+
+type Segment struct {
+	Family  string
+	Tokens  int64
+	Percent int
+	Cost    float64
+}
+
+type Role struct {
+	Team      string
+	Family    string
+	Model     string
+	AgentType string
+	Tokens    int64
+	Cost      float64
+	Duration  time.Duration
+	Partial   bool
+}
+
+type WorkCard struct {
+	Key        string
+	Project    string
+	Source     string
+	Title      string
+	Branch     string
+	Running    bool
+	Stages     []Stage
+	Place      string
+	Path       string
+	PRNumber   int
+	Tokens     int64
+	Cost       float64
+	AgentCount int
+	Duration   time.Duration
+	Partial    bool
+	Segments   []Segment
+	Roles      []Role
+}
+
+type AgentRow struct {
+	ID       string
+	Type     string
+	Team     string
+	Family   string
+	Model    string
+	Task     string
+	Project  string
+	Source   string
+	Duration time.Duration
+	Tokens   int64
+}
+
+const (
+	SourceClaudeCode = "claude_code"
+	SourceQgate      = "qgate"
+)

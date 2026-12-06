@@ -4,6 +4,7 @@ import (
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
 )
 
 func mustLoad(t *testing.T) *Bundle {
@@ -74,5 +75,50 @@ func TestFromRequestPrefersCookieThenAcceptLanguage(t *testing.T) {
 				t.Fatalf("got %s want %s", got, c.want)
 			}
 		})
+	}
+}
+
+func TestNumberUsesLocaleSeparators(t *testing.T) {
+	b := mustLoad(t)
+	cases := []struct {
+		lang Lang
+		n    int64
+		want string
+	}{
+		{VI, 73200, "73.200"}, {EN, 73200, "73,200"}, {VI, 999, "999"}, {EN, 1234567, "1,234,567"}, {VI, 0, "0"}, {EN, -4200, "-4,200"}, {VI, 1000, "1.000"},
+	}
+	for _, c := range cases {
+		if got := b.Number(c.lang, c.n); got != c.want {
+			t.Errorf("Number(%s,%d)=%q want %q", c.lang, c.n, got, c.want)
+		}
+	}
+}
+
+func TestDurationIsTranslated(t *testing.T) {
+	b := mustLoad(t)
+	cases := []struct {
+		lang Lang
+		d    time.Duration
+		want string
+	}{
+		{VI, 2*time.Hour + 14*time.Minute, "2 giờ 14 phút"},
+		{EN, 2*time.Hour + 14*time.Minute, "2h 14m"},
+		{VI, 9 * time.Minute, "9 phút"},
+		{EN, 59 * time.Second, "59s"},
+		{VI, -time.Second, "0 giây"},
+	}
+	for _, c := range cases {
+		if got := b.Duration(c.lang, c.d); got != c.want {
+			t.Errorf("Duration(%s,%v)=%q want %q", c.lang, c.d, got, c.want)
+		}
+	}
+}
+
+func TestMoneyAndClock(t *testing.T) {
+	b := mustLoad(t)
+	at := time.Date(2026, 1, 2, 20, 31, 0, 0, time.Local)
+
+	if b.Money(VI, 1.724) != "$1.72" || b.Clock(EN, at) != "20:31" {
+		t.Fatalf("money=%q clock=%q", b.Money(VI, 1.724), b.Clock(EN, at))
 	}
 }

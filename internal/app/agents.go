@@ -22,6 +22,7 @@ const (
 
 type agentsModule struct {
 	apiDeps agentsapi.Deps
+	list    agentsapp.ListAgents
 	watcher *agentsinfra.Watcher
 }
 
@@ -32,6 +33,7 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	list := agentsapp.ListAgents{Repo: repo, Resolver: resolver}
 	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver}
 	return agentsModule{
+		list:    list,
 		apiDeps: agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
 		watcher: &agentsinfra.Watcher{
 			Root:        cfg.TranscriptsDir,

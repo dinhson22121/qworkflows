@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	accountsdomain "github.com/dinhson22121/qworkflows/internal/accounts/domain"
+	accountsinfra "github.com/dinhson22121/qworkflows/internal/accounts/infrastructure"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -189,5 +191,46 @@ func TestAgentRoutesRequireAuthentication(t *testing.T) {
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/agents/x", nil))
 	if rec.Code != http.StatusSeeOther {
 		t.Errorf("GET /agents/x status = %d, want 303", rec.Code)
+	}
+}
+
+func authedRequest(t *testing.T, path string) *http.Request {
+	t.Helper()
+	codec, err := accountsinfra.NewHMACSessionCodec([]byte(strings.Repeat("s", 32)), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := codec.Encode(accountsdomain.NewSession("test-session-id", "dev@example.com", "Dev", time.Now()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req.AddCookie(&http.Cookie{Name: "qw_session", Value: token})
+	return req
+}
+
+func TestAuthenticatedUserSeesDashboardAndSecurityHeaders(t *testing.T) {
+	handler := newTestHandler(t)
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, authedRequest(t, "/?range=week"))
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `id="live"`) || strings.Contains(body, " style=") {
+		t.Fatalf("status=%d body=%.200s", rec.Code, body)
+	}
+	if !strings.Contains(body, "qgate") || rec.Header().Get("Content-Security-Policy") == "" {
+		t.Fatalf("dashboard missing qgate section or CSP header")
+	}
+}
+
+func TestAuthenticatedUserCanOpenUnknownAgentGets404(t *testing.T) {
+	handler := newTestHandler(t)
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, authedRequest(t, "/agents/nope"))
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }

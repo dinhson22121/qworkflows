@@ -1,0 +1,122 @@
+package api
+
+import (
+	"testing"
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
+)
+
+func TestTokensOrNotAvailableShowsPlaceholderForZero(t *testing.T) {
+	page := testPage(t, i18n.EN)
+
+	if got := tokensOrNotAvailable(page, 0); got != "n/a" {
+		t.Errorf("zero tokens = %q", got)
+	}
+	if got := tokensOrNotAvailable(page, 1234); got != "1,234" {
+		t.Errorf("tokens = %q", got)
+	}
+}
+
+func TestCostOrEmptyHidesCostWithoutTokens(t *testing.T) {
+	page := testPage(t, i18n.EN)
+
+	if got := costOrEmpty(page, application.Role{Tokens: 0, Cost: 2}); got != "" {
+		t.Errorf("cost without tokens = %q", got)
+	}
+	if got := costOrEmpty(page, application.Role{Tokens: 10, Cost: 2}); got != "$2.00" {
+		t.Errorf("cost = %q", got)
+	}
+}
+
+func TestRoleViewUsesFamilyAndAgentTypeDetail(t *testing.T) {
+	page := testPage(t, i18n.EN)
+
+	views := roleViews(page, []application.Role{
+		{Team: "qa", Family: "haiku", AgentType: "tdd-guide", Tokens: 3100, Cost: 0.03, Duration: 6 * time.Minute},
+		{Team: "ci", AgentType: "GitHub Actions"},
+	})
+
+	if views[0].Detail != "Haiku · tdd-guide" || views[0].Dot != "ov-dot fam-haiku" || views[0].Role != "QA" {
+		t.Errorf("first role = %+v", views[0])
+	}
+	if views[1].Detail != "GitHub Actions" || views[1].Dot != "ov-dot fam-other" || views[1].Tokens != "n/a" {
+		t.Errorf("second role = %+v", views[1])
+	}
+}
+
+func TestWorkCardStatusAndPathReflectState(t *testing.T) {
+	page := testPage(t, i18n.VI)
+
+	running := workCardOf(page, application.WorkCard{Running: true, Path: "~/wt", Branch: "TM-17"})
+	finished := workCardOf(page, application.WorkCard{Running: false})
+
+	if running.StatusClass != "ov-status is-running" || running.StatusLabel != "Đang chạy" {
+		t.Errorf("running status = %q / %q", running.StatusClass, running.StatusLabel)
+	}
+	if finished.StatusClass != "ov-status" || finished.StatusLabel != "Đã xong" {
+		t.Errorf("finished status = %q / %q", finished.StatusClass, finished.StatusLabel)
+	}
+	if running.Path != "~/wt @ TM-17" {
+		t.Errorf("path = %q", running.Path)
+	}
+}
+
+func TestKPITeamsNoteListsEmptyTeams(t *testing.T) {
+	page := testPage(t, i18n.VI)
+
+	if got := teamsNote(page, nil); got != "Tất cả đội có người" {
+		t.Errorf("full note = %q", got)
+	}
+	if got := teamsNote(page, []string{"ba", "research"}); got != "Kiến trúc, Nghiên cứu đang trống" {
+		t.Errorf("empty note = %q", got)
+	}
+}
+
+func TestAgentCardWithoutIDHasNoLink(t *testing.T) {
+	page := testPage(t, i18n.VI)
+
+	card := agentCardOf(page, application.AgentCard{Family: "sonnet", Type: "test agent", Duration: 4 * time.Minute, Tokens: 5400})
+
+	if card.Href != "" {
+		t.Errorf("href = %q, want empty", card.Href)
+	}
+	if card.Initial != "S" || card.FamilyClass != famSonnet || card.Who != "Sonnet · test agent" {
+		t.Errorf("card = %+v", card)
+	}
+}
+
+func TestRoomViewMarksEmptyRoomsAndFallsBackForUnknownTypes(t *testing.T) {
+	page := testPage(t, i18n.EN)
+
+	rooms := roomViews(page, []application.Room{{Team: "ba"}, {Team: "mystery", Agents: []application.AgentCard{{ID: "x"}}}})
+
+	if !rooms[0].Empty || rooms[0].EmptyLabel != "Empty room · no agent running" || rooms[0].Name != "Architecture" {
+		t.Errorf("empty room = %+v", rooms[0])
+	}
+	if rooms[1].Empty || rooms[1].Types != "" || rooms[1].Name != "mystery" {
+		t.Errorf("unknown room = %+v", rooms[1])
+	}
+}
+
+func TestQgateStatusReflectsConnection(t *testing.T) {
+	page := testPage(t, i18n.EN)
+
+	if text, class := qgateStatus(page, true); text != "Reading" || class != classStateOK {
+		t.Errorf("connected = %q / %q", text, class)
+	}
+	if text, class := qgateStatus(page, false); text != "qgate: not connected" || class != classStateWarn {
+		t.Errorf("disconnected = %q / %q", text, class)
+	}
+}
+
+func TestRangeOptionsMarkOnlyActiveRange(t *testing.T) {
+	page := testPage(t, i18n.EN)
+
+	options := rangeOptions(page, application.RangeWeek)
+
+	if len(options) != 3 || options[2].ID != "week" || !options[2].Active || options[0].Active {
+		t.Errorf("range options = %+v", options)
+	}
+}
