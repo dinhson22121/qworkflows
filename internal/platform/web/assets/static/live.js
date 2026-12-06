@@ -6,6 +6,7 @@
   const INDICATOR_ID = 'live-indicator';
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
+  const LOGIN_PATH = '/login';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens'];
 
   function createDebouncer(setTimeoutFn, clearTimeoutFn, ms, maxWaitMs, nowFn = Date.now) {
@@ -76,9 +77,26 @@
     if (!response.ok) {
       throw new Error(`refresh failed: ${response.status}`);
     }
+    if (isLoginRedirect(response)) {
+      env.location.assign(LOGIN_PATH);
+      throw new Error('refresh redirected to login');
+    }
     const nextDoc = parseHtml(new env.DOMParser(), await response.text());
-    replaceLive(env.document, nextDoc);
+    if (!replaceLive(env.document, nextDoc)) {
+      throw new Error('refresh response has no live region');
+    }
     syncIndicator(env.document, nextDoc);
+  }
+
+  function isLoginRedirect(response) {
+    if (response.redirected !== true || typeof response.url !== 'string') {
+      return false;
+    }
+    try {
+      return new URL(response.url).pathname === LOGIN_PATH;
+    } catch (error) {
+      return false;
+    }
   }
 
   function start(env) {
@@ -93,7 +111,14 @@
       () => setOffline(indicator(), true),
     );
     const source = new env.EventSource(STREAM_URL);
-    source.addEventListener('open', () => setOffline(indicator(), false));
+    let hasOpened = false;
+    source.addEventListener('open', () => {
+      setOffline(indicator(), false);
+      if (hasOpened) {
+        refresh();
+      }
+      hasOpened = true;
+    });
     source.addEventListener('error', () => setOffline(indicator(), true));
     REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => debouncer.schedule(refresh)));
     return source;
