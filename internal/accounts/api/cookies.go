@@ -13,7 +13,6 @@ const (
 	loginCookieName      = "qw_login"
 	securePrefix         = "__Host-"
 	cookiePath           = "/"
-	loginCookieMaxAge    = 10 * 60
 	languageCookieMaxAge = 365 * 24 * 60 * 60
 	clearCookieMaxAge    = -1
 )
@@ -42,7 +41,8 @@ func (c cookieSet) cookie(name, value string, maxAge int) *http.Cookie {
 }
 
 func (c cookieSet) setLogin(w http.ResponseWriter, sealed string) {
-	http.SetCookie(w, c.cookie(c.name(loginCookieName), sealed, loginCookieMaxAge))
+	maxAge := int(domain.LoginAttemptTTL / time.Second)
+	http.SetCookie(w, c.cookie(c.name(loginCookieName), sealed, maxAge))
 }
 
 func (c cookieSet) loginToken(r *http.Request) string {

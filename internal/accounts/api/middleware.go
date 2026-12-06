@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"errors"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -36,13 +38,22 @@ func RequireAuth(deps Deps, mux *http.ServeMux) func(http.Handler) http.Handler 
 			}
 			session, err := deps.CurrentUser.Execute(cookies.sessionToken(r))
 			if err != nil {
-				cookies.clearSession(w)
-				rejectUnauthenticated(w, r)
+				rejectSession(w, r, cookies, err)
 				return
 			}
 			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionContextKey{}, session)))
 		})
 	}
+}
+
+func rejectSession(w http.ResponseWriter, r *http.Request, cookies cookieSet, err error) {
+	if errors.Is(err, domain.ErrSessionStoreUnavailable) {
+		slog.Error("session store unavailable", "err", err)
+		http.Error(w, "service unavailable", http.StatusServiceUnavailable)
+		return
+	}
+	cookies.clearSession(w)
+	rejectUnauthenticated(w, r)
 }
 
 func SessionFrom(ctx context.Context) (domain.Session, bool) {

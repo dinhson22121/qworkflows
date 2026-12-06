@@ -1,6 +1,11 @@
 package application
 
-import "github.com/dinhson22121/qworkflows/internal/accounts/domain"
+import (
+	"fmt"
+	"log/slog"
+
+	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
+)
 
 type CurrentUser struct {
 	codec       SessionCodec
@@ -23,10 +28,21 @@ func (u *CurrentUser) Execute(token string) (domain.Session, error) {
 		return domain.Session{}, err
 	}
 	if !u.allowlist.Allows(session.Email) {
+		u.revokeRemoved(session)
 		return domain.Session{}, domain.NotAllowedError{Email: session.Email}
 	}
-	if u.revocations.IsRevoked(session.ID) {
+	revoked, err := u.revocations.IsRevoked(session.ID)
+	if err != nil {
+		return domain.Session{}, fmt.Errorf("%w: %w", domain.ErrSessionStoreUnavailable, err)
+	}
+	if revoked {
 		return domain.Session{}, domain.ErrSessionRevoked
 	}
 	return session, nil
+}
+
+func (u *CurrentUser) revokeRemoved(session domain.Session) {
+	if err := u.revocations.Revoke(session.ID, session.ExpiresAt); err != nil {
+		slog.Error("revoke session of email removed from allowlist", "err", err)
+	}
 }

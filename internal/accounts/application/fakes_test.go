@@ -72,20 +72,29 @@ func (f *fakeCodec) Decode(_ string, _ time.Time) (domain.Session, error) {
 }
 
 type fakeRevocations struct {
-	revoked map[string]time.Time
+	revoked     map[string]time.Time
+	revokeErr   error
+	isRevokeErr error
 }
 
 func newFakeRevocations() *fakeRevocations {
 	return &fakeRevocations{revoked: map[string]time.Time{}}
 }
 
-func (f *fakeRevocations) Revoke(sessionID string, expiresAt time.Time) {
+func (f *fakeRevocations) Revoke(sessionID string, expiresAt time.Time) error {
+	if f.revokeErr != nil {
+		return f.revokeErr
+	}
 	f.revoked[sessionID] = expiresAt
+	return nil
 }
 
-func (f *fakeRevocations) IsRevoked(sessionID string) bool {
+func (f *fakeRevocations) IsRevoked(sessionID string) (bool, error) {
+	if f.isRevokeErr != nil {
+		return false, f.isRevokeErr
+	}
 	_, ok := f.revoked[sessionID]
-	return ok
+	return ok, nil
 }
 
 func fixedClock(t time.Time) Clock {

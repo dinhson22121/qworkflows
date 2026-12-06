@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -63,6 +64,19 @@ func (s *sequenceTokens) Random() (string, error) {
 	return value, nil
 }
 
+type failingRevocations struct {
+	revokeErr    error
+	isRevokedErr error
+}
+
+func (f failingRevocations) Revoke(string, time.Time) error {
+	return f.revokeErr
+}
+
+func (f failingRevocations) IsRevoked(string) (bool, error) {
+	return false, f.isRevokedErr
+}
+
 type fixture struct {
 	identity    *fakeIdentity
 	codec       *infrastructure.HMACSessionCodec
@@ -75,8 +89,17 @@ type fixture struct {
 
 func newFixture(t *testing.T, secure bool, allowed ...string) *fixture {
 	t.Helper()
+	revocations, err := infrastructure.NewFileSessionRevocations(filepath.Join(t.TempDir(), "revocations.jsonl"), fixtureClock)
+	if err != nil {
+		t.Fatalf("new revocations: %v", err)
+	}
+	return newFixtureWithRevocations(t, secure, revocations, allowed...)
+}
+
+func newFixtureWithRevocations(t *testing.T, secure bool, revocations application.SessionRevocations, allowed ...string) *fixture {
+	t.Helper()
 	identity := &fakeIdentity{claims: validClaims()}
-	codec, err := infrastructure.NewHMACSessionCodec([]byte(testSecret))
+	codec, err := infrastructure.NewHMACSessionCodec([]byte(testSecret), fixtureClock)
 	if err != nil {
 		t.Fatalf("new codec: %v", err)
 	}
@@ -88,9 +111,8 @@ func newFixture(t *testing.T, secure bool, allowed ...string) *fixture {
 	if err != nil {
 		t.Fatalf("load i18n: %v", err)
 	}
-	clock := application.Clock(func() time.Time { return testNow })
+	clock := fixtureClock
 	allowlist := domain.NewAllowlist(allowed)
-	revocations := infrastructure.NewMemorySessionRevocations(clock)
 	deps := Deps{
 		StartLogin:    application.NewStartLogin(identity, &sequenceTokens{values: []string{"state-1", "nonce-1", "verifier-1"}}),
 		CompleteLogin: application.NewCompleteLogin(identity, allowlist, codec, clock, fixedTokens{value: testSessionID}),
@@ -110,6 +132,10 @@ func newFixture(t *testing.T, secure bool, allowed ...string) *fixture {
 	}
 	fx.root = RequireAuth(deps, mux)(mux)
 	return fx
+}
+
+func fixtureClock() time.Time {
+	return testNow
 }
 
 func validClaims() application.IDTokenClaims {

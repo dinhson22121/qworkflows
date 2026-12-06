@@ -3,7 +3,10 @@ package domain
 import (
 	"crypto/sha256"
 	"encoding/base64"
+	"time"
 )
+
+const LoginAttemptTTL = 10 * time.Minute
 
 type LoginAttempt struct {
 	State        string

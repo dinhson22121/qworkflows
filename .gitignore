@@ -5,3 +5,4 @@ coverage.out
 *.out
 *.exe
 .DS_Store
+data/

@@ -16,7 +16,7 @@ func TestEndSessionRevokesSessionIDUntilExpiry(t *testing.T) {
 		t.Fatalf("Execute() error = %v", err)
 	}
 
-	if !revocations.IsRevoked("session-1") {
+	if revoked, _ := revocations.IsRevoked("session-1"); !revoked {
 		t.Fatal("session id must be revoked after logout")
 	}
 	if got := revocations.revoked["session-1"]; !got.Equal(loginNow.Add(time.Hour)) {
@@ -35,5 +35,17 @@ func TestEndSessionReportsUnusableToken(t *testing.T) {
 	}
 	if len(revocations.revoked) != 0 {
 		t.Fatal("nothing may be revoked for an unusable token")
+	}
+}
+
+func TestEndSessionReturnsStoreErrorWhenRevocationFails(t *testing.T) {
+	revocations := newFakeRevocations()
+	revocations.revokeErr = errFake
+	useCase := NewEndSession(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), revocations)
+
+	err := useCase.Execute("token")
+
+	if !errors.Is(err, domain.ErrSessionStoreUnavailable) || !errors.Is(err, errFake) {
+		t.Fatalf("err = %v, want ErrSessionStoreUnavailable wrapping store error", err)
 	}
 }

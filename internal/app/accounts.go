@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"net/http"
 	"time"
 
@@ -14,19 +15,22 @@ import (
 )
 
 func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bundle) (accountsapi.Deps, error) {
-	codec, err := accountsinfra.NewHMACSessionCodec([]byte(cfg.SessionSecret))
+	clock := accountsapp.Clock(time.Now)
+	codec, err := accountsinfra.NewHMACSessionCodec([]byte(cfg.SessionSecret), clock)
 	if err != nil {
 		return accountsapi.Deps{}, err
+	}
+	revocations, err := accountsinfra.NewFileSessionRevocations(cfg.RevocationsFile, clock)
+	if err != nil {
+		return accountsapi.Deps{}, fmt.Errorf("open session revocations: %w", err)
 	}
 	identity := accountsinfra.NewGoogleIdentity(accountsinfra.GoogleConfig{
 		ClientID:     cfg.GoogleClientID,
 		ClientSecret: cfg.GoogleClientSecret,
 		RedirectURL:  cfg.GoogleRedirectURL(),
 	})
-	clock := accountsapp.Clock(time.Now)
 	tokens := accountsinfra.CryptoTokenGenerator{}
 	allowlist := accountsdomain.NewAllowlist(cfg.AllowedEmails)
-	revocations := accountsinfra.NewMemorySessionRevocations(clock)
 	return accountsapi.Deps{
 		StartLogin:    accountsapp.NewStartLogin(identity, tokens),
 		CompleteLogin: accountsapp.NewCompleteLogin(identity, allowlist, codec, clock, tokens),

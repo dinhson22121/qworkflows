@@ -31,8 +31,8 @@ type LoginAttemptCodec interface {
 }
 
 type SessionRevocations interface {
-	Revoke(sessionID string, expiresAt time.Time)
-	IsRevoked(sessionID string) bool
+	Revoke(sessionID string, expiresAt time.Time) error
+	IsRevoked(sessionID string) (bool, error)
 }
 
 type TokenGenerator interface {

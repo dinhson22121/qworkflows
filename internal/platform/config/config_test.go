@@ -439,3 +439,21 @@ func TestValidateAcceptsCompleteSettings(t *testing.T) {
 		t.Fatalf("Validate() error = %v", err)
 	}
 }
+
+func TestFromEnvRevocationsFileDefaultsAndOverrides(t *testing.T) {
+	defaulted, err := FromEnv(envFrom(requiredEnv()), "/home/dev")
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	overridden, err := FromEnv(envFrom(withEnv(map[string]string{"QW_REVOCATIONS_FILE": "/var/lib/qw/revocations.jsonl"})), "/home/dev")
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+
+	if defaulted.RevocationsFile != "data/session-revocations.jsonl" {
+		t.Errorf("RevocationsFile = %q, want default", defaulted.RevocationsFile)
+	}
+	if overridden.RevocationsFile != "/var/lib/qw/revocations.jsonl" {
+		t.Errorf("RevocationsFile = %q, want override", overridden.RevocationsFile)
+	}
+}

@@ -70,12 +70,55 @@ func TestCurrentUserMatchesAllowlistCaseInsensitively(t *testing.T) {
 
 func TestCurrentUserRejectsRevokedSession(t *testing.T) {
 	revocations := newFakeRevocations()
-	revocations.Revoke("session-1", loginNow.Add(time.Hour))
+	if err := revocations.Revoke("session-1", loginNow.Add(time.Hour)); err != nil {
+		t.Fatalf("Revoke() error = %v", err)
+	}
 	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), revocations)
 
 	_, err := useCase.Execute("token")
 
 	if !errors.Is(err, domain.ErrSessionRevoked) {
 		t.Fatalf("err = %v, want ErrSessionRevoked", err)
+	}
+}
+
+func TestCurrentUserFailsClosedWhenRevocationStoreErrors(t *testing.T) {
+	revocations := newFakeRevocations()
+	revocations.isRevokeErr = errFake
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), revocations)
+
+	session, err := useCase.Execute("token")
+
+	if !errors.Is(err, domain.ErrSessionStoreUnavailable) || !errors.Is(err, errFake) {
+		t.Fatalf("err = %v, want ErrSessionStoreUnavailable wrapping store error", err)
+	}
+	if session != (domain.Session{}) {
+		t.Fatalf("session = %+v, want zero value on store failure", session)
+	}
+}
+
+func TestCurrentUserRevokesSessionWhenEmailLeavesAllowlist(t *testing.T) {
+	revocations := newFakeRevocations()
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), revocations)
+
+	_, err := useCase.Execute("token")
+
+	if !errors.Is(err, domain.ErrNotAllowed) {
+		t.Fatalf("err = %v, want ErrNotAllowed", err)
+	}
+	if got, ok := revocations.revoked["session-1"]; !ok || !got.Equal(loginNow.Add(time.Hour)) {
+		t.Fatalf("session-1 revoked = %v (%v), want revoked until session expiry", got, ok)
+	}
+}
+
+func TestCurrentUserStillRejectsRemovedEmailWhenRevokeFails(t *testing.T) {
+	revocations := newFakeRevocations()
+	revocations.revokeErr = errFake
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), revocations)
+
+	_, err := useCase.Execute("token")
+
+	if !errors.Is(err, domain.ErrNotAllowed) {
+		t.Fatalf("err = %v, want ErrNotAllowed even when revoke fails", err)
 	}
 }

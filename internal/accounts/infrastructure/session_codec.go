@@ -33,13 +33,14 @@ var (
 
 type HMACSessionCodec struct {
 	secret []byte
+	clock  application.Clock
 }
 
-func NewHMACSessionCodec(secret []byte) (*HMACSessionCodec, error) {
+func NewHMACSessionCodec(secret []byte, clock application.Clock) (*HMACSessionCodec, error) {
 	if len(secret) < minSecretBytes {
 		return nil, ErrShortSecret
 	}
-	return &HMACSessionCodec{secret: append([]byte(nil), secret...)}, nil
+	return &HMACSessionCodec{secret: append([]byte(nil), secret...), clock: clock}, nil
 }
 
 type sessionPayload struct {
@@ -50,9 +51,10 @@ type sessionPayload struct {
 }
 
 type loginPayload struct {
-	State    string `json:"s"`
-	Nonce    string `json:"n"`
-	Verifier string `json:"v"`
+	State     string `json:"s"`
+	Nonce     string `json:"n"`
+	Verifier  string `json:"v"`
+	ExpiresAt int64  `json:"x"`
 }
 
 func (c *HMACSessionCodec) Encode(session domain.Session) (string, error) {
@@ -80,7 +82,8 @@ func (c *HMACSessionCodec) Decode(token string, now time.Time) (domain.Session, 
 }
 
 func (c *HMACSessionCodec) SealLogin(attempt domain.LoginAttempt) (string, error) {
-	raw, err := json.Marshal(loginPayload{State: attempt.State, Nonce: attempt.Nonce, Verifier: attempt.CodeVerifier})
+	expiresAt := c.clock().Add(domain.LoginAttemptTTL).Unix()
+	raw, err := json.Marshal(loginPayload{State: attempt.State, Nonce: attempt.Nonce, Verifier: attempt.CodeVerifier, ExpiresAt: expiresAt})
 	if err != nil {
 		return "", fmt.Errorf("marshal login attempt: %w", err)
 	}
@@ -95,6 +98,9 @@ func (c *HMACSessionCodec) OpenLogin(token string) (domain.LoginAttempt, error) 
 	var payload loginPayload
 	if err := json.Unmarshal(raw, &payload); err != nil {
 		return domain.LoginAttempt{}, domain.ErrInvalidSession
+	}
+	if !c.clock().Before(time.Unix(payload.ExpiresAt, 0)) {
+		return domain.LoginAttempt{}, domain.ErrLoginAttemptExpired
 	}
 	return domain.LoginAttempt{State: payload.State, Nonce: payload.Nonce, CodeVerifier: payload.Verifier}, nil
 }

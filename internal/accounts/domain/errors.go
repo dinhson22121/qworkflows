@@ -10,6 +10,9 @@ var (
 	ErrSessionExpired  = errors.New("session expired")
 	ErrInvalidSession  = errors.New("invalid session")
 	ErrSessionRevoked  = errors.New("session revoked")
+
+	ErrSessionStoreUnavailable = errors.New("session store unavailable")
+	ErrLoginAttemptExpired     = errors.New("login attempt expired")
 )
 
 type NotAllowedError struct {

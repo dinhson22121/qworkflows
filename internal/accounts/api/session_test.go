@@ -215,6 +215,62 @@ func TestSessionFromReportsMissingSession(t *testing.T) {
 	}
 }
 
+func TestLogoutReturns500AndClearsCookieWhenRevokeFails(t *testing.T) {
+	fx := newFixtureWithRevocations(t, true, failingRevocations{revokeErr: errFakeExchange}, testOwner)
+
+	rec := fx.serve(fx.root, newRequest(http.MethodPost, "/auth/logout", fx.sessionCookie(t, testOwner, testNow)))
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+	if cleared := cookieNamed(rec, fx.sessionName); cleared == nil || cleared.MaxAge >= 0 {
+		t.Fatalf("session cookie not cleared: %+v", cleared)
+	}
+}
+
+func TestLogoutRedirectsWithoutRevokingWhenNoSessionCookie(t *testing.T) {
+	fx := newFixtureWithRevocations(t, false, failingRevocations{revokeErr: errFakeExchange}, testOwner)
+
+	rec := fx.serve(fx.root, newRequest(http.MethodPost, "/auth/logout"))
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Fatalf("status = %d location = %q, want 303 /login", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestRequireAuthKeepsCookieAndReturns503WhenStoreUnavailable(t *testing.T) {
+	fx := newFixtureWithRevocations(t, true, failingRevocations{isRevokedErr: errFakeExchange}, testOwner)
+	fx.mount(http.MethodGet, "/dashboard", "private")
+
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", fx.sessionCookie(t, testOwner, testNow)))
+
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503", rec.Code)
+	}
+	if loc := rec.Header().Get("Location"); loc != "" {
+		t.Fatalf("location = %q, want no redirect on store failure", loc)
+	}
+	if cookieNamed(rec, fx.sessionName) != nil {
+		t.Fatal("session cookie must be kept when the store is unavailable")
+	}
+}
+
+func TestRequireAuthClearsCookieForRevokedSession(t *testing.T) {
+	fx := newFixture(t, true, testOwner)
+	fx.mount(http.MethodGet, "/dashboard", "private")
+	cookie := fx.sessionCookie(t, testOwner, testNow)
+	fx.serve(fx.root, newRequest(http.MethodPost, "/auth/logout", cookie))
+
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", cookie))
+
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
+	}
+	if cleared := cookieNamed(rec, fx.sessionName); cleared == nil || cleared.MaxAge >= 0 {
+		t.Fatalf("revoked session cookie not cleared: %+v", cleared)
+	}
+}
+
 func (fx *fixture) mount(method, path, body string) {
 	fx.mux.HandleFunc(method+" "+path, func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(body))

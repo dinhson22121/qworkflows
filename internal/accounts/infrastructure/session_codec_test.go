@@ -19,7 +19,12 @@ var (
 
 func newTestCodec(t *testing.T) *HMACSessionCodec {
 	t.Helper()
-	codec, err := NewHMACSessionCodec(codecSecret)
+	return newCodecWithClock(t, &manualClock{now: codecNow})
+}
+
+func newCodecWithClock(t *testing.T, clock *manualClock) *HMACSessionCodec {
+	t.Helper()
+	codec, err := NewHMACSessionCodec(codecSecret, clock.Now)
 	if err != nil {
 		t.Fatalf("NewHMACSessionCodec() error = %v", err)
 	}
@@ -137,10 +142,11 @@ func TestHMACSessionCodecRejectsExpiredSession(t *testing.T) {
 }
 
 func TestHMACSessionCodecRejectsSecretWithFewerThan32Bytes(t *testing.T) {
-	if _, err := NewHMACSessionCodec(make([]byte, minSecretBytes-1)); !errors.Is(err, ErrShortSecret) {
+	clock := &manualClock{now: codecNow}
+	if _, err := NewHMACSessionCodec(make([]byte, minSecretBytes-1), clock.Now); !errors.Is(err, ErrShortSecret) {
 		t.Fatalf("err = %v, want ErrShortSecret", err)
 	}
-	if _, err := NewHMACSessionCodec(make([]byte, minSecretBytes)); err != nil {
+	if _, err := NewHMACSessionCodec(make([]byte, minSecretBytes), clock.Now); err != nil {
 		t.Fatalf("32-byte secret rejected: %v", err)
 	}
 }
@@ -182,6 +188,25 @@ func TestLoginAttemptSealRoundTrip(t *testing.T) {
 
 	if err != nil || opened != attempt {
 		t.Fatalf("OpenLogin() = %+v, %v; want %+v", opened, err, attempt)
+	}
+}
+
+func TestLoginAttemptExpiresAfterTTL(t *testing.T) {
+	clock := &manualClock{now: codecNow}
+	codec := newCodecWithClock(t, clock)
+	token, err := codec.SealLogin(domain.LoginAttempt{State: "state-1"})
+	if err != nil {
+		t.Fatalf("SealLogin() error = %v", err)
+	}
+
+	clock.Advance(domain.LoginAttemptTTL - time.Second)
+	if _, err := codec.OpenLogin(token); err != nil {
+		t.Fatalf("OpenLogin() before TTL error = %v", err)
+	}
+	clock.Advance(time.Second)
+
+	if _, err := codec.OpenLogin(token); !errors.Is(err, domain.ErrLoginAttemptExpired) {
+		t.Fatalf("OpenLogin() at TTL error = %v, want ErrLoginAttemptExpired", err)
 	}
 }
 

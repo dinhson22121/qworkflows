@@ -12,12 +12,13 @@ import (
 )
 
 const (
-	defaultAddr           = "127.0.0.1:8090"
-	defaultQgateURL       = "http://127.0.0.1:8080"
-	defaultTeamMap        = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
-	defaultPrices         = "opus=38,sonnet=15,haiku=8"
-	teamOther             = "other"
-	minSessionSecretBytes = 32
+	defaultAddr            = "127.0.0.1:8090"
+	defaultQgateURL        = "http://127.0.0.1:8080"
+	defaultTeamMap         = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
+	defaultPrices          = "opus=38,sonnet=15,haiku=8"
+	defaultRevocationsFile = "data/session-revocations.jsonl"
+	teamOther              = "other"
+	minSessionSecretBytes  = 32
 )
 
 type Config struct {
@@ -33,6 +34,7 @@ type Config struct {
 	GoogleClientID     string
 	GoogleClientSecret string
 	SessionSecret      string
+	RevocationsFile    string
 	LeadProjects       []string
 	ClaudeBin          string
 }
@@ -52,6 +54,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
 		AllowedEmails:      splitLower(getenv("QW_ALLOWED_EMAILS")),
 		SessionSecret:      getenv("QW_SESSION_SECRET"),
+		RevocationsFile:    valueOr(getenv("QW_REVOCATIONS_FILE"), defaultRevocationsFile),
 		LeadProjects:       splitList(getenv("QW_LEAD_PROJECTS")),
 		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
 	}

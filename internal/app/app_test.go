@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,19 +12,21 @@ import (
 
 const testBaseURL = "http://127.0.0.1:8090"
 
-func validConfig() config.Config {
+func validConfig(t *testing.T) config.Config {
+	t.Helper()
 	return config.Config{
 		BaseURL:            testBaseURL,
 		SessionSecret:      strings.Repeat("s", 32),
 		GoogleClientID:     "client-id",
 		GoogleClientSecret: "client-secret",
 		AllowedEmails:      []string{"dev@example.com"},
+		RevocationsFile:    filepath.Join(t.TempDir(), "revocations.jsonl"),
 	}
 }
 
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	handler, err := New(validConfig())
+	handler, err := New(validConfig(t))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -73,7 +76,7 @@ func TestNewRejectsUnsafeRequestsFromForeignOrigin(t *testing.T) {
 }
 
 func TestNewRejectsShortSessionSecret(t *testing.T) {
-	cfg := validConfig()
+	cfg := validConfig(t)
 	cfg.SessionSecret = "short"
 
 	if _, err := New(cfg); err == nil {
@@ -93,7 +96,7 @@ func TestNewFailsFastOnMissingGoogleCredentialsOrAllowlist(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg := validConfig()
+			cfg := validConfig(t)
 			tt.mutate(&cfg)
 
 			_, err := New(cfg)
@@ -102,6 +105,17 @@ func TestNewFailsFastOnMissingGoogleCredentialsOrAllowlist(t *testing.T) {
 				t.Fatalf("New() error = %v, want mention of %s", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestNewFailsFastWhenRevocationsFileCannotBeOpened(t *testing.T) {
+	cfg := validConfig(t)
+	cfg.RevocationsFile = t.TempDir()
+
+	_, err := New(cfg)
+
+	if err == nil || !strings.Contains(err.Error(), "session revocations") {
+		t.Fatalf("New() error = %v, want session revocations failure", err)
 	}
 }
 
