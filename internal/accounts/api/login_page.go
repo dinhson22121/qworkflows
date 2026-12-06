@@ -11,6 +11,7 @@ const (
 	loginTemplate    = "login.html"
 	loginBodyClass   = "login-page"
 	loginPath        = "/login"
+	homePath         = "/"
 	queryError       = "error"
 	queryErrorDenied = "denied"
 	noticeDenied     = "denied"

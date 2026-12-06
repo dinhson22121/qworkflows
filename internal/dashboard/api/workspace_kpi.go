@@ -53,7 +53,7 @@ func limitKPIViews(page web.Page, limits *application.Limits) []workspaceKPIView
 		{
 			Label: page.T(wsKeyLimit7),
 			Value: fmt.Sprintf("%d%%", limits.SevenDayPercent),
-			Note:  page.T(wsKeyReset7, resetDate(limits.SevenDayResets)),
+			Note:  page.T(wsKeyReset7, page.DateTime(limits.SevenDayResets)),
 			Bar:   fillClass(limits.SevenDayPercent),
 		},
 	}

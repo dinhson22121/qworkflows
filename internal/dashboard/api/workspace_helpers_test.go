@@ -3,7 +3,6 @@ package api
 import (
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 )
@@ -86,13 +85,6 @@ func TestValidAgentIDAcceptsOnlySafeIdentifiers(t *testing.T) {
 		if got := validAgentID(input); got != want {
 			t.Errorf("validAgentID(%q) = %q, want %q", input, got, want)
 		}
-	}
-}
-
-func TestResetDateUsesDayMonthAndClock(t *testing.T) {
-	at := time.Date(2026, 12, 6, 15, 4, 0, 0, time.Local)
-	if got := resetDate(at); got != "06/12 15:04" {
-		t.Errorf("resetDate = %q", got)
 	}
 }
 

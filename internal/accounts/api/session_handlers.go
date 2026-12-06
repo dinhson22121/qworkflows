@@ -4,6 +4,8 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
@@ -28,5 +30,24 @@ func (h *handler) setLanguage(w http.ResponseWriter, r *http.Request) {
 	if lang, ok := i18n.Parse(r.PathValue("code")); ok {
 		h.cookies.setLanguage(w, lang)
 	}
-	http.Redirect(w, r, loginPath, http.StatusSeeOther)
+	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
+}
+
+func returnPath(r *http.Request) string {
+	referer, err := url.Parse(r.Referer())
+	if err != nil || referer.Host != r.Host || !isLocalPath(referer.Path) {
+		return homePath
+	}
+	path := referer.EscapedPath()
+	if referer.RawQuery != "" {
+		return path + "?" + referer.RawQuery
+	}
+	return path
+}
+
+func isLocalPath(path string) bool {
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return false
+	}
+	return !strings.ContainsAny(path, "\\\r\n\t")
 }

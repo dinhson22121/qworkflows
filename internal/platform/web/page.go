@@ -17,6 +17,8 @@ type Page struct {
 	Money     func(usd float64) string
 	Dur       func(d time.Duration) string
 	Clock     func(t time.Time) string
+	Date      func(t time.Time) string
+	DateTime  func(t time.Time) string
 }
 
 func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, scripts ...string) Page {
@@ -32,5 +34,7 @@ func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, s
 		Money:     func(usd float64) string { return bundle.Money(lang, usd) },
 		Dur:       func(d time.Duration) string { return bundle.Duration(lang, d) },
 		Clock:     func(t time.Time) string { return bundle.Clock(lang, t) },
+		Date:      func(t time.Time) string { return bundle.Date(lang, t) },
+		DateTime:  func(t time.Time) string { return bundle.DateTime(lang, t) },
 	}
 }
