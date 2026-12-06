@@ -26,7 +26,7 @@ func xssEnv(t *testing.T) testEnv {
 	session.Project = xssProjectName
 	session.Dir = "/home/u/" + xssPayload
 	return newEnv(t, func(d *Deps) {
-		d.List = fakeList{sessions: []application.SessionInfo{session}}
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{session}}
 		d.Projects = fakeProjects{projects: []domain.Project{{Name: xssProjectName}}, models: []string{"opus"}}
 		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: []domain.AuditEntry{{
 			At: testNow, Tool: "Bash", Summary: xssPayload, Outcome: domain.AuditAllow,
@@ -146,7 +146,7 @@ func TestPageOmitsProjectDirsOfOtherSessions(t *testing.T) {
 	other.ID = otherLeadID
 	other.Dir = otherDir
 	env := newEnv(t, func(d *Deps) {
-		d.List = fakeList{sessions: []application.SessionInfo{baseSession(), other}}
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{baseSession(), other}}
 	})
 	body := pageGet(t, env, "/chat?lead="+testLeadID, "vi")
 	if strings.Contains(body, otherDir) || strings.Contains(body, catalogDir) {
@@ -161,5 +161,18 @@ func TestPageHasNoUntranslatedKeys(t *testing.T) {
 		if strings.Contains(body, leaked) {
 			t.Fatalf("untranslated key %q leaked into page", leaked)
 		}
+	}
+}
+
+func TestPageListsAndAuditsOnlyCallerUser(t *testing.T) {
+	calls := &fakeCalls{}
+	env := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: calls, sessions: []application.SessionInfo{baseSession()}}
+		d.Audit = fakeAudit{calls: calls}
+		d.UserOf = func(*http.Request) string { return otherUser }
+	})
+	pageGet(t, env, "/chat", "vi")
+	if calls.user != otherUser {
+		t.Fatalf("page user = %q want %q", calls.user, otherUser)
 	}
 }

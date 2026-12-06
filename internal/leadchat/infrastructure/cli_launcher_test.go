@@ -83,7 +83,7 @@ func TestBashAllowDoesNotExecuteAndReportsResult(t *testing.T) {
 }
 
 func TestNoisyStdoutIsTolerated(t *testing.T) {
-	t.Setenv("FAKECLI_SCRIPT", "noisy")
+	t.Setenv("CLAUDE_FAKECLI_SCRIPT", "noisy")
 	proc := startFake(t, newFakeLauncher())
 	nextEvent(t, proc.Events())
 
@@ -94,26 +94,28 @@ func TestNoisyStdoutIsTolerated(t *testing.T) {
 	}
 }
 
-func TestEnvScrubbingHidesSecretsFromChild(t *testing.T) {
+func TestAllowlistHidesNonAllowedVariablesFromChild(t *testing.T) {
 	t.Setenv("QW_SECRET", "s1")
 	t.Setenv("GOOGLE_CLIENT_SECRET", "s2")
+	t.Setenv("AWS_ACCESS_KEY_ID", "a")
+	t.Setenv("GITHUB_TOKEN", "g")
 	t.Setenv("ANTHROPIC_API_KEY", "k")
 	proc := startFake(t, newFakeLauncher())
 	nextEvent(t, proc.Events())
 
 	events := runTurn(t, proc, "env", true)
 
-	want := "QW_SECRET=absent GOOGLE_CLIENT_SECRET=absent ANTHROPIC_API_KEY=present"
+	want := "QW_SECRET=absent QW_DB_TOKEN=absent GOOGLE_CLIENT_SECRET=absent AWS_ACCESS_KEY_ID=absent GITHUB_TOKEN=absent ANTHROPIC_API_KEY=present"
 	if got := findKind(events, application.ProcAssistantText).Text; got != want {
 		t.Fatalf("child env report = %q, want %q", got, want)
 	}
 }
 
-func TestStartUsesInjectedEnvironmentAndScrubsIt(t *testing.T) {
+func TestStartFiltersInjectedEnvironmentThroughAllowlist(t *testing.T) {
 	launcher := &CLILauncher{
 		Bin: fakeCLIPath,
 		Env: func() []string {
-			return []string{"PATH=" + os.Getenv("PATH"), "QW_DB_TOKEN=x", "ANTHROPIC_API_KEY=k"}
+			return []string{"PATH=" + os.Getenv("PATH"), "QW_DB_TOKEN=x", "ANTHROPIC_API_KEY=k", "RANDOM=r"}
 		},
 	}
 	proc := startFake(t, launcher)
@@ -121,8 +123,9 @@ func TestStartUsesInjectedEnvironmentAndScrubsIt(t *testing.T) {
 
 	events := runTurn(t, proc, "env", true)
 
-	if got := findKind(events, application.ProcAssistantText).Text; !strings.Contains(got, "ANTHROPIC_API_KEY=present") {
-		t.Fatalf("injected api key missing: %q", got)
+	want := "QW_SECRET=absent QW_DB_TOKEN=absent GOOGLE_CLIENT_SECRET=absent AWS_ACCESS_KEY_ID=absent GITHUB_TOKEN=absent ANTHROPIC_API_KEY=present"
+	if got := findKind(events, application.ProcAssistantText).Text; got != want {
+		t.Fatalf("injected env report = %q, want %q", got, want)
 	}
 }
 

@@ -55,7 +55,7 @@ func TestSubscribeSlowSubscriberIsDropped(t *testing.T) {
 func TestSubscribeCancelIsIdempotent(t *testing.T) {
 	h := newHarness(t)
 	info, _ := h.startAndInit()
-	sub, err := SubscribeLead{Sessions: h.sessions}.Execute(info.ID, 0)
+	sub, err := SubscribeLead{Sessions: h.sessions}.Execute(testUser, info.ID, 0)
 	if err != nil {
 		t.Fatalf("SubscribeLead: %v", err)
 	}
@@ -84,7 +84,7 @@ func TestSubscribeToStoppedSessionGetsClosedChannel(t *testing.T) {
 func TestSubscribeUnknownSession(t *testing.T) {
 	h := newHarness(t)
 
-	if _, err := (SubscribeLead{Sessions: h.sessions}).Execute("missing", 0); err == nil {
+	if _, err := (SubscribeLead{Sessions: h.sessions}).Execute(testUser, "missing", 0); err == nil {
 		t.Fatal("expected ErrNotFound")
 	}
 }

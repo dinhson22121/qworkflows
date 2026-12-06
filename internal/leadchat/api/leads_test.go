@@ -37,7 +37,7 @@ func TestListLeadsNeverExposesProjectOrSessionDirs(t *testing.T) {
 	other.ID = otherLeadID
 	other.Dir = otherDir
 	env := newEnv(t, func(d *Deps) {
-		d.List = fakeList{sessions: []application.SessionInfo{baseSession(), other}}
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{baseSession(), other}}
 		d.Projects = fakeProjects{
 			projects: []domain.Project{{Name: "thiepmoi", Dir: catalogDir}},
 			models:   []string{"opus"},
@@ -59,7 +59,7 @@ func TestListLeadsShapeAndNonNilSlices(t *testing.T) {
 	env := newEnv(t, func(d *Deps) {
 		s := baseSession()
 		s.PendingIDs = nil
-		d.List = fakeList{sessions: []application.SessionInfo{s}}
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{s}}
 		d.Projects = fakeProjects{}
 	})
 	rec := env.get(t, "/api/leads")
@@ -171,5 +171,29 @@ func TestAuditRedactsSummaryAndOmitsUser(t *testing.T) {
 	}
 	if strings.Contains(body, "private@example.com") {
 		t.Fatalf("audit user leaked: %s", body)
+	}
+}
+
+func TestListLeadsCalledWithCallerUser(t *testing.T) {
+	calls := &fakeCalls{}
+	env := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: calls, sessions: []application.SessionInfo{baseSession()}}
+		d.UserOf = func(*http.Request) string { return otherUser }
+	})
+	env.get(t, "/api/leads")
+	if calls.user != otherUser {
+		t.Fatalf("list user = %q want %q", calls.user, otherUser)
+	}
+}
+
+func TestAuditCalledWithCallerUser(t *testing.T) {
+	calls := &fakeCalls{}
+	env := newEnv(t, func(d *Deps) {
+		d.Audit = fakeAudit{calls: calls}
+		d.UserOf = func(*http.Request) string { return otherUser }
+	})
+	env.get(t, "/api/leads/audit")
+	if calls.user != otherUser {
+		t.Fatalf("audit user = %q want %q", calls.user, otherUser)
 	}
 }

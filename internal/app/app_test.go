@@ -169,12 +169,19 @@ func TestRunBackgroundStartsTasksUntilContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	application.RunBackground(ctx)
+	wait := application.RunBackground(ctx)
 
 	select {
 	case <-started:
 	case <-time.After(2 * time.Second):
 		t.Fatal("background task did not start")
+	}
+	if wait(20 * time.Millisecond) {
+		t.Fatal("wait reported done while a task is still running")
+	}
+	cancel()
+	if !wait(2 * time.Second) {
+		t.Fatal("wait did not observe the task finishing after cancel")
 	}
 }
 

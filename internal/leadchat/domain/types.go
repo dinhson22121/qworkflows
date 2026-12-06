@@ -36,16 +36,18 @@ const (
 )
 
 type ChatEvent struct {
-	Seq       int64
-	Kind      EventKind
-	Text      string
-	ToolName  string
-	ToolUseID string
-	RequestID string
-	Summary   string
-	Decision  string
-	IsError   bool
-	At        time.Time
+	Seq             int64
+	Kind            EventKind
+	Text            string
+	ToolName        string
+	ToolUseID       string
+	RequestID       string
+	Summary         string
+	Detail          string
+	DetailTruncated bool
+	Decision        string
+	IsError         bool
+	At              time.Time
 }
 
 type AuditOutcome string

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -13,10 +15,14 @@ import (
 
 const (
 	sessionID         = "00000000-0000-4000-8000-000000000001"
-	scriptEnv         = "FAKECLI_SCRIPT"
+	scriptEnv         = "CLAUDE_FAKECLI_SCRIPT"
 	noisyScript       = "noisy"
 	exitAfterInitMode = "exit-after-init"
-	ignoreTermEnv     = "FAKECLI_IGNORE_TERM"
+	spawnChildMode    = "spawn-child"
+	spawnExitMode     = "spawn-exit"
+	pidFileEnv        = "CLAUDE_FAKECLI_PIDFILE"
+	childSleepArg     = "300"
+	ignoreTermEnv     = "CLAUDE_FAKECLI_IGNORE_TERM"
 	writePrefix       = "write "
 	bashPrefix        = "bash "
 	sleepCommand      = "sleep"
@@ -35,7 +41,7 @@ const (
 	typeControlResp   = "control_response"
 )
 
-var envNames = []string{"QW_SECRET", "GOOGLE_CLIENT_SECRET", "ANTHROPIC_API_KEY"}
+var envNames = []string{"QW_SECRET", "QW_DB_TOKEN", "GOOGLE_CLIENT_SECRET", "AWS_ACCESS_KEY_ID", "GITHUB_TOKEN", "ANTHROPIC_API_KEY"}
 
 var turn int
 
@@ -58,14 +64,27 @@ type controlResponseLine struct {
 }
 
 func main() {
+	mode := os.Getenv(scriptEnv)
+	if mode == spawnChildMode || mode == spawnExitMode {
+		spawnBackgroundChild()
+	}
 	emit(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID})
-	if os.Getenv(scriptEnv) == exitAfterInitMode {
+	if mode == exitAfterInitMode || mode == spawnExitMode {
 		return
 	}
 	lines := readLines()
 	for line := range lines {
 		handleLine(line, lines)
 	}
+}
+
+func spawnBackgroundChild() {
+	child := exec.Command(sleepCommand, childSleepArg)
+	child.Stdout = os.Stdout
+	if err := child.Start(); err != nil {
+		os.Exit(1)
+	}
+	_ = os.WriteFile(os.Getenv(pidFileEnv), []byte(strconv.Itoa(child.Process.Pid)), 0o600)
 }
 
 func readLines() <-chan string {

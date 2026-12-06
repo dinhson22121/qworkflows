@@ -17,7 +17,7 @@ func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
 			return
 		case ev, open := <-events:
 			if !open || ev.Kind == ProcExited {
-				s.stopSession(sess, sess.owner, bySystem)
+				s.stopSession(sess, bySystem)
 				return
 			}
 			s.handle(sess, ev)

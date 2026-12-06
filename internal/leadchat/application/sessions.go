@@ -46,9 +46,25 @@ func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog
 }
 
 func (s *Sessions) StopAll() {
+	var group sync.WaitGroup
 	for _, sess := range s.snapshot() {
-		s.stopSession(sess, actorSystem, bySystem)
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			s.stopSession(sess, bySystem)
+		}()
 	}
+	group.Wait()
+}
+
+func (s *Sessions) ManagedCLISessionIDs() map[string]bool {
+	ids := map[string]bool{}
+	for _, sess := range s.snapshot() {
+		if id := sess.info().CLISessionID; id != "" {
+			ids[id] = true
+		}
+	}
+	return ids
 }
 
 func (s *Sessions) redacted(text string) string {
@@ -61,8 +77,20 @@ func (s *Sessions) redacted(text string) string {
 func (s *Sessions) lookup(id string) (*session, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.evictStoppedLocked()
 	sess, ok := s.byID[id]
 	if !ok {
+		return nil, ErrNotFound
+	}
+	return sess, nil
+}
+
+func (s *Sessions) lookupOwned(user, id string) (*session, error) {
+	sess, err := s.lookup(id)
+	if err != nil {
+		return nil, err
+	}
+	if !sess.isOwnedBy(user) {
 		return nil, ErrNotFound
 	}
 	return sess, nil
@@ -71,6 +99,7 @@ func (s *Sessions) lookup(id string) (*session, error) {
 func (s *Sessions) reserve(sess *session) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.evictStoppedLocked()
 	if s.activeCountLocked() >= MaxSessions {
 		return ErrTooManySessions
 	}
@@ -82,6 +111,10 @@ func (s *Sessions) reserve(sess *session) error {
 func (s *Sessions) release(sess *session) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.dropLocked(sess)
+}
+
+func (s *Sessions) dropLocked(sess *session) {
 	delete(s.byID, sess.id)
 	s.creation = slices.DeleteFunc(s.creation, func(other *session) bool { return other == sess })
 }
@@ -89,7 +122,38 @@ func (s *Sessions) release(sess *session) {
 func (s *Sessions) snapshot() []*session {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	s.evictStoppedLocked()
 	return slices.Clone(s.creation)
+}
+
+func (s *Sessions) evictStoppedLocked() {
+	stopped := s.stoppedOldestFirstLocked()
+	expired := countExpired(stopped, s.clock())
+	excess := max(len(stopped)-expired-MaxStoppedSessions, 0)
+	for _, sess := range stopped[:expired+excess] {
+		s.dropLocked(sess)
+	}
+}
+
+func (s *Sessions) stoppedOldestFirstLocked() []*session {
+	var stopped []*session
+	for _, sess := range s.creation {
+		if sess.isStopped() {
+			stopped = append(stopped, sess)
+		}
+	}
+	slices.SortStableFunc(stopped, func(a, b *session) int {
+		return a.stoppedTime().Compare(b.stoppedTime())
+	})
+	return stopped
+}
+
+func countExpired(stoppedOldestFirst []*session, now time.Time) int {
+	expired := 0
+	for expired < len(stoppedOldestFirst) && now.Sub(stoppedOldestFirst[expired].stoppedTime()) >= StoppedTTL {
+		expired++
+	}
+	return expired
 }
 
 func (s *Sessions) activeCountLocked() int {
@@ -102,7 +166,7 @@ func (s *Sessions) activeCountLocked() int {
 	return active
 }
 
-func (s *Sessions) stopSession(sess *session, actor, by string) bool {
+func (s *Sessions) stopSession(sess *session, by string) bool {
 	proc, claimed, ok := sess.markStopped()
 	if !ok {
 		return false
@@ -114,7 +178,7 @@ func (s *Sessions) stopSession(sess *session, actor, by string) bool {
 	}
 	sess.cancel()
 	for _, req := range claimed {
-		s.appendAudit(sess, s.entry(sess, req, actor, domain.AuditCancelled, by))
+		s.appendAudit(sess, s.entry(sess, req, sess.owner, domain.AuditCancelled, by))
 	}
 	return true
 }

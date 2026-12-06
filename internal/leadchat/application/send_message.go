@@ -17,7 +17,7 @@ func (c SendMessage) Execute(user, id, text string) error {
 	if err := validateMessage(trimmed); err != nil {
 		return err
 	}
-	sess, err := c.Sessions.lookup(id)
+	sess, err := c.Sessions.lookupOwned(user, id)
 	if err != nil {
 		return err
 	}

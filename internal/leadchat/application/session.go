@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -11,11 +12,14 @@ import (
 )
 
 const (
-	actorSystem = "system"
-	bySystem    = "system"
-	byUser      = "user"
-	byPolicy    = "policy"
+	bySystem = "system"
+	byUser   = "user"
+	byPolicy = "policy"
 )
+
+func sameUser(user, owner string) bool {
+	return user != "" && strings.EqualFold(user, owner)
+}
 
 type session struct {
 	id          string
@@ -32,6 +36,7 @@ type session struct {
 	proc         Process
 	cliSessionID string
 	state        domain.SessionState
+	stoppedAt    time.Time
 	seq          int64
 	events       []domain.ChatEvent
 	pending      map[string]*permissionRequest
@@ -77,6 +82,16 @@ func (sess *session) infoLocked() SessionInfo {
 	}
 }
 
+func (sess *session) isOwnedBy(user string) bool {
+	return sameUser(user, sess.owner)
+}
+
+func (sess *session) stoppedTime() time.Time {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	return sess.stoppedAt
+}
+
 func (sess *session) isStopped() bool {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
@@ -106,6 +121,7 @@ func (sess *session) markStopped() (Process, []*permissionRequest, bool) {
 		return nil, nil, false
 	}
 	sess.state = domain.StateStopped
+	sess.stoppedAt = sess.clock()
 	claimed := sess.claimAllLocked()
 	for _, req := range claimed {
 		sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(domain.AuditCancelled)})

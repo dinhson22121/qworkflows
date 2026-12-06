@@ -64,13 +64,16 @@ var (
 	ErrSessionStopped  = errors.New("lead session is stopped")
 	ErrUnknownRequest  = errors.New("no pending permission request with that id")
 	ErrTooManySessions = errors.New("too many active lead sessions")
+	ErrUserRequired    = errors.New("user is required")
 )
 
 const (
-	MaxMessageRunes = 8000
-	MaxSessions     = 5
-	EventHistory    = 1000
-	ApprovalTimeout = 10 * time.Minute
+	MaxMessageRunes    = 8000
+	MaxSessions        = 5
+	EventHistory       = 1000
+	ApprovalTimeout    = 10 * time.Minute
+	StoppedTTL         = 30 * time.Minute
+	MaxStoppedSessions = 20
 )
 
 type SessionInfo struct {

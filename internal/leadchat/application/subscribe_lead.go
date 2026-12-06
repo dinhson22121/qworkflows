@@ -4,8 +4,8 @@ type SubscribeLead struct {
 	Sessions *Sessions
 }
 
-func (c SubscribeLead) Execute(id string, afterSeq int64) (Subscription, error) {
-	sess, err := c.Sessions.lookup(id)
+func (c SubscribeLead) Execute(user, id string, afterSeq int64) (Subscription, error) {
+	sess, err := c.Sessions.lookupOwned(user, id)
 	if err != nil {
 		return Subscription{}, err
 	}

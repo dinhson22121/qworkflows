@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const chat = require('../../internal/platform/web/assets/static/chat.js');
 
-const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel } = chat;
+const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel, previewOf, needsExpansion } = chat;
 
 function ev(seq, kind, fields = {}) {
   return { seq, kind, ...fields };
@@ -199,5 +199,77 @@ describe('labels', () => {
   test('maps a decision to its label and keeps unknown decisions raw', () => {
     assert.equal(decisionLabel(labels, 'allow'), 'Đã cho phép');
     assert.equal(decisionLabel(labels, 'other'), 'other');
+  });
+});
+
+describe('permission detail', () => {
+  const DANGEROUS = 'rm -rf ~/work';
+
+  function multilineCommand(safeLines) {
+    const safe = Array.from({ length: safeLines }, (_, i) => `echo step ${i}`);
+    return [...safe, DANGEROUS].join('\n');
+  }
+
+  test('keeps newlines and the full command on the permission row', () => {
+    const state = reduceEvents([
+      ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', summary: 'run', detail: 'echo done\nrm -rf ~/work' }),
+    ]);
+    assert.equal(state.rows[0].detail, 'echo done\nrm -rf ~/work');
+    assert.equal(state.rows[0].detailTruncated, false);
+  });
+
+  test('carries the server truncation flag onto the row', () => {
+    const state = reduceEvents([
+      ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', detail: 'echo', detailTruncated: true }),
+    ]);
+    assert.equal(state.rows[0].detailTruncated, true);
+  });
+
+  test('hides a dangerous second line that sits beyond the preview', () => {
+    const detail = multilineCommand(12);
+    assert.equal(needsExpansion(detail, false), true);
+    assert.equal(previewOf(detail).includes(DANGEROUS), false);
+  });
+
+  test('shows the dangerous line in the preview when it is within the line limit', () => {
+    const detail = multilineCommand(3);
+    assert.equal(needsExpansion(detail, false), false);
+    assert.equal(previewOf(detail).includes(DANGEROUS), true);
+  });
+
+  test('a long single line needs expansion and its preview is capped by characters', () => {
+    const detail = 'x'.repeat(1000);
+    assert.equal(needsExpansion(detail, false), true);
+    assert.equal(previewOf(detail).length, 600);
+  });
+
+  test('a single line exactly at the character limit does not need expansion', () => {
+    assert.equal(needsExpansion('y'.repeat(600), false), false);
+    assert.equal(needsExpansion('y'.repeat(601), false), true);
+  });
+
+  test('caps the preview by code points so emoji are not split', () => {
+    const detail = '😀'.repeat(700);
+    assert.equal(Array.from(previewOf(detail)).length, 600);
+  });
+
+  test('a short detail needs no expansion and previews as itself', () => {
+    const detail = 'git status\ngit diff';
+    assert.equal(needsExpansion(detail, false), false);
+    assert.equal(previewOf(detail), detail);
+  });
+
+  test('an empty detail needs no expansion', () => {
+    assert.equal(needsExpansion('', false), false);
+    assert.equal(needsExpansion(undefined, undefined), false);
+  });
+
+  test('a truncated flag forces expansion even for a short detail', () => {
+    assert.equal(needsExpansion('echo ok', true), true);
+  });
+
+  test('preview of a long multi-line detail is a strict subset of the full text', () => {
+    const detail = multilineCommand(20);
+    assert.notEqual(previewOf(detail), detail);
   });
 });

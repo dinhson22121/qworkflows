@@ -49,7 +49,7 @@ func TestStopAllStopsEverySessionAndReleasesGoroutines(t *testing.T) {
 
 	h.sessions.StopAll()
 
-	for _, info := range (ListLeads{Sessions: h.sessions}).Execute() {
+	for _, info := range (ListLeads{Sessions: h.sessions}).Execute(testUser) {
 		if info.State != domain.StateStopped {
 			t.Fatalf("session %s state = %s", info.ID, info.State)
 		}
@@ -78,7 +78,7 @@ func TestStopAllCancelsPendingAsSystem(t *testing.T) {
 	h.sessions.StopAll()
 
 	entries := h.audit.snapshot()
-	if len(entries) != 1 || entries[0].Outcome != domain.AuditCancelled || entries[0].By != bySystem || entries[0].User != actorSystem {
+	if len(entries) != 1 || entries[0].Outcome != domain.AuditCancelled || entries[0].By != bySystem || entries[0].User != testUser {
 		t.Fatalf("audit = %+v", entries)
 	}
 }
@@ -95,4 +95,15 @@ func countEvents(events []domain.ChatEvent, kind domain.EventKind, text string) 
 		}
 	}
 	return count
+}
+
+func TestManagedCLISessionIDsListsEverySessionWithAnID(t *testing.T) {
+	h := newHarness(t)
+	h.startAndInit()
+
+	ids := h.sessions.ManagedCLISessionIDs()
+
+	if len(ids) != 1 || !ids["cli-1"] {
+		t.Fatalf("ManagedCLISessionIDs = %v", ids)
+	}
 }

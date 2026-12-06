@@ -18,10 +18,10 @@ type startRequest struct {
 	Model   string `json:"model"`
 }
 
-func (h handler) listLeads(w http.ResponseWriter, _ *http.Request, _ string) {
+func (h handler) listLeads(w http.ResponseWriter, _ *http.Request, user string) {
 	projects, models := h.deps.Projects.Execute()
 	writeJSON(w, http.StatusOK, leadsResponse{
-		Leads:    sessionsJSON(h.deps.List.Execute()),
+		Leads:    sessionsJSON(h.deps.List.Execute(user)),
 		Terminal: terminalsJSON(h.deps.Terminal.Execute(h.deps.Now())),
 		Projects: projectsJSON(projects),
 		Models:   orEmpty(models),
@@ -41,9 +41,9 @@ func (h handler) startLead(w http.ResponseWriter, r *http.Request, user string) 
 	writeJSON(w, http.StatusCreated, newSessionDetail(info))
 }
 
-func (h handler) auditLog(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) auditLog(w http.ResponseWriter, r *http.Request, user string) {
 	limit := clampAuditLimit(r.URL.Query().Get(queryLimit))
-	entries := h.deps.Audit.Execute(limit)
+	entries := h.deps.Audit.Execute(user, limit)
 	writeJSON(w, http.StatusOK, auditResponse{Entries: auditJSON(entries, h.deps.Redact)})
 }
 

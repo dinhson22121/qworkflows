@@ -16,7 +16,7 @@ func TestListLeadsNewestFirstWithSortedPendingIDs(t *testing.T) {
 	askBash(h, "a-req")
 	waitFor(t, "pending requests", func() bool { return len(h.infoOf(second.ID).PendingIDs) == 0 && h.infoOf(first.ID).ID != "" })
 
-	infos := (ListLeads{Sessions: h.sessions}).Execute()
+	infos := (ListLeads{Sessions: h.sessions}).Execute(testUser)
 
 	if len(infos) != 2 || infos[0].ID != second.ID || infos[1].ID != first.ID {
 		t.Fatalf("order = %+v", infos)
@@ -31,7 +31,7 @@ func TestListLeadsPendingIDsSorted(t *testing.T) {
 	askBash(h, "a-req")
 	nextKind(t, sub.Live, domain.EventPermission)
 
-	got := (ListLeads{Sessions: h.sessions}).Execute()
+	got := (ListLeads{Sessions: h.sessions}).Execute(testUser)
 
 	if len(got) != 1 || got[0].ID != info.ID || len(got[0].PendingIDs) != 2 || got[0].PendingIDs[0] != "a-req" || got[0].PendingIDs[1] != "b-req" {
 		t.Fatalf("list = %+v", got)
@@ -41,12 +41,22 @@ func TestListLeadsPendingIDsSorted(t *testing.T) {
 func TestListLeadsEmpty(t *testing.T) {
 	h := newHarness(t)
 
-	if got := (ListLeads{Sessions: h.sessions}).Execute(); len(got) != 0 {
+	if got := (ListLeads{Sessions: h.sessions}).Execute(testUser); len(got) != 0 {
 		t.Fatalf("list = %+v, want empty", got)
 	}
 }
 
-func TestListAuditClampsLimitAndReturnsEntries(t *testing.T) {
+func TestListAuditReadsFullWindowBeforeOwnerFilter(t *testing.T) {
+	h := newHarness(t)
+
+	ListAudit{Sessions: h.sessions}.Execute(testUser, 3)
+
+	if h.audit.recentLimit != maxAuditLimit {
+		t.Fatalf("Recent limit = %d, want %d", h.audit.recentLimit, maxAuditLimit)
+	}
+}
+
+func TestListAuditClampsReturnedCount(t *testing.T) {
 	tests := []struct {
 		name  string
 		limit int
@@ -60,9 +70,14 @@ func TestListAuditClampsLimitAndReturnsEntries(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			h := newHarness(t)
-			ListAudit{Sessions: h.sessions}.Execute(tc.limit)
-			if h.audit.recentLimit != tc.want {
-				t.Fatalf("Recent limit = %d, want %d", h.audit.recentLimit, tc.want)
+			for range 250 {
+				h.audit.entries = append(h.audit.entries, domain.AuditEntry{User: testUser})
+			}
+
+			got := ListAudit{Sessions: h.sessions}.Execute(testUser, tc.limit)
+
+			if len(got) != tc.want {
+				t.Fatalf("len = %d, want %d", len(got), tc.want)
 			}
 		})
 	}
@@ -74,7 +89,7 @@ func TestListAuditReturnsRecordedEntries(t *testing.T) {
 	autoAllowRead(h, "r1")
 	waitFor(t, "audit entry", func() bool { return len(h.audit.snapshot()) == 1 })
 
-	entries := ListAudit{Sessions: h.sessions}.Execute(10)
+	entries := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
 
 	if len(entries) != 1 || entries[0].User != testUser {
 		t.Fatalf("entries = %+v", entries)
@@ -85,7 +100,7 @@ func TestListAuditReadErrorReturnsEmptySlice(t *testing.T) {
 	h := newHarness(t)
 	h.audit.recentErr = errors.New("disk gone")
 
-	entries := ListAudit{Sessions: h.sessions}.Execute(10)
+	entries := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
 
 	if entries == nil || len(entries) != 0 {
 		t.Fatalf("entries = %#v, want empty non-nil", entries)

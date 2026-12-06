@@ -5,7 +5,7 @@ type DecidePermission struct {
 }
 
 func (c DecidePermission) Execute(user, id, requestID string, allow bool) error {
-	sess, err := c.Sessions.lookup(id)
+	sess, err := c.Sessions.lookupOwned(user, id)
 	if err != nil {
 		return err
 	}

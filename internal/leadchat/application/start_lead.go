@@ -16,6 +16,9 @@ func (c StartLead) Execute(ctx context.Context, user, project, model string) (Se
 	if err := ctx.Err(); err != nil {
 		return SessionInfo{}, err
 	}
+	if user == "" {
+		return SessionInfo{}, ErrUserRequired
+	}
 	proj, ok := s.catalog.Find(project)
 	if !ok {
 		return SessionInfo{}, ErrInvalidProject

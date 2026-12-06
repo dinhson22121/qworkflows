@@ -48,7 +48,7 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, renderer 
 		Subscribe: leadchatapp.SubscribeLead{Sessions: sessions},
 		Audit:     leadchatapp.ListAudit{Sessions: sessions},
 		Projects:  leadchatapp.ListProjects{Sessions: sessions},
-		Terminal:  terminalAdapter{agents: agents, leads: leadchatapp.ListLeads{Sessions: sessions}},
+		Terminal:  terminalAdapter{agents: agents, sessions: sessions},
 		Redact:    agentsdomain.Redact,
 		UserOf:    sessionEmail,
 		Renderer:  renderer,
@@ -81,15 +81,12 @@ func sessionEmail(r *http.Request) string {
 }
 
 type terminalAdapter struct {
-	agents agentsapp.ListAgents
-	leads  leadchatapp.ListLeads
+	agents   agentsapp.ListAgents
+	sessions *leadchatapp.Sessions
 }
 
 func (a terminalAdapter) Execute(now time.Time) []leadchatapi.TerminalSession {
-	managed := map[string]bool{}
-	for _, lead := range a.leads.Execute() {
-		managed[lead.CLISessionID] = true
-	}
+	managed := a.sessions.ManagedCLISessionIDs()
 	var out []leadchatapi.TerminalSession
 	for _, s := range a.agents.Execute(now) {
 		if s.Kind == string(agentsdomain.KindLead) && managed[s.ID] {

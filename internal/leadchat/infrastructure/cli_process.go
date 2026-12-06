@@ -1,6 +1,7 @@
 package infrastructure
 
 import (
+	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -11,22 +12,25 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 )
 
+const groupPollInterval = 20 * time.Millisecond
+
 type graceConfig struct {
 	exit time.Duration
 	term time.Duration
 }
 
 type cliProcess struct {
-	cmd      *exec.Cmd
-	stdin    io.WriteCloser
-	events   chan application.ProcessEvent
-	done     chan struct{}
-	exited   chan struct{}
-	grace    graceConfig
-	writeMu  sync.Mutex
-	stateMu  sync.Mutex
-	pending  map[string]map[string]any
-	stopOnce sync.Once
+	cmd       *exec.Cmd
+	stdin     io.WriteCloser
+	events    chan application.ProcessEvent
+	done      chan struct{}
+	exited    chan struct{}
+	grace     graceConfig
+	writeMu   sync.Mutex
+	stateMu   sync.Mutex
+	pending   map[string]map[string]any
+	stopOnce  sync.Once
+	groupOnce sync.Once
 }
 
 func startCLIProcess(cmd *exec.Cmd, grace graceConfig) (*cliProcess, error) {
@@ -133,28 +137,47 @@ func (p *cliProcess) takePending(requestID string) (map[string]any, bool) {
 func (p *cliProcess) stop() {
 	close(p.done)
 	_ = p.stdin.Close()
-	if waitClosed(p.exited, p.grace.exit) {
-		return
-	}
+	p.terminateGroupOnce()
+}
+
+func (p *cliProcess) waitLoop() {
+	_ = p.cmd.Wait()
+	close(p.exited)
+	p.terminateGroupOnce()
+}
+
+func (p *cliProcess) terminateGroupOnce() {
+	p.groupOnce.Do(p.terminateGroup)
+}
+
+func (p *cliProcess) terminateGroup() {
+	_ = waitClosed(p.exited, p.grace.exit)
 	p.signalGroup(syscall.SIGTERM)
-	if waitClosed(p.exited, p.grace.term) {
+	if p.waitGroupGone(p.grace.term) {
 		return
 	}
 	p.signalGroup(syscall.SIGKILL)
 }
 
 func (p *cliProcess) signalGroup(sig syscall.Signal) {
-	select {
-	case <-p.exited:
-		return
-	default:
-	}
 	_ = syscall.Kill(-p.cmd.Process.Pid, sig)
 }
 
-func (p *cliProcess) waitLoop() {
-	_ = p.cmd.Wait()
-	close(p.exited)
+func (p *cliProcess) waitGroupGone(d time.Duration) bool {
+	deadline := time.Now().Add(d)
+	for {
+		if p.groupGone() {
+			return true
+		}
+		if !time.Now().Before(deadline) {
+			return false
+		}
+		time.Sleep(groupPollInterval)
+	}
+}
+
+func (p *cliProcess) groupGone() bool {
+	return errors.Is(syscall.Kill(-p.cmd.Process.Pid, 0), syscall.ESRCH)
 }
 
 func waitClosed(ch <-chan struct{}, d time.Duration) bool {

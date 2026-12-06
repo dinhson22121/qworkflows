@@ -1,47 +1,36 @@
 package infrastructure
 
-import "strings"
-
-var (
-	scrubbedPrefixes = []string{"QW_", "GOOGLE_"}
-	keptPrefixes     = []string{"ANTHROPIC_", "CLAUDE_"}
-	sensitiveMarkers = []string{"SECRET", "TOKEN"}
+import (
+	"slices"
+	"strings"
 )
 
-func scrubEnv(env []string) []string {
+var (
+	allowedNames    = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "TMPDIR", "TZ"}
+	allowedPrefixes = []string{"LC_", "ANTHROPIC_", "CLAUDE_"}
+)
+
+func allowlistEnv(env []string) []string {
 	kept := make([]string, 0, len(env))
 	for _, entry := range env {
-		if !isScrubbed(entry) {
+		if isAllowedEntry(entry) {
 			kept = append(kept, entry)
 		}
 	}
 	return kept
 }
 
-func isScrubbed(entry string) bool {
-	name, _, _ := strings.Cut(entry, "=")
-	upper := strings.ToUpper(name)
-	if hasAnyPrefix(upper, scrubbedPrefixes) {
-		return true
-	}
-	if hasAnyPrefix(upper, keptPrefixes) {
+func isAllowedEntry(entry string) bool {
+	name, _, found := strings.Cut(entry, "=")
+	if !found {
 		return false
 	}
-	return containsAny(upper, sensitiveMarkers)
+	return slices.Contains(allowedNames, name) || hasAnyPrefix(name, allowedPrefixes)
 }
 
 func hasAnyPrefix(s string, prefixes []string) bool {
 	for _, prefix := range prefixes {
 		if strings.HasPrefix(s, prefix) {
-			return true
-		}
-	}
-	return false
-}
-
-func containsAny(s string, markers []string) bool {
-	for _, marker := range markers {
-		if strings.Contains(s, marker) {
 			return true
 		}
 	}

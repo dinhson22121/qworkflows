@@ -9,13 +9,18 @@ import (
 
 var errNotAbsolute = errors.New("path is not absolute")
 
-func insideProject(path, projectDir string) bool {
+type resolvedPath struct {
+	abs string
+	rel string
+}
+
+func resolveInside(path, projectDir string) (resolvedPath, bool) {
 	if strings.HasPrefix(path, "~") {
-		return false
+		return resolvedPath{}, false
 	}
 	root, err := resolveDeep(projectDir)
 	if err != nil {
-		return false
+		return resolvedPath{}, false
 	}
 	target := path
 	if !filepath.IsAbs(path) {
@@ -23,17 +28,24 @@ func insideProject(path, projectDir string) bool {
 	}
 	resolved, err := resolveDeep(target)
 	if err != nil {
-		return false
+		return resolvedPath{}, false
 	}
-	return isWithin(resolved, root)
+	rel, ok := relativeWithin(resolved, root)
+	if !ok {
+		return resolvedPath{}, false
+	}
+	return resolvedPath{abs: resolved, rel: filepath.ToSlash(rel)}, true
 }
 
-func isWithin(target, root string) bool {
+func relativeWithin(target, root string) (string, bool) {
 	rel, err := filepath.Rel(root, target)
 	if err != nil || filepath.IsAbs(rel) {
-		return false
+		return "", false
 	}
-	return rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return rel, true
 }
 
 func resolveDeep(path string) (string, error) {
@@ -72,4 +84,27 @@ func resolveDirectory(dir string) (string, bool) {
 		return "", false
 	}
 	return filepath.Clean(resolved), true
+}
+
+func segments(path string) []string {
+	return strings.FieldsFunc(path, isPathSeparator)
+}
+
+func isPathSeparator(r rune) bool {
+	return r == '/' || r == '\\'
+}
+
+func hasSegment(path, name string) bool {
+	for _, segment := range segments(path) {
+		if strings.EqualFold(segment, name) {
+			return true
+		}
+	}
+	return false
+}
+
+const globChars = "*?[]"
+
+func hasGlobChars(path string) bool {
+	return strings.ContainsAny(path, globChars)
 }

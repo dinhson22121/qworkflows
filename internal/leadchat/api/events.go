@@ -17,13 +17,13 @@ const (
 	eventNameInfo     = "info"
 )
 
-func (h handler) events(w http.ResponseWriter, r *http.Request, _ string) {
+func (h handler) events(w http.ResponseWriter, r *http.Request, user string) {
 	id, ok := leadIDFrom(r)
 	if !ok {
 		writeError(w, http.StatusBadRequest, codeInvalidID)
 		return
 	}
-	sub, err := h.deps.Subscribe.Execute(id, resumeAfter(r))
+	sub, err := h.deps.Subscribe.Execute(user, id, resumeAfter(r))
 	if err != nil {
 		writeUseCaseError(w, err)
 		return
@@ -95,15 +95,17 @@ func (h handler) writeChat(sse sseWriter, ev domain.ChatEvent) error {
 
 func (h handler) chatFrame(ev domain.ChatEvent) (string, error) {
 	payload := chatEventJSON{
-		Seq:       ev.Seq,
-		Kind:      string(ev.Kind),
-		Text:      h.deps.Redact(ev.Text),
-		ToolName:  ev.ToolName,
-		ToolUseID: ev.ToolUseID,
-		RequestID: ev.RequestID,
-		Summary:   h.deps.Redact(ev.Summary),
-		Decision:  ev.Decision,
-		IsError:   ev.IsError,
+		Seq:             ev.Seq,
+		Kind:            string(ev.Kind),
+		Text:            h.deps.Redact(ev.Text),
+		ToolName:        ev.ToolName,
+		ToolUseID:       ev.ToolUseID,
+		RequestID:       ev.RequestID,
+		Summary:         h.deps.Redact(ev.Summary),
+		Detail:          h.deps.Redact(ev.Detail),
+		DetailTruncated: ev.DetailTruncated,
+		Decision:        ev.Decision,
+		IsError:         ev.IsError,
 	}
 	return eventFrame(strconv.FormatInt(ev.Seq, 10), eventNameChat, payload)
 }

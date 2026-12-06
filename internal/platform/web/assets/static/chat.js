@@ -1,6 +1,8 @@
 (function (root) {
   const MAX_MESSAGE_RUNES = 8000;
   const NEAR_BOTTOM_PX = 48;
+  const DETAIL_PREVIEW_CHARS = 600;
+  const DETAIL_PREVIEW_LINES = 12;
   const EVENT_CHAT = 'chat';
   const EVENT_INFO = 'info';
   const EVENT_SOURCE_CLOSED = 2;
@@ -15,6 +17,9 @@
   const KEY_PERM_QUESTION = 'chat.perm.question';
   const KEY_PERM_ALLOW = 'chat.perm.allow';
   const KEY_PERM_DENY = 'chat.perm.deny';
+  const KEY_DETAIL_SHOW_FULL = 'chat.detail.show_full';
+  const KEY_DETAIL_MUST_EXPAND = 'chat.detail.must_expand';
+  const KEY_DETAIL_TRUNCATED = 'chat.detail.truncated_warning';
   const KEY_STREAM_CLOSED = 'chat.stream.closed';
   const DECISION_ALLOW = 'allow';
   const DECISION_DENY = 'deny';
@@ -115,18 +120,21 @@
     return findLastIndex(rows, (row) => row.kind === 'permission' && row.requestId === requestId);
   }
 
+  function permissionFields(event) {
+    return {
+      toolName: event.toolName ?? '',
+      summary: event.summary || event.text || '',
+      detail: String(event.detail ?? ''),
+      detailTruncated: event.detailTruncated === true,
+    };
+  }
+
   function addPermission(rows, event) {
     const requestId = event.requestId ?? '';
     if (findPermission(rows, requestId) >= 0) {
       return rows;
     }
-    const row = {
-      kind: 'permission',
-      requestId,
-      toolName: event.toolName ?? '',
-      summary: event.summary || event.text || '',
-      decision: null,
-    };
+    const row = { kind: 'permission', requestId, ...permissionFields(event), decision: null };
     return appendRow(rows, makeRow(event, row));
   }
 
@@ -135,7 +143,8 @@
     const decision = String(event.decision ?? '');
     const index = findPermission(rows, requestId);
     if (index < 0) {
-      return appendRow(rows, makeRow(event, { kind: 'permission', requestId, toolName: '', summary: '', decision }));
+      const orphan = { kind: 'permission', requestId, toolName: '', summary: '', detail: '', detailTruncated: false, decision };
+      return appendRow(rows, makeRow(event, orphan));
     }
     return replaceAt(rows, index, { ...rows[index], decision });
   }
@@ -173,6 +182,19 @@
     return events.reduce(applyEvent, state);
   }
 
+  function previewOf(detail) {
+    const firstLines = String(detail ?? '').split('\n').slice(0, DETAIL_PREVIEW_LINES).join('\n');
+    return Array.from(firstLines).slice(0, DETAIL_PREVIEW_CHARS).join('');
+  }
+
+  function needsExpansion(detail, truncated) {
+    if (truncated === true) {
+      return true;
+    }
+    const text = String(detail ?? '');
+    return text.split('\n').length > DETAIL_PREVIEW_LINES || runeLength(text) > DETAIL_PREVIEW_CHARS;
+  }
+
   function errorLabel(labels, code) {
     return labels[ERROR_PREFIX + code] ?? labels[KEY_ERROR_GENERIC] ?? '';
   }
@@ -191,6 +213,8 @@
     reduceEvents,
     errorLabel,
     decisionLabel,
+    previewOf,
+    needsExpansion,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -262,7 +286,40 @@
     deny.type = 'button';
     allow.addEventListener('click', () => ctx.decide(row.requestId, DECISION_ALLOW, buttons));
     deny.addEventListener('click', () => ctx.decide(row.requestId, DECISION_DENY, buttons));
-    return buttons;
+    return { allow, buttons };
+  }
+
+  function detailNotice(row, ctx) {
+    if (row.detailTruncated) {
+      return el('span', 'chat-detail-warning', labelOf(ctx.labels, KEY_DETAIL_TRUNCATED));
+    }
+    return el('span', 'chat-detail-notice', labelOf(ctx.labels, KEY_DETAIL_MUST_EXPAND));
+  }
+
+  function buildDetailNodes(row, ctx, allow) {
+    if (!needsExpansion(row.detail, row.detailTruncated)) {
+      return row.detail === '' ? [] : [el('pre', 'chat-detail', row.detail)];
+    }
+    allow.disabled = true;
+    const pre = el('pre', 'chat-detail', previewOf(row.detail));
+    const toggle = el('button', 'chat-detail-toggle', labelOf(ctx.labels, KEY_DETAIL_SHOW_FULL));
+    toggle.type = 'button';
+    toggle.addEventListener('click', () => {
+      pre.textContent = row.detail;
+      pre.classList.add('is-expanded');
+      toggle.hidden = true;
+      allow.disabled = false;
+    });
+    return [detailNotice(row, ctx), pre, toggle];
+  }
+
+  function buildPendingDecision(row, ctx) {
+    const { allow, buttons } = buildDecisionButtons(row, ctx);
+    const nodes = [
+      ...buildDetailNodes(row, ctx, allow),
+      el('span', 'chat-perm-question', labelOf(ctx.labels, KEY_PERM_QUESTION)),
+    ];
+    return [...nodes, ...buttons];
   }
 
   function buildPermissionRow(row, ctx) {
@@ -275,8 +332,7 @@
       el('span', 'chat-perm-notice', labelOf(ctx.labels, KEY_PERM_NOTICE))
     );
     if (row.decision === null) {
-      card.appendChild(el('span', 'chat-perm-question', labelOf(ctx.labels, KEY_PERM_QUESTION)));
-      card.append(...buildDecisionButtons(row, ctx));
+      card.append(...buildPendingDecision(row, ctx));
     } else {
       card.appendChild(el('span', 'chat-perm-result', `⎿ ${decisionLabel(ctx.labels, row.decision)}`));
     }

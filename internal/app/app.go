@@ -4,6 +4,8 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync"
+	"time"
 
 	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
@@ -20,9 +22,27 @@ type App struct {
 	background []func(context.Context)
 }
 
-func (a *App) RunBackground(ctx context.Context) {
+func (a *App) RunBackground(ctx context.Context) (wait func(timeout time.Duration) bool) {
+	var group sync.WaitGroup
 	for _, task := range a.background {
-		go task(ctx)
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			task(ctx)
+		}()
+	}
+	return func(timeout time.Duration) bool {
+		done := make(chan struct{})
+		go func() {
+			group.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+			return true
+		case <-time.After(timeout):
+			return false
+		}
 	}
 }
 

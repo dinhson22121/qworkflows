@@ -3,13 +3,11 @@ package infrastructure
 import (
 	"context"
 	"errors"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
@@ -59,9 +57,8 @@ func (l *CLILauncher) Start(ctx context.Context, spec application.StartSpec) (ap
 	}
 	cmd := exec.Command(l.Bin, buildArgs(spec.Model)...)
 	cmd.Dir = spec.Dir
-	cmd.Env = scrubEnv(l.environ())
-	cmd.Stderr = io.Discard
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	cmd.Env = allowlistEnv(l.environ())
+	cmd.SysProcAttr = newSysProcAttr()
 	proc, err := startCLIProcess(cmd, l.graceConfig())
 	if err != nil {
 		return nil, err

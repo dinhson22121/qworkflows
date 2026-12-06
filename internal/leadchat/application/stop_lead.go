@@ -5,10 +5,10 @@ type StopLead struct {
 }
 
 func (c StopLead) Execute(user, id string) error {
-	sess, err := c.Sessions.lookup(id)
+	sess, err := c.Sessions.lookupOwned(user, id)
 	if err != nil {
 		return err
 	}
-	c.Sessions.stopSession(sess, user, byUser)
+	c.Sessions.stopSession(sess, byUser)
 	return nil
 }

@@ -160,6 +160,11 @@ func newHarness(t *testing.T) *harness {
 
 func newHarnessWithRedactor(t *testing.T, redact Redactor) *harness {
 	t.Helper()
+	return newHarnessWith(t, redact, fixedClock())
+}
+
+func newHarnessWith(t *testing.T, redact Redactor, clock Clock) *harness {
+	t.Helper()
 	projectDir := filepath.Join(t.TempDir(), testProject)
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -172,7 +177,7 @@ func newHarnessWithRedactor(t *testing.T, redact Redactor) *harness {
 	catalog, _ := domain.NewCatalog([]string{projectDir})
 	h := &harness{t: t, proc: newFakeProcess(), audit: &fakeAudit{}, projectDir: projectDir}
 	h.launcher = &fakeLauncher{proc: h.proc}
-	h.sessions = NewSessions(context.Background(), h.launcher, catalog, h.audit, redact, sequentialIDs(), fixedClock())
+	h.sessions = NewSessions(context.Background(), h.launcher, catalog, h.audit, redact, sequentialIDs(), clock)
 	t.Cleanup(h.sessions.StopAll)
 	return h
 }
@@ -212,7 +217,7 @@ func (h *harness) startAndInit() (SessionInfo, Subscription) {
 
 func (h *harness) subscribe(id string, afterSeq int64) Subscription {
 	h.t.Helper()
-	sub, err := SubscribeLead{Sessions: h.sessions}.Execute(id, afterSeq)
+	sub, err := SubscribeLead{Sessions: h.sessions}.Execute(testUser, id, afterSeq)
 	if err != nil {
 		h.t.Fatalf("SubscribeLead: %v", err)
 	}
@@ -257,7 +262,7 @@ func waitFor(t *testing.T, description string, condition func() bool) {
 
 func (h *harness) infoOf(id string) SessionInfo {
 	h.t.Helper()
-	for _, info := range (ListLeads{Sessions: h.sessions}).Execute() {
+	for _, info := range (ListLeads{Sessions: h.sessions}).Execute(testUser) {
 		if info.ID == id {
 			return info
 		}
@@ -283,7 +288,7 @@ func waitClosed(t *testing.T, live <-chan domain.ChatEvent) {
 
 func (h *harness) replayLen(id string) []domain.ChatEvent {
 	h.t.Helper()
-	sub, err := SubscribeLead{Sessions: h.sessions}.Execute(id, 0)
+	sub, err := SubscribeLead{Sessions: h.sessions}.Execute(testUser, id, 0)
 	if err != nil {
 		h.t.Fatalf("SubscribeLead: %v", err)
 	}

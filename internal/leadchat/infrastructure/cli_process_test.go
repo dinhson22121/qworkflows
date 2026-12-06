@@ -64,7 +64,7 @@ func TestCloseIsIdempotentAndClosesEventsWithExit(t *testing.T) {
 }
 
 func TestProcessExitEmitsProcExitedThenCloses(t *testing.T) {
-	t.Setenv("FAKECLI_SCRIPT", "exit-after-init")
+	t.Setenv("CLAUDE_FAKECLI_SCRIPT", "exit-after-init")
 	proc := startFake(t, newFakeLauncher())
 
 	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcInit {
@@ -100,7 +100,7 @@ func TestCloseEscalatesToSigtermWhenStdinClosedButProcessSleeps(t *testing.T) {
 }
 
 func TestCloseForcesKillWhenSigtermIgnored(t *testing.T) {
-	t.Setenv("FAKECLI_IGNORE_TERM", "1")
+	t.Setenv("CLAUDE_FAKECLI_IGNORE_TERM", "1")
 	launcher := newFakeLauncher()
 	launcher.exitGrace = shortGrace
 	launcher.termGrace = shortGrace

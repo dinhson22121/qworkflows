@@ -3,6 +3,7 @@ package api
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -24,9 +25,11 @@ const (
 
 type streamFake struct {
 	info      application.SessionInfo
+	owner     string
 	replay    []domain.ChatEvent
 	live      chan domain.ChatEvent
 	after     chan int64
+	users     chan string
 	cancelled chan struct{}
 	err       error
 }
@@ -34,17 +37,23 @@ type streamFake struct {
 func newStreamFake(replay ...domain.ChatEvent) *streamFake {
 	return &streamFake{
 		info:      baseSession(),
+		owner:     testUser,
 		replay:    replay,
 		live:      make(chan domain.ChatEvent, 8),
 		after:     make(chan int64, 1),
+		users:     make(chan string, 1),
 		cancelled: make(chan struct{}),
 	}
 }
 
-func (f *streamFake) Execute(_ string, afterSeq int64) (application.Subscription, error) {
+func (f *streamFake) Execute(user, _ string, afterSeq int64) (application.Subscription, error) {
+	f.users <- user
 	f.after <- afterSeq
 	if f.err != nil {
 		return application.Subscription{}, f.err
+	}
+	if f.owner != user {
+		return application.Subscription{}, application.ErrNotFound
 	}
 	return application.Subscription{
 		Info:   f.info,
@@ -250,5 +259,78 @@ func TestEventsMapUnexpectedSubscribeErrorGenerically(t *testing.T) {
 	assertStatus(t, rec, http.StatusInternalServerError, codeInternal)
 	if strings.Contains(rec.Body.String(), "/private/path") {
 		t.Fatalf("internal error text leaked: %s", rec.Body.String())
+	}
+}
+
+func frameData(t *testing.T, frame string) map[string]any {
+	t.Helper()
+	for _, line := range strings.Split(frame, "\n") {
+		if raw, ok := strings.CutPrefix(line, "data: "); ok {
+			var payload map[string]any
+			if err := json.Unmarshal([]byte(raw), &payload); err != nil {
+				t.Fatalf("decode data %q: %v", raw, err)
+			}
+			return payload
+		}
+	}
+	t.Fatalf("no data line in frame %q", frame)
+	return nil
+}
+
+func TestEventsSubscribeUsesCallerUser(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	if got := <-stream.users; got != testUser {
+		t.Fatalf("subscribe user = %q want %q", got, testUser)
+	}
+}
+
+func TestEventsAnotherUsersLeadIsNotFound(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) {
+		d.Subscribe = stream
+		d.UserOf = func(*http.Request) string { return otherUser }
+	})
+	rec := env.get(t, "/api/leads/"+testLeadID+"/events")
+	assertStatus(t, rec, http.StatusNotFound, codeNotFound)
+	if got := <-stream.users; got != otherUser {
+		t.Fatalf("subscribe user = %q want caller %q", got, otherUser)
+	}
+}
+
+func TestEventsPermissionCarriesFullMultilineDetail(t *testing.T) {
+	const detail = "echo done\nrm -rf ~/work"
+	ev := domain.ChatEvent{Seq: 1, Kind: domain.EventPermission, Summary: "Bash", Detail: detail, DetailTruncated: true}
+	env := newEnv(t, func(d *Deps) { d.Subscribe = newStreamFake(ev) })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	payload := frameData(t, c.frame(t))
+	if payload["detail"] != detail {
+		t.Fatalf("detail = %q want %q", payload["detail"], detail)
+	}
+	if payload["detailTruncated"] != true {
+		t.Fatalf("detailTruncated = %v want true", payload["detailTruncated"])
+	}
+	if payload["summary"] != "Bash" {
+		t.Fatalf("summary = %v", payload["summary"])
+	}
+}
+
+func TestEventsRedactPermissionDetail(t *testing.T) {
+	ev := domain.ChatEvent{Seq: 1, Kind: domain.EventPermission, Detail: "export K=" + testSecret + "\nrm -rf ~/work"}
+	env := newEnv(t, func(d *Deps) {
+		d.Subscribe = newStreamFake(ev)
+		d.Redact = func(s string) string { return strings.ReplaceAll(s, testSecret, testRedacted) }
+	})
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	frame := c.frame(t)
+	if strings.Contains(frame, testSecret) {
+		t.Fatalf("secret leaked in detail: %q", frame)
+	}
+	want := "export K=" + testRedacted + "\nrm -rf ~/work"
+	if got := frameData(t, frame)["detail"]; got != want {
+		t.Fatalf("detail = %q want %q", got, want)
 	}
 }

@@ -25,15 +25,15 @@ type StopUseCase interface {
 }
 
 type ListUseCase interface {
-	Execute() []application.SessionInfo
+	Execute(user string) []application.SessionInfo
 }
 
 type SubscribeUseCase interface {
-	Execute(id string, afterSeq int64) (application.Subscription, error)
+	Execute(user, id string, afterSeq int64) (application.Subscription, error)
 }
 
 type AuditUseCase interface {
-	Execute(limit int) []domain.AuditEntry
+	Execute(user string, limit int) []domain.AuditEntry
 }
 
 type ProjectsUseCase interface {

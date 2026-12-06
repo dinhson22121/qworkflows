@@ -16,6 +16,7 @@ import (
 
 const (
 	testUser      = "dev@example.com"
+	otherUser     = "other@example.com"
 	testLeadID    = "lead1"
 	testSecret    = "sk-" + "abcdefghijklmnopqrstuvwx"
 	testCLISessID = "cli-session-1"
@@ -78,10 +79,12 @@ func (f fakeStop) Execute(user, id string) error {
 }
 
 type fakeList struct {
+	calls    *fakeCalls
 	sessions []application.SessionInfo
 }
 
-func (f fakeList) Execute() []application.SessionInfo {
+func (f fakeList) Execute(user string) []application.SessionInfo {
+	f.calls.user = user
 	return f.sessions
 }
 
@@ -91,8 +94,8 @@ type fakeSubscribe struct {
 	err   error
 }
 
-func (f fakeSubscribe) Execute(id string, afterSeq int64) (application.Subscription, error) {
-	f.calls.id, f.calls.afterSeq = id, afterSeq
+func (f fakeSubscribe) Execute(user, id string, afterSeq int64) (application.Subscription, error) {
+	f.calls.user, f.calls.id, f.calls.afterSeq = user, id, afterSeq
 	return f.sub, f.err
 }
 
@@ -101,8 +104,8 @@ type fakeAudit struct {
 	entries []domain.AuditEntry
 }
 
-func (f fakeAudit) Execute(limit int) []domain.AuditEntry {
-	f.calls.limit = limit
+func (f fakeAudit) Execute(user string, limit int) []domain.AuditEntry {
+	f.calls.user, f.calls.limit = user, limit
 	if limit < len(f.entries) {
 		return f.entries[:limit]
 	}
@@ -161,7 +164,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 		Send:      fakeSend{calls: calls},
 		Decide:    fakeDecide{calls: calls},
 		Stop:      fakeStop{calls: calls},
-		List:      fakeList{sessions: []application.SessionInfo{baseSession()}},
+		List:      fakeList{calls: calls, sessions: []application.SessionInfo{baseSession()}},
 		Subscribe: fakeSubscribe{calls: calls, sub: application.Subscription{Info: baseSession()}},
 		Audit:     fakeAudit{calls: calls},
 		Projects:  fakeProjects{projects: []domain.Project{{Name: "thiepmoi", Dir: "/secret/projects/thiepmoi"}}, models: []string{"opus", "sonnet"}},

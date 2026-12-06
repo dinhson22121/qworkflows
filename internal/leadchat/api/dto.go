@@ -59,15 +59,17 @@ type auditResponse struct {
 }
 
 type chatEventJSON struct {
-	Seq       int64  `json:"seq"`
-	Kind      string `json:"kind"`
-	Text      string `json:"text"`
-	ToolName  string `json:"toolName"`
-	ToolUseID string `json:"toolUseId"`
-	RequestID string `json:"requestId"`
-	Summary   string `json:"summary"`
-	Decision  string `json:"decision"`
-	IsError   bool   `json:"isError"`
+	Seq             int64  `json:"seq"`
+	Kind            string `json:"kind"`
+	Text            string `json:"text"`
+	ToolName        string `json:"toolName"`
+	ToolUseID       string `json:"toolUseId"`
+	RequestID       string `json:"requestId"`
+	Summary         string `json:"summary"`
+	Detail          string `json:"detail"`
+	DetailTruncated bool   `json:"detailTruncated"`
+	Decision        string `json:"decision"`
+	IsError         bool   `json:"isError"`
 }
 
 func newSessionJSON(info application.SessionInfo) sessionJSON {

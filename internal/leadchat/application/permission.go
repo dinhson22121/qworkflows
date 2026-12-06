@@ -13,11 +13,13 @@ const (
 )
 
 type permissionRequest struct {
-	id        string
-	toolName  string
-	toolUseID string
-	summary   string
-	resolved  chan struct{}
+	id              string
+	toolName        string
+	toolUseID       string
+	summary         string
+	detail          string
+	detailTruncated bool
+	resolved        chan struct{}
 }
 
 type decision struct {
@@ -45,8 +47,13 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 		s.settle(sess, &pending, decision{message: verdict.Reason, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
 		sess.emit(domain.ChatEvent{Kind: domain.EventStatus, Text: verdict.Reason})
 	default:
+		s.withDetail(req, &pending)
 		s.askUser(sess, &pending)
 	}
+}
+
+func (s *Sessions) withDetail(req domain.ToolRequest, pending *permissionRequest) {
+	pending.detail, pending.detailTruncated = domain.FitDetail(s.redacted(domain.Describe(req)))
 }
 
 func (s *Sessions) askUser(sess *session, req *permissionRequest) {
@@ -61,7 +68,15 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		return
 	}
 	sess.pending[req.id] = req
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermission, RequestID: req.id, ToolName: req.toolName, ToolUseID: req.toolUseID, Summary: req.summary})
+	sess.emitLocked(domain.ChatEvent{
+		Kind:            domain.EventPermission,
+		RequestID:       req.id,
+		ToolName:        req.toolName,
+		ToolUseID:       req.toolUseID,
+		Summary:         req.summary,
+		Detail:          req.detail,
+		DetailTruncated: req.detailTruncated,
+	})
 	updateStateLocked(sess, domain.StateBusy)
 	sess.mu.Unlock()
 	go s.awaitDecision(sess, req)

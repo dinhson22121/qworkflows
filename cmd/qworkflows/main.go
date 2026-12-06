@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	shutdownTimeout = 10 * time.Second
-	dotEnvPath      = ".env"
+	shutdownTimeout       = 10 * time.Second
+	backgroundStopTimeout = 15 * time.Second
+	dotEnvPath            = ".env"
 )
 
 func main() {
@@ -35,9 +36,14 @@ func run() error {
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	application.RunBackground(ctx)
+	waitBackground := application.RunBackground(ctx)
 	log.Printf("qworkflows listening on %s", cfg.Addr)
-	return web.Serve(ctx, web.NewServer(cfg.Addr, application.Handler), shutdownTimeout)
+	serveErr := web.Serve(ctx, web.NewServer(cfg.Addr, application.Handler), shutdownTimeout)
+	stop()
+	if !waitBackground(backgroundStopTimeout) {
+		log.Printf("background tasks did not stop within %s", backgroundStopTimeout)
+	}
+	return serveErr
 }
 
 func loadConfig() (config.Config, error) {
