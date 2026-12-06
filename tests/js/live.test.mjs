@@ -66,6 +66,37 @@ describe('createDebouncer', () => {
     assert.equal(runs, 1);
   });
 
+  test('caps the total wait under a steady stream of events', () => {
+    const timers = fakeTimers();
+    let clock = 0;
+    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 1500, 5000, () => clock);
+    let runs = 0;
+
+    for (clock = 0; clock <= 4000; clock += 1000) {
+      debouncer.schedule(() => { runs += 1; });
+    }
+    clock = 4500;
+    debouncer.schedule(() => { runs += 1; });
+
+    assert.equal(timers.pending().length, 1);
+    assert.equal(timers.pending()[0].ms, 500);
+    timers.pending()[0].task();
+    assert.equal(runs, 1);
+  });
+
+  test('a new burst after firing starts a fresh max wait window', () => {
+    const timers = fakeTimers();
+    let clock = 0;
+    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 1500, 5000, () => clock);
+
+    debouncer.schedule(() => {});
+    timers.pending()[0].task();
+    clock = 20000;
+    debouncer.schedule(() => {});
+
+    assert.equal(timers.pending()[0].ms, 1500);
+  });
+
   test('cancel clears the pending timer so nothing runs', () => {
     const timers = fakeTimers();
     const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 10);

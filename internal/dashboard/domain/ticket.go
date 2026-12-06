@@ -5,10 +5,14 @@ import (
 	"strings"
 )
 
-const ticketKeyPattern = `(?i)[a-z][a-z0-9]+-\d+`
+const ticketKeyPattern = `(?i)(?:^|/)([a-z]{2,10}-\d+)(?:[^a-z0-9]|$)`
 
 var ticketKeyRegexp = regexp.MustCompile(ticketKeyPattern)
 
 func TicketKey(branch string) string {
-	return strings.ToUpper(ticketKeyRegexp.FindString(branch))
+	match := ticketKeyRegexp.FindStringSubmatch(branch)
+	if match == nil {
+		return ""
+	}
+	return strings.ToUpper(match[1])
 }

@@ -15,13 +15,8 @@ const (
 )
 
 var (
-	failingConclusions = map[string]bool{
-		"FAILURE":         true,
-		"TIMED_OUT":       true,
-		"CANCELLED":       true,
-		"ACTION_REQUIRED": true,
-	}
-	failingStates = map[string]bool{"FAILURE": true, "ERROR": true}
+	passingConclusions = map[string]bool{"SUCCESS": true, "NEUTRAL": true, "SKIPPED": true}
+	failingStates      = map[string]bool{"FAILURE": true, "ERROR": true}
 )
 
 type pullRequest struct {
@@ -56,7 +51,8 @@ func ciFromChecks(items []checkItem) application.CIState {
 }
 
 func isFailingCheck(item checkItem) bool {
-	return failingConclusions[item.Conclusion] || failingStates[item.State]
+	completedWithoutPass := item.Status == checkCompleted && !passingConclusions[item.Conclusion]
+	return completedWithoutPass || failingStates[item.State]
 }
 
 func isPendingCheck(item checkItem) bool {

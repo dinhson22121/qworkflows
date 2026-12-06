@@ -1,5 +1,6 @@
 (function (root) {
   const DEBOUNCE_MS = 1500;
+  const MAX_WAIT_MS = 5000;
   const STREAM_URL = '/api/events';
   const LIVE_ID = 'live';
   const INDICATOR_ID = 'live-indicator';
@@ -7,23 +8,32 @@
   const HTML_ACCEPT = 'text/html';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens'];
 
-  function createDebouncer(setTimeoutFn, clearTimeoutFn, ms) {
+  function createDebouncer(setTimeoutFn, clearTimeoutFn, ms, maxWaitMs, nowFn = Date.now) {
     let timer = null;
+    let firstScheduledAt = null;
+    function clear() {
+      if (timer !== null) {
+        clearTimeoutFn(timer);
+      }
+      timer = null;
+    }
     return {
       schedule(task) {
-        if (timer !== null) {
-          clearTimeoutFn(timer);
+        const now = nowFn();
+        if (firstScheduledAt === null) {
+          firstScheduledAt = now;
         }
+        clear();
+        const remainingMax = maxWaitMs === undefined ? ms : Math.max(0, firstScheduledAt + maxWaitMs - now);
         timer = setTimeoutFn(() => {
           timer = null;
+          firstScheduledAt = null;
           task();
-        }, ms);
+        }, Math.min(ms, remainingMax));
       },
       cancel() {
-        if (timer !== null) {
-          clearTimeoutFn(timer);
-        }
-        timer = null;
+        clear();
+        firstScheduledAt = null;
       },
     };
   }
@@ -77,7 +87,7 @@
       return null;
     }
     const indicator = () => doc.getElementById(INDICATOR_ID);
-    const debouncer = createDebouncer(env.setTimeout, env.clearTimeout, DEBOUNCE_MS);
+    const debouncer = createDebouncer(env.setTimeout, env.clearTimeout, DEBOUNCE_MS, MAX_WAIT_MS);
     const refresh = () => refreshLive(env).then(
       () => setOffline(indicator(), false),
       () => setOffline(indicator(), true),
