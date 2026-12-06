@@ -46,7 +46,6 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	cfg := Config{
 		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
 		TranscriptsDir:     valueOr(getenv("QW_TRANSCRIPTS_DIR"), filepath.Join(homeDir, ".claude", "projects")),
-		QgateURL:           strings.TrimRight(valueOr(getenv("QW_QGATE_URL"), defaultQgateURL), "/"),
 		QgateToken:         getenv("QW_QGATE_TOKEN"),
 		QgateCookie:        getenv("QW_QGATE_COOKIE"),
 		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
@@ -56,6 +55,11 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		LeadProjects:       splitList(getenv("QW_LEAD_PROJECTS")),
 		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
 	}
+	qgateURL, err := normalizeQgateURL(valueOr(getenv("QW_QGATE_URL"), defaultQgateURL))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.QgateURL = qgateURL
 	rules, err := ParseTeamRules(valueOr(getenv("QW_TEAM_MAP"), defaultTeamMap))
 	if err != nil {
 		return Config{}, err
@@ -153,6 +157,8 @@ func DefaultTeam() string { return teamOther }
 var (
 	errInvalidBaseURL   = errors.New("QW_BASE_URL must be an absolute http or https URL with a host and without path")
 	errInsecureBaseURL  = errors.New("QW_BASE_URL must use https unless the host is loopback (localhost, 127.0.0.1, ::1)")
+	errInvalidQgateURL  = errors.New("QW_QGATE_URL must be an absolute http or https URL with a host")
+	errInsecureQgateURL = errors.New("QW_QGATE_URL must use https unless the host is loopback, host.docker.internal or a single-label docker service name")
 	errWildcardBind     = errors.New("QW_ADDR binds all interfaces: set QW_BASE_URL explicitly")
 	errInvalidListenAdr = errors.New("QW_ADDR must be host:port")
 )
@@ -162,13 +168,27 @@ func deriveBaseURL(addr string) (string, error) {
 	if err != nil {
 		return "", errInvalidListenAdr
 	}
-	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+	if ip := net.ParseIP(host); host == "" || (ip != nil && ip.IsUnspecified()) {
 		return "", errWildcardBind
 	}
-	if host == "" {
-		host = "127.0.0.1"
-	}
 	return "http://" + net.JoinHostPort(host, port), nil
+}
+
+const dockerHostAlias = "host.docker.internal"
+
+func isTrustedPlainHTTPHost(host string) bool {
+	return isLoopbackHost(host) || strings.EqualFold(host, dockerHostAlias) || (net.ParseIP(host) == nil && !strings.Contains(host, "."))
+}
+
+func normalizeQgateURL(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil {
+		return "", errInvalidQgateURL
+	}
+	if u.Scheme == "http" && !isTrustedPlainHTTPHost(u.Hostname()) {
+		return "", errInsecureQgateURL
+	}
+	return strings.TrimRight(u.String(), "/"), nil
 }
 
 func isLoopbackHost(host string) bool {
@@ -187,7 +207,7 @@ func normalizeBaseURL(raw string) (string, error) {
 	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
 		return "", errInsecureBaseURL
 	}
-	return u.Scheme + "://" + u.Host, nil
+	return u.Scheme + "://" + strings.ToLower(u.Host), nil
 }
 
 func splitList(raw string) []string {

@@ -139,7 +139,7 @@ func TestFromEnvHonoursOverridesAndNormalisesValues(t *testing.T) {
 	env := withEnv(map[string]string{
 		"QW_ADDR":            "0.0.0.0:9000",
 		"QW_BASE_URL":        "https://qw.example.com/",
-		"QW_QGATE_URL":       "http://qgate.internal:8080//",
+		"QW_QGATE_URL":       "http://qgate:8080//",
 		"QW_TRANSCRIPTS_DIR": "/data/transcripts",
 		"QW_CLAUDE_BIN":      "/usr/local/bin/claude",
 		"QW_LEAD_PROJECTS":   "ALPHA, beta ,,",
@@ -157,7 +157,7 @@ func TestFromEnvHonoursOverridesAndNormalisesValues(t *testing.T) {
 	if cfg.BaseURL != "https://qw.example.com" {
 		t.Errorf("BaseURL = %q, want normalised origin", cfg.BaseURL)
 	}
-	if cfg.QgateURL != "http://qgate.internal:8080" {
+	if cfg.QgateURL != "http://qgate:8080" {
 		t.Errorf("QgateURL = %q, want trailing slashes trimmed", cfg.QgateURL)
 	}
 	if cfg.TranscriptsDir != "/data/transcripts" {
@@ -178,7 +178,8 @@ func TestFromEnvDerivesBaseURLFromListenAddress(t *testing.T) {
 	tests := []struct {
 		name, addr, baseURL, want, wantErr string
 	}{
-		{name: "empty host becomes loopback", addr: ":8090", want: "http://127.0.0.1:8090"},
+		{name: "empty host is a wildcard bind", addr: ":8090", wantErr: "QW_BASE_URL"},
+		{name: "host is lowercased", addr: "127.0.0.1:8090", baseURL: "https://QW.Example.COM", want: "https://qw.example.com"},
 		{name: "loopback ipv6", addr: "[::1]:8090", want: "http://[::1]:8090"},
 		{name: "localhost", addr: "localhost:9000", want: "http://localhost:9000"},
 		{name: "ipv4 wildcard needs explicit base url", addr: "0.0.0.0:9000", wantErr: "QW_BASE_URL"},
@@ -381,5 +382,35 @@ func TestParsePricesRejectsNonFiniteValues(t *testing.T) {
 		if _, err := ParsePrices(raw); err == nil {
 			t.Errorf("ParsePrices(%q) error = nil, want error", raw)
 		}
+	}
+}
+
+func TestFromEnvValidatesQgateURL(t *testing.T) {
+	tests := []struct {
+		name, url, want, wantErr string
+	}{
+		{name: "loopback http", url: "http://127.0.0.1:8080/", want: "http://127.0.0.1:8080"},
+		{name: "docker host alias", url: "http://host.docker.internal:8080", want: "http://host.docker.internal:8080"},
+		{name: "single label service", url: "http://qgate:8080", want: "http://qgate:8080"},
+		{name: "remote https", url: "https://qgate.example.com", want: "https://qgate.example.com"},
+		{name: "remote http rejected", url: "http://qgate.example.com", wantErr: "https"},
+		{name: "remote ip http rejected", url: "http://10.0.0.5:8080", wantErr: "https"},
+		{name: "hostless", url: "http://:8080", wantErr: "host"},
+		{name: "bad scheme", url: "ftp://qgate", wantErr: "host"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg, err := FromEnv(envFrom(withEnv(map[string]string{"QW_QGATE_URL": tt.url})), "/home/dev")
+
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("FromEnv() error = %v, want containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || cfg.QgateURL != tt.want {
+				t.Fatalf("QgateURL = %q, err = %v, want %q", cfg.QgateURL, err, tt.want)
+			}
+		})
 	}
 }
