@@ -35,11 +35,19 @@ func (h *handler) setLanguage(w http.ResponseWriter, r *http.Request) {
 
 func returnPath(r *http.Request) string {
 	referer, err := url.Parse(r.Referer())
-	if err != nil || referer.Host != r.Host || !strings.HasPrefix(referer.Path, "/") || strings.HasPrefix(referer.Path, "//") {
+	if err != nil || referer.Host != r.Host || !isLocalPath(referer.Path) {
 		return homePath
 	}
+	path := referer.EscapedPath()
 	if referer.RawQuery != "" {
-		return referer.Path + "?" + referer.RawQuery
+		return path + "?" + referer.RawQuery
 	}
-	return referer.Path
+	return path
+}
+
+func isLocalPath(path string) bool {
+	if !strings.HasPrefix(path, "/") || strings.HasPrefix(path, "//") {
+		return false
+	}
+	return !strings.ContainsAny(path, "\\\r\n\t")
 }

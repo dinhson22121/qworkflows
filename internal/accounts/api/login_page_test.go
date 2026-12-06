@@ -88,6 +88,10 @@ func TestLanguageSwitchReturnsToSameOriginRefererOnly(t *testing.T) {
 		{name: "same host path and query", referer: "http://example.com/workspace?agent=a1", want: "/workspace?agent=a1"},
 		{name: "foreign host", referer: "http://evil.example/steal", want: "/"},
 		{name: "protocol relative path", referer: "http://example.com//evil.example", want: "/"},
+		{name: "encoded backslash path", referer: "http://example.com/%5Cevil.example", want: "/"},
+		{name: "raw backslash path", referer: "http://example.com/\\evil.example", want: "/"},
+		{name: "encoded tab path", referer: "http://example.com/%09/evil.example", want: "/"},
+		{name: "encoded segment kept escaped", referer: "http://example.com/agents/a%2Fb", want: "/agents/a%2Fb"},
 		{name: "garbage referer", referer: "%zz", want: "/"},
 		{name: "no referer", referer: "", want: "/"},
 	}
