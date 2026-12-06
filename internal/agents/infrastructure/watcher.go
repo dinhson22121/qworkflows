@@ -1,0 +1,145 @@
+package infrastructure
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"path/filepath"
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/agents/application"
+	"github.com/dinhson22121/qworkflows/internal/agents/domain"
+	"github.com/fsnotify/fsnotify"
+)
+
+const defaultDebounce = 50 * time.Millisecond
+
+type TranscriptIngestor interface {
+	Execute(input application.IngestInput)
+}
+
+type MetaIngestor interface {
+	Execute(source domain.Source, data []byte) error
+}
+
+type Watcher struct {
+	Root        string
+	Transcripts TranscriptIngestor
+	Meta        MetaIngestor
+	Tailer      *Tailer
+	MaxAge      time.Duration
+	Now         func() time.Time
+	Debounce    time.Duration
+	Logf        func(format string, args ...any)
+}
+
+func (w *Watcher) Run(ctx context.Context) error {
+	fsw, err := fsnotify.NewWatcher()
+	if err != nil {
+		return fmt.Errorf("create fs watcher: %w", err)
+	}
+	defer fsw.Close()
+
+	if err := watchDirTree(fsw, w.Root); err != nil {
+		return err
+	}
+	w.ingestTree(w.Root)
+
+	debounce := newDebouncer(ctx, w.debounceDelay())
+	defer debounce.stopAll()
+	w.loop(ctx, fsw, debounce)
+	return nil
+}
+
+func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *debouncer) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case event, ok := <-fsw.Events:
+			if !ok {
+				return
+			}
+			w.onEvent(fsw, event, debounce)
+		case err, ok := <-fsw.Errors:
+			if !ok {
+				return
+			}
+			w.onError(fsw, err)
+		case f := <-debounce.ready:
+			if debounce.fired(f) {
+				w.handle(f.path)
+			}
+		}
+	}
+}
+
+func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce *debouncer) {
+	path := filepath.Clean(event.Name)
+	if event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename) {
+		debounce.cancel(path)
+		w.Tailer.Forget(path)
+		return
+	}
+	if !event.Has(fsnotify.Create) && !event.Has(fsnotify.Write) {
+		return
+	}
+	if event.Has(fsnotify.Create) && isDir(path) {
+		w.adoptDir(fsw, path)
+		return
+	}
+	debounce.schedule(path)
+}
+
+func (w *Watcher) onError(fsw *fsnotify.Watcher, err error) {
+	if errors.Is(err, fsnotify.ErrEventOverflow) {
+		w.rescan(fsw)
+		return
+	}
+	w.logf("fs watcher error: %v", err)
+}
+
+func (w *Watcher) rescan(fsw *fsnotify.Watcher) {
+	if err := watchDirTree(fsw, w.Root); err != nil {
+		w.logf("rescan watch: %v", err)
+	}
+	w.ingestTree(w.Root)
+}
+
+func (w *Watcher) adoptDir(fsw *fsnotify.Watcher, dir string) {
+	if filepath.Base(dir) == toolResultsDir {
+		return
+	}
+	_ = watchDirTree(fsw, dir)
+	w.ingestTree(dir)
+}
+
+func (w *Watcher) cutoff() time.Time {
+	if w.MaxAge <= 0 {
+		return time.Time{}
+	}
+	return w.now().Add(-w.MaxAge)
+}
+
+func (w *Watcher) now() time.Time {
+	if w.Now == nil {
+		return time.Now()
+	}
+	return w.Now()
+}
+
+func (w *Watcher) debounceDelay() time.Duration {
+	if w.Debounce <= 0 {
+		return defaultDebounce
+	}
+	return w.Debounce
+}
+
+func (w *Watcher) logf(format string, args ...any) {
+	if w.Logf != nil {
+		w.Logf(format, args...)
+		return
+	}
+	log.Printf(format, args...)
+}

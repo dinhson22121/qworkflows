@@ -1,0 +1,92 @@
+package application
+
+import "github.com/dinhson22121/qworkflows/internal/agents/domain"
+
+type IngestInput struct {
+	Source domain.Source
+	Lines  [][]byte
+	Reset  bool
+}
+
+type IngestTranscript struct {
+	Repo      AgentRepository
+	Publisher EventPublisher
+}
+
+type appliedBatch struct {
+	parsed        int
+	messages      []domain.Message
+	tokensChanged bool
+}
+
+func (uc IngestTranscript) Execute(in IngestInput) {
+	if !isTranscriptSource(in.Source) {
+		return
+	}
+	id := transcriptAgentID(in.Source)
+	var created bool
+	var batch appliedBatch
+	uc.Repo.Mutate(id,
+		func() *domain.Agent {
+			created = true
+			return transcriptAgent(in.Source)
+		},
+		func(agent *domain.Agent) {
+			batch = applyInput(agent, in)
+		},
+	)
+	publishTranscript(uc.Publisher, id, created || in.Reset || batch.parsed > 0, batch)
+}
+
+func isTranscriptSource(source domain.Source) bool {
+	return source.Kind == domain.SourceMain || source.Kind == domain.SourceSubagent
+}
+
+func transcriptAgentID(source domain.Source) string {
+	if source.Kind == domain.SourceMain {
+		return source.SessionID
+	}
+	return source.AgentID
+}
+
+func transcriptAgent(source domain.Source) *domain.Agent {
+	if source.Kind == domain.SourceMain {
+		return domain.NewLead(source.SessionID, source.ProjectDir)
+	}
+	return domain.NewSubagent(source.AgentID, source.SessionID, source.ProjectDir)
+}
+
+func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {
+	before := agent.TotalTokens()
+	if in.Reset {
+		agent.ResetTranscript()
+	}
+	batch := applyLines(agent, in.Lines)
+	batch.tokensChanged = agent.TotalTokens() != before
+	return batch
+}
+
+func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {
+	var batch appliedBatch
+	for _, line := range lines {
+		entry, ok := domain.ParseEntry(line)
+		if !ok {
+			continue
+		}
+		batch.parsed++
+		batch.messages = append(batch.messages, agent.ApplyEntry(entry)...)
+	}
+	return batch
+}
+
+func publishTranscript(publisher EventPublisher, id string, changed bool, batch appliedBatch) {
+	if changed {
+		publisher.Publish(Event{Kind: EventAgentChanged, AgentID: id})
+	}
+	for _, msg := range batch.messages {
+		publisher.Publish(Event{Kind: EventMessage, AgentID: id, Message: &msg})
+	}
+	if batch.tokensChanged {
+		publisher.Publish(Event{Kind: EventTokens, AgentID: id})
+	}
+}

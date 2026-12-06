@@ -1,0 +1,17 @@
+package domain
+
+import "time"
+
+func (a *Agent) ResetTranscript() {
+	a.Epoch++
+	a.Messages = nil
+	a.Tokens = map[string]TokenUsage{}
+	a.usageByMessage = map[string]messageUsage{}
+	a.seenBlocks = map[string]struct{}{}
+	a.hasUsage = false
+	a.FirstSeen = time.Time{}
+	a.LastActivity = time.Time{}
+	if !a.modelFromMeta {
+		a.Model = ""
+	}
+}

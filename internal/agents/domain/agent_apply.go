@@ -1,0 +1,73 @@
+package domain
+
+import (
+	"path"
+	"time"
+)
+
+func (a *Agent) ApplyMeta(meta SubagentMeta) {
+	a.AgentType = meta.AgentType
+	a.Description = meta.Description
+	a.Finished = meta.Finished
+	if meta.Model != "" {
+		a.Model = meta.Model
+		a.modelFromMeta = true
+	}
+}
+
+func (a *Agent) ApplyEntry(entry Entry) []Message {
+	a.observeTimestamp(entry.Timestamp)
+	a.observeContext(entry)
+	a.applyUsage(entry)
+	return a.applyBlocks(entry)
+}
+
+func (a *Agent) observeTimestamp(at time.Time) {
+	if at.IsZero() {
+		return
+	}
+	if a.FirstSeen.IsZero() || at.Before(a.FirstSeen) {
+		a.FirstSeen = at
+	}
+	if at.After(a.LastActivity) {
+		a.LastActivity = at
+	}
+}
+
+func (a *Agent) observeContext(entry Entry) {
+	if entry.Cwd != "" {
+		a.Cwd = entry.Cwd
+		a.adoptProjectFromCwd(entry.Cwd)
+	}
+	if entry.GitBranch != "" {
+		a.Branch = entry.GitBranch
+	}
+	if entry.Model != "" && !a.modelFromMeta {
+		a.Model = entry.Model
+	}
+}
+
+func (a *Agent) adoptProjectFromCwd(cwd string) {
+	if a.projectFromCwd {
+		return
+	}
+	a.Project = path.Base(cwd)
+	a.projectFromCwd = true
+}
+
+func (a *Agent) applyUsage(entry Entry) {
+	if entry.Usage == nil {
+		return
+	}
+	a.hasUsage = true
+	usage := *entry.Usage
+	if entry.MessageID == "" {
+		a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)
+		return
+	}
+	if prev, seen := a.usageByMessage[entry.MessageID]; seen {
+		a.Tokens[prev.Model] = a.Tokens[prev.Model].Sub(prev.Usage)
+	}
+	a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)
+	a.usageByMessage[entry.MessageID] = messageUsage{Model: entry.Model, Usage: usage}
+}

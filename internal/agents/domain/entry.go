@@ -1,0 +1,30 @@
+package domain
+
+import "time"
+
+type BlockKind string
+
+const (
+	BlockText       BlockKind = "text"
+	BlockToolUse    BlockKind = "tool_use"
+	BlockToolResult BlockKind = "tool_result"
+)
+
+type Block struct {
+	Kind      BlockKind
+	Text      string
+	ToolName  string
+	ToolUseID string
+	IsError   bool
+}
+
+type Entry struct {
+	Role      string
+	MessageID string
+	Model     string
+	Cwd       string
+	GitBranch string
+	Timestamp time.Time
+	Usage     *TokenUsage
+	Blocks    []Block
+}
