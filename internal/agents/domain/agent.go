@@ -43,14 +43,17 @@ type Agent struct {
 	Description  string
 	Model        string
 	Finished     bool
+	Epoch        int
 	FirstSeen    time.Time
 	LastActivity time.Time
 	Tokens       map[string]TokenUsage
 	Messages     []Message
 
 	usageByMessage map[string]messageUsage
+	seenBlocks     map[string]struct{}
 	hasUsage       bool
 	modelFromMeta  bool
+	projectFromCwd bool
 	nextSeq        int64
 }
 
@@ -71,6 +74,7 @@ func newAgent(kind Kind, id, parentID, projectDir string) *Agent {
 		Project:        ProjectFromDir(projectDir),
 		Tokens:         map[string]TokenUsage{},
 		usageByMessage: map[string]messageUsage{},
+		seenBlocks:     map[string]struct{}{},
 	}
 }
 
@@ -119,6 +123,7 @@ func (a *Agent) Clone() *Agent {
 	clone.Tokens = maps.Clone(a.Tokens)
 	clone.Messages = slices.Clone(a.Messages)
 	clone.usageByMessage = maps.Clone(a.usageByMessage)
+	clone.seenBlocks = maps.Clone(a.seenBlocks)
 	return &clone
 }
 

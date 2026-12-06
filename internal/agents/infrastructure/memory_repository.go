@@ -29,12 +29,6 @@ func (r *MemoryRepository) Mutate(id string, create func() *domain.Agent, fn fun
 	fn(agent)
 }
 
-func (r *MemoryRepository) Delete(id string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	delete(r.agents, id)
-}
-
 func (r *MemoryRepository) Get(id string) (*domain.Agent, bool) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()

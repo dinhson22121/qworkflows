@@ -12,12 +12,16 @@ type tailState struct {
 }
 
 type Tailer struct {
-	mu     sync.Mutex
-	states map[string]tailState
+	mu        sync.Mutex
+	states    map[string]tailState
+	forgotten map[string]struct{}
 }
 
 func NewTailer() *Tailer {
-	return &Tailer{states: map[string]tailState{}}
+	return &Tailer{
+		states:    map[string]tailState{},
+		forgotten: map[string]struct{}{},
+	}
 }
 
 func (t *Tailer) Read(path string) ([][]byte, bool, error) {
@@ -35,8 +39,7 @@ func (t *Tailer) Read(path string) ([][]byte, bool, error) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	prev, seen := t.states[path]
-	offset, reset := startOffset(prev, seen, info)
+	offset, reset := t.startOffset(path, info)
 	lines, consumed, err := readLines(file, offset)
 	if err != nil {
 		return nil, false, err
@@ -45,18 +48,44 @@ func (t *Tailer) Read(path string) ([][]byte, bool, error) {
 	return lines, reset, nil
 }
 
+func (t *Tailer) SeekToEnd(path string) error {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fmt.Errorf("stat transcript: %w", err)
+	}
+
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	t.states[path] = tailState{offset: info.Size(), info: info}
+	delete(t.forgotten, path)
+	return nil
+}
+
 func (t *Tailer) Forget(path string) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
+
+	if _, seen := t.states[path]; !seen {
+		return
+	}
 	delete(t.states, path)
+	t.forgotten[path] = struct{}{}
 }
 
-func startOffset(prev tailState, seen bool, info os.FileInfo) (int64, bool) {
+func (t *Tailer) startOffset(path string, info os.FileInfo) (int64, bool) {
+	prev, seen := t.states[path]
 	if !seen {
-		return 0, false
+		return 0, t.takeForgotten(path)
 	}
 	if !os.SameFile(prev.info, info) || info.Size() < prev.offset {
 		return 0, true
 	}
 	return prev.offset, false
+}
+
+func (t *Tailer) takeForgotten(path string) bool {
+	_, forgotten := t.forgotten[path]
+	delete(t.forgotten, path)
+	return forgotten
 }

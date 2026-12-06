@@ -22,7 +22,6 @@ type EventPublisher interface {
 
 type AgentRepository interface {
 	Mutate(id string, create func() *domain.Agent, fn func(*domain.Agent))
-	Delete(id string)
 	Get(id string) (*domain.Agent, bool)
 	List() []*domain.Agent
 }

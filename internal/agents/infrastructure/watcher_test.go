@@ -2,6 +2,8 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
+	"github.com/fsnotify/fsnotify"
 )
 
 func TestWatcherInitialScanIngestsMetaBeforeTranscripts(t *testing.T) {
@@ -87,6 +90,10 @@ func TestWatcherReingestsRotatedFileFromStart(t *testing.T) {
 	writeFixture(t, path, "after\n")
 
 	waitFor(t, "line from rotated file", func() bool { return hasTranscriptLine(rec.snapshot(), "after") })
+	call, _ := findTranscriptCall(rec.snapshot(), "after")
+	if !call.reset {
+		t.Fatalf("rotated file ingest = %+v, want reset", call)
+	}
 }
 
 func TestWatcherSkipsFilesOlderThanMaxAge(t *testing.T) {
@@ -110,7 +117,7 @@ func TestWatcherSkipsFilesOlderThanMaxAge(t *testing.T) {
 	}
 }
 
-func TestWatcherCapsMetaFileAtLimit(t *testing.T) {
+func TestWatcherSkipsOversizedMetaFileAndLogsIt(t *testing.T) {
 	root := t.TempDir()
 	metaPath := filepath.Join(root, testProject, testSession, "subagents", testAgent+".meta.json")
 	writeFixture(t, metaPath, strings.Repeat("m", maxMetaBytes+100))
@@ -118,9 +125,115 @@ func TestWatcherCapsMetaFileAtLimit(t *testing.T) {
 
 	startWatcher(t, watcher)
 
+	waitFor(t, "oversize log", func() bool { return logContains(rec.logLines(), metaPath) })
+	if got := countCalls(rec.snapshot(), kindMeta); got != 0 {
+		t.Fatalf("meta ingest calls = %d, want 0 for oversized file", got)
+	}
+}
+
+func TestWatcherIngestsMetaFileExactlyAtLimit(t *testing.T) {
+	root := t.TempDir()
+	metaPath := filepath.Join(root, testProject, testSession, "subagents", testAgent+".meta.json")
+	writeFixture(t, metaPath, strings.Repeat("m", maxMetaBytes))
+	watcher, rec := newTestWatcher(t, root)
+
+	startWatcher(t, watcher)
+
 	waitFor(t, "meta ingest", func() bool { return countCalls(rec.snapshot(), kindMeta) == 1 })
 	if got := len(rec.snapshot()[0].data); got != maxMetaBytes {
 		t.Fatalf("meta data length = %d, want %d", got, maxMetaBytes)
+	}
+}
+
+func TestWatcherLogsMetaIngestErrorWithPathOnly(t *testing.T) {
+	root := t.TempDir()
+	metaPath := filepath.Join(root, testProject, testSession, "subagents", testAgent+".meta.json")
+	writeFixture(t, metaPath, testBadMeta)
+	watcher, rec := newTestWatcher(t, root)
+
+	startWatcher(t, watcher)
+
+	waitFor(t, "meta error log", func() bool { return logContains(rec.logLines(), testParseError) })
+	if line := rec.logLines()[0]; !strings.Contains(line, metaPath) || strings.Contains(line, testBadMeta) {
+		t.Fatalf("log line = %q, want path and no file contents", line)
+	}
+}
+
+func TestWatcherSkipsOldFileAtStartAndIngestsOnlyAppendedLines(t *testing.T) {
+	root := t.TempDir()
+	base := time.Now()
+	oldPath := filepath.Join(root, testProject, "a-old.jsonl")
+	writeFixture(t, oldPath, "old\n")
+	setModTime(t, oldPath, base.Add(-48*time.Hour))
+	writeFixture(t, filepath.Join(root, testProject, "b-new.jsonl"), "new\n")
+	watcher, rec := newTestWatcher(t, root)
+	watcher.MaxAge = time.Hour
+	watcher.Now = func() time.Time { return base }
+	startWatcher(t, watcher)
+	waitFor(t, "recent file line", func() bool { return hasTranscriptLine(rec.snapshot(), "new") })
+
+	appendFile(t, oldPath, "appended\n")
+
+	waitFor(t, "appended line", func() bool { return hasTranscriptLine(rec.snapshot(), "appended") })
+	assertNoTranscriptLine(t, rec.snapshot(), "old")
+	call, _ := findTranscriptCall(rec.snapshot(), "appended")
+	assertLines(t, call.lines, []string{"appended"})
+}
+
+func TestWatcherAppliesMaxAgeToDirectoryAdoptedAtRuntime(t *testing.T) {
+	root := t.TempDir()
+	base := time.Now()
+	stage := t.TempDir()
+	stagedProject := filepath.Join(stage, testProject)
+	oldPath := filepath.Join(stagedProject, "a-old.jsonl")
+	writeFixture(t, oldPath, "old\n")
+	setModTime(t, oldPath, base.Add(-48*time.Hour))
+	writeFixture(t, filepath.Join(stagedProject, "b-new.jsonl"), "fresh\n")
+	watcher, rec := newTestWatcher(t, root)
+	watcher.MaxAge = time.Hour
+	watcher.Now = func() time.Time { return base }
+	startWatcher(t, watcher)
+
+	if err := os.Rename(stagedProject, filepath.Join(root, testProject)); err != nil {
+		t.Fatalf("rename project dir: %v", err)
+	}
+	waitFor(t, "fresh line from adopted dir", func() bool { return hasTranscriptLine(rec.snapshot(), "fresh") })
+	appendFile(t, filepath.Join(root, testProject, "a-old.jsonl"), "appended\n")
+
+	waitFor(t, "appended line", func() bool { return hasTranscriptLine(rec.snapshot(), "appended") })
+	assertNoTranscriptLine(t, rec.snapshot(), "old")
+}
+
+func TestWatcherOverflowTriggersFullRescan(t *testing.T) {
+	root := t.TempDir()
+	writeFixture(t, filepath.Join(root, testProject, testSession+".jsonl"), "lost\n")
+	watcher, rec := newTestWatcher(t, root)
+	fsw, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Fatalf("NewWatcher() error = %v", err)
+	}
+	defer fsw.Close()
+
+	watcher.onError(fsw, fmt.Errorf("queue: %w", fsnotify.ErrEventOverflow))
+
+	if !hasTranscriptLine(rec.snapshot(), "lost") {
+		t.Fatalf("calls = %+v, want full rescan to ingest existing file", rec.snapshot())
+	}
+}
+
+func TestWatcherLogsOtherWatcherErrors(t *testing.T) {
+	root := t.TempDir()
+	watcher, rec := newTestWatcher(t, root)
+	fsw, err := fsnotify.NewWatcher()
+	if err != nil {
+		t.Fatalf("NewWatcher() error = %v", err)
+	}
+	defer fsw.Close()
+
+	watcher.onError(fsw, errors.New("inotify exploded"))
+
+	if !logContains(rec.logLines(), "inotify exploded") || len(rec.snapshot()) != 0 {
+		t.Fatalf("logs = %q calls = %+v, want logged error and no ingest", rec.logLines(), rec.snapshot())
 	}
 }
 
@@ -158,9 +271,9 @@ func TestListFilesSkipsToolResultsDirectories(t *testing.T) {
 	writeFixture(t, kept, "kept\n")
 	writeFixture(t, filepath.Join(root, testProject, testSession, toolResultsDir, "result.jsonl"), "ignored\n")
 
-	files := listFiles(root, time.Time{})
+	files := listFiles(root)
 
-	if len(files) != 1 || files[0] != kept {
-		t.Fatalf("listFiles() = %v, want only %s", files, kept)
+	if len(files) != 1 || files[0].path != kept {
+		t.Fatalf("listFiles() = %+v, want only %s", files, kept)
 	}
 }

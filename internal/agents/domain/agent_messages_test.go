@@ -139,6 +139,58 @@ func TestMessageSequenceIsMonotonic(t *testing.T) {
 	}
 }
 
+func TestRepeatedAssistantLineIsAppliedOnce(t *testing.T) {
+	lead := NewLead("s", "-p")
+	line := mustParseEntry(t, toolLineCommand)
+
+	for range 3 {
+		lead.ApplyEntry(line)
+	}
+
+	if len(lead.Messages) != 1 {
+		t.Fatalf("messages = %d, want 1", len(lead.Messages))
+	}
+}
+
+func TestRepeatedAssistantLineAddsOnlyNewBlocks(t *testing.T) {
+	lead := NewLead("s", "-p")
+	lead.ApplyEntry(mustParseEntry(t, `{"type":"assistant","message":{"id":"m1","content":[{"type":"text","text":"hello"}]}}`))
+
+	changed := lead.ApplyEntry(mustParseEntry(t, `{"type":"assistant","message":{"id":"m1","content":[`+
+		`{"type":"text","text":"hello"},{"type":"tool_use","id":"toolu_9","name":"Read","input":{"file_path":"/home/alice/a.go"}}]}}`))
+
+	if len(changed) != 1 || changed[0].ToolName != "Read" {
+		t.Fatalf("changed = %+v, want only the new tool message", changed)
+	}
+	if len(lead.Messages) != 2 {
+		t.Fatalf("messages = %d, want 2", len(lead.Messages))
+	}
+}
+
+func TestRepeatedToolResultLineDoesNotDuplicateMessage(t *testing.T) {
+	lead := NewLead("s", "-p")
+	lead.ApplyEntry(mustParseEntry(t, toolLineCommand))
+
+	lead.ApplyEntry(mustParseEntry(t, resultLineOK))
+	lead.ApplyEntry(mustParseEntry(t, resultLineOK))
+
+	if len(lead.Messages) != 1 || lead.Messages[0].Result != "a.txt" {
+		t.Fatalf("messages = %+v, want one tool message with result", lead.Messages)
+	}
+}
+
+func TestEntriesWithoutMessageIdAreNotDeduplicated(t *testing.T) {
+	lead := NewLead("s", "-p")
+	entry := Entry{Role: RoleUser, Blocks: []Block{{Kind: BlockText, Text: "again"}}}
+
+	lead.ApplyEntry(entry)
+	lead.ApplyEntry(entry)
+
+	if len(lead.Messages) != 2 {
+		t.Fatalf("messages = %d, want 2", len(lead.Messages))
+	}
+}
+
 func TestMessagesAreCappedAndOldestDropped(t *testing.T) {
 	lead := NewLead("s", "-p")
 	total := MaxMessages + 10

@@ -1,8 +1,15 @@
 package domain
 
+import "strings"
+
+const blockKeySeparator = "\x00"
+
 func (a *Agent) applyBlocks(entry Entry) []Message {
 	var changed []Message
 	for _, block := range entry.Blocks {
+		if a.alreadySeen(entry, block) {
+			continue
+		}
 		if msg, ok := a.applyBlock(entry, block); ok {
 			changed = append(changed, msg)
 		}
@@ -30,6 +37,26 @@ func (a *Agent) applyBlock(entry Entry, block Block) (Message, bool) {
 	default:
 		return Message{}, false
 	}
+}
+
+func (a *Agent) alreadySeen(entry Entry, block Block) bool {
+	if entry.Role != RoleAssistant || entry.MessageID == "" || block.Kind == BlockToolResult {
+		return false
+	}
+	key := blockKey(entry.MessageID, block)
+	if _, seen := a.seenBlocks[key]; seen {
+		return true
+	}
+	a.seenBlocks[key] = struct{}{}
+	return false
+}
+
+func blockKey(messageID string, block Block) string {
+	identity := block.Text
+	if block.Kind == BlockToolUse {
+		identity = block.ToolUseID
+	}
+	return strings.Join([]string{messageID, string(block.Kind), identity}, blockKeySeparator)
 }
 
 func (a *Agent) appendMessage(msg Message) Message {

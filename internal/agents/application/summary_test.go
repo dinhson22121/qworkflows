@@ -145,3 +145,14 @@ func agentWithModel(model string, input, output int64) *domain.Agent {
 	agent.ApplyEntry(usageEntry("only", model, input, output, testLastActivity))
 	return agent
 }
+
+func TestSummarizeExposesEpochAfterReset(t *testing.T) {
+	lead := domain.NewLead(testSessionID, testProjectDir)
+	lead.ResetTranscript()
+
+	summary := Summarize(lead, domain.NewTeamResolver(nil), testNow)
+
+	if summary.Epoch != 1 {
+		t.Fatalf("Epoch = %d, want 1", summary.Epoch)
+	}
+}

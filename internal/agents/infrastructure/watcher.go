@@ -2,7 +2,9 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"path/filepath"
 	"time"
 
@@ -29,6 +31,7 @@ type Watcher struct {
 	MaxAge      time.Duration
 	Now         func() time.Time
 	Debounce    time.Duration
+	Logf        func(format string, args ...any)
 }
 
 func (w *Watcher) Run(ctx context.Context) error {
@@ -41,7 +44,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 	if err := watchDirTree(fsw, w.Root); err != nil {
 		return err
 	}
-	w.ingest(listFiles(w.Root, w.cutoff()))
+	w.ingestTree(w.Root)
 
 	debounce := newDebouncer(ctx, w.debounceDelay())
 	defer debounce.stopAll()
@@ -59,10 +62,15 @@ func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *deb
 				return
 			}
 			w.onEvent(fsw, event, debounce)
-		case <-fsw.Errors:
-		case path := <-debounce.ready:
-			debounce.fired(path)
-			w.handle(path)
+		case err, ok := <-fsw.Errors:
+			if !ok {
+				return
+			}
+			w.onError(fsw, err)
+		case f := <-debounce.ready:
+			if debounce.fired(f) {
+				w.handle(f.path)
+			}
 		}
 	}
 }
@@ -84,12 +92,27 @@ func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce 
 	debounce.schedule(path)
 }
 
+func (w *Watcher) onError(fsw *fsnotify.Watcher, err error) {
+	if errors.Is(err, fsnotify.ErrEventOverflow) {
+		w.rescan(fsw)
+		return
+	}
+	w.logf("fs watcher error: %v", err)
+}
+
+func (w *Watcher) rescan(fsw *fsnotify.Watcher) {
+	if err := watchDirTree(fsw, w.Root); err != nil {
+		w.logf("rescan watch: %v", err)
+	}
+	w.ingestTree(w.Root)
+}
+
 func (w *Watcher) adoptDir(fsw *fsnotify.Watcher, dir string) {
 	if filepath.Base(dir) == toolResultsDir {
 		return
 	}
 	_ = watchDirTree(fsw, dir)
-	w.ingest(listFiles(dir, time.Time{}))
+	w.ingestTree(dir)
 }
 
 func (w *Watcher) cutoff() time.Time {
@@ -111,4 +134,12 @@ func (w *Watcher) debounceDelay() time.Duration {
 		return defaultDebounce
 	}
 	return w.Debounce
+}
+
+func (w *Watcher) logf(format string, args ...any) {
+	if w.Logf != nil {
+		w.Logf(format, args...)
+		return
+	}
+	log.Printf(format, args...)
 }

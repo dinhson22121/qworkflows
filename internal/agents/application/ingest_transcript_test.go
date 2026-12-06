@@ -56,12 +56,12 @@ func TestIngestTranscriptEventKinds(t *testing.T) {
 			wantKind: []EventKind{EventAgentChanged, EventMessage},
 		},
 		{
-			name:     "reset on existing agent recreates it without tokens delta",
+			name:     "reset on existing agent clears tokens and publishes tokens event",
 			source:   leadSource(),
 			seed:     [][]byte{assistantLine("m1", "claude-opus-4")},
 			reset:    true,
 			lines:    [][]byte{userLine("fresh")},
-			wantKind: []EventKind{EventAgentChanged, EventMessage},
+			wantKind: []EventKind{EventAgentChanged, EventMessage, EventTokens},
 		},
 		{
 			name:     "non transcript source is ignored",
@@ -134,6 +134,40 @@ func TestIngestTranscriptResetClearsTokens(t *testing.T) {
 	if len(agent.Messages) != 1 {
 		t.Fatalf("messages after reset = %d, want 1", len(agent.Messages))
 	}
+}
+
+func TestIngestTranscriptResetKeepsSubagentMetaAndBumpsEpoch(t *testing.T) {
+	repo := newFakeRepo()
+	uc := IngestTranscript{Repo: repo, Publisher: &fakePublisher{}}
+	IngestMeta{Repo: repo, Publisher: &fakePublisher{}}.Execute(metaSource(), []byte(`{"agentType":"explore","finished":true}`))
+	uc.Execute(IngestInput{Source: subagentSource(), Lines: [][]byte{userLine("old one"), userLine("old two")}})
+	oldSeq := maxSeq(t, repo, testAgentID)
+
+	uc.Execute(IngestInput{Source: subagentSource(), Lines: [][]byte{userLine("fresh")}, Reset: true})
+
+	agent, _ := repo.Get(testAgentID)
+	if agent.AgentType != "explore" || !agent.Finished {
+		t.Fatalf("meta lost after reset: type=%q finished=%v", agent.AgentType, agent.Finished)
+	}
+	if agent.Epoch != 1 {
+		t.Fatalf("Epoch = %d, want 1", agent.Epoch)
+	}
+	if len(agent.Messages) != 1 || agent.Messages[0].Seq <= oldSeq {
+		t.Fatalf("messages after reset = %+v, want one message with seq above %d", agent.Messages, oldSeq)
+	}
+}
+
+func maxSeq(t *testing.T, repo *fakeRepo, id string) int64 {
+	t.Helper()
+	agent, found := repo.Get(id)
+	if !found {
+		t.Fatalf("agent %q not stored", id)
+	}
+	var highest int64
+	for _, msg := range agent.Messages {
+		highest = max(highest, msg.Seq)
+	}
+	return highest
 }
 
 func TestIngestTranscriptPublishesEventPayloads(t *testing.T) {

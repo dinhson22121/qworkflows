@@ -103,9 +103,9 @@ func TestApplyEntryUpdatesProjectAndBranchFromCwd(t *testing.T) {
 			wantBranch:  "main",
 		},
 		{
-			name:        "later cwd overrides earlier",
+			name:        "project sticks to first cwd while cwd follows latest",
 			entries:     []Entry{{Cwd: "/x/first"}, {Cwd: "/x/second"}},
-			wantProject: "second",
+			wantProject: "first",
 			wantCwd:     "/x/second",
 			wantBranch:  "",
 		},
@@ -121,6 +121,17 @@ func TestApplyEntryUpdatesProjectAndBranchFromCwd(t *testing.T) {
 				t.Fatalf("project=%q cwd=%q branch=%q, want %q %q %q", lead.Project, lead.Cwd, lead.Branch, tt.wantProject, tt.wantCwd, tt.wantBranch)
 			}
 		})
+	}
+}
+
+func TestProjectNameIsNotOverwrittenByLaterCwd(t *testing.T) {
+	lead := NewLead("s", "-home-alice-my-project")
+
+	lead.ApplyEntry(Entry{Cwd: "/home/alice/my-project"})
+	lead.ApplyEntry(Entry{Cwd: "/home/alice/other"})
+
+	if lead.Project != "my-project" || lead.Cwd != "/home/alice/other" {
+		t.Fatalf("project=%q cwd=%q, want my-project and /home/alice/other", lead.Project, lead.Cwd)
 	}
 }
 

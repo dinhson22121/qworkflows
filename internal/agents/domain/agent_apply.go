@@ -37,7 +37,7 @@ func (a *Agent) observeTimestamp(at time.Time) {
 func (a *Agent) observeContext(entry Entry) {
 	if entry.Cwd != "" {
 		a.Cwd = entry.Cwd
-		a.Project = path.Base(entry.Cwd)
+		a.adoptProjectFromCwd(entry.Cwd)
 	}
 	if entry.GitBranch != "" {
 		a.Branch = entry.GitBranch
@@ -45,6 +45,14 @@ func (a *Agent) observeContext(entry Entry) {
 	if entry.Model != "" && !a.modelFromMeta {
 		a.Model = entry.Model
 	}
+}
+
+func (a *Agent) adoptProjectFromCwd(cwd string) {
+	if a.projectFromCwd {
+		return
+	}
+	a.Project = path.Base(cwd)
+	a.projectFromCwd = true
 }
 
 func (a *Agent) applyUsage(entry Entry) {

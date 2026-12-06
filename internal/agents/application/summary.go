@@ -10,6 +10,7 @@ type Summary struct {
 	ID             string
 	ParentID       string
 	Kind           string
+	Epoch          int
 	Project        string
 	Branch         string
 	Cwd            string
@@ -32,6 +33,7 @@ func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Sum
 		ID:             a.ID,
 		ParentID:       a.ParentID,
 		Kind:           string(a.Kind),
+		Epoch:          a.Epoch,
 		Project:        a.Project,
 		Branch:         a.Branch,
 		Cwd:            a.Cwd,

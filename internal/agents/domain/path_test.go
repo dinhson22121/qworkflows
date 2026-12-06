@@ -72,13 +72,14 @@ func TestClassifySourceRejectsUnrelatableRoot(t *testing.T) {
 	}
 }
 
-func TestProjectFromDirReturnsLastSegment(t *testing.T) {
+func TestProjectFromDirIsOnlyAFallbackLastSegment(t *testing.T) {
 	tests := []struct {
 		name    string
 		dirName string
 		want    string
 	}{
 		{name: "encoded cwd", dirName: "-Users-alice-Projects-demo", want: "demo"},
+		{name: "dashed project name is lossy", dirName: "-home-alice-my-project", want: "project"},
 		{name: "no leading dash", dirName: "plain-name", want: "name"},
 		{name: "single segment", dirName: "solo", want: "solo"},
 		{name: "only dash", dirName: "-", want: ""},

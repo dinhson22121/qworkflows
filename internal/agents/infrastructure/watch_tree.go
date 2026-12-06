@@ -11,6 +11,11 @@ import (
 
 const toolResultsDir = "tool-results"
 
+type fileEntry struct {
+	path    string
+	modTime time.Time
+}
+
 func watchDirTree(fsw *fsnotify.Watcher, dir string) error {
 	if err := fsw.Add(dir); err != nil {
 		return fmt.Errorf("watch %s: %w", dir, err)
@@ -22,14 +27,30 @@ func watchDirTree(fsw *fsnotify.Watcher, dir string) error {
 	})
 }
 
-func listFiles(dir string, notBefore time.Time) []string {
-	var files []string
+func listFiles(dir string) []fileEntry {
+	var files []fileEntry
 	_ = walkSkippingToolResults(dir, func(path string, entry fs.DirEntry) {
-		if !entry.IsDir() && isRecent(entry, notBefore) {
-			files = append(files, path)
+		if entry.IsDir() {
+			return
 		}
+		info, err := entry.Info()
+		if err != nil {
+			return
+		}
+		files = append(files, fileEntry{path: path, modTime: info.ModTime()})
 	})
 	return files
+}
+
+func splitByAge(files []fileEntry, cutoff time.Time) (recent, stale []string) {
+	for _, file := range files {
+		if cutoff.IsZero() || !file.modTime.Before(cutoff) {
+			recent = append(recent, file.path)
+			continue
+		}
+		stale = append(stale, file.path)
+	}
+	return recent, stale
 }
 
 func walkSkippingToolResults(root string, visit func(path string, entry fs.DirEntry)) error {
@@ -46,12 +67,4 @@ func walkSkippingToolResults(root string, visit func(path string, entry fs.DirEn
 		visit(path, entry)
 		return nil
 	})
-}
-
-func isRecent(entry fs.DirEntry, notBefore time.Time) bool {
-	if notBefore.IsZero() {
-		return true
-	}
-	info, err := entry.Info()
-	return err == nil && !info.ModTime().Before(notBefore)
 }

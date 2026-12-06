@@ -24,9 +24,6 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 		return
 	}
 	id := transcriptAgentID(in.Source)
-	if in.Reset {
-		uc.Repo.Delete(id)
-	}
 	var created bool
 	var batch appliedBatch
 	uc.Repo.Mutate(id,
@@ -35,10 +32,10 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 			return transcriptAgent(in.Source)
 		},
 		func(agent *domain.Agent) {
-			batch = applyLines(agent, in.Lines)
+			batch = applyInput(agent, in)
 		},
 	)
-	publishTranscript(uc.Publisher, id, created || batch.parsed > 0, batch)
+	publishTranscript(uc.Publisher, id, created || in.Reset || batch.parsed > 0, batch)
 }
 
 func isTranscriptSource(source domain.Source) bool {
@@ -59,8 +56,17 @@ func transcriptAgent(source domain.Source) *domain.Agent {
 	return domain.NewSubagent(source.AgentID, source.SessionID, source.ProjectDir)
 }
 
-func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {
+func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {
 	before := agent.TotalTokens()
+	if in.Reset {
+		agent.ResetTranscript()
+	}
+	batch := applyLines(agent, in.Lines)
+	batch.tokensChanged = agent.TotalTokens() != before
+	return batch
+}
+
+func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {
 	var batch appliedBatch
 	for _, line := range lines {
 		entry, ok := domain.ParseEntry(line)
@@ -70,7 +76,6 @@ func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {
 		batch.parsed++
 		batch.messages = append(batch.messages, agent.ApplyEntry(entry)...)
 	}
-	batch.tokensChanged = agent.TotalTokens() != before
 	return batch
 }
 

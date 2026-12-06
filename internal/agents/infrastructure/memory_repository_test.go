@@ -70,17 +70,6 @@ func TestMemoryRepositoryGetMissingReturnsFalse(t *testing.T) {
 	}
 }
 
-func TestMemoryRepositoryDeleteRemovesAgent(t *testing.T) {
-	repo := NewMemoryRepository()
-	repo.Mutate("a", newLeadFactory("a"), func(*domain.Agent) {})
-
-	repo.Delete("a")
-
-	if _, ok := repo.Get("a"); ok {
-		t.Fatal("Get() after Delete() found agent")
-	}
-}
-
 func TestMemoryRepositoryListReturnsClonesOfAllAgents(t *testing.T) {
 	repo := NewMemoryRepository()
 	for _, id := range []string{"a", "b", "c"} {

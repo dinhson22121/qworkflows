@@ -32,10 +32,6 @@ func (r *fakeRepo) Mutate(id string, create func() *domain.Agent, fn func(*domai
 	fn(agent)
 }
 
-func (r *fakeRepo) Delete(id string) {
-	delete(r.agents, id)
-}
-
 func (r *fakeRepo) Get(id string) (*domain.Agent, bool) {
 	agent, ok := r.agents[id]
 	if !ok {

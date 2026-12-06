@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"cmp"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -16,6 +17,26 @@ const (
 	metaRank       = 0
 	transcriptRank = 1
 )
+
+var errMetaTooLarge = errors.New("meta file exceeds size limit")
+
+func (w *Watcher) ingestTree(dir string) {
+	recent, stale := splitByAge(listFiles(dir), w.cutoff())
+	w.skipStale(stale)
+	w.ingest(recent)
+}
+
+func (w *Watcher) skipStale(paths []string) {
+	for _, path := range paths {
+		source, ok := domain.ClassifySource(w.Root, path)
+		if !ok || source.Kind == domain.SourceSubagentMeta {
+			continue
+		}
+		if err := w.Tailer.SeekToEnd(path); err != nil {
+			w.logf("skip stale transcript %s: %v", path, err)
+		}
+	}
+}
 
 func (w *Watcher) ingest(paths []string) {
 	slices.SortStableFunc(paths, func(a, b string) int {
@@ -46,11 +67,14 @@ func (w *Watcher) handle(path string) {
 }
 
 func (w *Watcher) ingestMeta(source domain.Source, path string) {
-	data, err := readLimited(path, maxMetaBytes)
+	data, err := readMeta(path)
 	if err != nil {
+		w.logf("skip meta file %s: %v", path, err)
 		return
 	}
-	_ = w.Meta.Execute(source, data)
+	if err := w.Meta.Execute(source, data); err != nil {
+		w.logf("ingest meta file %s: %v", path, err)
+	}
 }
 
 func (w *Watcher) ingestTranscript(source domain.Source, path string) {
@@ -61,13 +85,21 @@ func (w *Watcher) ingestTranscript(source domain.Source, path string) {
 	w.Transcripts.Execute(application.IngestInput{Source: source, Lines: lines, Reset: reset})
 }
 
-func readLimited(path string, limit int64) ([]byte, error) {
+func readMeta(path string) ([]byte, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return nil, fmt.Errorf("open meta file: %w", err)
 	}
 	defer file.Close()
-	return io.ReadAll(io.LimitReader(file, limit))
+
+	data, err := io.ReadAll(io.LimitReader(file, maxMetaBytes+1))
+	if err != nil {
+		return nil, fmt.Errorf("read meta file: %w", err)
+	}
+	if len(data) > maxMetaBytes {
+		return nil, errMetaTooLarge
+	}
+	return data, nil
 }
 
 func isDir(path string) bool {

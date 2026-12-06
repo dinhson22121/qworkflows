@@ -129,7 +129,7 @@ func TestTailerResetsWhenFileRotated(t *testing.T) {
 	}
 }
 
-func TestTailerForgetStartsFreshWithoutReset(t *testing.T) {
+func TestTailerForgetMarksPathForResetOnNextRead(t *testing.T) {
 	path := writeTemp(t, "session.jsonl", "one\n")
 	tailer := NewTailer()
 	mustRead(t, tailer, path)
@@ -138,8 +138,73 @@ func TestTailerForgetStartsFreshWithoutReset(t *testing.T) {
 	lines, reset := mustRead(t, tailer, path)
 
 	assertLines(t, lines, []string{"one"})
+	if !reset {
+		t.Fatal("forgotten path must report reset on next read")
+	}
+	again, reset := mustRead(t, tailer, path)
+	assertLines(t, again, nil)
 	if reset {
-		t.Fatal("forgotten file must not report reset")
+		t.Fatal("reset flag must be consumed by the first read after forget")
+	}
+}
+
+func TestTailerForgetOfUnknownPathDoesNotMarkReset(t *testing.T) {
+	path := writeTemp(t, "session.jsonl", "one\n")
+	tailer := NewTailer()
+	tailer.Forget(path)
+
+	lines, reset := mustRead(t, tailer, path)
+
+	assertLines(t, lines, []string{"one"})
+	if reset {
+		t.Fatal("never-read path must not report reset")
+	}
+}
+
+func TestTailerSeekToEndSkipsExistingContent(t *testing.T) {
+	path := writeTemp(t, "session.jsonl", "old\n")
+	tailer := NewTailer()
+	if err := tailer.SeekToEnd(path); err != nil {
+		t.Fatalf("SeekToEnd() error = %v", err)
+	}
+
+	lines, reset := mustRead(t, tailer, path)
+	assertLines(t, lines, nil)
+	if reset {
+		t.Fatal("seek to end must not report reset")
+	}
+
+	appendFile(t, path, "new\n")
+	lines, reset = mustRead(t, tailer, path)
+	assertLines(t, lines, []string{"new"})
+	if reset {
+		t.Fatal("append after seek must not report reset")
+	}
+}
+
+func TestTailerSeekToEndClearsPendingReset(t *testing.T) {
+	path := writeTemp(t, "session.jsonl", "old\n")
+	tailer := NewTailer()
+	tailer.Forget(path)
+	if err := tailer.SeekToEnd(path); err != nil {
+		t.Fatalf("SeekToEnd() error = %v", err)
+	}
+
+	lines, reset := mustRead(t, tailer, path)
+
+	assertLines(t, lines, nil)
+	if reset {
+		t.Fatal("seek to end must drop the pending reset")
+	}
+}
+
+func TestTailerSeekToEndReturnsErrorForMissingFile(t *testing.T) {
+	tailer := NewTailer()
+
+	err := tailer.SeekToEnd(filepath.Join(t.TempDir(), "missing.jsonl"))
+
+	if !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("SeekToEnd() error = %v, want os.ErrNotExist", err)
 	}
 }
 

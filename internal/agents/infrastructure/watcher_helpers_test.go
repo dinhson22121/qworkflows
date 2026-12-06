@@ -2,8 +2,12 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -20,6 +24,8 @@ const (
 	testProject    = "-proj"
 	testSession    = "sess-1"
 	testAgent      = "agent-a"
+	testBadMeta    = "{bad"
+	testParseError = "parse failed"
 )
 
 type call struct {
@@ -33,6 +39,7 @@ type call struct {
 type recorder struct {
 	mu    sync.Mutex
 	calls []call
+	logs  []string
 }
 
 func (r *recorder) add(c call) {
@@ -45,6 +52,18 @@ func (r *recorder) snapshot() []call {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	return append([]call(nil), r.calls...)
+}
+
+func (r *recorder) logf(format string, args ...any) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.logs = append(r.logs, fmt.Sprintf(format, args...))
+}
+
+func (r *recorder) logLines() []string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]string(nil), r.logs...)
 }
 
 type transcriptSink struct{ rec *recorder }
@@ -61,6 +80,9 @@ type metaSink struct{ rec *recorder }
 
 func (s metaSink) Execute(source domain.Source, data []byte) error {
 	s.rec.add(call{kind: kindMeta, source: source, data: data})
+	if string(data) == testBadMeta {
+		return errors.New(testParseError)
+	}
 	return nil
 }
 
@@ -73,6 +95,7 @@ func newTestWatcher(t *testing.T, root string) (*Watcher, *recorder) {
 		Meta:        metaSink{rec: rec},
 		Tailer:      NewTailer(),
 		Debounce:    pollInterval,
+		Logf:        rec.logf,
 	}
 	return watcher, rec
 }
@@ -136,4 +159,31 @@ func countCalls(calls []call, kind string) int {
 		}
 	}
 	return count
+}
+
+func findTranscriptCall(calls []call, want string) (call, bool) {
+	for _, c := range calls {
+		if c.kind == kindTranscript && slices.Contains(c.lines, want) {
+			return c, true
+		}
+	}
+	return call{}, false
+}
+
+func assertNoTranscriptLine(t *testing.T, calls []call, unwanted string) {
+	t.Helper()
+	if hasTranscriptLine(calls, unwanted) {
+		t.Fatalf("transcript line %q was ingested: %+v", unwanted, calls)
+	}
+}
+
+func logContains(lines []string, want string) bool {
+	return slices.ContainsFunc(lines, func(line string) bool { return strings.Contains(line, want) })
+}
+
+func setModTime(t *testing.T, path string, at time.Time) {
+	t.Helper()
+	if err := os.Chtimes(path, at, at); err != nil {
+		t.Fatalf("chtimes %s: %v", path, err)
+	}
 }
