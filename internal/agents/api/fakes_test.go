@@ -83,6 +83,7 @@ func testSummary(id string) application.Summary {
 		Status:       string(domain.StatusRunning),
 		Duration:     90 * time.Second,
 		Tokens:       domain.TokenUsage{Input: 1234, Output: 1},
+		Epoch:        3,
 		LastActivity: testNow,
 	}
 }

@@ -22,6 +22,7 @@
   const reduceMotion = typing.prefersReducedMotion(window);
   let typingActive = false;
   let lastSeq = 0;
+  let epoch = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -250,11 +251,26 @@
     if (!status || payload?.agentId !== config.agentId) {
       return;
     }
+    if (typeof payload.epoch === 'number' && epoch !== null && payload.epoch !== epoch) {
+      resetTerminal();
+      loadHistory().catch((error) => console.error('terminal: could not reload history', error));
+    }
     const label = payload.status === 'running' ? status.dataset.labelRunning : status.dataset.labelFinished;
     status.textContent = label ?? '';
   }
 
+  function resetTerminal() {
+    rows.clear();
+    queue.length = 0;
+    lastSeq = 0;
+    epoch = null;
+    terminal.replaceChildren();
+  }
+
   function renderHistory(body) {
+    if (typeof body?.agent?.epoch === 'number') {
+      epoch = body.agent.epoch;
+    }
     const messages = Array.isArray(body?.messages) ? body.messages : [];
     for (const raw of messages) {
       const message = toMessage(raw);

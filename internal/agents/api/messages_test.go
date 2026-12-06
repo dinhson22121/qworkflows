@@ -63,7 +63,7 @@ func TestMessagesEndpointHonoursAfterCursor(t *testing.T) {
 	if len(body.Messages) != 2 || body.Messages[0].Seq != 2 || body.Messages[1].Seq != 3 {
 		t.Fatalf("messages = %+v, want seqs 2 and 3", body.Messages)
 	}
-	if body.Agent.ID != testAgentID || body.Agent.TokensTotal != 1235 || body.Agent.Team != domain.TeamQgate {
+	if body.Agent.ID != testAgentID || body.Agent.TokensTotal != 1235 || body.Agent.Epoch != 3 || body.Agent.Team != domain.TeamQgate {
 		t.Fatalf("agent = %+v", body.Agent)
 	}
 }

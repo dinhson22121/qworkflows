@@ -24,6 +24,7 @@ type agentChangedJSON struct {
 	Model       string `json:"model"`
 	ModelFamily string `json:"modelFamily"`
 	TokensTotal int64  `json:"tokensTotal"`
+	Epoch       int    `json:"epoch"`
 }
 
 type tokensJSON struct {
@@ -155,6 +156,7 @@ func (h handler) agentChangedPayload(id string) (any, bool) {
 		Model:       s.Model,
 		ModelFamily: s.ModelFamily,
 		TokensTotal: s.Tokens.Total(),
+		Epoch:       s.Epoch,
 	}, true
 }
 
