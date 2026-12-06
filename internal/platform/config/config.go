@@ -37,6 +37,7 @@ type Config struct {
 	RevocationsFile    string
 	LeadProjects       []string
 	ClaudeBin          string
+	AuditLogPath       string
 }
 
 type TeamRule struct {
@@ -57,6 +58,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		RevocationsFile:    valueOr(getenv("QW_REVOCATIONS_FILE"), defaultRevocationsFile),
 		LeadProjects:       splitList(getenv("QW_LEAD_PROJECTS")),
 		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
+		AuditLogPath:       valueOr(getenv("QW_AUDIT_LOG"), filepath.Join("data", "leadchat-audit.jsonl")),
 	}
 	qgateURL, err := normalizeQgateURL(valueOr(getenv("QW_QGATE_URL"), defaultQgateURL))
 	if err != nil {
@@ -76,6 +78,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
+	}
+	cfg.AuditLogPath, err = filepath.Abs(cfg.AuditLogPath)
+	if err != nil {
+		return Config{}, fmt.Errorf("resolve QW_AUDIT_LOG: %w", err)
 	}
 	rawBaseURL := getenv("QW_BASE_URL")
 	if rawBaseURL == "" {

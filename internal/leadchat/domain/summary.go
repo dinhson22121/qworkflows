@@ -1,0 +1,60 @@
+package domain
+
+import (
+	"slices"
+	"strings"
+)
+
+const (
+	maxSummaryRunes = 300
+	truncationMark  = "…"
+	urlInputKey     = "url"
+	commandInputKey = "command"
+)
+
+func Summarize(req ToolRequest) string {
+	return Truncate(strings.Join(strings.Fields(summaryText(req)), " "), maxSummaryRunes)
+}
+
+func Truncate(text string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	runes := []rune(text)
+	if len(runes) <= limit {
+		return text
+	}
+	return string(runes[:limit-1]) + truncationMark
+}
+
+func summaryText(req ToolRequest) string {
+	switch req.ToolName {
+	case bashTool:
+		return stringInput(req.Input, commandInputKey)
+	case "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "NotebookRead":
+		return filePathInput(req.Input)
+	case "WebFetch":
+		return stringInput(req.Input, urlInputKey)
+	default:
+		return genericSummary(req)
+	}
+}
+
+func genericSummary(req ToolRequest) string {
+	keys := make([]string, 0, len(req.Input))
+	for key := range req.Input {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	for _, key := range keys {
+		if value := stringInput(req.Input, key); value != "" {
+			return req.ToolName + " " + value
+		}
+	}
+	return req.ToolName
+}
+
+func stringInput(input map[string]any, key string) string {
+	value, _ := input[key].(string)
+	return value
+}

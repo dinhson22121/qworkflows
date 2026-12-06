@@ -460,3 +460,14 @@ func TestFromEnvRevocationsFileDefaultsAndOverrides(t *testing.T) {
 		t.Errorf("RevocationsFile = %q, want override", overridden.RevocationsFile)
 	}
 }
+
+func TestFromEnvResolvesAuditLogPathToAbsolute(t *testing.T) {
+	cfg, err := FromEnv(envFrom(requiredEnv()), "/home/dev")
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+
+	if !filepath.IsAbs(cfg.AuditLogPath) || !filepath.IsAbs(cfg.RevocationsFile) {
+		t.Errorf("paths not absolute: %q %q", cfg.AuditLogPath, cfg.RevocationsFile)
+	}
+}

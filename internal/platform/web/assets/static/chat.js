@@ -1,0 +1,554 @@
+(function (root) {
+  const MAX_MESSAGE_RUNES = 8000;
+  const NEAR_BOTTOM_PX = 48;
+  const EVENT_CHAT = 'chat';
+  const EVENT_INFO = 'info';
+  const EVENT_SOURCE_CLOSED = 2;
+  const STOPPED_STATE = 'stopped';
+  const DECISION_PREFIX = 'chat.decision.';
+  const STATE_PREFIX = 'chat.state.';
+  const ERROR_PREFIX = 'chat.error.';
+  const KEY_ERROR_GENERIC = 'chat.error.generic';
+  const KEY_ERROR_NETWORK = 'chat.error.network';
+  const KEY_PERM_ARIA = 'chat.perm.aria';
+  const KEY_PERM_NOTICE = 'chat.perm.notice';
+  const KEY_PERM_QUESTION = 'chat.perm.question';
+  const KEY_PERM_ALLOW = 'chat.perm.allow';
+  const KEY_PERM_DENY = 'chat.perm.deny';
+  const KEY_STREAM_CLOSED = 'chat.stream.closed';
+  const DECISION_ALLOW = 'allow';
+  const DECISION_DENY = 'deny';
+
+  const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
+
+  function trimDraft(text) {
+    return String(text ?? '').trim();
+  }
+
+  function runeLength(text) {
+    return Array.from(text).length;
+  }
+
+  function validateDraft(text, max = MAX_MESSAGE_RUNES) {
+    const trimmed = trimDraft(text);
+    if (trimmed === '') {
+      return { ok: false, reason: 'empty', text: '' };
+    }
+    if (runeLength(trimmed) > max) {
+      return { ok: false, reason: 'too_long', text: trimmed };
+    }
+    return { ok: true, reason: '', text: trimmed };
+  }
+
+  function makeRow(event, fields) {
+    return { key: event.seq, ...fields };
+  }
+
+  function textOf(event) {
+    return String(event.text ?? '');
+  }
+
+  function appendRow(rows, row) {
+    return [...rows, row];
+  }
+
+  function replaceAt(rows, index, row) {
+    return rows.map((item, i) => (i === index ? row : item));
+  }
+
+  function findLastIndex(rows, predicate) {
+    return rows.findLastIndex(predicate);
+  }
+
+  function isStreaming(row) {
+    return row.kind === 'assistant' && row.streaming === true;
+  }
+
+  function addUser(rows, event) {
+    return appendRow(rows, makeRow(event, { kind: 'user', text: textOf(event) }));
+  }
+
+  function appendDelta(rows, event) {
+    const index = findLastIndex(rows, isStreaming);
+    if (index < 0) {
+      return appendRow(rows, makeRow(event, { kind: 'assistant', text: textOf(event), streaming: true }));
+    }
+    const row = rows[index];
+    return replaceAt(rows, index, { ...row, text: row.text + textOf(event) });
+  }
+
+  function finishAssistant(rows, event) {
+    const index = findLastIndex(rows, isStreaming);
+    if (index < 0) {
+      return appendRow(rows, makeRow(event, { kind: 'assistant', text: textOf(event), streaming: false }));
+    }
+    return replaceAt(rows, index, { ...rows[index], text: textOf(event), streaming: false });
+  }
+
+  function addTool(rows, event) {
+    const row = {
+      kind: 'tool',
+      toolUseId: event.toolUseId ?? '',
+      toolName: event.toolName ?? '',
+      args: event.summary || event.text || '',
+      result: null,
+      isError: false,
+    };
+    return appendRow(rows, makeRow(event, row));
+  }
+
+  function attachToolResult(rows, event) {
+    const toolUseId = event.toolUseId ?? '';
+    const isError = event.isError === true;
+    const index = findLastIndex(
+      rows,
+      (row) => row.kind === 'tool' && row.result === null && row.toolUseId === toolUseId
+    );
+    if (index < 0) {
+      const orphan = { kind: 'tool', toolUseId, toolName: event.toolName ?? '', args: '', result: textOf(event), isError };
+      return appendRow(rows, makeRow(event, orphan));
+    }
+    return replaceAt(rows, index, { ...rows[index], result: textOf(event), isError });
+  }
+
+  function findPermission(rows, requestId) {
+    return findLastIndex(rows, (row) => row.kind === 'permission' && row.requestId === requestId);
+  }
+
+  function addPermission(rows, event) {
+    const requestId = event.requestId ?? '';
+    if (findPermission(rows, requestId) >= 0) {
+      return rows;
+    }
+    const row = {
+      kind: 'permission',
+      requestId,
+      toolName: event.toolName ?? '',
+      summary: event.summary || event.text || '',
+      decision: null,
+    };
+    return appendRow(rows, makeRow(event, row));
+  }
+
+  function decidePermission(rows, event) {
+    const requestId = event.requestId ?? '';
+    const decision = String(event.decision ?? '');
+    const index = findPermission(rows, requestId);
+    if (index < 0) {
+      return appendRow(rows, makeRow(event, { kind: 'permission', requestId, toolName: '', summary: '', decision }));
+    }
+    return replaceAt(rows, index, { ...rows[index], decision });
+  }
+
+  function addStatus(rows, event) {
+    return appendRow(rows, makeRow(event, { kind: 'status', text: textOf(event) }));
+  }
+
+  function addError(rows, event) {
+    return appendRow(rows, makeRow(event, { kind: 'error', text: textOf(event) }));
+  }
+
+  const HANDLERS = new Map([
+    ['user', addUser],
+    ['assistant_delta', appendDelta],
+    ['assistant', finishAssistant],
+    ['tool', addTool],
+    ['tool_result', attachToolResult],
+    ['permission', addPermission],
+    ['permission_decided', decidePermission],
+    ['status', addStatus],
+    ['error', addError],
+  ]);
+
+  function applyEvent(state, event) {
+    if (!event || !Number.isInteger(event.seq) || event.seq <= state.lastSeq) {
+      return state;
+    }
+    const handler = HANDLERS.get(event.kind);
+    const rows = handler ? handler(state.rows, event) : state.rows;
+    return { rows, lastSeq: event.seq };
+  }
+
+  function reduceEvents(events, state = INITIAL_STATE) {
+    return events.reduce(applyEvent, state);
+  }
+
+  function errorLabel(labels, code) {
+    return labels[ERROR_PREFIX + code] ?? labels[KEY_ERROR_GENERIC] ?? '';
+  }
+
+  function decisionLabel(labels, decision) {
+    return labels[DECISION_PREFIX + decision] ?? decision;
+  }
+
+  const api = {
+    MAX_MESSAGE_RUNES,
+    INITIAL_STATE,
+    trimDraft,
+    runeLength,
+    validateDraft,
+    applyEvent,
+    reduceEvents,
+    errorLabel,
+    decisionLabel,
+  };
+  root.QWChat = api;
+  if (typeof module !== 'undefined') {
+    module.exports = api;
+  } else if (typeof document !== 'undefined') {
+    boot(document, root);
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function parseJson(raw) {
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      console.error('chat: malformed event payload', error);
+      return null;
+    }
+  }
+
+  function labelOf(labels, key) {
+    return labels[key] ?? '';
+  }
+
+  function buildMessageRow(row, ctx) {
+    const isUser = row.kind === 'user';
+    const text = el('span', 'tm-text', row.text);
+    if (isStreaming(row) && ctx.caret) {
+      text.appendChild(el('span', 'qw-caret'));
+    }
+    const line = el('div', isUser ? 'tm-row tm-user' : 'tm-row tm-assistant');
+    line.append(el('span', 'tm-mark', isUser ? '>' : '⏺'), text);
+    return line;
+  }
+
+  function buildToolResult(row) {
+    const body = el('pre', row.isError ? 'tm-result-body chat-result-error' : 'tm-result-body', row.result);
+    const result = el('div', 'tm-result');
+    result.append(el('span', 'tm-branch', '⎿'), body);
+    return result;
+  }
+
+  function buildToolRow(row) {
+    const call = el('span', 'tm-call');
+    call.append(el('strong', null, row.toolName), '(', el('span', 'tm-args', row.args), ')');
+    const head = el('div', 'tm-tool-head');
+    head.append(el('span', 'tm-mark', '⏺'), call);
+    const tool = el('div', 'tm-tool');
+    tool.appendChild(head);
+    if (row.result !== null) {
+      tool.appendChild(buildToolResult(row));
+    }
+    return tool;
+  }
+
+  function buildDecisionButtons(row, ctx) {
+    const allow = el('button', 'chat-perm-allow', labelOf(ctx.labels, KEY_PERM_ALLOW));
+    const deny = el('button', 'chat-perm-deny', labelOf(ctx.labels, KEY_PERM_DENY));
+    const buttons = [allow, deny];
+    allow.type = 'button';
+    deny.type = 'button';
+    allow.addEventListener('click', () => ctx.decide(row.requestId, DECISION_ALLOW, buttons));
+    deny.addEventListener('click', () => ctx.decide(row.requestId, DECISION_DENY, buttons));
+    return buttons;
+  }
+
+  function buildPermissionRow(row, ctx) {
+    const card = el('div', 'chat-perm');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', labelOf(ctx.labels, KEY_PERM_ARIA));
+    card.append(
+      el('span', 'chat-perm-title', row.toolName),
+      el('span', 'chat-perm-summary', row.summary),
+      el('span', 'chat-perm-notice', labelOf(ctx.labels, KEY_PERM_NOTICE))
+    );
+    if (row.decision === null) {
+      card.appendChild(el('span', 'chat-perm-question', labelOf(ctx.labels, KEY_PERM_QUESTION)));
+      card.append(...buildDecisionButtons(row, ctx));
+    } else {
+      card.appendChild(el('span', 'chat-perm-result', `⎿ ${decisionLabel(ctx.labels, row.decision)}`));
+    }
+    return card;
+  }
+
+  function buildStatusRow(row) {
+    return el('div', 'chat-status', row.text);
+  }
+
+  function buildErrorRow(row) {
+    return el('div', 'chat-error-row', row.text);
+  }
+
+  const BUILDERS = new Map([
+    ['user', buildMessageRow],
+    ['assistant', buildMessageRow],
+    ['tool', buildToolRow],
+    ['permission', buildPermissionRow],
+    ['status', buildStatusRow],
+    ['error', buildErrorRow],
+  ]);
+
+  function buildRow(row, ctx) {
+    const builder = BUILDERS.get(row.kind);
+    return builder(row, ctx);
+  }
+
+  function isNearBottom(node) {
+    return node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_BOTTOM_PX;
+  }
+
+  function createLogRenderer(log, ctx) {
+    const nodes = new Map();
+    return (rows) => {
+      const follow = isNearBottom(log);
+      rows.forEach((row) => {
+        const cached = nodes.get(row.key);
+        if (cached && cached.row === row) {
+          return;
+        }
+        const node = buildRow(row, ctx);
+        if (cached) {
+          cached.node.replaceWith(node);
+        } else {
+          log.appendChild(node);
+        }
+        nodes.set(row.key, { row, node });
+      });
+      if (follow) {
+        log.scrollTop = log.scrollHeight;
+      }
+    };
+  }
+
+  function showBanner(banner, text) {
+    banner.textContent = text;
+    banner.hidden = false;
+  }
+
+  function hideBanner(banner) {
+    banner.textContent = '';
+    banner.hidden = true;
+  }
+
+  class RequestError extends Error {
+    constructor(code) {
+      super(code);
+      this.code = code;
+    }
+  }
+
+  async function errorCodeOf(response) {
+    try {
+      const body = await response.json();
+      return typeof body?.error === 'string' ? body.error : 'generic';
+    } catch {
+      return 'generic';
+    }
+  }
+
+  async function postJson(url, body) {
+    const init = { method: 'POST', credentials: 'same-origin' };
+    if (body !== undefined) {
+      init.headers = { 'Content-Type': 'application/json' };
+      init.body = JSON.stringify(body);
+    }
+    let response;
+    try {
+      response = await fetch(url, init);
+    } catch {
+      throw new RequestError('network');
+    }
+    if (!response.ok) {
+      throw new RequestError(await errorCodeOf(response));
+    }
+    return response.status === 204 ? null : response.json();
+  }
+
+  function readConfig(root) {
+    return {
+      labels: parseJson(root.dataset.labels) ?? {},
+      leadId: root.dataset.leadId ?? '',
+      messagesUrl: root.dataset.messagesUrl ?? '',
+      streamUrl: root.dataset.streamUrl ?? '',
+      stopUrl: root.dataset.stopUrl ?? '',
+      decisionBase: root.dataset.decisionBase ?? '',
+    };
+  }
+
+  function bindStart(doc, labels) {
+    const toggle = doc.getElementById('chat-new-toggle');
+    const form = doc.getElementById('chat-start');
+    const banner = doc.getElementById('chat-start-error');
+    if (!toggle || !form || !banner) {
+      return;
+    }
+    toggle.addEventListener('click', () => {
+      form.hidden = !form.hidden;
+      toggle.setAttribute('aria-expanded', String(!form.hidden));
+    });
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const body = { project: form.elements.project.value, model: form.elements.model.value };
+      postJson(form.getAttribute('action'), body)
+        .then((session) => root.location.assign(`/chat?lead=${encodeURIComponent(session.id)}`))
+        .catch((error) => showBanner(banner, errorLabel(labels, error.code)));
+    });
+  }
+
+  function bindStop(config, ctx) {
+    const button = ctx.doc.getElementById('chat-stop');
+    if (!button) {
+      return;
+    }
+    button.addEventListener('click', () => {
+      button.disabled = true;
+      postJson(config.stopUrl)
+        .then(() => ctx.setState(STOPPED_STATE))
+        .catch((error) => {
+          button.disabled = false;
+          showBanner(ctx.banner, errorLabel(config.labels, error.code));
+        });
+    });
+  }
+
+  function bindCompose(config, ctx) {
+    const input = ctx.doc.getElementById('chat-input');
+    const send = ctx.doc.getElementById('chat-send');
+    if (!input || !send) {
+      return;
+    }
+    const submit = () => {
+      if (send.disabled) {
+        return;
+      }
+      const check = validateDraft(input.value);
+      if (!check.ok) {
+        if (check.reason === 'too_long') {
+          showBanner(ctx.banner, errorLabel(config.labels, 'text_too_long'));
+        }
+        return;
+      }
+      send.disabled = true;
+      postJson(config.messagesUrl, { text: check.text })
+        .then(() => {
+          input.value = '';
+          hideBanner(ctx.banner);
+        })
+        .catch((error) => showBanner(ctx.banner, errorLabel(config.labels, error.code)))
+        .finally(() => {
+          send.disabled = ctx.isStopped();
+        });
+    };
+    send.addEventListener('click', submit);
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        submit();
+      }
+    });
+  }
+
+  function bindStream(config, ctx) {
+    const stream = new EventSource(config.streamUrl);
+    stream.addEventListener(EVENT_INFO, (event) => {
+      const info = parseJson(event.data);
+      if (info) {
+        ctx.setState(info.state);
+      }
+    });
+    stream.addEventListener(EVENT_CHAT, (event) => {
+      const payload = parseJson(event.data);
+      if (payload) {
+        ctx.dispatch(payload);
+      }
+    });
+    stream.addEventListener('error', () => {
+      if (stream.readyState === EVENT_SOURCE_CLOSED) {
+        showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
+      }
+    });
+  }
+
+  function bindLead(doc, config, win) {
+    const log = doc.getElementById('chat-log');
+    const banner = doc.getElementById('chat-error');
+    const stateChip = doc.getElementById('chat-state');
+    if (!log || !banner || !stateChip) {
+      return;
+    }
+    const reduceMotion = Boolean(win.QWTyping?.prefersReducedMotion?.(win));
+    const ctx = {
+      doc,
+      labels: config.labels,
+      banner,
+      caret: !reduceMotion,
+      stopped: false,
+      isStopped: () => ctx.stopped,
+      decide: (requestId, decision, buttons) => decide(config, ctx, requestId, decision, buttons),
+      setState: (state) => setLeadState(ctx, stateChip, state),
+      dispatch: null,
+    };
+    const render = createLogRenderer(log, ctx);
+    let state = INITIAL_STATE;
+    ctx.dispatch = (event) => {
+      const next = applyEvent(state, event);
+      if (next === state) {
+        return;
+      }
+      state = next;
+      render(state.rows);
+    };
+    bindStop(config, ctx);
+    bindCompose(config, ctx);
+    bindStream(config, ctx);
+  }
+
+  function setLeadState(ctx, chip, state) {
+    chip.textContent = labelOf(ctx.labels, STATE_PREFIX + state) || String(state ?? '');
+    chip.dataset.state = String(state ?? '');
+    ctx.stopped = state === STOPPED_STATE;
+    for (const id of ['chat-input', 'chat-send', 'chat-stop']) {
+      const node = ctx.doc.getElementById(id);
+      if (node) {
+        node.disabled = ctx.stopped;
+      }
+    }
+  }
+
+  function decide(config, ctx, requestId, decision, buttons) {
+    buttons.forEach((button) => {
+      button.disabled = true;
+    });
+    const url = `${config.decisionBase}/permissions/${encodeURIComponent(requestId)}`;
+    postJson(url, { decision }).catch((error) => {
+      buttons.forEach((button) => {
+        button.disabled = false;
+      });
+      showBanner(ctx.banner, errorLabel(config.labels, error.code));
+    });
+  }
+
+  function boot(doc, win) {
+    const rootNode = doc.getElementById('chat-root');
+    if (!rootNode) {
+      return;
+    }
+    const config = readConfig(rootNode);
+    bindStart(doc, config.labels);
+    if (config.leadId !== '') {
+      bindLead(doc, config, win);
+    }
+  }
+})(globalThis);

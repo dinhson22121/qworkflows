@@ -1,0 +1,172 @@
+package application
+
+import (
+	"context"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
+)
+
+const (
+	actorSystem = "system"
+	bySystem    = "system"
+	byUser      = "user"
+	byPolicy    = "policy"
+)
+
+type session struct {
+	id          string
+	owner       string
+	projectName string
+	dir         string
+	model       string
+	startedAt   time.Time
+	clock       Clock
+	ctx         context.Context
+	cancel      context.CancelFunc
+
+	mu           sync.Mutex
+	proc         Process
+	cliSessionID string
+	state        domain.SessionState
+	seq          int64
+	events       []domain.ChatEvent
+	pending      map[string]*permissionRequest
+	approvals    map[string]domain.AuditEntry
+	subs         map[*subscriber]struct{}
+}
+
+func newSession(root context.Context, id, owner string, project domain.Project, model string, clock Clock) *session {
+	ctx, cancel := context.WithCancel(root)
+	return &session{
+		id:          id,
+		owner:       owner,
+		projectName: project.Name,
+		dir:         project.Dir,
+		model:       model,
+		startedAt:   clock(),
+		clock:       clock,
+		ctx:         ctx,
+		cancel:      cancel,
+		state:       domain.StateStarting,
+		pending:     map[string]*permissionRequest{},
+		approvals:   map[string]domain.AuditEntry{},
+		subs:        map[*subscriber]struct{}{},
+	}
+}
+
+func (sess *session) info() SessionInfo {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	return sess.infoLocked()
+}
+
+func (sess *session) infoLocked() SessionInfo {
+	return SessionInfo{
+		ID:           sess.id,
+		Project:      sess.projectName,
+		Model:        sess.model,
+		Dir:          sess.dir,
+		CLISessionID: sess.cliSessionID,
+		State:        sess.state,
+		StartedAt:    sess.startedAt,
+		PendingIDs:   slices.Sorted(maps.Keys(sess.pending)),
+	}
+}
+
+func (sess *session) isStopped() bool {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	return sess.state == domain.StateStopped
+}
+
+func (sess *session) process() Process {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	return sess.proc
+}
+
+func (sess *session) attach(proc Process) bool {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.state == domain.StateStopped {
+		return false
+	}
+	sess.proc = proc
+	return true
+}
+
+func (sess *session) markStopped() (Process, []*permissionRequest, bool) {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.state == domain.StateStopped {
+		return nil, nil, false
+	}
+	sess.state = domain.StateStopped
+	claimed := sess.claimAllLocked()
+	for _, req := range claimed {
+		sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(domain.AuditCancelled)})
+	}
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: string(domain.StateStopped)})
+	sess.closeSubscribersLocked()
+	return sess.proc, claimed, true
+}
+
+func (sess *session) closeSubscribersLocked() {
+	for sub := range sess.subs {
+		close(sub.ch)
+	}
+	clear(sess.subs)
+}
+
+func (sess *session) claimAllLocked() []*permissionRequest {
+	claimed := make([]*permissionRequest, 0, len(sess.pending))
+	for id, req := range sess.pending {
+		close(req.resolved)
+		claimed = append(claimed, req)
+		delete(sess.pending, id)
+	}
+	return claimed
+}
+
+func (sess *session) claimPending(id string) (*permissionRequest, bool) {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	req, ok := sess.pending[id]
+	if !ok {
+		return nil, false
+	}
+	delete(sess.pending, id)
+	close(req.resolved)
+	return req, true
+}
+
+func (sess *session) rememberApproval(toolUseID string, entry domain.AuditEntry) {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	sess.approvals[toolUseID] = entry
+}
+
+func (sess *session) takeApproval(toolUseID string) (domain.AuditEntry, bool) {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	entry, ok := sess.approvals[toolUseID]
+	if ok {
+		delete(sess.approvals, toolUseID)
+	}
+	return entry, ok
+}
+
+func updateStateLocked(sess *session, base domain.SessionState) {
+	switch {
+	case sess.state == domain.StateStopped:
+		return
+	case len(sess.pending) > 0:
+		sess.state = domain.StateWaitingApproval
+	default:
+		sess.state = base
+	}
+}

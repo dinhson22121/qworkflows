@@ -1,0 +1,254 @@
+package api
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
+	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
+)
+
+const (
+	streamTimeout   = 3 * time.Second
+	shortHeartbeat  = 5 * time.Millisecond
+	longHeartbeat   = time.Hour
+	headerEventSeq  = "Last-Event-ID"
+	heartbeatMarker = ": hb"
+)
+
+type streamFake struct {
+	info      application.SessionInfo
+	replay    []domain.ChatEvent
+	live      chan domain.ChatEvent
+	after     chan int64
+	cancelled chan struct{}
+	err       error
+}
+
+func newStreamFake(replay ...domain.ChatEvent) *streamFake {
+	return &streamFake{
+		info:      baseSession(),
+		replay:    replay,
+		live:      make(chan domain.ChatEvent, 8),
+		after:     make(chan int64, 1),
+		cancelled: make(chan struct{}),
+	}
+}
+
+func (f *streamFake) Execute(_ string, afterSeq int64) (application.Subscription, error) {
+	f.after <- afterSeq
+	if f.err != nil {
+		return application.Subscription{}, f.err
+	}
+	return application.Subscription{
+		Info:   f.info,
+		Replay: f.replay,
+		Live:   f.live,
+		Cancel: func() { close(f.cancelled) },
+	}, nil
+}
+
+type sseClient struct {
+	reader *bufio.Reader
+	resp   *http.Response
+}
+
+func openSSE(t *testing.T, env testEnv, target string, headers map[string]string) sseClient {
+	t.Helper()
+	srv := httptest.NewServer(env.mux)
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithTimeout(context.Background(), streamTimeout)
+	t.Cleanup(cancel)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+target, nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("do: %v", err)
+	}
+	t.Cleanup(func() { _ = resp.Body.Close() })
+	return sseClient{reader: bufio.NewReader(resp.Body), resp: resp}
+}
+
+func (c sseClient) frame(t *testing.T) string {
+	t.Helper()
+	var b strings.Builder
+	for {
+		line, err := c.reader.ReadString('\n')
+		if err != nil {
+			t.Fatalf("read frame: %v (got %q)", err, b.String())
+		}
+		if line == "\n" {
+			return b.String()
+		}
+		b.WriteString(line)
+	}
+}
+
+func chatEvent(seq int64, kind domain.EventKind, text string) domain.ChatEvent {
+	return domain.ChatEvent{Seq: seq, Kind: kind, Text: text}
+}
+
+func TestEventsStartWithInfoFrameWithoutID(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	frame := c.frame(t)
+	if !strings.HasPrefix(frame, "event: info\n") {
+		t.Fatalf("first frame = %q", frame)
+	}
+	if strings.Contains(frame, "id:") {
+		t.Fatalf("info frame must not carry an id: %q", frame)
+	}
+	if !strings.Contains(frame, `"dir":"/secret/projects/thiepmoi-wt"`) {
+		t.Fatalf("selected session dir missing from info: %q", frame)
+	}
+}
+
+func TestEventsReplayAndLiveFramesCarrySeqAsID(t *testing.T) {
+	stream := newStreamFake(chatEvent(1, domain.EventUser, "hi"))
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	replay := c.frame(t)
+	if !strings.Contains(replay, "id: 1\nevent: chat\n") || !strings.Contains(replay, `"text":"hi"`) {
+		t.Fatalf("replay frame = %q", replay)
+	}
+	stream.live <- chatEvent(2, domain.EventAssistant, "live")
+	live := c.frame(t)
+	if !strings.Contains(live, "id: 2\nevent: chat\n") {
+		t.Fatalf("live frame = %q", live)
+	}
+}
+
+func TestEventsResumeFromLastEventIDHeader(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	openSSE(t, env, "/api/leads/"+testLeadID+"/events?after=3", map[string]string{headerEventSeq: "7"})
+	if got := <-stream.after; got != 7 {
+		t.Fatalf("resume after = %d want 7 (header wins over query)", got)
+	}
+}
+
+func TestEventsResumeFromAfterQuery(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	openSSE(t, env, "/api/leads/"+testLeadID+"/events?after=4", nil)
+	if got := <-stream.after; got != 4 {
+		t.Fatalf("after = %d want 4", got)
+	}
+}
+
+func TestEventsInvalidResumeValueStartsFromZero(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	openSSE(t, env, "/api/leads/"+testLeadID+"/events?after=-9", nil)
+	if got := <-stream.after; got != 0 {
+		t.Fatalf("after = %d want 0", got)
+	}
+}
+
+func TestEventsEmitHeartbeat(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) {
+		d.Subscribe = stream
+		d.Heartbeat = shortHeartbeat
+	})
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	if hb := c.frame(t); !strings.HasPrefix(hb, heartbeatMarker) {
+		t.Fatalf("expected heartbeat, got %q", hb)
+	}
+}
+
+func TestEventsRedactTextAndSummary(t *testing.T) {
+	ev := domain.ChatEvent{Seq: 1, Kind: domain.EventPermission, Text: "key " + testSecret, Summary: "use " + testSecret}
+	stream := newStreamFake(ev)
+	env := newEnv(t, func(d *Deps) {
+		d.Subscribe = stream
+		d.Redact = func(s string) string { return strings.ReplaceAll(s, testSecret, testRedacted) }
+	})
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	frame := c.frame(t)
+	if strings.Contains(frame, testSecret) {
+		t.Fatalf("secret leaked in stream: %q", frame)
+	}
+	if strings.Count(frame, testRedacted) != 2 {
+		t.Fatalf("expected text and summary redacted: %q", frame)
+	}
+}
+
+func TestEventsStopWhenLiveChannelCloses(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	close(stream.live)
+	select {
+	case <-stream.cancelled:
+	case <-time.After(streamTimeout):
+		t.Fatal("subscription was not cancelled after live channel closed")
+	}
+}
+
+func TestEventsCancelOnClientDisconnect(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) {
+		d.Subscribe = stream
+		d.Heartbeat = longHeartbeat
+	})
+	srv := httptest.NewServer(env.mux)
+	t.Cleanup(srv.Close)
+	ctx, cancel := context.WithCancel(context.Background())
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/api/leads/"+testLeadID+"/events", nil)
+	if err != nil {
+		t.Fatalf("request: %v", err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatalf("do: %v", err)
+	}
+	cancel()
+	_ = resp.Body.Close()
+	select {
+	case <-stream.cancelled:
+	case <-time.After(streamTimeout):
+		t.Fatal("subscription not cancelled after client went away")
+	}
+}
+
+func TestEventsRejectInvalidLeadID(t *testing.T) {
+	env := newEnv(t, func(d *Deps) { d.Subscribe = newStreamFake() })
+	rec := env.get(t, "/api/leads/bad.id/events")
+	assertStatus(t, rec, http.StatusBadRequest, codeInvalidID)
+}
+
+func TestEventsMapSubscribeNotFound(t *testing.T) {
+	stream := newStreamFake()
+	stream.err = application.ErrNotFound
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	rec := env.get(t, "/api/leads/"+testLeadID+"/events")
+	assertStatus(t, rec, http.StatusNotFound, codeNotFound)
+}
+
+func TestEventsMapUnexpectedSubscribeErrorGenerically(t *testing.T) {
+	stream := newStreamFake()
+	stream.err = errors.New("internal /private/path")
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	rec := env.get(t, "/api/leads/"+testLeadID+"/events")
+	assertStatus(t, rec, http.StatusInternalServerError, codeInternal)
+	if strings.Contains(rec.Body.String(), "/private/path") {
+		t.Fatalf("internal error text leaked: %s", rec.Body.String())
+	}
+}
