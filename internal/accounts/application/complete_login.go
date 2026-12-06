@@ -13,10 +13,11 @@ type CompleteLogin struct {
 	allowlist domain.Allowlist
 	codec     SessionCodec
 	clock     Clock
+	tokens    TokenGenerator
 }
 
-func NewCompleteLogin(identity IdentityProvider, allowlist domain.Allowlist, codec SessionCodec, clock Clock) *CompleteLogin {
-	return &CompleteLogin{identity: identity, allowlist: allowlist, codec: codec, clock: clock}
+func NewCompleteLogin(identity IdentityProvider, allowlist domain.Allowlist, codec SessionCodec, clock Clock, tokens TokenGenerator) *CompleteLogin {
+	return &CompleteLogin{identity: identity, allowlist: allowlist, codec: codec, clock: clock, tokens: tokens}
 }
 
 func (u *CompleteLogin) Execute(ctx context.Context, attempt domain.LoginAttempt, state, code string) (string, domain.Session, error) {
@@ -36,7 +37,11 @@ func (u *CompleteLogin) Execute(ctx context.Context, attempt domain.LoginAttempt
 	if !u.allowlist.Allows(claims.Email) {
 		return "", domain.Session{}, domain.NotAllowedError{Email: claims.Email}
 	}
-	session := domain.NewSession(claims.Email, claims.Name, u.clock())
+	sessionID, err := u.tokens.Random()
+	if err != nil {
+		return "", domain.Session{}, fmt.Errorf("new session id: %w", err)
+	}
+	session := domain.NewSession(sessionID, claims.Email, claims.Name, u.clock())
 	token, err := u.codec.Encode(session)
 	if err != nil {
 		return "", domain.Session{}, fmt.Errorf("encode session: %w", err)

@@ -9,6 +9,7 @@ var (
 	ErrNonceMismatch   = errors.New("login nonce mismatch")
 	ErrSessionExpired  = errors.New("session expired")
 	ErrInvalidSession  = errors.New("invalid session")
+	ErrSessionRevoked  = errors.New("session revoked")
 )
 
 type NotAllowedError struct {

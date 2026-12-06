@@ -24,10 +24,15 @@ func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 		RedirectURL:  cfg.GoogleRedirectURL(),
 	})
 	clock := accountsapp.Clock(time.Now)
+	tokens := accountsinfra.CryptoTokenGenerator{}
+	allowlist := accountsdomain.NewAllowlist(cfg.AllowedEmails)
+	revocations := accountsinfra.NewMemorySessionRevocations(clock)
 	return accountsapi.Deps{
-		StartLogin:    accountsapp.NewStartLogin(identity, accountsinfra.CryptoTokenGenerator{}),
-		CompleteLogin: accountsapp.NewCompleteLogin(identity, accountsdomain.NewAllowlist(cfg.AllowedEmails), codec, clock),
-		CurrentUser:   accountsapp.NewCurrentUser(codec, clock),
+		StartLogin:    accountsapp.NewStartLogin(identity, tokens),
+		CompleteLogin: accountsapp.NewCompleteLogin(identity, allowlist, codec, clock, tokens),
+		CurrentUser:   accountsapp.NewCurrentUser(codec, clock, allowlist, revocations),
+		EndSession:    accountsapp.NewEndSession(codec, clock, revocations),
+		LoginAttempts: codec,
 		CookieSecure:  cfg.SecureCookies(),
 		Renderer:      renderer,
 		Bundle:        bundle,
@@ -36,5 +41,5 @@ func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 
 func registerAccounts(mux *http.ServeMux, deps accountsapi.Deps) func(http.Handler) http.Handler {
 	accountsapi.Register(mux, deps)
-	return accountsapi.RequireAuth(deps)
+	return accountsapi.RequireAuth(deps, mux)
 }

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/base64"
 	"net/http"
 	"strings"
 	"testing"
@@ -42,6 +43,9 @@ func TestStartGoogleRedirectsWithPKCEAndSetsLoginCookie(t *testing.T) {
 	cookie := cookieNamed(rec, "qw_login")
 	if cookie == nil {
 		t.Fatal("login cookie missing")
+	}
+	if strings.Contains(cookie.Value, "verifier-1") {
+		t.Fatal("login cookie must not carry the code verifier in clear text")
 	}
 	assertCookieAttributes(t, cookie, cookieExpectation{maxAge: loginCookieMaxAgeSeconds, secure: false})
 	if rec.Header().Get("Cache-Control") != "no-store" {
@@ -128,6 +132,20 @@ func TestGoogleCallbackFailureCasesRenderFailedMessage(t *testing.T) {
 				t.Fatal("no session cookie may be issued on failure")
 			}
 		})
+	}
+}
+
+func TestGoogleCallbackRejectsUnsignedLoginCookie(t *testing.T) {
+	fx := newFixture(t, false, testOwner)
+	planted := base64.RawURLEncoding.EncodeToString([]byte(`{"s":"state-1","n":"nonce-1","v":"verifier-1"}`))
+
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/auth/google/callback?state=state-1&code=code-1", &http.Cookie{Name: fx.loginName, Value: planted}))
+
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d, want 400 for an unsigned login cookie", rec.Code)
+	}
+	if cookieNamed(rec, fx.sessionName) != nil {
+		t.Fatal("no session cookie may be issued for a planted login cookie")
 	}
 }
 

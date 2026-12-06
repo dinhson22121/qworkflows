@@ -25,6 +25,16 @@ type SessionCodec interface {
 	Decode(token string, now time.Time) (domain.Session, error)
 }
 
+type LoginAttemptCodec interface {
+	SealLogin(attempt domain.LoginAttempt) (string, error)
+	OpenLogin(token string) (domain.LoginAttempt, error)
+}
+
+type SessionRevocations interface {
+	Revoke(sessionID string, expiresAt time.Time)
+	IsRevoked(sessionID string) bool
+}
+
 type TokenGenerator interface {
 	Random() (string, error)
 }

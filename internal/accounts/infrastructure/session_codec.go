@@ -19,12 +19,16 @@ const (
 	tokenSeparator   = "."
 	payloadPartIdx   = 0
 	signaturePartIdx = 1
+	sessionDomain    = "qw.session.v1"
+	loginDomain      = "qw.login.v1"
+	domainSeparator  = "\x00"
 )
 
 var (
 	ErrShortSecret = errors.New("session secret must be at least 32 bytes")
 
-	_ application.SessionCodec = (*HMACSessionCodec)(nil)
+	_ application.SessionCodec      = (*HMACSessionCodec)(nil)
+	_ application.LoginAttemptCodec = (*HMACSessionCodec)(nil)
 )
 
 type HMACSessionCodec struct {
@@ -39,45 +43,85 @@ func NewHMACSessionCodec(secret []byte) (*HMACSessionCodec, error) {
 }
 
 type sessionPayload struct {
+	ID        string `json:"i"`
 	Email     string `json:"e"`
 	Name      string `json:"n"`
 	ExpiresAt int64  `json:"x"`
 }
 
+type loginPayload struct {
+	State    string `json:"s"`
+	Nonce    string `json:"n"`
+	Verifier string `json:"v"`
+}
+
 func (c *HMACSessionCodec) Encode(session domain.Session) (string, error) {
-	raw, err := json.Marshal(sessionPayload{Email: session.Email, Name: session.Name, ExpiresAt: session.ExpiresAt.Unix()})
+	raw, err := json.Marshal(sessionPayload{ID: session.ID, Email: session.Email, Name: session.Name, ExpiresAt: session.ExpiresAt.Unix()})
 	if err != nil {
 		return "", fmt.Errorf("marshal session: %w", err)
 	}
-	return base64.RawURLEncoding.EncodeToString(raw) + tokenSeparator + base64.RawURLEncoding.EncodeToString(c.sign(raw)), nil
+	return c.seal(sessionDomain, raw), nil
 }
 
 func (c *HMACSessionCodec) Decode(token string, now time.Time) (domain.Session, error) {
-	parts := strings.Split(token, tokenSeparator)
-	if len(parts) != 2 {
-		return domain.Session{}, domain.ErrInvalidSession
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(parts[payloadPartIdx])
+	raw, err := c.open(sessionDomain, token)
 	if err != nil {
-		return domain.Session{}, domain.ErrInvalidSession
-	}
-	signature, err := base64.RawURLEncoding.DecodeString(parts[signaturePartIdx])
-	if err != nil || !hmac.Equal(signature, c.sign(raw)) {
-		return domain.Session{}, domain.ErrInvalidSession
+		return domain.Session{}, err
 	}
 	var payload sessionPayload
-	if err := json.Unmarshal(raw, &payload); err != nil {
+	if err := json.Unmarshal(raw, &payload); err != nil || payload.ID == "" {
 		return domain.Session{}, domain.ErrInvalidSession
 	}
-	session := domain.Session{Email: payload.Email, Name: payload.Name, ExpiresAt: time.Unix(payload.ExpiresAt, 0).UTC()}
+	session := domain.Session{ID: payload.ID, Email: payload.Email, Name: payload.Name, ExpiresAt: time.Unix(payload.ExpiresAt, 0).UTC()}
 	if err := session.CheckActive(now); err != nil {
 		return domain.Session{}, err
 	}
 	return session, nil
 }
 
-func (c *HMACSessionCodec) sign(payload []byte) []byte {
+func (c *HMACSessionCodec) SealLogin(attempt domain.LoginAttempt) (string, error) {
+	raw, err := json.Marshal(loginPayload{State: attempt.State, Nonce: attempt.Nonce, Verifier: attempt.CodeVerifier})
+	if err != nil {
+		return "", fmt.Errorf("marshal login attempt: %w", err)
+	}
+	return c.seal(loginDomain, raw), nil
+}
+
+func (c *HMACSessionCodec) OpenLogin(token string) (domain.LoginAttempt, error) {
+	raw, err := c.open(loginDomain, token)
+	if err != nil {
+		return domain.LoginAttempt{}, err
+	}
+	var payload loginPayload
+	if err := json.Unmarshal(raw, &payload); err != nil {
+		return domain.LoginAttempt{}, domain.ErrInvalidSession
+	}
+	return domain.LoginAttempt{State: payload.State, Nonce: payload.Nonce, CodeVerifier: payload.Verifier}, nil
+}
+
+func (c *HMACSessionCodec) seal(purpose string, payload []byte) string {
+	return base64.RawURLEncoding.EncodeToString(payload) + tokenSeparator + base64.RawURLEncoding.EncodeToString(c.sign(purpose, payload))
+}
+
+func (c *HMACSessionCodec) open(purpose, token string) ([]byte, error) {
+	parts := strings.Split(token, tokenSeparator)
+	if len(parts) != 2 {
+		return nil, domain.ErrInvalidSession
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[payloadPartIdx])
+	if err != nil {
+		return nil, domain.ErrInvalidSession
+	}
+	signature, err := base64.RawURLEncoding.DecodeString(parts[signaturePartIdx])
+	if err != nil || !hmac.Equal(signature, c.sign(purpose, payload)) {
+		return nil, domain.ErrInvalidSession
+	}
+	return payload, nil
+}
+
+func (c *HMACSessionCodec) sign(purpose string, payload []byte) []byte {
 	mac := hmac.New(sha256.New, c.secret)
+	mac.Write([]byte(purpose + domainSeparator))
 	mac.Write(payload)
 	return mac.Sum(nil)
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -16,13 +17,14 @@ import (
 )
 
 const (
-	testSecret    = "0123456789abcdef0123456789abcdef"
 	testAuthURL   = "https://idp.test/auth"
 	testOwner     = "owner@example.com"
 	testOwnerName = "Owner"
+	testSessionID = "session-1"
 )
 
 var (
+	testSecret      = strings.Repeat("k", 32)
 	testNow         = time.Date(2026, 4, 1, 10, 0, 0, 0, time.UTC)
 	errFakeExchange = errors.New("exchange failed")
 )
@@ -42,6 +44,14 @@ func (f *fakeIdentity) Exchange(_ context.Context, _, _ string) (application.IDT
 
 type sequenceTokens struct {
 	values []string
+}
+
+type fixedTokens struct {
+	value string
+}
+
+func (f fixedTokens) Random() (string, error) {
+	return f.value, nil
 }
 
 func (s *sequenceTokens) Random() (string, error) {
@@ -79,10 +89,14 @@ func newFixture(t *testing.T, secure bool, allowed ...string) *fixture {
 		t.Fatalf("load i18n: %v", err)
 	}
 	clock := application.Clock(func() time.Time { return testNow })
+	allowlist := domain.NewAllowlist(allowed)
+	revocations := infrastructure.NewMemorySessionRevocations(clock)
 	deps := Deps{
 		StartLogin:    application.NewStartLogin(identity, &sequenceTokens{values: []string{"state-1", "nonce-1", "verifier-1"}}),
-		CompleteLogin: application.NewCompleteLogin(identity, domain.NewAllowlist(allowed), codec, clock),
-		CurrentUser:   application.NewCurrentUser(codec, clock),
+		CompleteLogin: application.NewCompleteLogin(identity, allowlist, codec, clock, fixedTokens{value: testSessionID}),
+		CurrentUser:   application.NewCurrentUser(codec, clock, allowlist, revocations),
+		EndSession:    application.NewEndSession(codec, clock, revocations),
+		LoginAttempts: codec,
 		CookieSecure:  secure,
 		Renderer:      renderer,
 		Bundle:        bundle,
@@ -94,7 +108,7 @@ func newFixture(t *testing.T, secure bool, allowed ...string) *fixture {
 		fx.loginName = "__Host-qw_login"
 		fx.sessionName = "__Host-qw_session"
 	}
-	fx.root = RequireAuth(deps)(mux)
+	fx.root = RequireAuth(deps, mux)(mux)
 	return fx
 }
 

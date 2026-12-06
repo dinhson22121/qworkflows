@@ -9,13 +9,21 @@ import (
 func TestNewSessionExpiresAfterSessionTTL(t *testing.T) {
 	now := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 
-	session := NewSession("owner@example.com", "Owner", now)
+	session := NewSession("session-1", "owner@example.com", "Owner", now)
 
 	if want := now.Add(7 * 24 * time.Hour); !session.ExpiresAt.Equal(want) {
 		t.Fatalf("ExpiresAt = %v, want %v", session.ExpiresAt, want)
 	}
-	if session.Email != "owner@example.com" || session.Name != "Owner" {
+	if session.ID != "session-1" || session.Email != "owner@example.com" || session.Name != "Owner" {
 		t.Fatalf("session identity = %+v", session)
+	}
+}
+
+func TestNewSessionNormalisesEmailToLowerCase(t *testing.T) {
+	session := NewSession("session-1", "  Owner@Example.COM ", "Owner", time.Now())
+
+	if session.Email != "owner@example.com" {
+		t.Fatalf("Email = %q, want lower-case trimmed address", session.Email)
 	}
 }
 

@@ -19,13 +19,18 @@ const (
 	googleAuthURL        = "https://accounts.google.com/o/oauth2/v2/auth"
 	googleTokenURL       = "https://oauth2.googleapis.com/token"
 	googleHTTPTimeout    = 10 * time.Second
+	discoveryTimeout     = 10 * time.Second
 	paramNonce           = "nonce"
 	paramCodeChallenge   = "code_challenge"
 	paramChallengeMethod = "code_challenge_method"
 	challengeMethodS256  = "S256"
 )
 
-var _ application.IdentityProvider = (*GoogleIdentity)(nil)
+var (
+	_ application.IdentityProvider = (*GoogleIdentity)(nil)
+
+	errMissingNonce = errors.New("id_token has no nonce claim")
+)
 
 type GoogleConfig struct {
 	ClientID     string
@@ -40,6 +45,13 @@ type GoogleIdentity struct {
 
 	mu       sync.Mutex
 	verifier *oidc.IDTokenVerifier
+	inflight *discoveryCall
+}
+
+type discoveryCall struct {
+	done     chan struct{}
+	verifier *oidc.IDTokenVerifier
+	err      error
 }
 
 func NewGoogleIdentity(cfg GoogleConfig) *GoogleIdentity {
@@ -72,7 +84,7 @@ type googleClaims struct {
 }
 
 func (g *GoogleIdentity) Exchange(ctx context.Context, code, codeVerifier string) (application.IDTokenClaims, error) {
-	verifier, err := g.idTokenVerifier()
+	verifier, err := g.idTokenVerifier(ctx)
 	if err != nil {
 		return application.IDTokenClaims{}, err
 	}
@@ -93,6 +105,9 @@ func (g *GoogleIdentity) Exchange(ctx context.Context, code, codeVerifier string
 	if err := idToken.Claims(&claims); err != nil {
 		return application.IDTokenClaims{}, fmt.Errorf("decode id_token claims: %w", err)
 	}
+	if claims.Nonce == "" {
+		return application.IDTokenClaims{}, errMissingNonce
+	}
 	return application.IDTokenClaims{
 		Subject:       idToken.Subject,
 		Email:         claims.Email,
@@ -102,17 +117,52 @@ func (g *GoogleIdentity) Exchange(ctx context.Context, code, codeVerifier string
 	}, nil
 }
 
-func (g *GoogleIdentity) idTokenVerifier() (*oidc.IDTokenVerifier, error) {
+func (g *GoogleIdentity) idTokenVerifier(ctx context.Context) (*oidc.IDTokenVerifier, error) {
+	verifier, call := g.discoveryState(ctx)
+	if verifier != nil {
+		return verifier, nil
+	}
+	select {
+	case <-call.done:
+		return call.verifier, call.err
+	case <-ctx.Done():
+		return nil, fmt.Errorf("await google oidc discovery: %w", ctx.Err())
+	}
+}
+
+func (g *GoogleIdentity) discoveryState(ctx context.Context) (*oidc.IDTokenVerifier, *discoveryCall) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.verifier != nil {
 		return g.verifier, nil
 	}
-	ctx := oidc.ClientContext(context.Background(), g.httpClient)
-	provider, err := oidc.NewProvider(ctx, g.issuer)
+	if g.inflight == nil {
+		g.inflight = &discoveryCall{done: make(chan struct{})}
+		go g.runDiscovery(context.WithoutCancel(ctx), g.inflight)
+	}
+	return nil, g.inflight
+}
+
+func (g *GoogleIdentity) runDiscovery(ctx context.Context, call *discoveryCall) {
+	ctx, cancel := context.WithTimeout(ctx, discoveryTimeout)
+	defer cancel()
+	verifier, err := g.discover(ctx)
+
+	g.mu.Lock()
+	if err == nil {
+		g.verifier = verifier
+	}
+	g.inflight = nil
+	g.mu.Unlock()
+
+	call.verifier, call.err = verifier, err
+	close(call.done)
+}
+
+func (g *GoogleIdentity) discover(ctx context.Context) (*oidc.IDTokenVerifier, error) {
+	provider, err := oidc.NewProvider(oidc.ClientContext(ctx, g.httpClient), g.issuer)
 	if err != nil {
 		return nil, fmt.Errorf("discover google oidc provider: %w", err)
 	}
-	g.verifier = provider.Verifier(&oidc.Config{ClientID: g.oauth.ClientID})
-	return g.verifier, nil
+	return provider.Verifier(&oidc.Config{ClientID: g.oauth.ClientID}), nil
 }

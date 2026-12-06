@@ -82,10 +82,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.BaseURL = baseURL
-	return cfg, cfg.validate()
+	return cfg, cfg.Validate()
 }
 
-func (c Config) validate() error {
+func (c Config) Validate() error {
 	var missing []string
 	if c.GoogleClientID == "" {
 		missing = append(missing, "GOOGLE_CLIENT_ID")

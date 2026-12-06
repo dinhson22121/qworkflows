@@ -11,15 +11,19 @@ import (
 
 const testBaseURL = "http://127.0.0.1:8090"
 
-func newTestHandler(t *testing.T) http.Handler {
-	t.Helper()
-	handler, err := New(config.Config{
+func validConfig() config.Config {
+	return config.Config{
 		BaseURL:            testBaseURL,
 		SessionSecret:      strings.Repeat("s", 32),
 		GoogleClientID:     "client-id",
 		GoogleClientSecret: "client-secret",
 		AllowedEmails:      []string{"dev@example.com"},
-	})
+	}
+}
+
+func newTestHandler(t *testing.T) http.Handler {
+	t.Helper()
+	handler, err := New(validConfig())
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -50,7 +54,7 @@ func TestNewRejectsUnsafeRequestsFromForeignOrigin(t *testing.T) {
 		wantStatus int
 	}{
 		{name: "foreign origin is forbidden", origin: "http://evil.example", wantStatus: http.StatusForbidden},
-		{name: "same origin passes the origin check", origin: testBaseURL, wantStatus: http.StatusMethodNotAllowed},
+		{name: "same origin passes the origin check and an unmatched method is treated as protected", origin: testBaseURL, wantStatus: http.StatusUnauthorized},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -69,8 +73,35 @@ func TestNewRejectsUnsafeRequestsFromForeignOrigin(t *testing.T) {
 }
 
 func TestNewRejectsShortSessionSecret(t *testing.T) {
-	if _, err := New(config.Config{BaseURL: testBaseURL, SessionSecret: "short"}); err == nil {
+	cfg := validConfig()
+	cfg.SessionSecret = "short"
+
+	if _, err := New(cfg); err == nil {
 		t.Fatal("New() error = nil, want short secret error")
+	}
+}
+
+func TestNewFailsFastOnMissingGoogleCredentialsOrAllowlist(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(*config.Config)
+		wantErr string
+	}{
+		{name: "empty google client id", mutate: func(c *config.Config) { c.GoogleClientID = "" }, wantErr: "GOOGLE_CLIENT_ID"},
+		{name: "empty google client secret", mutate: func(c *config.Config) { c.GoogleClientSecret = "" }, wantErr: "GOOGLE_CLIENT_SECRET"},
+		{name: "empty allowlist", mutate: func(c *config.Config) { c.AllowedEmails = nil }, wantErr: "QW_ALLOWED_EMAILS"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := validConfig()
+			tt.mutate(&cfg)
+
+			_, err := New(cfg)
+
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("New() error = %v, want mention of %s", err, tt.wantErr)
+			}
+		})
 	}
 }
 

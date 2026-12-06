@@ -22,17 +22,19 @@ func (h *handler) startGoogle(w http.ResponseWriter, r *http.Request) {
 		h.renderLogin(w, r, http.StatusInternalServerError, noticeFailed, "")
 		return
 	}
-	if err := h.cookies.setLogin(w, attempt); err != nil {
-		slog.Error("set login cookie", "err", err)
+	sealed, err := h.deps.LoginAttempts.SealLogin(attempt)
+	if err != nil {
+		slog.Error("seal login attempt", "err", err)
 		h.renderLogin(w, r, http.StatusInternalServerError, noticeFailed, "")
 		return
 	}
+	h.cookies.setLogin(w, sealed)
 	http.Redirect(w, r, authURL, http.StatusFound)
 }
 
 func (h *handler) googleCallback(w http.ResponseWriter, r *http.Request) {
 	noStore(w)
-	attempt, hasAttempt := h.cookies.readLogin(r)
+	attempt, hasAttempt := h.openLoginAttempt(r)
 	h.cookies.clearLogin(w)
 	query := r.URL.Query()
 	if !hasAttempt || query.Has(queryError) {
@@ -46,6 +48,14 @@ func (h *handler) googleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	h.cookies.setSession(w, token)
 	http.Redirect(w, r, dashboardPath, http.StatusSeeOther)
+}
+
+func (h *handler) openLoginAttempt(r *http.Request) (domain.LoginAttempt, bool) {
+	attempt, err := h.deps.LoginAttempts.OpenLogin(h.cookies.loginToken(r))
+	if err != nil {
+		return domain.LoginAttempt{}, false
+	}
+	return attempt, true
 }
 
 func (h *handler) failLogin(w http.ResponseWriter, r *http.Request, err error) {

@@ -9,6 +9,9 @@ import (
 )
 
 func New(cfg config.Config) (http.Handler, error) {
+	if err := cfg.Validate(); err != nil {
+		return nil, err
+	}
 	bundle, err := i18n.Load()
 	if err != nil {
 		return nil, err

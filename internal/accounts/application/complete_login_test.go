@@ -19,7 +19,7 @@ func validClaims() IDTokenClaims {
 }
 
 func newCompleteLogin(identity *fakeIdentity, codec *fakeCodec, allowed ...string) *CompleteLogin {
-	return NewCompleteLogin(identity, domain.NewAllowlist(allowed), codec, fixedClock(loginNow))
+	return NewCompleteLogin(identity, domain.NewAllowlist(allowed), codec, fixedClock(loginNow), &sequenceTokens{values: []string{"session-1"}})
 }
 
 func TestCompleteLoginIssuesSessionForAllowlistedVerifiedEmail(t *testing.T) {
@@ -32,10 +32,10 @@ func TestCompleteLoginIssuesSessionForAllowlistedVerifiedEmail(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Execute() error = %v", err)
 	}
-	if token != "token-for:Owner@Example.com" {
+	if token != "token-for:owner@example.com" {
 		t.Fatalf("token = %q", token)
 	}
-	if session.Email != "Owner@Example.com" || session.Name != "Owner" {
+	if session.ID != "session-1" || session.Email != "owner@example.com" || session.Name != "Owner" {
 		t.Fatalf("session = %+v", session)
 	}
 	if want := loginNow.Add(domain.SessionTTL); !session.ExpiresAt.Equal(want) {
@@ -119,6 +119,16 @@ func TestCompleteLoginReturnsNotAllowedWithEmailForUnknownAccount(t *testing.T) 
 	}
 	if codec.encoded.Email != "" {
 		t.Fatal("no session may be encoded for a non-allowlisted email")
+	}
+}
+
+func TestCompleteLoginWrapsSessionIDGenerationFailure(t *testing.T) {
+	useCase := NewCompleteLogin(&fakeIdentity{claims: validClaims()}, domain.NewAllowlist([]string{"owner@example.com"}), &fakeCodec{}, fixedClock(loginNow), &sequenceTokens{err: errFake})
+
+	_, _, err := useCase.Execute(context.Background(), testAttempt, "state-1", "code-1")
+
+	if err == nil {
+		t.Fatal("Execute() error = nil, want session id failure")
 	}
 }
 

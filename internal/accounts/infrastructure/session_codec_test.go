@@ -1,6 +1,7 @@
 package infrastructure
 
 import (
+	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -12,7 +13,7 @@ import (
 )
 
 var (
-	codecSecret = []byte("0123456789abcdef0123456789abcdef")
+	codecSecret = []byte(strings.Repeat("k", minSecretBytes))
 	codecNow    = time.Date(2026, 2, 1, 12, 0, 0, 0, time.UTC)
 )
 
@@ -26,7 +27,31 @@ func newTestCodec(t *testing.T) *HMACSessionCodec {
 }
 
 func activeSession() domain.Session {
-	return domain.Session{Email: "owner@example.com", Name: "Owner", ExpiresAt: codecNow.Add(domain.SessionTTL)}
+	return domain.Session{ID: "session-1", Email: "owner@example.com", Name: "Owner", ExpiresAt: codecNow.Add(domain.SessionTTL)}
+}
+
+func splitToken(t *testing.T, token string) (payload, signature []byte) {
+	t.Helper()
+	parts := strings.Split(token, tokenSeparator)
+	payload, err := base64.RawURLEncoding.DecodeString(parts[payloadPartIdx])
+	if err != nil {
+		t.Fatalf("payload not base64: %v", err)
+	}
+	signature, err = base64.RawURLEncoding.DecodeString(parts[signaturePartIdx])
+	if err != nil {
+		t.Fatalf("signature not base64: %v", err)
+	}
+	return payload, signature
+}
+
+func joinToken(payload, signature []byte) string {
+	return base64.RawURLEncoding.EncodeToString(payload) + tokenSeparator + base64.RawURLEncoding.EncodeToString(signature)
+}
+
+func flipFirstByte(raw []byte) []byte {
+	flipped := append([]byte(nil), raw...)
+	flipped[0] ^= 0xff
+	return flipped
 }
 
 func TestHMACSessionCodecRoundTripPreservesSession(t *testing.T) {
@@ -42,17 +67,33 @@ func TestHMACSessionCodecRoundTripPreservesSession(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Decode() error = %v", err)
 	}
-	if decoded.Email != session.Email || decoded.Name != session.Name || !decoded.ExpiresAt.Equal(session.ExpiresAt) {
+	if decoded.ID != session.ID || decoded.Email != session.Email || decoded.Name != session.Name || !decoded.ExpiresAt.Equal(session.ExpiresAt) {
 		t.Fatalf("decoded = %+v, want %+v", decoded, session)
+	}
+}
+
+func TestHMACSessionCodecRejectsTamperedPayload(t *testing.T) {
+	codec := newTestCodec(t)
+	token, _ := codec.Encode(activeSession())
+	payload, signature := splitToken(t, token)
+	forged := bytes.Replace(payload, []byte("owner@example.com"), []byte("xwner@example.com"), 1)
+	if bytes.Equal(forged, payload) {
+		t.Fatal("test must change the payload")
+	}
+
+	_, err := codec.Decode(joinToken(forged, signature), codecNow)
+
+	if !errors.Is(err, domain.ErrInvalidSession) {
+		t.Fatalf("err = %v, want ErrInvalidSession", err)
 	}
 }
 
 func TestHMACSessionCodecRejectsTamperedSignature(t *testing.T) {
 	codec := newTestCodec(t)
 	token, _ := codec.Encode(activeSession())
-	tampered := token[:len(token)-1] + flipLastChar(token[len(token)-1])
+	payload, signature := splitToken(t, token)
 
-	_, err := codec.Decode(tampered, codecNow)
+	_, err := codec.Decode(joinToken(payload, flipFirstByte(signature)), codecNow)
 
 	if !errors.Is(err, domain.ErrInvalidSession) {
 		t.Fatalf("err = %v, want ErrInvalidSession", err)
@@ -62,11 +103,22 @@ func TestHMACSessionCodecRejectsTamperedSignature(t *testing.T) {
 func TestHMACSessionCodecRejectsPayloadSwappedUnderOriginalSignature(t *testing.T) {
 	codec := newTestCodec(t)
 	token, _ := codec.Encode(activeSession())
-	signature := strings.Split(token, tokenSeparator)[1]
-	forgedPayload, _ := json.Marshal(sessionPayload{Email: "attacker@example.com", ExpiresAt: codecNow.Add(time.Hour).Unix()})
-	forged := base64.RawURLEncoding.EncodeToString(forgedPayload) + tokenSeparator + signature
+	_, signature := splitToken(t, token)
+	forgedPayload, _ := json.Marshal(sessionPayload{ID: "session-1", Email: "attacker@example.com", ExpiresAt: codecNow.Add(time.Hour).Unix()})
 
-	_, err := codec.Decode(forged, codecNow)
+	_, err := codec.Decode(joinToken(forgedPayload, signature), codecNow)
+
+	if !errors.Is(err, domain.ErrInvalidSession) {
+		t.Fatalf("err = %v, want ErrInvalidSession", err)
+	}
+}
+
+func TestHMACSessionCodecRejectsSessionWithoutID(t *testing.T) {
+	codec := newTestCodec(t)
+	raw, _ := json.Marshal(sessionPayload{Email: "owner@example.com", ExpiresAt: codecNow.Add(time.Hour).Unix()})
+	token := joinToken(raw, codec.sign(sessionDomain, raw))
+
+	_, err := codec.Decode(token, codecNow)
 
 	if !errors.Is(err, domain.ErrInvalidSession) {
 		t.Fatalf("err = %v, want ErrInvalidSession", err)
@@ -95,8 +147,7 @@ func TestHMACSessionCodecRejectsSecretWithFewerThan32Bytes(t *testing.T) {
 
 func TestHMACSessionCodecRejectsMalformedTokens(t *testing.T) {
 	codec := newTestCodec(t)
-	badJSONPayload := base64.RawURLEncoding.EncodeToString([]byte("{not json"))
-	badJSONToken := badJSONPayload + tokenSeparator + base64.RawURLEncoding.EncodeToString(codec.sign([]byte("{not json")))
+	badJSON := []byte("{not json")
 	tests := []struct {
 		name  string
 		token string
@@ -106,7 +157,7 @@ func TestHMACSessionCodecRejectsMalformedTokens(t *testing.T) {
 		{name: "too many separators", token: "a.b.c"},
 		{name: "payload not base64", token: "!!.abc"},
 		{name: "signature not base64", token: base64.RawURLEncoding.EncodeToString([]byte("{}")) + ".!!"},
-		{name: "signed payload is not json", token: badJSONToken},
+		{name: "signed payload is not json", token: joinToken(badJSON, codec.sign(sessionDomain, badJSON))},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -119,9 +170,44 @@ func TestHMACSessionCodecRejectsMalformedTokens(t *testing.T) {
 	}
 }
 
-func flipLastChar(c byte) string {
-	if c == 'A' {
-		return "B"
+func TestLoginAttemptSealRoundTrip(t *testing.T) {
+	codec := newTestCodec(t)
+	attempt := domain.LoginAttempt{State: "state-1", Nonce: "nonce-1", CodeVerifier: "verifier-1"}
+
+	token, err := codec.SealLogin(attempt)
+	if err != nil {
+		t.Fatalf("SealLogin() error = %v", err)
 	}
-	return "A"
+	opened, err := codec.OpenLogin(token)
+
+	if err != nil || opened != attempt {
+		t.Fatalf("OpenLogin() = %+v, %v; want %+v", opened, err, attempt)
+	}
+}
+
+func TestLoginAttemptRejectsUnsignedOrForeignTokens(t *testing.T) {
+	codec := newTestCodec(t)
+	sessionToken, _ := codec.Encode(activeSession())
+	loginToken, _ := codec.SealLogin(domain.LoginAttempt{State: "state-1"})
+	planted := base64.RawURLEncoding.EncodeToString([]byte(`{"s":"state-1","n":"nonce-1","v":"verifier-1"}`))
+	tests := []struct {
+		name  string
+		token string
+	}{
+		{name: "empty", token: ""},
+		{name: "unsigned planted payload", token: planted},
+		{name: "session token replayed as login", token: sessionToken},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := codec.OpenLogin(tt.token)
+
+			if !errors.Is(err, domain.ErrInvalidSession) {
+				t.Fatalf("err = %v, want ErrInvalidSession", err)
+			}
+		})
+	}
+	if _, err := codec.Decode(loginToken, codecNow); !errors.Is(err, domain.ErrInvalidSession) {
+		t.Fatalf("login token accepted as session: err = %v", err)
+	}
 }

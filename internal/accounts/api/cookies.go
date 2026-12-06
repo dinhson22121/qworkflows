@@ -1,9 +1,6 @@
 package api
 
 import (
-	"encoding/base64"
-	"encoding/json"
-	"fmt"
 	"net/http"
 	"time"
 
@@ -25,12 +22,6 @@ type cookieSet struct {
 	secure bool
 }
 
-type loginCookie struct {
-	State    string `json:"s"`
-	Nonce    string `json:"n"`
-	Verifier string `json:"v"`
-}
-
 func (c cookieSet) name(base string) string {
 	if c.secure {
 		return securePrefix + base
@@ -50,29 +41,12 @@ func (c cookieSet) cookie(name, value string, maxAge int) *http.Cookie {
 	}
 }
 
-func (c cookieSet) setLogin(w http.ResponseWriter, attempt domain.LoginAttempt) error {
-	raw, err := json.Marshal(loginCookie{State: attempt.State, Nonce: attempt.Nonce, Verifier: attempt.CodeVerifier})
-	if err != nil {
-		return fmt.Errorf("marshal login cookie: %w", err)
-	}
-	http.SetCookie(w, c.cookie(c.name(loginCookieName), base64.RawURLEncoding.EncodeToString(raw), loginCookieMaxAge))
-	return nil
+func (c cookieSet) setLogin(w http.ResponseWriter, sealed string) {
+	http.SetCookie(w, c.cookie(c.name(loginCookieName), sealed, loginCookieMaxAge))
 }
 
-func (c cookieSet) readLogin(r *http.Request) (domain.LoginAttempt, bool) {
-	cookie, err := r.Cookie(c.name(loginCookieName))
-	if err != nil {
-		return domain.LoginAttempt{}, false
-	}
-	raw, err := base64.RawURLEncoding.DecodeString(cookie.Value)
-	if err != nil {
-		return domain.LoginAttempt{}, false
-	}
-	var stored loginCookie
-	if err := json.Unmarshal(raw, &stored); err != nil {
-		return domain.LoginAttempt{}, false
-	}
-	return domain.LoginAttempt{State: stored.State, Nonce: stored.Nonce, CodeVerifier: stored.Verifier}, true
+func (c cookieSet) loginToken(r *http.Request) string {
+	return c.value(r, loginCookieName)
 }
 
 func (c cookieSet) clearLogin(w http.ResponseWriter) {
@@ -89,7 +63,11 @@ func (c cookieSet) clearSession(w http.ResponseWriter) {
 }
 
 func (c cookieSet) sessionToken(r *http.Request) string {
-	cookie, err := r.Cookie(c.name(sessionCookieName))
+	return c.value(r, sessionCookieName)
+}
+
+func (c cookieSet) value(r *http.Request, base string) string {
+	cookie, err := r.Cookie(c.name(base))
 	if err != nil {
 		return ""
 	}

@@ -12,6 +12,8 @@ type Deps struct {
 	StartLogin    *application.StartLogin
 	CompleteLogin *application.CompleteLogin
 	CurrentUser   *application.CurrentUser
+	EndSession    *application.EndSession
+	LoginAttempts application.LoginAttemptCodec
 	CookieSecure  bool
 	Renderer      *web.Renderer
 	Bundle        *i18n.Bundle

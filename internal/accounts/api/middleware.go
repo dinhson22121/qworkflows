@@ -3,26 +3,34 @@ package api
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
 )
 
 const (
-	healthPath      = "/health"
 	apiPathPrefix   = "/api/"
 	eventStreamType = "text/event-stream"
 )
 
-var publicPathPrefixes = []string{"/static/", "/auth/"}
+var publicRoutePatterns = []string{
+	"GET /login",
+	"GET /health",
+	"GET /static/",
+	"GET /auth/google",
+	"GET /auth/google/callback",
+	"POST /auth/logout",
+	"GET /auth/lang/{code}",
+}
 
 type sessionContextKey struct{}
 
-func RequireAuth(deps Deps) func(http.Handler) http.Handler {
+func RequireAuth(deps Deps, mux *http.ServeMux) func(http.Handler) http.Handler {
 	cookies := cookieSet{secure: deps.CookieSecure}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isPublicPath(r.URL.Path) {
+			if _, pattern := mux.Handler(r); slices.Contains(publicRoutePatterns, pattern) {
 				next.ServeHTTP(w, r)
 				return
 			}
@@ -40,18 +48,6 @@ func RequireAuth(deps Deps) func(http.Handler) http.Handler {
 func SessionFrom(ctx context.Context) (domain.Session, bool) {
 	session, ok := ctx.Value(sessionContextKey{}).(domain.Session)
 	return session, ok
-}
-
-func isPublicPath(path string) bool {
-	if path == loginPath || path == healthPath {
-		return true
-	}
-	for _, prefix := range publicPathPrefixes {
-		if strings.HasPrefix(path, prefix) {
-			return true
-		}
-	}
-	return false
 }
 
 func rejectUnauthenticated(w http.ResponseWriter, r *http.Request) {

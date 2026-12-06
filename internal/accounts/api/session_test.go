@@ -12,7 +12,7 @@ import (
 
 func (fx *fixture) sessionCookie(t *testing.T, email string, issuedAt time.Time) *http.Cookie {
 	t.Helper()
-	token, err := fx.codec.Encode(domain.NewSession(email, "Name", issuedAt))
+	token, err := fx.codec.Encode(domain.NewSession(testSessionID, email, "Name", issuedAt))
 	if err != nil {
 		t.Fatalf("encode session: %v", err)
 	}
@@ -30,6 +30,76 @@ func TestLogoutClearsSessionCookieAndRedirectsToLogin(t *testing.T) {
 	cleared := cookieNamed(rec, fx.sessionName)
 	if cleared == nil || cleared.MaxAge >= 0 || cleared.Value != "" {
 		t.Fatalf("session cookie not cleared: %+v", cleared)
+	}
+}
+
+func TestLogoutRevokesSessionSoOldCookieStopsAuthenticating(t *testing.T) {
+	fx := newFixture(t, false, testOwner)
+	fx.mount(http.MethodGet, "/dashboard", "private")
+	cookie := fx.sessionCookie(t, testOwner, testNow)
+	if before := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", cookie)); before.Code != http.StatusOK {
+		t.Fatalf("pre-logout status = %d, want 200", before.Code)
+	}
+
+	fx.serve(fx.root, newRequest(http.MethodPost, "/auth/logout", cookie))
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", cookie))
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Fatalf("replayed cookie status = %d location = %q, want 303 /login", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestRequireAuthRejectsSessionWhoseEmailIsNoLongerAllowlisted(t *testing.T) {
+	fx := newFixture(t, false, "someone-else@example.com")
+	fx.mount(http.MethodGet, "/dashboard", "private")
+
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", fx.sessionCookie(t, testOwner, testNow)))
+
+	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != "/login" {
+		t.Fatalf("status = %d location = %q, want 303 /login", rec.Code, rec.Header().Get("Location"))
+	}
+}
+
+func TestRequireAuthDecidesPublicAccessByMatchedRoute(t *testing.T) {
+	tests := []struct {
+		name       string
+		method     string
+		path       string
+		wantStatus int
+	}{
+		{name: "login is public", method: http.MethodGet, path: "/login", wantStatus: http.StatusOK},
+		{name: "google start is public", method: http.MethodGet, path: "/auth/google", wantStatus: http.StatusFound},
+		{name: "lang switch is public", method: http.MethodGet, path: "/auth/lang/en", wantStatus: http.StatusSeeOther},
+		{name: "unknown auth path is protected", method: http.MethodGet, path: "/auth/x", wantStatus: http.StatusSeeOther},
+		{name: "callback with trailing slash is protected", method: http.MethodGet, path: "/auth/google/callback/", wantStatus: http.StatusSeeOther},
+		{name: "lang switch with extra segment is protected", method: http.MethodGet, path: "/auth/lang/vi/x", wantStatus: http.StatusSeeOther},
+		{name: "logout by get is protected", method: http.MethodGet, path: "/auth/logout", wantStatus: http.StatusSeeOther},
+		{name: "unmatched path falls to protected catch-all", method: http.MethodGet, path: "/missing", wantStatus: http.StatusSeeOther},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fx := newFixture(t, false, testOwner)
+			fx.mount(http.MethodGet, "/", "catch-all")
+			fx.mount(http.MethodGet, "/dashboard", "private")
+
+			rec := fx.serve(fx.root, newRequest(tt.method, tt.path))
+
+			if rec.Code != tt.wantStatus {
+				t.Fatalf("status = %d, want %d", rec.Code, tt.wantStatus)
+			}
+		})
+	}
+}
+
+func TestRequireAuthAllowsProtectedRouteWithValidSessionBehindCatchAll(t *testing.T) {
+	fx := newFixture(t, false, testOwner)
+	fx.mount(http.MethodGet, "/", "catch-all")
+	fx.mount(http.MethodGet, "/dashboard", "private")
+
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", fx.sessionCookie(t, testOwner, testNow)))
+
+	if rec.Code != http.StatusOK || rec.Body.String() != "private" {
+		t.Fatalf("status = %d body = %q, want 200 private", rec.Code, rec.Body.String())
 	}
 }
 
@@ -103,7 +173,7 @@ func TestRequireAuthReturns401ForNonBrowserRequests(t *testing.T) {
 }
 
 func TestRequireAuthAllowsValidSessionAndExposesSession(t *testing.T) {
-	fx := newFixture(t, true)
+	fx := newFixture(t, true, testOwner)
 	fx.mountSessionEcho("/dashboard")
 
 	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/dashboard", fx.sessionCookie(t, testOwner, testNow)))
@@ -114,7 +184,7 @@ func TestRequireAuthAllowsValidSessionAndExposesSession(t *testing.T) {
 }
 
 func TestRequireAuthRejectsExpiredSessionAndClearsCookie(t *testing.T) {
-	fx := newFixture(t, false)
+	fx := newFixture(t, false, testOwner)
 	fx.mount(http.MethodGet, "/dashboard", "private")
 	expiredIssue := testNow.Add(-domain.SessionTTL - time.Hour)
 
