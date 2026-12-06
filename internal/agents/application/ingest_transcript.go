@@ -1,6 +1,10 @@
 package application
 
-import "github.com/dinhson22121/qworkflows/internal/agents/domain"
+import (
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/agents/domain"
+)
 
 type IngestInput struct {
 	Source domain.Source
@@ -11,6 +15,8 @@ type IngestInput struct {
 type IngestTranscript struct {
 	Repo      AgentRepository
 	Publisher EventPublisher
+	Resolver  domain.TeamResolver
+	Now       func() time.Time
 }
 
 type appliedBatch struct {
@@ -24,8 +30,9 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 		return
 	}
 	id := transcriptAgentID(in.Source)
-	var created bool
+	var created, changed bool
 	var batch appliedBatch
+	var summary Summary
 	uc.Repo.Mutate(id,
 		func() *domain.Agent {
 			created = true
@@ -33,9 +40,13 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 		},
 		func(agent *domain.Agent) {
 			batch = applyInput(agent, in)
+			changed = created || in.Reset || batch.parsed > 0
+			if changed {
+				summary = snapshotOf(agent, uc.Resolver, uc.Now)
+			}
 		},
 	)
-	publishTranscript(uc.Publisher, id, created || in.Reset || batch.parsed > 0, batch)
+	publishTranscript(uc.Publisher, id, changed, batch, summary)
 }
 
 func isTranscriptSource(source domain.Source) bool {
@@ -79,14 +90,14 @@ func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {
 	return batch
 }
 
-func publishTranscript(publisher EventPublisher, id string, changed bool, batch appliedBatch) {
+func publishTranscript(publisher EventPublisher, id string, changed bool, batch appliedBatch, summary Summary) {
 	if changed {
-		publisher.Publish(Event{Kind: EventAgentChanged, AgentID: id})
+		publisher.Publish(Event{Kind: EventAgentChanged, AgentID: id, Summary: &summary})
 	}
 	for _, msg := range batch.messages {
 		publisher.Publish(Event{Kind: EventMessage, AgentID: id, Message: &msg})
 	}
 	if batch.tokensChanged {
-		publisher.Publish(Event{Kind: EventTokens, AgentID: id})
+		publisher.Publish(Event{Kind: EventTokens, AgentID: id, Summary: &summary})
 	}
 }

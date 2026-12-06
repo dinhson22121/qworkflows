@@ -14,6 +14,7 @@ type Event struct {
 	Kind    EventKind
 	AgentID string
 	Message *domain.Message
+	Summary *Summary
 }
 
 type EventPublisher interface {
@@ -24,4 +25,9 @@ type AgentRepository interface {
 	Mutate(id string, create func() *domain.Agent, fn func(*domain.Agent))
 	Get(id string) (*domain.Agent, bool)
 	List() []*domain.Agent
+}
+
+type SequencedEvent struct {
+	ID int64
+	Event
 }

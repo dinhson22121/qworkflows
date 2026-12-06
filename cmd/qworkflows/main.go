@@ -29,14 +29,15 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	handler, err := app.New(cfg)
+	application, err := app.New(cfg)
 	if err != nil {
 		return err
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	application.RunBackground(ctx)
 	log.Printf("qworkflows listening on %s", cfg.Addr)
-	return web.Serve(ctx, web.NewServer(cfg.Addr, handler), shutdownTimeout)
+	return web.Serve(ctx, web.NewServer(cfg.Addr, application.Handler), shutdownTimeout)
 }
 
 func loadConfig() (config.Config, error) {

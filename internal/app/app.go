@@ -1,14 +1,30 @@
 package app
 
 import (
+	"context"
+	"log"
 	"net/http"
 
+	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-func New(cfg config.Config) (http.Handler, error) {
+var logf = log.Printf
+
+type App struct {
+	Handler    http.Handler
+	background []func(context.Context)
+}
+
+func (a *App) RunBackground(ctx context.Context) {
+	for _, task := range a.background {
+		go task(ctx)
+	}
+}
+
+func New(cfg config.Config) (*App, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -24,12 +40,14 @@ func New(cfg config.Config) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	agents := newAgentsModule(cfg, renderer, bundle)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", web.HealthHandler)
 	mux.Handle("GET /static/", web.StaticHandler())
 	requireAuth := registerAccounts(mux, accountsDeps)
+	agentsapi.Register(mux, agents.apiDeps)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler)
-	return handler, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run}}, nil
 }
