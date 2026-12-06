@@ -322,3 +322,23 @@ func TestIsSensitiveKeyMatchesSegmentsOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestRedactJSONKeysWithNonStringValues(t *testing.T) {
+	cases := []redactCase{
+		{name: "number", input: `{"password": 12345, "n": 1}`, want: `{"password": ` + RedactedMarker + `, "n": 1}`},
+		{name: "boolean", input: `{"secret":true}`, want: `{"secret":` + RedactedMarker + `}`},
+		{name: "null", input: `{"api_key": null}`, want: `{"api_key": ` + RedactedMarker + `}`},
+		{name: "array", input: `{"tokens": ["a","b"], "ok": 1}`, want: `{"tokens": ` + RedactedMarker + `, "ok": 1}`},
+		{name: "nested object with brackets in strings", input: `{"credentials": {"u": "x]}", "p": [1,2]}, "after": 2}`, want: `{"credentials": ` + RedactedMarker + `, "after": 2}`},
+		{name: "unterminated array runs to end", input: `{"secret": [1, 2`, want: `{"secret": ` + RedactedMarker},
+		{name: "non sensitive key untouched", input: `{"count": [1,2], "n": 3}`, want: `{"count": [1,2], "n": 3}`},
+		{name: "string value still handled", input: `{"password": "abc"}`, want: `{"password": "` + RedactedMarker + `"}`},
+	}
+	for _, tt := range cases {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Redact(tt.input); got != tt.want {
+				t.Fatalf("Redact(%q) = %q, want %q", tt.input, got, tt.want)
+			}
+		})
+	}
+}

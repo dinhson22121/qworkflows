@@ -340,3 +340,41 @@ describe('terminal typing cap', () => {
   });
 });
 
+
+describe('terminal epoch and ordering on history sync', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('resets and reloads the tail when a catch-up response carries a different epoch', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1, 'old epoch row')] });
+    ui.state.respond = (url) => (url.includes('tail=')
+      ? { agent: { epoch: 2 }, messages: [rawMessage(1, 'new epoch row')], hasMore: false }
+      : { agent: { epoch: 2 }, messages: [rawMessage(9, 'stray row')], hasMore: false });
+
+    source.dispatch('open');
+    await flush();
+
+    const rows = ui.elements.terminal.children;
+    assert.equal(rows.length, 1);
+    assert.equal(textOf(rows[0]).includes('new epoch row'), true);
+    assert.equal(ui.requests.at(-1), TAIL_URL);
+  });
+
+  test('catch-up rows wait behind rows that are still queued', async () => {
+    const { ui, source } = await openTerminal();
+    source.dispatch('message', assistantMessage(1, 'first queued row'));
+    source.dispatch('message', assistantMessage(2, 'second queued row'));
+    ui.state.respond = () => ({ agent: { epoch: 1 }, messages: [rawMessage(3, 'catch up row')], hasMore: false });
+
+    source.dispatch('open');
+    await flush();
+    ui.runTimers();
+
+    const order = ui.elements.terminal.children.map((row) => textOf(row));
+    assert.equal(order.length, 3);
+    assert.equal(order[0].includes('first queued row'), true);
+    assert.equal(order[1].includes('second queued row'), true);
+    assert.equal(order[2].includes('catch up row'), true);
+  });
+});
