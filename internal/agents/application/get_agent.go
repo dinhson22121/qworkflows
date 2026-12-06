@@ -11,19 +11,24 @@ type AgentDetail struct {
 	Messages []domain.Message
 }
 
+type MessageQuery struct {
+	AfterSeq int64
+	Limit    int
+}
+
 type GetAgent struct {
 	Repo     AgentRepository
 	Resolver domain.TeamResolver
 }
 
-func (uc GetAgent) Execute(id string, afterSeq int64, now time.Time) (AgentDetail, bool) {
+func (uc GetAgent) Execute(id string, query MessageQuery, now time.Time) (AgentDetail, bool) {
 	agent, found := uc.Repo.Get(id)
 	if !found {
 		return AgentDetail{}, false
 	}
 	return AgentDetail{
 		Summary:  Summarize(agent, uc.Resolver, now),
-		Messages: messagesAfter(agent.Messages, afterSeq),
+		Messages: latestMessages(messagesAfter(agent.Messages, query.AfterSeq), query.Limit),
 	}, true
 }
 
@@ -35,4 +40,11 @@ func messagesAfter(messages []domain.Message, afterSeq int64) []domain.Message {
 		}
 	}
 	return result
+}
+
+func latestMessages(messages []domain.Message, limit int) []domain.Message {
+	if limit <= 0 || len(messages) <= limit {
+		return messages
+	}
+	return messages[len(messages)-limit:]
 }

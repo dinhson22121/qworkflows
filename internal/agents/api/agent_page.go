@@ -5,6 +5,7 @@ import (
 	"net/http"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
+	"github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -39,7 +40,7 @@ func (h handler) agentPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	detail, found := h.deps.Get.Execute(id, summaryOnly, h.deps.Now())
+	detail, found := h.deps.Get.Execute(id, application.MessageQuery{AfterSeq: summaryOnly}, h.deps.Now())
 	if !found {
 		http.NotFound(w, r)
 		return
@@ -54,9 +55,9 @@ func newAgentPageView(page web.Page, s application.Summary) agentPageView {
 	return agentPageView{
 		Page:          page,
 		ID:            s.ID,
-		Avatar:        family[:1],
+		Avatar:        avatarLetter(family),
 		Heading:       family + " · " + headingType(s),
-		Subtitle:      joinNonEmpty(teamLabel(translate, s.Team), s.Description, s.Project),
+		Subtitle:      joinNonEmpty(teamLabel(translate, s.Team), domain.Redact(s.Description), s.Project),
 		Status:        s.Status,
 		StatusLabel:   translate(agentStatusKey(s.Status)),
 		LabelRunning:  translate(keyStatusRunning),

@@ -32,6 +32,10 @@
     return { lines, preview, collapsed: lines > collapseAfterLines };
   }
 
+  function isWithinBacklog(queued, maxQueued) {
+    return queued <= maxQueued;
+  }
+
   function formatLines(template, count) {
     return String(template ?? '').replace('%d', String(count));
   }
@@ -50,6 +54,7 @@
     chunkSize,
     nextChunk,
     isTyping,
+    isWithinBacklog,
     summarizeResult,
     formatLines,
     prefersReducedMotion,

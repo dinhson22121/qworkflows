@@ -55,7 +55,7 @@ func (h handler) events(w http.ResponseWriter, r *http.Request) {
 	if err := sse.start(); err != nil {
 		return
 	}
-	if err := h.streamReplay(sse, replay, filter); err != nil {
+	if err := streamReplay(sse, replay, filter); err != nil {
 		logStreamEnd(err)
 		return
 	}
@@ -76,9 +76,9 @@ func logStreamEnd(err error) {
 	}
 }
 
-func (h handler) streamReplay(sse sseWriter, replay []SequencedEvent, filter string) error {
+func streamReplay(sse sseWriter, replay []SequencedEvent, filter string) error {
 	for _, ev := range replay {
-		if err := h.send(sse, ev, filter); err != nil {
+		if err := send(sse, ev, filter); err != nil {
 			return err
 		}
 	}
@@ -100,15 +100,15 @@ func (h handler) pump(ctx context.Context, sse sseWriter, live <-chan SequencedE
 			if !open {
 				return nil
 			}
-			if err := h.send(sse, ev, filter); err != nil {
+			if err := send(sse, ev, filter); err != nil {
 				return err
 			}
 		}
 	}
 }
 
-func (h handler) send(sse sseWriter, ev SequencedEvent, filter string) error {
-	payload, ok := h.payloadFor(ev.Event, filter)
+func send(sse sseWriter, ev SequencedEvent, filter string) error {
+	payload, ok := payloadFor(ev.Event, filter)
 	if !ok {
 		return nil
 	}
@@ -119,7 +119,7 @@ func (h handler) send(sse sseWriter, ev SequencedEvent, filter string) error {
 	return sse.write(fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", ev.ID, ev.Event.Kind, data))
 }
 
-func (h handler) payloadFor(ev application.Event, filter string) (any, bool) {
+func payloadFor(ev application.Event, filter string) (any, bool) {
 	if filter != "" && ev.AgentID != filter {
 		return nil, false
 	}
@@ -127,9 +127,9 @@ func (h handler) payloadFor(ev application.Event, filter string) (any, bool) {
 	case application.EventMessage:
 		return messagePayload(ev, filter != "")
 	case application.EventAgentChanged:
-		return h.agentChangedPayload(ev.AgentID)
+		return agentChangedPayload(ev.Summary)
 	case application.EventTokens:
-		return h.tokensPayload(ev.AgentID)
+		return tokensPayload(ev.Summary)
 	}
 	return nil, false
 }
@@ -144,9 +144,8 @@ func messagePayload(ev application.Event, scoped bool) (any, bool) {
 	return messageEventJSON{AgentID: ev.AgentID, Message: messageDTO(*ev.Message)}, true
 }
 
-func (h handler) agentChangedPayload(id string) (any, bool) {
-	s, ok := h.currentSummary(id)
-	if !ok {
+func agentChangedPayload(s *application.Summary) (any, bool) {
+	if s == nil {
 		return nil, false
 	}
 	return agentChangedJSON{
@@ -160,15 +159,9 @@ func (h handler) agentChangedPayload(id string) (any, bool) {
 	}, true
 }
 
-func (h handler) tokensPayload(id string) (any, bool) {
-	s, ok := h.currentSummary(id)
-	if !ok {
+func tokensPayload(s *application.Summary) (any, bool) {
+	if s == nil {
 		return nil, false
 	}
 	return tokensJSON{AgentID: s.ID, Total: s.Tokens.Total()}, true
-}
-
-func (h handler) currentSummary(id string) (application.Summary, bool) {
-	detail, found := h.deps.Get.Execute(id, summaryOnly, h.deps.Now())
-	return detail.Summary, found
 }

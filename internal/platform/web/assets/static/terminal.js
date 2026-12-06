@@ -7,6 +7,8 @@
   const typing = globalThis.QWTyping;
   const TICK_MS = 28;
   const NEAR_BOTTOM_PX = 48;
+  const MAX_ANIMATED_BACKLOG = 40;
+  const CONNECTION_CHIP_ID = 'agent-connection';
 
   const config = {
     messagesUrl: terminal.dataset.messagesUrl,
@@ -15,12 +17,14 @@
     labelLines: terminal.dataset.labelLines ?? '',
     labelRunning: terminal.dataset.labelRunning ?? '',
     labelResultError: terminal.dataset.labelResultError ?? '',
+    labelReconnecting: terminal.dataset.labelReconnecting ?? '',
   };
 
   const rows = new Map();
   const queue = [];
   const reduceMotion = typing.prefersReducedMotion(window);
   let typingActive = false;
+  let typingTimer = null;
   let lastSeq = 0;
   let epoch = null;
 
@@ -188,6 +192,10 @@
     return toggle;
   }
 
+  function scheduleTick(record, shown) {
+    typingTimer = setTimeout(() => tick(record, shown), TICK_MS);
+  }
+
   function tick(record, shown) {
     const { text } = record.message;
     const next = typing.nextChunk(text, shown, Math.random);
@@ -195,7 +203,7 @@
       follow(() => {
         record.textNode.data = text.slice(0, next);
       });
-      setTimeout(() => tick(record, next), TICK_MS);
+      scheduleTick(record, next);
       return;
     }
     follow(() => finish(record));
@@ -204,16 +212,17 @@
   }
 
   function drain() {
+    const animateBacklog = !reduceMotion && typing.isWithinBacklog(queue.length, MAX_ANIMATED_BACKLOG);
     while (!typingActive && queue.length > 0) {
       const record = queue.shift();
       follow(() => mount(record));
-      if (reduceMotion || !typing.isTyping(0, record.message.text.length)) {
+      if (!animateBacklog || !typing.isTyping(0, record.message.text.length)) {
         follow(() => finish(record));
         continue;
       }
       typingActive = true;
       startCaret(record);
-      setTimeout(() => tick(record, 0), TICK_MS);
+      scheduleTick(record, 0);
     }
   }
 
@@ -260,11 +269,23 @@
   }
 
   function resetTerminal() {
+    clearTimeout(typingTimer);
+    typingTimer = null;
+    typingActive = false;
     rows.clear();
     queue.length = 0;
     lastSeq = 0;
     epoch = null;
     terminal.replaceChildren();
+  }
+
+  function setConnectionState(reconnecting) {
+    const chip = document.getElementById(CONNECTION_CHIP_ID);
+    if (!chip) {
+      return;
+    }
+    chip.textContent = reconnecting ? config.labelReconnecting : '';
+    chip.hidden = !reconnecting;
   }
 
   function renderHistory(body) {
@@ -297,6 +318,8 @@
 
   function openStream() {
     const stream = new EventSource(config.streamUrl);
+    stream.addEventListener('open', () => setConnectionState(false));
+    stream.addEventListener('error', () => setConnectionState(true));
     stream.addEventListener('message', onMessage);
     stream.addEventListener('agent_changed', onAgentChanged);
   }

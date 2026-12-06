@@ -52,6 +52,13 @@ func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Sum
 	}
 }
 
+func snapshotOf(a *domain.Agent, resolver domain.TeamResolver, clock func() time.Time) Summary {
+	if clock == nil {
+		clock = time.Now
+	}
+	return Summarize(a, resolver, clock())
+}
+
 func tokensByFamily(byModel map[string]domain.TokenUsage) map[string]domain.TokenUsage {
 	grouped := make(map[string]domain.TokenUsage, len(byModel))
 	for model, usage := range byModel {

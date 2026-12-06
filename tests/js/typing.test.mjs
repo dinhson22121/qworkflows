@@ -126,6 +126,20 @@ describe('summarizeResult', () => {
   });
 });
 
+describe('isWithinBacklog', () => {
+  test('accepts a backlog exactly at the limit', () => {
+    assert.equal(typing.isWithinBacklog(40, 40), true);
+  });
+
+  test('rejects a backlog one row above the limit', () => {
+    assert.equal(typing.isWithinBacklog(41, 40), false);
+  });
+
+  test('accepts an empty backlog', () => {
+    assert.equal(typing.isWithinBacklog(0, 40), true);
+  });
+});
+
 describe('formatLines', () => {
   test('replaces the %d placeholder with the count', () => {
     assert.equal(typing.formatLines('%d lines (click to open)', 3), '3 lines (click to open)');
@@ -179,7 +193,7 @@ describe('prefersReducedMotion', () => {
 describe('module exposure', () => {
   test('exports every pure function on globalThis.QWTyping', () => {
     assert.equal(globalThis.QWTyping, typing);
-    for (const name of ['chunkSize', 'nextChunk', 'isTyping', 'summarizeResult', 'formatLines', 'prefersReducedMotion']) {
+    for (const name of ['chunkSize', 'nextChunk', 'isTyping', 'isWithinBacklog', 'summarizeResult', 'formatLines', 'prefersReducedMotion']) {
       assert.equal(typeof typing[name], 'function', name);
     }
   });

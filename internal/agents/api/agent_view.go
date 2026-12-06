@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
@@ -23,6 +24,7 @@ const (
 	separatorDefault      = ","
 	columnSeparator       = " · "
 	thousandsGroupSize    = 3
+	avatarFallback        = "?"
 )
 
 func agentStatusKey(status string) string {
@@ -56,6 +58,14 @@ func joinNonEmpty(values ...string) string {
 		}
 	}
 	return strings.Join(kept, columnSeparator)
+}
+
+func avatarLetter(family string) string {
+	first, size := utf8.DecodeRuneInString(family)
+	if size == 0 {
+		return avatarFallback
+	}
+	return string(unicode.ToUpper(first))
 }
 
 func capitalize(s string) string {

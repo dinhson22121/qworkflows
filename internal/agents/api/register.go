@@ -29,7 +29,7 @@ type ListUseCase interface {
 }
 
 type GetUseCase interface {
-	Execute(id string, afterSeq int64, now time.Time) (application.AgentDetail, bool)
+	Execute(id string, query application.MessageQuery, now time.Time) (application.AgentDetail, bool)
 }
 
 type Deps struct {

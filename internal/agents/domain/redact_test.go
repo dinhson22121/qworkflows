@@ -69,6 +69,86 @@ var secretCases = []redactCase{
 		want:  "Bearer " + RedactedMarker,
 	},
 	{
+		name:  "lowercase bearer is redacted",
+		input: "bearer abcdefgh12345",
+		want:  "bearer " + RedactedMarker,
+	},
+	{
+		name:  "unterminated pem private key is redacted to end of text",
+		input: "key:\n-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA0synthetic",
+		want:  "key:\n" + RedactedMarker,
+	},
+	{
+		name:  "uppercase env key with token suffix is redacted",
+		input: "GITHUB_TOKEN=abc123",
+		want:  "GITHUB_TOKEN=" + RedactedMarker,
+	},
+	{
+		name:  "openai api key env var is redacted",
+		input: "OPENAI_API_KEY=abc123",
+		want:  "OPENAI_API_KEY=" + RedactedMarker,
+	},
+	{
+		name:  "aws secret access key env var is redacted",
+		input: "AWS_SECRET_ACCESS_KEY=abc123",
+		want:  "AWS_SECRET_ACCESS_KEY=" + RedactedMarker,
+	},
+	{
+		name:  "camel case access token key is redacted",
+		input: "accessToken=abc123",
+		want:  "accessToken=" + RedactedMarker,
+	},
+	{
+		name:  "snake case github token key is redacted",
+		input: "github_token: abc123",
+		want:  "github_token: " + RedactedMarker,
+	},
+	{
+		name:  "x-auth-token header is redacted",
+		input: "X-Auth-Token: abc123",
+		want:  "X-Auth-Token: " + RedactedMarker,
+	},
+	{
+		name:  "auth segment key is redacted",
+		input: "auth=abc123",
+		want:  "auth=" + RedactedMarker,
+	},
+	{
+		name:  "oauth token key is redacted",
+		input: "oauth_token=abc123",
+		want:  "oauth_token=" + RedactedMarker,
+	},
+	{
+		name:  "authorization key with plain value is redacted",
+		input: "Authorization: abc123",
+		want:  "Authorization: " + RedactedMarker,
+	},
+	{
+		name:  "cookie header value is redacted",
+		input: "Cookie: sid=abc123",
+		want:  "Cookie: " + RedactedMarker,
+	},
+	{
+		name:  "session identifier key is redacted",
+		input: "session_id=abc123",
+		want:  "session_id=" + RedactedMarker,
+	},
+	{
+		name:  "credential key is redacted",
+		input: "credentials: abc123",
+		want:  "credentials: " + RedactedMarker,
+	},
+	{
+		name:  "json key containing session word is redacted",
+		input: `{"x_session_id": "abc123"}`,
+		want:  `{"x_session_id": "` + RedactedMarker + `"}`,
+	},
+	{
+		name:  "json camel case access token is redacted",
+		input: `{"accessToken":"abc123"}`,
+		want:  `{"accessToken":"` + RedactedMarker + `"}`,
+	},
+	{
 		name:  "key equals value is redacted",
 		input: "password=hunter2",
 		want:  "password=" + RedactedMarker,
@@ -118,14 +198,19 @@ var secretCases = []redactCase{
 var untouchedCases = []redactCase{
 	{name: "plain prose is untouched", input: "hello world, nothing to see here."},
 	{name: "token count sentence is untouched", input: "token count is 5"},
-	{name: "plural tokens key is untouched", input: "tokens: 5"},
-	{name: "plural passwords key is untouched", input: "passwords: none"},
+	{name: "author key is untouched", input: "author: bob"},
+	{name: "authority key is untouched", input: "authority=high"},
+	{name: "oauth word inside prose without separator is untouched", input: "oauth flow finished"},
+	{name: "session word alone is untouched", input: "the session ended"},
+	{name: "session word without separator value is untouched", input: "session: "},
+	{name: "https scheme is untouched", input: "https://example.test/docs"},
+	{name: "non sensitive key value is untouched", input: "status=running"},
 	{name: "password word without separator is untouched", input: "the password reset page"},
 	{name: "key with empty value is untouched", input: "token: "},
 	{name: "short sk prefix is untouched", input: "sk-short"},
 	{name: "sk inside a word is untouched", input: "task-ABCDEFGHIJKLMNOPQRSTUV"},
 	{name: "short bearer value is untouched", input: "Bearer abc"},
-	{name: "lowercase bearer prose is untouched", input: "the bearer certificate expired"},
+	{name: "lowercase bearer with short value is untouched", input: "the bearer abc"},
 	{name: "bare jwt header prefix is untouched", input: "eyJ"},
 }
 

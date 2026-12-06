@@ -12,12 +12,13 @@
     </div>
     <div class="agent-chips">
       <span id="agent-status" class="agent-chip{{if eq .Status "running"}} is-running{{end}}" data-label-running="{{.LabelRunning}}" data-label-finished="{{.LabelFinished}}">{{.StatusLabel}}</span>
+      <span id="agent-connection" class="agent-chip" hidden></span>
       <span class="agent-chip">{{.TokenLabel}}</span>
       <span class="agent-chip">{{.DurationLabel}}</span>
       {{if .ParentID}}<a class="agent-chip" href="/agents/{{.ParentID}}">{{call .T "agent.delegated_by"}} {{.ParentID}}</a>{{end}}
     </div>
   </header>
-  <section id="terminal" class="terminal" role="log" aria-live="polite" data-agent-id="{{.ID}}" data-messages-url="/api/agents/{{.ID}}/messages" data-stream-url="/api/events?agent={{.ID}}" data-label-lines="{{call .T "terminal.lines"}}" data-label-running="{{call .T "terminal.running"}}" data-label-result-error="{{call .T "terminal.error"}}"></section>
+  <section id="terminal" class="terminal" role="log" aria-live="polite" data-agent-id="{{.ID}}" data-messages-url="/api/agents/{{.ID}}/messages" data-stream-url="/api/events?agent={{.ID}}" data-label-lines="{{call .T "terminal.lines"}}" data-label-running="{{call .T "terminal.running"}}" data-label-result-error="{{call .T "terminal.error"}}" data-label-reconnecting="{{call .T "terminal.reconnecting"}}"></section>
   <footer class="agent-footer">{{call .T "agent.readonly"}}</footer>
 </main>
 {{end}}

@@ -3,6 +3,7 @@ package api
 import (
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -106,5 +107,95 @@ func TestMessagesEndpointRejectsBadRequests(t *testing.T) {
 				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
 			}
 		})
+	}
+}
+
+func manyMessages(count int) []domain.Message {
+	messages := make([]domain.Message, 0, count)
+	for seq := 1; seq <= count; seq++ {
+		messages = append(messages, domain.Message{Seq: int64(seq), Role: domain.RoleUser, Text: "m"})
+	}
+	return messages
+}
+
+func seqsOf(messages []messageJSON) []int64 {
+	seqs := make([]int64, 0, len(messages))
+	for _, msg := range messages {
+		seqs = append(seqs, msg.Seq)
+	}
+	return seqs
+}
+
+func TestMessagesEndpointLimitReturnsLatestAscending(t *testing.T) {
+	tests := []struct {
+		name      string
+		target    string
+		total     int
+		wantCount int
+		wantFirst int64
+		wantLast  int64
+	}{
+		{name: "default limit is 500", target: "/api/agents/agent-1/messages", total: 600, wantCount: 500, wantFirst: 101, wantLast: 600},
+		{name: "explicit limit keeps the tail", target: "/api/agents/agent-1/messages?limit=2", total: 10, wantCount: 2, wantFirst: 9, wantLast: 10},
+		{name: "limit above max is clamped to 2000", target: "/api/agents/agent-1/messages?limit=5000", total: 2500, wantCount: 2000, wantFirst: 501, wantLast: 2500},
+		{name: "limit above count returns all", target: "/api/agents/agent-1/messages?limit=50", total: 3, wantCount: 3, wantFirst: 1, wantLast: 3},
+		{name: "cursor applies before limit", target: "/api/agents/agent-1/messages?after=5&limit=3", total: 10, wantCount: 3, wantFirst: 8, wantLast: 10},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := newTestHandler(t, messagesDeps(manyMessages(tc.total)...))
+
+			rec := get(t, mux, tc.target)
+
+			var body messagesBody
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if len(body.Messages) != tc.wantCount {
+				t.Fatalf("count = %d, want %d", len(body.Messages), tc.wantCount)
+			}
+			seqs := seqsOf(body.Messages)
+			if seqs[0] != tc.wantFirst || seqs[len(seqs)-1] != tc.wantLast {
+				t.Fatalf("seq range = %d..%d, want %d..%d", seqs[0], seqs[len(seqs)-1], tc.wantFirst, tc.wantLast)
+			}
+			if !slices.IsSorted(seqs) {
+				t.Fatalf("seqs not ascending: %v", seqs)
+			}
+		})
+	}
+}
+
+func TestMessagesEndpointRejectsInvalidLimit(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+	}{
+		{name: "zero limit", target: "/api/agents/agent-1/messages?limit=0"},
+		{name: "negative limit", target: "/api/agents/agent-1/messages?limit=-4"},
+		{name: "non numeric limit", target: "/api/agents/agent-1/messages?limit=many"},
+		{name: "empty limit", target: "/api/agents/agent-1/messages?limit="},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := newTestHandler(t, messagesDeps())
+
+			rec := get(t, mux, tc.target)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", rec.Code)
+			}
+		})
+	}
+}
+
+func TestMessagesEndpointRedactsAgentDescription(t *testing.T) {
+	detail := testDetail()
+	detail.Summary.Description = "deploy with " + testSecret
+	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})
+
+	rec := get(t, mux, "/api/agents/agent-1/messages")
+
+	if strings.Contains(rec.Body.String(), testSecret) {
+		t.Fatalf("description secret leaked: %s", rec.Body.String())
 	}
 }

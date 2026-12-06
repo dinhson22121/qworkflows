@@ -35,8 +35,8 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 		apiDeps: agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
 		watcher: &agentsinfra.Watcher{
 			Root:        cfg.TranscriptsDir,
-			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker},
-			Meta:        agentsapp.IngestMeta{Repo: repo, Publisher: broker},
+			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now},
+			Meta:        agentsapp.IngestMeta{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now},
 			Tailer:      agentsinfra.NewTailer(),
 			MaxAge:      transcriptsMaxAge,
 		},

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -98,7 +99,7 @@ func TestEventsReplayThenLiveWithSSEFraming(t *testing.T) {
 	if got, want := readFrame(t, s.reader), "id: 1\nevent: message\ndata: {\"agentId\":\"agent-1\",\"seq\":2}"; got != want {
 		t.Fatalf("replay frame = %q, want %q", got, want)
 	}
-	events.live <- SequencedEvent{ID: 2, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID}}
+	events.live <- SequencedEvent{ID: 2, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID, Summary: testSnapshot()}}
 	if got, want := readFrame(t, s.reader), "id: 2\nevent: tokens\ndata: {\"agentId\":\"agent-1\",\"total\":1235}"; got != want {
 		t.Fatalf("live frame = %q, want %q", got, want)
 	}
@@ -145,8 +146,8 @@ func TestEventsAgentFilterScopesPayloads(t *testing.T) {
 	if strings.Contains(first, testSecret) || !strings.Contains(first, `"text":"hi `) {
 		t.Fatalf("message frame not redacted or missing text: %q", first)
 	}
-	events.live <- SequencedEvent{ID: 3, Event: application.Event{Kind: application.EventTokens, AgentID: otherAgentID}}
-	events.live <- SequencedEvent{ID: 4, Event: application.Event{Kind: application.EventAgentChanged, AgentID: testAgentID}}
+	events.live <- SequencedEvent{ID: 3, Event: application.Event{Kind: application.EventTokens, AgentID: otherAgentID, Summary: testSnapshot()}}
+	events.live <- SequencedEvent{ID: 4, Event: application.Event{Kind: application.EventAgentChanged, AgentID: testAgentID, Summary: testSnapshot()}}
 
 	want := "id: 4\nevent: agent_changed\ndata: {\"agentId\":\"agent-1\",\"status\":\"running\"," +
 		"\"team\":\"qgate\",\"model\":\"claude-opus-4\",\"modelFamily\":\"opus\",\"tokensTotal\":1235,\"epoch\":3}"
@@ -161,13 +162,51 @@ func TestEventsSkipsEventsThatCannotBeRendered(t *testing.T) {
 		SequencedEvent{ID: 2, Event: application.Event{Kind: application.EventMessage, AgentID: testAgentID}},
 		SequencedEvent{ID: 3, Event: application.Event{Kind: unknownKind, AgentID: testAgentID}},
 		SequencedEvent{ID: 4, Event: application.Event{Kind: application.EventAgentChanged, AgentID: goneAgentID}},
-		SequencedEvent{ID: 5, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID}},
+		SequencedEvent{ID: 5, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID, Summary: testSnapshot()}},
 	)
 	s := openStream(t, streamDeps(events, nil), "/api/events", "")
 
 	if got := readFrame(t, s.reader); !strings.HasPrefix(got, "id: 5\nevent: tokens\n") {
 		t.Fatalf("first frame = %q, want only id 5", got)
 	}
+}
+
+func TestEventsReplayPerformsNoAgentLookups(t *testing.T) {
+	const buffered = 50
+	replay := make([]SequencedEvent, 0, buffered)
+	for i := range buffered {
+		replay = append(replay, SequencedEvent{ID: int64(i + 1), Event: application.Event{
+			Kind:    application.EventTokens,
+			AgentID: testAgentID,
+			Summary: testSnapshot(),
+		}})
+	}
+	lookups := &atomic.Int64{}
+	deps := streamDeps(newFakeEvents(replay...), nil)
+	deps.Get = countingGet{calls: lookups}
+	s := openStream(t, deps, "/api/events", "")
+
+	for range buffered {
+		readFrame(t, s.reader)
+	}
+
+	if got := lookups.Load(); got != 0 {
+		t.Fatalf("agent lookups during replay = %d, want 0", got)
+	}
+}
+
+func testSnapshot() *application.Summary {
+	summary := testSummary(testAgentID)
+	return &summary
+}
+
+type countingGet struct {
+	calls *atomic.Int64
+}
+
+func (g countingGet) Execute(string, application.MessageQuery, time.Time) (application.AgentDetail, bool) {
+	g.calls.Add(1)
+	return application.AgentDetail{}, false
 }
 
 func TestEventsRejectsInvalidAgentFilter(t *testing.T) {

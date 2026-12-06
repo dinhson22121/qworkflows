@@ -42,7 +42,7 @@ func TestGetAgentMessagesAfterSeq(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			uc := GetAgent{Repo: threeMessageRepo(t), Resolver: testResolver}
 
-			detail, ok := uc.Execute(tc.id, tc.afterSeq, testNow)
+			detail, ok := uc.Execute(tc.id, MessageQuery{AfterSeq: tc.afterSeq}, testNow)
 
 			if ok != tc.wantOK {
 				t.Fatalf("found = %v, want %v", ok, tc.wantOK)
@@ -71,7 +71,7 @@ func TestGetAgentReturnsSummaryWithTeamAndTokens(t *testing.T) {
 	)
 	uc := GetAgent{Repo: repo, Resolver: testResolver}
 
-	detail, ok := uc.Execute(testAgentID, 0, testNow)
+	detail, ok := uc.Execute(testAgentID, MessageQuery{}, testNow)
 
 	if !ok {
 		t.Fatal("agent not found")
@@ -79,5 +79,32 @@ func TestGetAgentReturnsSummaryWithTeamAndTokens(t *testing.T) {
 	if detail.Team != domain.TeamQgate || detail.Tokens.Total() != 15 || detail.ParentID != testSessionID {
 		t.Fatalf("detail = team %q tokens %d parent %q, want qgate 15 %q",
 			detail.Team, detail.Tokens.Total(), detail.ParentID, testSessionID)
+	}
+}
+
+func TestGetAgentLimitKeepsLatestMessagesInAscendingOrder(t *testing.T) {
+	tests := []struct {
+		name     string
+		query    MessageQuery
+		wantSeqs []int64
+	}{
+		{name: "zero limit returns everything", query: MessageQuery{}, wantSeqs: []int64{1, 2, 3}},
+		{name: "limit keeps the last messages", query: MessageQuery{Limit: 2}, wantSeqs: []int64{2, 3}},
+		{name: "limit above count returns everything", query: MessageQuery{Limit: 5}, wantSeqs: []int64{1, 2, 3}},
+		{name: "limit applies after the cursor", query: MessageQuery{AfterSeq: 1, Limit: 1}, wantSeqs: []int64{3}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			uc := GetAgent{Repo: threeMessageRepo(t), Resolver: testResolver}
+
+			detail, ok := uc.Execute(testSessionID, tc.query, testNow)
+
+			if !ok {
+				t.Fatal("agent not found")
+			}
+			if got := seqs(detail.Messages); !slices.Equal(got, tc.wantSeqs) {
+				t.Fatalf("message seqs = %v, want %v", got, tc.wantSeqs)
+			}
+		})
 	}
 }

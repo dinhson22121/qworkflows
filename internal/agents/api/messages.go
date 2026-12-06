@@ -13,12 +13,18 @@ import (
 )
 
 const (
-	queryAfter   = "after"
-	contentJSON  = "application/json"
-	cacheNoStore = "no-store"
+	queryAfter          = "after"
+	queryLimit          = "limit"
+	defaultMessageLimit = 500
+	maxMessageLimit     = 2000
+	contentJSON         = "application/json"
+	cacheNoStore        = "no-store"
 )
 
-var errNegativeCursor = errors.New("cursor must be >= 0")
+var (
+	errNegativeCursor = errors.New("cursor must be >= 0")
+	errInvalidLimit   = errors.New("limit must be >= 1")
+)
 
 type messagesResponse struct {
 	Agent    agentJSON     `json:"agent"`
@@ -57,12 +63,12 @@ func (h handler) messages(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	after, err := parseAfter(r)
+	query, err := parseMessageQuery(r)
 	if err != nil {
-		http.Error(w, "invalid after cursor", http.StatusBadRequest)
+		http.Error(w, "invalid messages query", http.StatusBadRequest)
 		return
 	}
-	detail, found := h.deps.Get.Execute(id, after, h.deps.Now())
+	detail, found := h.deps.Get.Execute(id, query, h.deps.Now())
 	if !found {
 		http.NotFound(w, r)
 		return
@@ -71,6 +77,30 @@ func (h handler) messages(w http.ResponseWriter, r *http.Request) {
 		Agent:    agentDTO(detail.Summary),
 		Messages: messageDTOs(detail.Messages),
 	})
+}
+
+func parseMessageQuery(r *http.Request) (application.MessageQuery, error) {
+	after, err := parseAfter(r)
+	if err != nil {
+		return application.MessageQuery{}, err
+	}
+	limit, err := parseLimit(r)
+	if err != nil {
+		return application.MessageQuery{}, err
+	}
+	return application.MessageQuery{AfterSeq: after, Limit: limit}, nil
+}
+
+func parseLimit(r *http.Request) (int, error) {
+	values, present := r.URL.Query()[queryLimit]
+	if !present {
+		return defaultMessageLimit, nil
+	}
+	limit, err := strconv.Atoi(values[0])
+	if err != nil || limit < 1 {
+		return 0, errInvalidLimit
+	}
+	return min(limit, maxMessageLimit), nil
 }
 
 func parseAfter(r *http.Request) (int64, error) {
@@ -95,7 +125,7 @@ func agentDTO(s application.Summary) agentJSON {
 		Kind:         s.Kind,
 		Project:      s.Project,
 		AgentType:    s.AgentType,
-		Description:  s.Description,
+		Description:  domain.Redact(s.Description),
 		Model:        s.Model,
 		ModelFamily:  s.ModelFamily,
 		Team:         s.Team,

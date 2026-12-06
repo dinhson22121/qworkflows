@@ -14,6 +14,7 @@ type Event struct {
 	Kind    EventKind
 	AgentID string
 	Message *domain.Message
+	Summary *Summary
 }
 
 type EventPublisher interface {

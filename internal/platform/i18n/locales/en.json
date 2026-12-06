@@ -23,6 +23,7 @@
   "terminal.lines": "%d lines (click to open)",
   "terminal.running": "running…",
   "terminal.error": "error",
+  "terminal.reconnecting": "reconnecting…",
   "team.lead": "Lead",
   "team.dev": "Dev",
   "team.qa": "QA",

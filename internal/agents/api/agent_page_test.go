@@ -120,3 +120,50 @@ func TestAgentPageUnknownOrInvalidIDIsNotFound(t *testing.T) {
 		})
 	}
 }
+
+func TestAvatarLetterUsesFirstRuneOrFallback(t *testing.T) {
+	tests := []struct {
+		name   string
+		family string
+		want   string
+	}{
+		{name: "empty family falls back to question mark", family: "", want: "?"},
+		{name: "ascii family is uppercased", family: "opus", want: "O"},
+		{name: "multibyte first rune is kept whole", family: "étoile", want: "É"},
+		{name: "capitalized multibyte family", family: "Étoile", want: "É"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := avatarLetter(tc.family); got != tc.want {
+				t.Fatalf("avatarLetter(%q) = %q, want %q", tc.family, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAgentPageRendersAvatarForEmptyFamily(t *testing.T) {
+	detail := testDetail()
+	detail.Summary.ModelFamily = ""
+	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})
+
+	rec := get(t, mux, "/agents/agent-1")
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200", rec.Code)
+	}
+	if !strings.Contains(rec.Body.String(), `aria-hidden="true">?</span>`) {
+		t.Fatal("fallback avatar missing")
+	}
+}
+
+func TestAgentPageRedactsDescriptionInSubtitle(t *testing.T) {
+	detail := testDetail()
+	detail.Summary.Description = "rotate " + testSecret
+	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})
+
+	rec := get(t, mux, "/agents/agent-1")
+
+	if strings.Contains(rec.Body.String(), testSecret) {
+		t.Fatal("description secret leaked into page subtitle")
+	}
+}

@@ -23,6 +23,7 @@
   "terminal.lines": "%d dòng (bấm để mở)",
   "terminal.running": "đang chạy…",
   "terminal.error": "lỗi",
+  "terminal.reconnecting": "đang kết nối lại…",
   "team.lead": "Điều hành",
   "team.dev": "Dev",
   "team.qa": "QA",

@@ -23,12 +23,15 @@ type fakeGet struct {
 	details map[string]application.AgentDetail
 }
 
-func (g fakeGet) Execute(id string, afterSeq int64, _ time.Time) (application.AgentDetail, bool) {
+func (g fakeGet) Execute(id string, query application.MessageQuery, _ time.Time) (application.AgentDetail, bool) {
 	detail, ok := g.details[id]
 	if !ok {
 		return application.AgentDetail{}, false
 	}
-	detail.Messages = messagesAfterSeq(detail.Messages, afterSeq)
+	detail.Messages = messagesAfterSeq(detail.Messages, query.AfterSeq)
+	if query.Limit > 0 && len(detail.Messages) > query.Limit {
+		detail.Messages = detail.Messages[len(detail.Messages)-query.Limit:]
+	}
 	return detail, true
 }
 
