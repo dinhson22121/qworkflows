@@ -8,6 +8,7 @@
     </div>
     <div class="ov-controls">
       <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
+      <a class="ov-button" href="/workspace">{{call .T "ws.nav.workspace"}}</a>
       <form class="ov-logout" method="post" action="/auth/logout">
         <button type="submit" class="ov-button">{{call .T "nav.logout"}}</button>
       </form>

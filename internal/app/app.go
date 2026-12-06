@@ -49,6 +49,7 @@ func New(cfg config.Config) (*App, error) {
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
 	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, qgate, renderer, bundle))
+	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, qgate, renderer, bundle))
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler)

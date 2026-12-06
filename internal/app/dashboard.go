@@ -52,3 +52,12 @@ func ghAvailable() bool {
 	_, err := exec.LookPath(ghBinary)
 	return err == nil
 }
+
+func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, qgate qgateModule, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.WorkspaceDeps {
+	workspace := dashboardapp.BuildWorkspace{
+		Agents:          agents,
+		Qgate:           qgateapp.ListWorkItems{Store: qgate.store},
+		PricePerMillion: cfg.PricePerMillion,
+	}
+	return dashboardapi.WorkspaceDeps{Workspace: workspace, Renderer: renderer, Bundle: bundle, Now: time.Now}
+}
