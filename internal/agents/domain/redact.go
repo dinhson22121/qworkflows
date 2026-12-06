@@ -43,12 +43,15 @@ var tokenRules = []rule{
 	{regexp.MustCompile(`((?i:\bBearer)[ \t]+)[A-Za-z0-9._~+/=-]{8,}`), "${1}" + RedactedMarker},
 }
 
+const jsonScalarStops = ",}] \t\r\n"
+
 const keyPattern = `([A-Za-z0-9_.\[\]-]+)`
 
 var (
-	jsonKeyPattern   = regexp.MustCompile(`"` + keyPattern + `"[ \t]*:[ \t]*(")`)
-	equalsKeyPattern = regexp.MustCompile(keyPattern + `[ \t]*=[ \t]*(["']?)`)
-	colonKeyPattern  = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*(["']?)`)
+	jsonKeyPattern    = regexp.MustCompile(`"` + keyPattern + `"[ \t]*:[ \t]*(")`)
+	jsonRawKeyPattern = regexp.MustCompile(`"` + keyPattern + `"[ \t]*:[ \t]*()`)
+	equalsKeyPattern  = regexp.MustCompile(keyPattern + `[ \t]*=[ \t]*(["']?)`)
+	colonKeyPattern   = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*(["']?)`)
 )
 
 func Redact(text string) string {
@@ -56,6 +59,7 @@ func Redact(text string) string {
 		text = rule.pattern.ReplaceAllString(text, rule.replacement)
 	}
 	text = redactKeyedValues(text, jsonKeyPattern, quotedValueEnd)
+	text = redactKeyedValues(text, jsonRawKeyPattern, jsonRawValueEnd)
 	text = redactKeyedValues(text, equalsKeyPattern, equalsValueEnd)
 	return redactKeyedValues(text, colonKeyPattern, colonValueEnd)
 }
@@ -195,4 +199,39 @@ func keySegments(key string) []string {
 
 func isKeySeparator(r rune) bool {
 	return strings.ContainsRune("_-.[]", r)
+}
+
+func jsonRawValueEnd(text string, start int, _ byte) int {
+	if start >= len(text) || text[start] == '"' {
+		return start
+	}
+	if text[start] == '[' || text[start] == '{' {
+		return balancedEnd(text, start)
+	}
+	end := start
+	for end < len(text) && !strings.ContainsRune(jsonScalarStops, rune(text[end])) {
+		end++
+	}
+	return end
+}
+
+func balancedEnd(text string, start int) int {
+	depth, inString := 0, false
+	for i := start; i < len(text); i++ {
+		switch c := text[i]; {
+		case inString && c == escapeChar:
+			i++
+		case c == '"':
+			inString = !inString
+		case inString:
+		case c == '[' || c == '{':
+			depth++
+		case c == ']' || c == '}':
+			depth--
+			if depth == 0 {
+				return i + 1
+			}
+		}
+	}
+	return len(text)
 }

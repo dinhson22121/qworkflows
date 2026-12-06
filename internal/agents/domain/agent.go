@@ -29,6 +29,7 @@ const (
 type messageUsage struct {
 	Model string
 	Usage TokenUsage
+	At    time.Time
 }
 
 type Agent struct {
@@ -50,6 +51,7 @@ type Agent struct {
 	Messages     []Message
 
 	usageByMessage map[string]messageUsage
+	unkeyedUsage   []messageUsage
 	seenBlocks     map[string]struct{}
 	hasUsage       bool
 	modelFromMeta  bool
@@ -123,6 +125,7 @@ func (a *Agent) Clone() *Agent {
 	clone.Tokens = maps.Clone(a.Tokens)
 	clone.Messages = slices.Clone(a.Messages)
 	clone.usageByMessage = maps.Clone(a.usageByMessage)
+	clone.unkeyedUsage = slices.Clone(a.unkeyedUsage)
 	clone.seenBlocks = maps.Clone(a.seenBlocks)
 	return &clone
 }

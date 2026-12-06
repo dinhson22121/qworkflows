@@ -320,21 +320,40 @@
     chip.hidden = !reconnecting;
   }
 
+  function isEpochMismatch(body) {
+    const incoming = body?.agent?.epoch;
+    return typeof incoming === 'number' && epoch !== null && incoming !== epoch;
+  }
+
   function renderHistory(body) {
+    if (isEpochMismatch(body)) {
+      resetTerminal();
+      return false;
+    }
     if (typeof body?.agent?.epoch === 'number') {
       epoch = body.agent.epoch;
     }
     const messages = Array.isArray(body?.messages) ? body.messages : [];
+    let queued = false;
     for (const raw of messages) {
       const message = toMessage(raw);
       if (!message || rows.has(message.seq)) {
         continue;
       }
       const record = register(message);
+      if (queue.length > 0 || typingActive) {
+        queue.push(record);
+        queued = true;
+        continue;
+      }
       mount(record);
       finish(record);
     }
+    if (queued) {
+      drain();
+    }
     terminal.scrollTop = terminal.scrollHeight;
+    return true;
   }
 
   function fetchMessages(query) {
@@ -349,15 +368,21 @@
 
   function loadTail() {
     return fetchMessages(`tail=${TAIL_LIMIT}`).then((body) => {
-      renderHistory(body);
+      if (!renderHistory(body)) {
+        return loadTail();
+      }
       historyLoaded = true;
+      return undefined;
     });
   }
 
   async function catchUp() {
     for (let page = 0; page < MAX_SYNC_PAGES; page += 1) {
       const body = await fetchMessages(`after=${lastSeq}`);
-      renderHistory(body);
+      if (!renderHistory(body)) {
+        await loadTail();
+        return;
+      }
       if (body.hasMore !== true) {
         return;
       }

@@ -234,3 +234,15 @@ func TestAuthenticatedUserCanOpenUnknownAgentGets404(t *testing.T) {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }
+
+func TestWorkspaceRouteRendersForAuthenticatedUserWithoutLimitsKPIs(t *testing.T) {
+	handler := newTestHandler(t)
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, authedRequest(t, "/workspace?agent=bad%20id"))
+
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `id="agent-search"`) || strings.Contains(body, " style=") {
+		t.Fatalf("status=%d body=%.200s", rec.Code, body)
+	}
+}

@@ -25,6 +25,7 @@ type Summary struct {
 	Duration       time.Duration
 	Tokens         domain.TokenUsage
 	TokensByFamily map[string]domain.TokenUsage
+	TodayByFamily  map[string]domain.TokenUsage
 	Partial        bool
 }
 
@@ -48,6 +49,7 @@ func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Sum
 		Duration:       a.Duration(now),
 		Tokens:         a.TotalTokens(),
 		TokensByFamily: tokensByFamily(a.Tokens),
+		TodayByFamily:  tokensByFamily(a.TokensSince(startOfDay(now))),
 		Partial:        a.IsPartial(),
 	}
 }
@@ -66,4 +68,9 @@ func tokensByFamily(byModel map[string]domain.TokenUsage) map[string]domain.Toke
 		grouped[family] = grouped[family].Add(usage)
 	}
 	return grouped
+}
+
+func startOfDay(now time.Time) time.Time {
+	year, month, day := now.Date()
+	return time.Date(year, month, day, 0, 0, 0, 0, now.Location())
 }

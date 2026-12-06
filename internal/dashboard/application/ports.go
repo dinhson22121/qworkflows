@@ -37,3 +37,7 @@ type BranchStatus struct {
 type BranchInspector interface {
 	Inspect(ctx context.Context, cwd, branch string) BranchStatus
 }
+
+type LimitsReader interface {
+	Read() (Limits, bool)
+}

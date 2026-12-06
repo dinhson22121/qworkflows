@@ -1,0 +1,154 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/overview.css">
+<link rel="stylesheet" href="/static/terminal.css">
+<link rel="stylesheet" href="/static/workspace.css">
+<div class="ws-shell">
+  <nav class="ws-rail" aria-label="{{call .T "ws.nav.label"}}">
+    <span class="ws-logo" aria-hidden="true">q</span>
+    <a class="ws-rail-link" href="/" aria-label="{{call .T "ws.nav.overview"}}">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>
+    </a>
+    <a class="ws-rail-link is-active" href="/workspace" aria-label="{{call .T "ws.nav.workspace"}}" aria-current="page">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>
+    </a>
+    <form class="ws-rail-form" method="post" action="/auth/logout">
+      <button type="submit" class="ws-rail-link" aria-label="{{call .T "nav.logout"}}">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10"/></svg>
+      </button>
+    </form>
+  </nav>
+
+  <div class="ws-main">
+    <header class="ws-topbar">
+      <h1 class="ws-heading">{{call .T "ws.nav.workspace"}}</h1>
+      <label class="ws-search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+        <span class="ws-sr-only">{{call .T "ws.search.label"}}</span>
+        <input id="agent-search" class="ws-search-input" type="search" placeholder="{{call .T "ws.search.placeholder"}}">
+      </label>
+      <span class="ws-live">
+        <span class="ws-pulse" aria-hidden="true"></span>
+        <span id="live-indicator" class="ws-live-text">{{call .T "ws.live"}}</span>
+      </span>
+      <nav class="ws-segment" aria-label="{{call .T "lang.label"}}">
+        {{range .Languages}}<a href="/auth/lang/{{.Code}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
+      <span class="ws-avatar" role="img" aria-label="{{call .T "ws.account"}}">QW</span>
+    </header>
+
+    <div class="ws-body">
+      <div id="live" class="ws-region">
+        <section class="ws-kpis" aria-label="{{call .T "ws.kpi.section"}}">
+          {{range .KPIs}}
+          <article class="ws-card ws-kpi">
+            <span class="ws-muted ws-small">{{.Label}}</span>
+            <span class="ws-kpi-value">{{.Value}}</span>
+            {{if .Bar}}<div class="ws-track"><div class="{{.Bar}}"></div></div>{{end}}
+            <span class="ws-muted ws-small">{{.Note}}</span>
+          </article>
+          {{end}}
+        </section>
+
+        <section class="ws-card ws-agents" aria-labelledby="h-agents">
+          <div class="ws-panel-head">
+            <h2 id="h-agents" class="ws-panel-title">{{call .T "ws.agents.title"}}</h2>
+            <span class="ws-muted">{{.Running}}</span>
+          </div>
+          {{range .Agents}}
+          <a class="ws-agent-row{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{if .Selected}} aria-current="true"{{end}}>
+            <span class="ws-chip {{.ChipClass}}">{{.Team}}</span>
+            <span class="ws-agent-body">
+              <span class="ws-agent-line"><span class="ws-strong">{{.Type}}</span><span class="ws-muted ws-small">{{.Family}}</span></span>
+              <span class="ws-muted ws-small ws-ellipsis">{{.Task}}</span>
+            </span>
+            <span class="ws-mono ws-row-tokens">{{.Tokens}}</span>
+          </a>
+          {{else}}
+          <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
+          {{end}}
+        </section>
+
+        <section class="ws-card ws-graph" aria-labelledby="h-topo">
+          <div class="ws-panel-head">
+            <h2 id="h-topo" class="ws-panel-title">{{call .T "ws.graph.title"}}</h2>
+            <span class="ws-muted ws-small">{{call .T "ws.graph.sub"}}</span>
+          </div>
+          <svg class="ws-graph-svg" viewBox="0 0 460 330" role="img" aria-label="{{call .T "ws.graph.label"}}">
+            {{range .Graph.Nodes}}<line class="ws-flow" x1="{{$.Graph.CX}}" y1="{{$.Graph.CY}}" x2="{{.X}}" y2="{{.Y}}"></line>{{end}}
+            <circle class="ws-halo" cx="{{.Graph.CX}}" cy="{{.Graph.CY}}" r="34"></circle>
+            <circle class="ws-lead {{.Graph.LeadClass}}" cx="{{.Graph.CX}}" cy="{{.Graph.CY}}" r="24"></circle>
+            <text class="ws-lead-label" x="{{.Graph.CX}}" y="169" text-anchor="middle">{{.Graph.LeadLabel}}</text>
+            {{range .Graph.Nodes}}
+            <rect class="ws-pill {{.NodeClass}}" x="{{.RectX}}" y="{{.RectY}}" width="{{.Width}}" height="22" rx="11"></rect>
+            <text class="ws-pill-label" x="{{.X}}" y="{{.LabelY}}" text-anchor="middle">{{.Label}}</text>
+            <text class="ws-pill-type" x="{{.X}}" y="{{.TypeY}}" text-anchor="middle">{{.Type}}</text>
+            {{end}}
+          </svg>
+          <div class="ws-legend">
+            <span class="ws-legend-item"><span class="ws-dot bg-opus"></span>Opus</span>
+            <span class="ws-legend-item"><span class="ws-dot bg-sonnet"></span>Sonnet</span>
+            <span class="ws-legend-item"><span class="ws-dot bg-haiku"></span>Haiku</span>
+          </div>
+        </section>
+
+        <section class="ws-card ws-feed" aria-labelledby="h-feed">
+          <div class="ws-panel-head">
+            <h2 id="h-feed" class="ws-panel-title">{{call .T "ws.feed.title"}}</h2>
+          </div>
+          <ol class="ws-feed-list">
+            {{range .Feed}}
+            <li class="ws-feed-item">
+              <span class="ws-mono ws-muted ws-small">{{.Time}}</span>
+              <span class="ws-feed-body">
+                <span class="ws-strong ws-small">{{.Team}}</span>
+                <span class="ws-soft ws-small">{{.Text}}</span>
+              </span>
+            </li>
+            {{else}}
+            <li class="ws-empty">{{call .T "ws.feed.empty"}}</li>
+            {{end}}
+          </ol>
+        </section>
+
+        <section class="ws-card ws-tokens" aria-labelledby="h-tok">
+          <div class="ws-panel-head">
+            <h2 id="h-tok" class="ws-panel-title">{{call .T "ws.tokens.title"}}</h2>
+            <span class="ws-muted ws-small">{{call .T "ws.tokens.sub"}}</span>
+          </div>
+          <div class="ws-tokens-body">
+            {{range .Models}}
+            <div class="ws-model-row">
+              <span class="ws-strong">{{.Name}}</span>
+              <div class="ws-track ws-track-thick"><div class="{{.Bar}}"></div></div>
+              <span class="ws-num">{{.Total}}</span>
+            </div>
+            {{end}}
+            <div class="ws-model-foot">
+              <span class="ws-muted">{{call .T "ws.tokens.total" .TotalCost}}</span>
+              <span class="ws-num ws-strong">{{.TotalTokens}}</span>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {{if .Terminal.Active}}
+      <section class="ws-card ws-terminal-panel" aria-labelledby="h-chat">
+        <div class="ws-panel-head ws-chat-head">
+          <h2 id="h-chat" class="ws-panel-title">{{.Terminal.Title}}</h2>
+          <span class="ws-mono ws-muted ws-small">{{.Terminal.Family}}</span>
+          <span class="ws-mono ws-muted ws-small ws-push-end">{{.Terminal.ID}}</span>
+        </div>
+        <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
+      </section>
+      {{else}}
+      <section class="ws-card ws-terminal-panel" aria-labelledby="h-chat">
+        <div class="ws-panel-head">
+          <h2 id="h-chat" class="ws-panel-title">{{call .T "ws.chat.label"}}</h2>
+        </div>
+        <p class="ws-empty">{{call .T "ws.chat.empty"}}</p>
+      </section>
+      {{end}}
+    </div>
+  </div>
+</div>
+{{end}}

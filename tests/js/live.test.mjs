@@ -232,6 +232,41 @@ describe('refreshLive', () => {
     assert.equal(env.liveNode.replaced, null);
   });
 
+  test('rejects and keeps the page when the response has no live region', async () => {
+    const env = fakeEnv();
+    env.DOMParser = class {
+      parseFromString() {
+        return fakeDocument({});
+      }
+    };
+
+    await assert.rejects(live.refreshLive(env), /no live region/);
+    assert.equal(env.liveNode.replaced, null);
+    assert.equal(env.indicator.textContent, 'live');
+  });
+
+  test('navigates to the login page when the refresh was redirected there', async () => {
+    const env = fakeEnv();
+    const navigated = [];
+    env.location.assign = (target) => navigated.push(target);
+    env.fetch = async () => ({ ok: true, status: 200, redirected: true, url: 'http://localhost/login', text: async () => '<html></html>' });
+
+    await assert.rejects(live.refreshLive(env), /redirected to login/);
+    assert.deepEqual(navigated, ['/login']);
+    assert.equal(env.liveNode.replaced, null);
+  });
+
+  test('does not navigate when a redirect lands on another page', async () => {
+    const env = fakeEnv();
+    const navigated = [];
+    env.location.assign = (target) => navigated.push(target);
+    env.fetch = async () => ({ ok: true, status: 200, redirected: true, url: 'http://localhost/workspace', text: async () => '<main id="live"></main>' });
+
+    await live.refreshLive(env);
+
+    assert.deepEqual(navigated, []);
+  });
+
   test('rejects when the network request fails', async () => {
     const env = fakeEnv({ fetchError: new Error('offline') });
 
@@ -305,6 +340,33 @@ describe('start', () => {
 
     stream.emit('open');
     assert.equal(env.indicator.classes.has('is-offline'), false);
+  });
+
+  test('refreshes immediately on a reconnect but not on the first open', async () => {
+    const stream = fakeStream();
+    const env = fakeEnv();
+    let fetches = 0;
+    env.fetch = async () => {
+      fetches += 1;
+      return { ok: true, status: 200, text: async () => '<main id="live"></main>' };
+    };
+    env.EventSource = class {
+      constructor() {
+        Object.assign(this, stream);
+      }
+    };
+    env.setTimeout = fakeTimers().setTimeoutFn;
+    env.clearTimeout = fakeTimers().clearTimeoutFn;
+
+    live.start(env);
+    stream.emit('open');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 0);
+
+    stream.emit('error');
+    stream.emit('open');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 1);
   });
 
   test('marks the indicator offline when a scheduled refresh fails', async () => {
