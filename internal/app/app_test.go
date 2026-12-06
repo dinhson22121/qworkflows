@@ -3,6 +3,7 @@ package app
 import (
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
@@ -12,7 +13,13 @@ const testBaseURL = "http://127.0.0.1:8090"
 
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	handler, err := New(config.Config{BaseURL: testBaseURL})
+	handler, err := New(config.Config{
+		BaseURL:            testBaseURL,
+		SessionSecret:      strings.Repeat("s", 32),
+		GoogleClientID:     "client-id",
+		GoogleClientSecret: "client-secret",
+		AllowedEmails:      []string{"dev@example.com"},
+	})
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -58,5 +65,46 @@ func TestNewRejectsUnsafeRequestsFromForeignOrigin(t *testing.T) {
 				t.Errorf("status = %d, want %d", rec.Code, tt.wantStatus)
 			}
 		})
+	}
+}
+
+func TestNewRejectsShortSessionSecret(t *testing.T) {
+	if _, err := New(config.Config{BaseURL: testBaseURL, SessionSecret: "short"}); err == nil {
+		t.Fatal("New() error = nil, want short secret error")
+	}
+}
+
+func TestProtectedRoutesRedirectToLoginWhileLoginAndHealthStayPublic(t *testing.T) {
+	handler := newTestHandler(t)
+	tests := []struct {
+		path       string
+		wantStatus int
+	}{
+		{"/", http.StatusSeeOther},
+		{"/login", http.StatusOK},
+		{"/health", http.StatusOK},
+		{"/static/app.css", http.StatusOK},
+	}
+	for _, tt := range tests {
+		rec := httptest.NewRecorder()
+
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, tt.path, nil))
+
+		if rec.Code != tt.wantStatus {
+			t.Errorf("GET %s status = %d, want %d", tt.path, rec.Code, tt.wantStatus)
+		}
+	}
+}
+
+func TestLogoutFromForeignOriginIsForbidden(t *testing.T) {
+	handler := newTestHandler(t)
+	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+	req.Header.Set("Origin", "http://evil.example")
+	rec := httptest.NewRecorder()
+
+	handler.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", rec.Code)
 	}
 }

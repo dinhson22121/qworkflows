@@ -1,0 +1,32 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/login.css">
+<main class="login-card">
+  <header class="login-header">
+    <div class="login-brand">
+      <h1 class="login-title">qworkflows</h1>
+      <nav class="lang-switch" aria-label="{{call .T "lang.label"}}">
+        {{range .Langs}}<a class="lang-option{{if .Active}} is-active{{end}}" href="/auth/lang/{{.Code}}"{{if .Active}} aria-current="true"{{end}}>{{.Code}}</a>{{end}}
+      </nav>
+    </div>
+    <p class="login-intro">{{call .T "login.intro"}}</p>
+  </header>
+  {{if eq .Notice "denied"}}
+  <section class="denied" aria-labelledby="denied-title">
+    <span class="denied-tag">{{call .T "login.denied.tag"}}</span>
+    <h2 id="denied-title" class="denied-title">{{call .T "login.denied.title"}}</h2>
+    <p class="alert" role="alert">{{if .Email}}{{call .T "login.denied.body" .Email}}{{else}}{{call .T "login.denied.generic"}}{{end}}</p>
+    <a class="btn btn-dark" href="/login">{{call .T "login.denied.other"}}</a>
+  </section>
+  {{else}}
+  {{if eq .Notice "failed"}}<p class="alert" role="alert">{{call .T "login.failed"}}</p>{{end}}
+  <a class="btn btn-google" href="/auth/google">
+    <span class="google-mark" aria-hidden="true">G</span>
+    {{call .T "login.google"}}
+  </a>
+  <div class="login-notes">
+    <span>{{call .T "login.allowlist"}}</span>
+    <span>{{call .T "login.session"}}</span>
+  </div>
+  {{end}}
+</main>
+{{end}}
