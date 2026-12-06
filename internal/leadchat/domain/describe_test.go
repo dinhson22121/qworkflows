@@ -52,9 +52,22 @@ func TestDescribePerToolPreservesFullInput(t *testing.T) {
 			want: "file: a.go\nedit 1\n\"raw entry\"",
 		},
 		{
-			name: "notebook shows new source",
+			name: "notebook shows mode, cell type and new source",
 			req:  ToolRequest{ToolName: "NotebookEdit", Input: map[string]any{"notebook_path": "nb.ipynb", "new_source": "print(1)\n"}},
-			want: "file: nb.ipynb\nprint(1)\n",
+			want: "file: nb.ipynb\nedit_mode: (unset)\ncell_type: (unset)\nprint(1)\n",
+		},
+		{
+			name: "notebook shows optional cell identifiers when present",
+			req: ToolRequest{ToolName: "NotebookEdit", Input: map[string]any{
+				"notebook_path": "nb.ipynb", "edit_mode": "replace", "cell_type": "code",
+				"cell_id": "c-1", "cell_number": 3.0, "new_source": "x",
+			}},
+			want: "file: nb.ipynb\nedit_mode: replace\ncell_type: code\ncell_id: c-1\ncell_number: 3\nx",
+		},
+		{
+			name: "notebook edit ignores file_path key",
+			req:  ToolRequest{ToolName: "NotebookEdit", Input: map[string]any{"file_path": "other.py", "notebook_path": "nb.ipynb", "new_source": "x"}},
+			want: "file: nb.ipynb\nedit_mode: (unset)\ncell_type: (unset)\nx",
 		},
 		{
 			name: "web fetch shows url and prompt",

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const chat = require('../../internal/platform/web/assets/static/chat.js');
 
-const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel, previewOf, needsExpansion } = chat;
+const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel, previewOf, needsExpansion, canAllow } = chat;
 
 function ev(seq, kind, fields = {}) {
   return { seq, kind, ...fields };
@@ -271,5 +271,54 @@ describe('permission detail', () => {
   test('preview of a long multi-line detail is a strict subset of the full text', () => {
     const detail = multilineCommand(20);
     assert.notEqual(previewOf(detail), detail);
+  });
+});
+
+describe('canAllow', () => {
+  const LONG = 'z'.repeat(1000);
+
+  test('a truncated detail never allows, even after expansion', () => {
+    assert.equal(canAllow('echo ok', true, false), false);
+    assert.equal(canAllow('echo ok', true, true), false);
+    assert.equal(canAllow(LONG, true, true), false);
+  });
+
+  test('a long detail stays blocked until it is expanded', () => {
+    assert.equal(canAllow(LONG, false, false), false);
+    assert.equal(canAllow(LONG, false, true), true);
+  });
+
+  test('a short untruncated detail allows without expansion', () => {
+    assert.equal(canAllow('git status', false, false), true);
+    assert.equal(canAllow(undefined, undefined, false), true);
+  });
+});
+
+describe('permission redaction and truncation flags', () => {
+  test('records the redacted flag on the permission row', () => {
+    const state = reduceEvents([
+      ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', detail: 'export K=[x]', detailRedacted: true }),
+    ]);
+    assert.equal(state.rows[0].detailRedacted, true);
+  });
+
+  test('defaults the redacted flag to false when the server omits it', () => {
+    const state = reduceEvents([ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', detail: 'ls' })]);
+    assert.equal(state.rows[0].detailRedacted, false);
+  });
+
+  test('keeps the truncated and redacted flags independent', () => {
+    const state = reduceEvents([
+      ev(1, 'permission', { requestId: 'r1', detail: 'x', detailTruncated: true, detailRedacted: false }),
+    ]);
+    assert.deepEqual(
+      { truncated: state.rows[0].detailTruncated, redacted: state.rows[0].detailRedacted },
+      { truncated: true, redacted: false }
+    );
+  });
+
+  test('an orphan decision row carries a false redacted flag', () => {
+    const state = reduceEvents([ev(1, 'permission_decided', { requestId: 'late', decision: 'allow' })]);
+    assert.equal(state.rows[0].detailRedacted, false);
   });
 });

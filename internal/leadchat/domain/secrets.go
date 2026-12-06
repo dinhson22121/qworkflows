@@ -5,16 +5,33 @@ import "strings"
 const gitDirName = ".git"
 
 var (
-	secretExactNames   = toSet(".netrc", ".npmrc", ".aws", ".ssh", "data")
+	secretExactNames   = toSet(".netrc", ".npmrc", ".aws", ".ssh", "data", ".pgpass", ".pypirc", ".htpasswd", ".kube")
 	secretNamePrefixes = []string{".env", "id_"}
-	secretSuffixes     = []string{".pem", ".key", ".p12", ".pfx"}
+	secretSuffixes     = []string{".pem", ".key", ".p12", ".pfx", ".p8", ".jks", ".keystore", ".tfstate"}
 	secretKeywords     = []string{"secret", "credential", "token"}
+	secretSegmentPairs = [][2]string{{".docker", "config.json"}}
 )
 
 func isSecretPath(rel string) bool {
+	return hasSecretSegment(rel) || hasSecretSegmentPair(rel)
+}
+
+func hasSecretSegment(rel string) bool {
 	for _, segment := range segments(rel) {
 		if isSecretSegment(strings.ToLower(segment)) {
 			return true
+		}
+	}
+	return false
+}
+
+func hasSecretSegmentPair(rel string) bool {
+	parts := segments(strings.ToLower(rel))
+	for i := 0; i+1 < len(parts); i++ {
+		for _, pair := range secretSegmentPairs {
+			if parts[i] == pair[0] && parts[i+1] == pair[1] {
+				return true
+			}
 		}
 	}
 	return false

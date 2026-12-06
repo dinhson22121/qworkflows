@@ -32,7 +32,7 @@ func summaryText(req ToolRequest) string {
 	case bashTool:
 		return stringInput(req.Input, commandInputKey)
 	case "Write", "Edit", "MultiEdit", "NotebookEdit", "Read", "NotebookRead":
-		return filePathInput(req.Input)
+		return targetPath(req.ToolName, req.Input)
 	case "WebFetch":
 		return stringInput(req.Input, urlInputKey)
 	default:

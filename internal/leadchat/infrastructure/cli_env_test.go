@@ -16,6 +16,14 @@ func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
 		{"term allowed", "TERM=xterm", true},
 		{"tmpdir allowed", "TMPDIR=/t", true},
 		{"timezone allowed", "TZ=UTC", true},
+		{"https proxy allowed", "HTTPS_PROXY=http://p", true},
+		{"lowercase http proxy allowed", "http_proxy=http://p", true},
+		{"no proxy allowed", "NO_PROXY=localhost", true},
+		{"all proxy allowed", "ALL_PROXY=socks://p", true},
+		{"node extra ca certs allowed", "NODE_EXTRA_CA_CERTS=/ca.pem", true},
+		{"ssl cert file allowed", "SSL_CERT_FILE=/ca.pem", true},
+		{"ssl cert dir allowed", "SSL_CERT_DIR=/certs", true},
+		{"mixed case proxy name dropped", "Https_Proxy=http://p", false},
 		{"locale prefix allowed", "LC_CTYPE=UTF-8", true},
 		{"anthropic api key allowed", "ANTHROPIC_API_KEY=k", true},
 		{"anthropic auth token allowed", "ANTHROPIC_AUTH_TOKEN=t", true},
@@ -41,11 +49,11 @@ func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
 }
 
 func TestAllowlistEnvKeepsOnlyAllowedEntriesInOrder(t *testing.T) {
-	env := []string{"PATH=/bin", "QW_SECRET=x", "ANTHROPIC_API_KEY=k", "GITHUB_TOKEN=g", "HOME=/h", "RANDOM=r"}
+	env := []string{"PATH=/bin", "QW_SECRET=x", "ANTHROPIC_API_KEY=k", "GITHUB_TOKEN=g", "HOME=/h", "RANDOM=r", "HTTPS_PROXY=http://p", "AWS_SECRET_ACCESS_KEY=a"}
 
 	got := allowlistEnv(env)
 
-	want := []string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "HOME=/h"}
+	want := []string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "HOME=/h", "HTTPS_PROXY=http://p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("allowlistEnv = %v, want %v", got, want)
 	}

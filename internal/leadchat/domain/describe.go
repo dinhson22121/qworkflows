@@ -16,10 +16,16 @@ const (
 	replaceAllKey         = "replace_all"
 	writeContentKey       = "content"
 	notebookSourceKey     = "new_source"
+	notebookUnsetValue    = "(unset)"
 	editOldKey            = "old_string"
 	editNewKey            = "new_string"
 	editsKey              = "edits"
 	webPromptKey          = "prompt"
+)
+
+var (
+	notebookRequiredKeys = []string{"edit_mode", "cell_type"}
+	notebookOptionalKeys = []string{"cell_id", "cell_number"}
 )
 
 func Describe(req ToolRequest) string {
@@ -27,13 +33,13 @@ func Describe(req ToolRequest) string {
 	case bashTool:
 		return stringInput(req.Input, commandInputKey)
 	case "Write":
-		return joinParts(fileLine(req.Input), stringInput(req.Input, writeContentKey))
+		return joinParts(fileLine(req.ToolName, req.Input), stringInput(req.Input, writeContentKey))
 	case "Edit":
-		return describeEdit(req.Input)
+		return describeEdit(req.ToolName, req.Input)
 	case "MultiEdit":
-		return describeMultiEdit(req.Input)
+		return describeMultiEdit(req.ToolName, req.Input)
 	case "NotebookEdit":
-		return joinParts(fileLine(req.Input), stringInput(req.Input, notebookSourceKey))
+		return joinParts(fileLine(req.ToolName, req.Input), notebookLines(req.Input), stringInput(req.Input, notebookSourceKey))
 	case "WebFetch":
 		return joinParts(stringInput(req.Input, urlInputKey), stringInput(req.Input, webPromptKey))
 	default:
@@ -50,16 +56,16 @@ func FitDetail(text string) (string, bool) {
 	return string(runes[:MaxDetailRunes]) + "\n" + marker, true
 }
 
-func describeEdit(input map[string]any) string {
-	return joinParts(fileLine(input), editBlock(input), replaceAllLine(input))
+func describeEdit(tool string, input map[string]any) string {
+	return joinParts(fileLine(tool, input), editBlock(input), replaceAllLine(input))
 }
 
-func describeMultiEdit(input map[string]any) string {
+func describeMultiEdit(tool string, input map[string]any) string {
 	edits, ok := input[editsKey].([]any)
 	if !ok {
 		return prettyValue(input)
 	}
-	parts := []string{fileLine(input)}
+	parts := []string{fileLine(tool, input)}
 	for index, raw := range edits {
 		parts = append(parts, fmt.Sprintf(editIndexFormat, index+1), editValueBlock(raw))
 	}
@@ -85,8 +91,29 @@ func replaceAllLine(input map[string]any) string {
 	return ""
 }
 
-func fileLine(input map[string]any) string {
-	return fileLabelPrefix + filePathInput(input)
+func fileLine(tool string, input map[string]any) string {
+	return fileLabelPrefix + targetPath(tool, input)
+}
+
+func notebookLines(input map[string]any) string {
+	parts := make([]string, 0, len(notebookRequiredKeys)+len(notebookOptionalKeys))
+	for _, key := range notebookRequiredKeys {
+		parts = append(parts, notebookKeyLine(input, key))
+	}
+	for _, key := range notebookOptionalKeys {
+		if _, present := input[key]; present {
+			parts = append(parts, notebookKeyLine(input, key))
+		}
+	}
+	return joinParts(parts...)
+}
+
+func notebookKeyLine(input map[string]any, key string) string {
+	value, present := input[key]
+	if !present {
+		return key + ": " + notebookUnsetValue
+	}
+	return fmt.Sprintf("%s: %v", key, value)
 }
 
 func joinParts(parts ...string) string {

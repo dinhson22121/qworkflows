@@ -180,6 +180,8 @@
   "chat.detail.show_full": "Hiển thị đầy đủ",
   "chat.detail.must_expand": "Nội dung dài hơn phần xem trước. Hãy xem đầy đủ trước khi cho phép.",
   "chat.detail.truncated_warning": "Máy chủ không gửi được toàn bộ nội dung lệnh. Hãy xem đầy đủ phần đã nhận trước khi cho phép.",
+  "chat.detail.redacted_warning": "Một số giá trị giống bí mật đã được thay bằng nội dung che. Lệnh thực tế có thể khác, hãy xem kỹ trước khi cho phép.",
+  "chat.detail.truncated_denied": "Yêu cầu này sẽ tự động bị từ chối vì nội dung không đầy đủ. Hãy chọn Từ chối.",
   "chat.state.starting": "Đang khởi động",
   "chat.state.idle": "Rảnh",
   "chat.state.busy": "Đang chạy",

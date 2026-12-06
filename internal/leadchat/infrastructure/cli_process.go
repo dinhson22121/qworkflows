@@ -1,7 +1,6 @@
 package infrastructure
 
 import (
-	"errors"
 	"io"
 	"os"
 	"os/exec"
@@ -12,28 +11,38 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 )
 
-const groupPollInterval = 20 * time.Millisecond
-
 type graceConfig struct {
 	exit time.Duration
 	term time.Duration
 }
 
-type cliProcess struct {
-	cmd       *exec.Cmd
-	stdin     io.WriteCloser
-	events    chan application.ProcessEvent
-	done      chan struct{}
-	exited    chan struct{}
-	grace     graceConfig
-	writeMu   sync.Mutex
-	stateMu   sync.Mutex
-	pending   map[string]map[string]any
-	stopOnce  sync.Once
-	groupOnce sync.Once
+type sysHooks struct {
+	awaitExit func(pid int) error
+	killGroup func(pgid int, sig syscall.Signal) error
 }
 
-func startCLIProcess(cmd *exec.Cmd, grace graceConfig) (*cliProcess, error) {
+var defaultSysHooks = sysHooks{
+	awaitExit: awaitLeaderExit,
+	killGroup: signalProcessGroup,
+}
+
+type cliProcess struct {
+	cmd          *exec.Cmd
+	stdin        io.WriteCloser
+	events       chan application.ProcessEvent
+	done         chan struct{}
+	exited       chan struct{}
+	leaderExited chan struct{}
+	grace        graceConfig
+	hooks        sysHooks
+	writeMu      sync.Mutex
+	stateMu      sync.Mutex
+	pending      map[string]map[string]any
+	stopOnce     sync.Once
+	groupOnce    sync.Once
+}
+
+func startCLIProcess(cmd *exec.Cmd, grace graceConfig, hooks sysHooks) (*cliProcess, error) {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -50,13 +59,15 @@ func startCLIProcess(cmd *exec.Cmd, grace graceConfig) (*cliProcess, error) {
 	}
 	closeAll(stdoutW)
 	p := &cliProcess{
-		cmd:     cmd,
-		stdin:   stdin,
-		events:  make(chan application.ProcessEvent, eventBufferSize),
-		done:    make(chan struct{}),
-		exited:  make(chan struct{}),
-		grace:   grace,
-		pending: make(map[string]map[string]any),
+		cmd:          cmd,
+		stdin:        stdin,
+		events:       make(chan application.ProcessEvent, eventBufferSize),
+		done:         make(chan struct{}),
+		exited:       make(chan struct{}),
+		leaderExited: make(chan struct{}),
+		grace:        grace,
+		hooks:        hooks,
+		pending:      make(map[string]map[string]any),
 	}
 	go p.waitLoop()
 	go p.readLoop(stdoutR)
@@ -141,9 +152,25 @@ func (p *cliProcess) stop() {
 }
 
 func (p *cliProcess) waitLoop() {
+	if err := p.hooks.awaitExit(p.cmd.Process.Pid); err != nil {
+		p.reapThenTerminate()
+		return
+	}
+	close(p.leaderExited)
+	p.terminateGroupOnce()
+	p.reap()
+}
+
+func (p *cliProcess) reapThenTerminate() {
+	_ = p.cmd.Wait()
+	close(p.leaderExited)
+	p.terminateGroupOnce()
+	close(p.exited)
+}
+
+func (p *cliProcess) reap() {
 	_ = p.cmd.Wait()
 	close(p.exited)
-	p.terminateGroupOnce()
 }
 
 func (p *cliProcess) terminateGroupOnce() {
@@ -151,33 +178,18 @@ func (p *cliProcess) terminateGroupOnce() {
 }
 
 func (p *cliProcess) terminateGroup() {
-	_ = waitClosed(p.exited, p.grace.exit)
+	_ = waitClosed(p.leaderExited, p.grace.exit)
 	p.signalGroup(syscall.SIGTERM)
-	if p.waitGroupGone(p.grace.term) {
-		return
-	}
+	_ = waitClosed(p.leaderExited, p.grace.term)
 	p.signalGroup(syscall.SIGKILL)
 }
 
 func (p *cliProcess) signalGroup(sig syscall.Signal) {
-	_ = syscall.Kill(-p.cmd.Process.Pid, sig)
+	_ = p.hooks.killGroup(p.cmd.Process.Pid, sig)
 }
 
-func (p *cliProcess) waitGroupGone(d time.Duration) bool {
-	deadline := time.Now().Add(d)
-	for {
-		if p.groupGone() {
-			return true
-		}
-		if !time.Now().Before(deadline) {
-			return false
-		}
-		time.Sleep(groupPollInterval)
-	}
-}
-
-func (p *cliProcess) groupGone() bool {
-	return errors.Is(syscall.Kill(-p.cmd.Process.Pid, 0), syscall.ESRCH)
+func signalProcessGroup(pgid int, sig syscall.Signal) error {
+	return syscall.Kill(-pgid, sig)
 }
 
 func waitClosed(ch <-chan struct{}, d time.Duration) bool {

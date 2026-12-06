@@ -23,16 +23,28 @@ const (
 	homePrefix           = "~"
 	grepTool             = "Grep"
 	reasonUnscopedSearch = "search is not limited to a single file and may read secrets"
+	reasonAmbiguousPaths = "ambiguous path inputs"
+	reasonPathMissing    = "target path missing"
 )
 
 var (
 	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "Task", "Agent", "ToolSearch", "AskUserQuestion")
 	writeTools        = toSet("Write", "Edit", "MultiEdit", "NotebookEdit")
 	externalTools     = toSet("WebFetch", "WebSearch")
-	readPathKeys      = []string{"file_path", "path", "notebook_path"}
 	searchPatternKeys = []string{"pattern", "glob"}
 	globPatternKey    = "glob"
-	writePathKeys     = []string{"file_path", "notebook_path"}
+	pathLikeKeys      = []string{"file_path", "notebook_path", "path"}
+	toolPathKeys      = map[string]string{
+		"Read":         "file_path",
+		"Write":        "file_path",
+		"Edit":         "file_path",
+		"MultiEdit":    "file_path",
+		"NotebookRead": "notebook_path",
+		"NotebookEdit": "notebook_path",
+		"Grep":         "path",
+		"Glob":         "path",
+		"LS":           "path",
+	}
 )
 
 func Classify(req ToolRequest, projectDir string) Verdict {
@@ -40,7 +52,7 @@ func Classify(req ToolRequest, projectDir string) Verdict {
 	case readOnlyTools[req.ToolName]:
 		return classifyReadTool(req.ToolName, req.Input, projectDir)
 	case writeTools[req.ToolName]:
-		return classifyWrite(req.Input, projectDir)
+		return classifyWrite(req.ToolName, req.Input, projectDir)
 	case req.ToolName == bashTool:
 		return classifyBash(req.Input, projectDir)
 	case externalTools[req.ToolName] || strings.HasPrefix(req.ToolName, mcpToolPrefix):
@@ -51,21 +63,14 @@ func Classify(req ToolRequest, projectDir string) Verdict {
 }
 
 func classifyReadTool(tool string, input map[string]any, projectDir string) Verdict {
+	if reason := pathKeyReason(tool, input); reason != "" {
+		return deny(reason)
+	}
 	if tool == grepTool && !isScopedToFile(input, projectDir) {
 		return ask(reasonUnscopedSearch)
 	}
-	for _, key := range readPathKeys {
-		raw, present := input[key]
-		if !present {
-			continue
-		}
-		path, isString := raw.(string)
-		if !isString {
-			return ask(reasonReadOutside)
-		}
-		if reason := readPathReason(path, projectDir); reason != "" {
-			return ask(reason)
-		}
+	if reason := readTargetReason(tool, input, projectDir); reason != "" {
+		return ask(reason)
 	}
 	for _, key := range searchPatternKeys {
 		if pattern, ok := input[key].(string); ok {
@@ -75,6 +80,40 @@ func classifyReadTool(tool string, input map[string]any, projectDir string) Verd
 		}
 	}
 	return allow(reasonReadOnlyTool)
+}
+
+func readTargetReason(tool string, input map[string]any, projectDir string) string {
+	raw, present := input[toolPathKeys[tool]]
+	if !present {
+		return ""
+	}
+	path, isString := raw.(string)
+	if !isString {
+		return reasonReadOutside
+	}
+	return readPathReason(path, projectDir)
+}
+
+func pathKeyReason(tool string, input map[string]any) string {
+	present := presentPathKeys(input)
+	switch {
+	case len(present) > 1:
+		return reasonAmbiguousPaths
+	case len(present) == 1 && present[0] != toolPathKeys[tool]:
+		return reasonPathMissing
+	default:
+		return ""
+	}
+}
+
+func presentPathKeys(input map[string]any) []string {
+	var present []string
+	for _, key := range pathLikeKeys {
+		if _, ok := input[key]; ok {
+			present = append(present, key)
+		}
+	}
+	return present
 }
 
 func readPathReason(path, projectDir string) string {
@@ -115,8 +154,11 @@ func isEscapingPattern(pattern string) bool {
 		filepath.IsAbs(pattern) || hasSegment(pattern, parentSegment)
 }
 
-func classifyWrite(input map[string]any, projectDir string) Verdict {
-	path := filePathInput(input)
+func classifyWrite(tool string, input map[string]any, projectDir string) Verdict {
+	if reason := pathKeyReason(tool, input); reason != "" {
+		return deny(reason)
+	}
+	path := targetPath(tool, input)
 	if path == "" {
 		return deny(reasonWriteMissing)
 	}
@@ -133,13 +175,8 @@ func classifyWrite(input map[string]any, projectDir string) Verdict {
 	}
 }
 
-func filePathInput(input map[string]any) string {
-	for _, key := range writePathKeys {
-		if path, ok := input[key].(string); ok && path != "" {
-			return path
-		}
-	}
-	return ""
+func targetPath(tool string, input map[string]any) string {
+	return stringInput(input, toolPathKeys[tool])
 }
 
 func allow(reason string) Verdict {

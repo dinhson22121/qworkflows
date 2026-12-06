@@ -20,6 +20,8 @@
   const KEY_DETAIL_SHOW_FULL = 'chat.detail.show_full';
   const KEY_DETAIL_MUST_EXPAND = 'chat.detail.must_expand';
   const KEY_DETAIL_TRUNCATED = 'chat.detail.truncated_warning';
+  const KEY_DETAIL_REDACTED = 'chat.detail.redacted_warning';
+  const KEY_DETAIL_DENIED = 'chat.detail.truncated_denied';
   const KEY_STREAM_CLOSED = 'chat.stream.closed';
   const DECISION_ALLOW = 'allow';
   const DECISION_DENY = 'deny';
@@ -126,6 +128,7 @@
       summary: event.summary || event.text || '',
       detail: String(event.detail ?? ''),
       detailTruncated: event.detailTruncated === true,
+      detailRedacted: event.detailRedacted === true,
     };
   }
 
@@ -143,7 +146,16 @@
     const decision = String(event.decision ?? '');
     const index = findPermission(rows, requestId);
     if (index < 0) {
-      const orphan = { kind: 'permission', requestId, toolName: '', summary: '', detail: '', detailTruncated: false, decision };
+      const orphan = {
+        kind: 'permission',
+        requestId,
+        toolName: '',
+        summary: '',
+        detail: '',
+        detailTruncated: false,
+        detailRedacted: false,
+        decision,
+      };
       return appendRow(rows, makeRow(event, orphan));
     }
     return replaceAt(rows, index, { ...rows[index], decision });
@@ -195,6 +207,13 @@
     return text.split('\n').length > DETAIL_PREVIEW_LINES || runeLength(text) > DETAIL_PREVIEW_CHARS;
   }
 
+  function canAllow(detail, truncated, expanded) {
+    if (truncated === true) {
+      return false;
+    }
+    return expanded === true || !needsExpansion(detail, false);
+  }
+
   function errorLabel(labels, code) {
     return labels[ERROR_PREFIX + code] ?? labels[KEY_ERROR_GENERIC] ?? '';
   }
@@ -215,6 +234,7 @@
     decisionLabel,
     previewOf,
     needsExpansion,
+    canAllow,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -289,18 +309,32 @@
     return { allow, buttons };
   }
 
-  function detailNotice(row, ctx) {
-    if (row.detailTruncated) {
-      return el('span', 'chat-detail-warning', labelOf(ctx.labels, KEY_DETAIL_TRUNCATED));
+  function truncatedNotices(ctx) {
+    return [
+      el('span', 'chat-detail-warning', labelOf(ctx.labels, KEY_DETAIL_TRUNCATED)),
+      el('span', 'chat-detail-denied', labelOf(ctx.labels, KEY_DETAIL_DENIED)),
+    ];
+  }
+
+  function detailNotices(row, ctx) {
+    const notices = [];
+    if (row.detailRedacted) {
+      notices.push(el('span', 'chat-detail-redacted', labelOf(ctx.labels, KEY_DETAIL_REDACTED)));
     }
-    return el('span', 'chat-detail-notice', labelOf(ctx.labels, KEY_DETAIL_MUST_EXPAND));
+    if (row.detailTruncated) {
+      notices.push(...truncatedNotices(ctx));
+    } else if (needsExpansion(row.detail, false)) {
+      notices.push(el('span', 'chat-detail-notice', labelOf(ctx.labels, KEY_DETAIL_MUST_EXPAND)));
+    }
+    return notices;
   }
 
   function buildDetailNodes(row, ctx, allow) {
+    const notices = detailNotices(row, ctx);
+    allow.disabled = !canAllow(row.detail, row.detailTruncated, false);
     if (!needsExpansion(row.detail, row.detailTruncated)) {
-      return row.detail === '' ? [] : [el('pre', 'chat-detail', row.detail)];
+      return [...notices, ...(row.detail === '' ? [] : [el('pre', 'chat-detail', row.detail)])];
     }
-    allow.disabled = true;
     const pre = el('pre', 'chat-detail', previewOf(row.detail));
     const toggle = el('button', 'chat-detail-toggle', labelOf(ctx.labels, KEY_DETAIL_SHOW_FULL));
     toggle.type = 'button';
@@ -308,9 +342,9 @@
       pre.textContent = row.detail;
       pre.classList.add('is-expanded');
       toggle.hidden = true;
-      allow.disabled = false;
+      allow.disabled = !canAllow(row.detail, row.detailTruncated, true);
     });
-    return [detailNotice(row, ctx), pre, toggle];
+    return [...notices, pre, toggle];
   }
 
   function buildPendingDecision(row, ctx) {
@@ -584,13 +618,14 @@
   }
 
   function decide(config, ctx, requestId, decision, buttons) {
+    const previous = buttons.map((button) => button.disabled);
     buttons.forEach((button) => {
       button.disabled = true;
     });
     const url = `${config.decisionBase}/permissions/${encodeURIComponent(requestId)}`;
     postJson(url, { decision }).catch((error) => {
-      buttons.forEach((button) => {
-        button.disabled = false;
+      buttons.forEach((button, index) => {
+        button.disabled = previous[index];
       });
       showBanner(ctx.banner, errorLabel(config.labels, error.code));
     });

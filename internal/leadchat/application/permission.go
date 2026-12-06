@@ -10,6 +10,7 @@ const (
 	reasonApprovalTimeout = "approval timed out"
 	reasonDeniedByUser    = "denied by user"
 	reasonDuplicateID     = "duplicate permission request id"
+	reasonInputTooLarge   = "input too large to review"
 )
 
 type permissionRequest struct {
@@ -19,6 +20,7 @@ type permissionRequest struct {
 	summary         string
 	detail          string
 	detailTruncated bool
+	detailRedacted  bool
 	resolved        chan struct{}
 }
 
@@ -28,6 +30,7 @@ type decision struct {
 	outcome domain.AuditOutcome
 	user    string
 	by      string
+	result  string
 }
 
 func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
@@ -44,16 +47,30 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 	case domain.DecisionAllow:
 		s.settle(sess, &pending, decision{allow: true, outcome: domain.AuditAutoAllow, user: sess.owner, by: byPolicy})
 	case domain.DecisionDeny:
-		s.settle(sess, &pending, decision{message: verdict.Reason, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
-		sess.emit(domain.ChatEvent{Kind: domain.EventStatus, Text: verdict.Reason})
+		s.autoDeny(sess, &pending, verdict.Reason)
 	default:
-		s.withDetail(req, &pending)
-		s.askUser(sess, &pending)
+		s.reviewOrAsk(sess, req, &pending)
 	}
 }
 
+func (s *Sessions) reviewOrAsk(sess *session, req domain.ToolRequest, pending *permissionRequest) {
+	s.withDetail(req, pending)
+	if pending.detailTruncated {
+		s.autoDeny(sess, pending, reasonInputTooLarge)
+		return
+	}
+	s.askUser(sess, pending)
+}
+
+func (s *Sessions) autoDeny(sess *session, pending *permissionRequest, reason string) {
+	s.settle(sess, pending, decision{message: reason, result: reason, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
+	sess.emit(domain.ChatEvent{Kind: domain.EventStatus, Text: reason})
+}
+
 func (s *Sessions) withDetail(req domain.ToolRequest, pending *permissionRequest) {
-	pending.detail, pending.detailTruncated = domain.FitDetail(s.redacted(domain.Describe(req)))
+	text, changed := s.detailRedacted(domain.Describe(req))
+	pending.detail, pending.detailTruncated = domain.FitDetail(text)
+	pending.detailRedacted = changed
 }
 
 func (s *Sessions) askUser(sess *session, req *permissionRequest) {
@@ -76,6 +93,7 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		Summary:         req.summary,
 		Detail:          req.detail,
 		DetailTruncated: req.detailTruncated,
+		DetailRedacted:  req.detailRedacted,
 	})
 	updateStateLocked(sess, domain.StateBusy)
 	sess.mu.Unlock()
@@ -118,6 +136,7 @@ func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decisi
 
 func (s *Sessions) settle(sess *session, req *permissionRequest, d decision) {
 	entry := s.entry(sess, req, d.user, d.outcome, d.by)
+	entry.Result = d.result
 	if d.allow && req.toolUseID != "" {
 		sess.rememberApproval(req.toolUseID, entry)
 	}

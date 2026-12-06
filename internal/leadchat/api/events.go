@@ -102,8 +102,9 @@ func (h handler) chatFrame(ev domain.ChatEvent) (string, error) {
 		ToolUseID:       ev.ToolUseID,
 		RequestID:       ev.RequestID,
 		Summary:         h.deps.Redact(ev.Summary),
-		Detail:          h.deps.Redact(ev.Detail),
+		Detail:          ev.Detail,
 		DetailTruncated: ev.DetailTruncated,
+		DetailRedacted:  ev.DetailRedacted,
 		Decision:        ev.Decision,
 		IsError:         ev.IsError,
 	}

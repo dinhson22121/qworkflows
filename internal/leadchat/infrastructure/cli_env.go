@@ -6,7 +6,12 @@ import (
 )
 
 var (
-	allowedNames    = []string{"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "TMPDIR", "TZ"}
+	allowedNames = []string{
+		"PATH", "HOME", "USER", "LOGNAME", "SHELL", "LANG", "TERM", "TMPDIR", "TZ",
+		"HTTPS_PROXY", "HTTP_PROXY", "NO_PROXY", "ALL_PROXY",
+		"https_proxy", "http_proxy", "no_proxy", "all_proxy",
+		"NODE_EXTRA_CA_CERTS", "SSL_CERT_FILE", "SSL_CERT_DIR",
+	}
 	allowedPrefixes = []string{"LC_", "ANTHROPIC_", "CLAUDE_"}
 )
 

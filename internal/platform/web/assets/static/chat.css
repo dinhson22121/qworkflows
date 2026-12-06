@@ -327,9 +327,20 @@
 }
 
 .chat-detail-notice,
-.chat-detail-warning {
+.chat-detail-warning,
+.chat-detail-redacted,
+.chat-detail-denied {
   padding-left: 2ch;
   font-size: 12px;
+}
+
+.chat-detail-redacted {
+  color: #e9a15b;
+}
+
+.chat-detail-denied {
+  color: #ff8a8a;
+  font-weight: 600;
 }
 
 .chat-detail-notice {

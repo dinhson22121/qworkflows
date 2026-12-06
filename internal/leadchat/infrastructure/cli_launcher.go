@@ -44,6 +44,7 @@ type CLILauncher struct {
 
 	exitGrace time.Duration
 	termGrace time.Duration
+	hooks     *sysHooks
 }
 
 var _ application.Launcher = (*CLILauncher)(nil)
@@ -59,7 +60,7 @@ func (l *CLILauncher) Start(ctx context.Context, spec application.StartSpec) (ap
 	cmd.Dir = spec.Dir
 	cmd.Env = allowlistEnv(l.environ())
 	cmd.SysProcAttr = newSysProcAttr()
-	proc, err := startCLIProcess(cmd, l.graceConfig())
+	proc, err := startCLIProcess(cmd, l.graceConfig(), l.sysHooks())
 	if err != nil {
 		return nil, err
 	}
@@ -78,6 +79,13 @@ func (l *CLILauncher) graceConfig() graceConfig {
 		exit: orDefault(l.exitGrace, defaultExitGrace),
 		term: orDefault(l.termGrace, defaultTermGrace),
 	}
+}
+
+func (l *CLILauncher) sysHooks() sysHooks {
+	if l.hooks != nil {
+		return *l.hooks
+	}
+	return defaultSysHooks
 }
 
 func orDefault(value, fallback time.Duration) time.Duration {
