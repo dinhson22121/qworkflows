@@ -1,0 +1,64 @@
+package app
+
+import (
+	"context"
+	"time"
+
+	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
+	agentsinfra "github.com/dinhson22121/qworkflows/internal/agents/infrastructure"
+	"github.com/dinhson22121/qworkflows/internal/platform/config"
+	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
+)
+
+const (
+	brokerHistory      = 2000
+	brokerBuffer       = 128
+	transcriptsMaxAge  = 7 * 24 * time.Hour
+	watcherRestartWait = 5 * time.Second
+)
+
+type agentsModule struct {
+	apiDeps agentsapi.Deps
+	watcher *agentsinfra.Watcher
+}
+
+func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bundle) agentsModule {
+	repo := agentsinfra.NewMemoryRepository()
+	broker := agentsinfra.NewBroker(brokerHistory, brokerBuffer)
+	resolver := agentsdomain.NewTeamResolver(teamRules(cfg))
+	list := agentsapp.ListAgents{Repo: repo, Resolver: resolver}
+	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver}
+	return agentsModule{
+		apiDeps: agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
+		watcher: &agentsinfra.Watcher{
+			Root:        cfg.TranscriptsDir,
+			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker},
+			Meta:        agentsapp.IngestMeta{Repo: repo, Publisher: broker},
+			Tailer:      agentsinfra.NewTailer(),
+			MaxAge:      transcriptsMaxAge,
+		},
+	}
+}
+
+func (m agentsModule) run(ctx context.Context) {
+	for ctx.Err() == nil {
+		if err := m.watcher.Run(ctx); err != nil {
+			logf("transcript watcher stopped: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(watcherRestartWait):
+		}
+	}
+}
+
+func teamRules(cfg config.Config) []agentsdomain.TeamRule {
+	rules := make([]agentsdomain.TeamRule, 0, len(cfg.TeamRules))
+	for _, r := range cfg.TeamRules {
+		rules = append(rules, agentsdomain.TeamRule{Pattern: r.Pattern, Team: r.Team})
+	}
+	return rules
+}

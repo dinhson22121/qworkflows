@@ -25,3 +25,8 @@ type AgentRepository interface {
 	Get(id string) (*domain.Agent, bool)
 	List() []*domain.Agent
 }
+
+type SequencedEvent struct {
+	ID int64
+	Event
+}

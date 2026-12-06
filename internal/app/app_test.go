@@ -1,11 +1,13 @@
 package app
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 )
@@ -26,11 +28,11 @@ func validConfig(t *testing.T) config.Config {
 
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	handler, err := New(validConfig(t))
+	application, err := New(validConfig(t))
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
-	return handler
+	return application.Handler
 }
 
 func TestNewServesHealthWithSecurityHeaders(t *testing.T) {
@@ -151,5 +153,41 @@ func TestLogoutFromForeignOriginIsForbidden(t *testing.T) {
 
 	if rec.Code != http.StatusForbidden {
 		t.Fatalf("status = %d, want 403", rec.Code)
+	}
+}
+
+func TestRunBackgroundStartsTasksUntilContextIsCancelled(t *testing.T) {
+	started := make(chan struct{})
+	application := &App{background: []func(context.Context){func(ctx context.Context) {
+		close(started)
+		<-ctx.Done()
+	}}}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	application.RunBackground(ctx)
+
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("background task did not start")
+	}
+}
+
+func TestAgentRoutesRequireAuthentication(t *testing.T) {
+	handler := newTestHandler(t)
+	for _, path := range []string{"/api/events", "/api/agents/x/messages"} {
+		rec := httptest.NewRecorder()
+
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("GET %s status = %d, want 401", path, rec.Code)
+		}
+	}
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/agents/x", nil))
+	if rec.Code != http.StatusSeeOther {
+		t.Errorf("GET /agents/x status = %d, want 303", rec.Code)
 	}
 }

@@ -1,0 +1,291 @@
+(function () {
+  const terminal = document.getElementById('terminal');
+  if (!terminal) {
+    return;
+  }
+
+  const typing = globalThis.QWTyping;
+  const TICK_MS = 28;
+  const NEAR_BOTTOM_PX = 48;
+
+  const config = {
+    messagesUrl: terminal.dataset.messagesUrl,
+    streamUrl: terminal.dataset.streamUrl,
+    agentId: terminal.dataset.agentId,
+    labelLines: terminal.dataset.labelLines ?? '',
+    labelRunning: terminal.dataset.labelRunning ?? '',
+    labelResultError: terminal.dataset.labelResultError ?? '',
+  };
+
+  const rows = new Map();
+  const queue = [];
+  const reduceMotion = typing.prefersReducedMotion(window);
+  let typingActive = false;
+  let lastSeq = 0;
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) {
+      node.className = className;
+    }
+    if (text !== undefined) {
+      node.textContent = text;
+    }
+    return node;
+  }
+
+  function parseJson(raw) {
+    try {
+      return JSON.parse(raw);
+    } catch (error) {
+      console.error('terminal: malformed event payload', error);
+      return null;
+    }
+  }
+
+  function toMessage(raw) {
+    if (!raw || !Number.isInteger(raw.seq)) {
+      return null;
+    }
+    const role = raw.role === 'user' || raw.role === 'tool' ? raw.role : 'assistant';
+    return {
+      seq: raw.seq,
+      role,
+      text: raw.text ?? '',
+      toolName: raw.toolName ?? '',
+      result: raw.result ?? '',
+      hasResult: raw.hasResult === true,
+      isError: raw.isError === true,
+    };
+  }
+
+  function register(message) {
+    const record = {
+      message,
+      typed: false,
+      element: null,
+      host: null,
+      textNode: null,
+      caret: null,
+      callNode: null,
+      runNode: null,
+      resultNode: null,
+    };
+    rows.set(message.seq, record);
+    lastSeq = Math.max(lastSeq, message.seq);
+    return record;
+  }
+
+  function follow(update) {
+    const atBottom = terminal.scrollHeight - terminal.scrollTop - terminal.clientHeight <= NEAR_BOTTOM_PX;
+    update();
+    if (atBottom) {
+      terminal.scrollTop = terminal.scrollHeight;
+    }
+  }
+
+  function mount(record) {
+    const { message } = record;
+    if (message.role === 'tool') {
+      mountTool(record);
+      return;
+    }
+    const isUser = message.role === 'user';
+    const row = el('div', isUser ? 'tm-row tm-user' : 'tm-row tm-assistant');
+    const host = el('span', 'tm-text');
+    record.textNode = document.createTextNode('');
+    host.appendChild(record.textNode);
+    row.append(el('span', 'tm-mark', isUser ? '>' : '⏺'), host);
+    record.element = row;
+    record.host = host;
+    terminal.appendChild(row);
+  }
+
+  function mountTool(record) {
+    const args = el('span', 'tm-args');
+    record.textNode = document.createTextNode('');
+    args.appendChild(record.textNode);
+    const call = el('span', 'tm-call');
+    call.append(el('strong', null, record.message.toolName), '(', args, ')');
+    const head = el('div', 'tm-tool-head');
+    head.append(el('span', 'tm-mark', '⏺'), call);
+    const tool = el('div', 'tm-tool');
+    tool.appendChild(head);
+    record.element = tool;
+    record.host = args;
+    record.callNode = call;
+    terminal.appendChild(tool);
+  }
+
+  function startCaret(record) {
+    record.caret = el('span', 'qw-caret');
+    record.host.appendChild(record.caret);
+  }
+
+  function finish(record) {
+    record.textNode.data = record.message.text;
+    if (record.caret) {
+      record.caret.remove();
+      record.caret = null;
+    }
+    record.typed = true;
+    refresh(record);
+  }
+
+  function refresh(record) {
+    if (!record.typed || record.message.role !== 'tool') {
+      return;
+    }
+    syncRunning(record);
+    syncResult(record);
+  }
+
+  function syncRunning(record) {
+    record.runNode?.remove();
+    record.runNode = null;
+    if (record.message.hasResult) {
+      return;
+    }
+    record.runNode = el('span', 'qw-run', config.labelRunning);
+    record.callNode.appendChild(record.runNode);
+  }
+
+  function syncResult(record) {
+    record.resultNode?.remove();
+    record.resultNode = null;
+    const { message } = record;
+    if (!message.hasResult) {
+      return;
+    }
+    const summary = typing.summarizeResult(message.result);
+    const body = el('pre', 'tm-result-body', message.result);
+    const content = el('div', 'tm-result-content');
+    if (summary.collapsed || message.isError) {
+      const label = message.isError
+        ? config.labelResultError
+        : typing.formatLines(config.labelLines, summary.lines);
+      body.hidden = true;
+      content.appendChild(buildToggle(label, summary.preview, body));
+    }
+    content.appendChild(body);
+    const result = el('div', 'tm-result');
+    result.append(el('span', 'tm-branch', '⎿'), content);
+    record.element.appendChild(result);
+    record.resultNode = result;
+  }
+
+  function buildToggle(label, preview, body) {
+    const toggle = el('button', 'tm-toggle', label);
+    toggle.type = 'button';
+    toggle.title = preview;
+    toggle.setAttribute('aria-expanded', 'false');
+    toggle.addEventListener('click', () => {
+      const expanded = toggle.getAttribute('aria-expanded') !== 'true';
+      toggle.setAttribute('aria-expanded', String(expanded));
+      body.hidden = !expanded;
+    });
+    return toggle;
+  }
+
+  function tick(record, shown) {
+    const { text } = record.message;
+    const next = typing.nextChunk(text, shown, Math.random);
+    if (typing.isTyping(next, text.length)) {
+      follow(() => {
+        record.textNode.data = text.slice(0, next);
+      });
+      setTimeout(() => tick(record, next), TICK_MS);
+      return;
+    }
+    follow(() => finish(record));
+    typingActive = false;
+    drain();
+  }
+
+  function drain() {
+    while (!typingActive && queue.length > 0) {
+      const record = queue.shift();
+      follow(() => mount(record));
+      if (reduceMotion || !typing.isTyping(0, record.message.text.length)) {
+        follow(() => finish(record));
+        continue;
+      }
+      typingActive = true;
+      startCaret(record);
+      setTimeout(() => tick(record, 0), TICK_MS);
+    }
+  }
+
+  function applyUpdate(record, message) {
+    record.message = message;
+    if (record.typed) {
+      follow(() => refresh(record));
+    }
+  }
+
+  function onMessage(event) {
+    const payload = parseJson(event.data);
+    if (payload?.agentId !== config.agentId) {
+      return;
+    }
+    const message = toMessage(payload.message);
+    if (!message) {
+      return;
+    }
+    const existing = rows.get(message.seq);
+    if (existing) {
+      applyUpdate(existing, message);
+      return;
+    }
+    if (message.seq <= lastSeq) {
+      return;
+    }
+    queue.push(register(message));
+    drain();
+  }
+
+  function onAgentChanged(event) {
+    const payload = parseJson(event.data);
+    const status = document.getElementById('agent-status');
+    if (!status || payload?.agentId !== config.agentId) {
+      return;
+    }
+    const label = payload.status === 'running' ? status.dataset.labelRunning : status.dataset.labelFinished;
+    status.textContent = label ?? '';
+  }
+
+  function renderHistory(body) {
+    const messages = Array.isArray(body?.messages) ? body.messages : [];
+    for (const raw of messages) {
+      const message = toMessage(raw);
+      if (!message || rows.has(message.seq)) {
+        continue;
+      }
+      const record = register(message);
+      mount(record);
+      finish(record);
+    }
+    terminal.scrollTop = terminal.scrollHeight;
+  }
+
+  function loadHistory() {
+    return fetch(config.messagesUrl, { credentials: 'same-origin' })
+      .then((response) => {
+        if (!response.ok) {
+          throw new Error(`history request failed with status ${response.status}`);
+        }
+        return response.json();
+      })
+      .then(renderHistory);
+  }
+
+  function openStream() {
+    const stream = new EventSource(config.streamUrl);
+    stream.addEventListener('message', onMessage);
+    stream.addEventListener('agent_changed', onAgentChanged);
+  }
+
+  loadHistory()
+    .catch((error) => console.error('terminal: could not load history', error))
+    .finally(openStream);
+})();
