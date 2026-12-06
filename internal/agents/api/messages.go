@@ -5,6 +5,8 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -15,7 +17,9 @@ import (
 const (
 	queryAfter          = "after"
 	queryLimit          = "limit"
+	queryTail           = "tail"
 	defaultMessageLimit = 500
+	minMessageLimit     = 1
 	maxMessageLimit     = 2000
 	contentJSON         = "application/json"
 	cacheNoStore        = "no-store"
@@ -24,11 +28,15 @@ const (
 var (
 	errNegativeCursor = errors.New("cursor must be >= 0")
 	errInvalidLimit   = errors.New("limit must be >= 1")
+	errInvalidTail    = errors.New("tail must be between 1 and 2000")
+	errTailConflict   = errors.New("tail cannot be combined with after or limit")
 )
 
 type messagesResponse struct {
-	Agent    agentJSON     `json:"agent"`
-	Messages []messageJSON `json:"messages"`
+	Agent     agentJSON     `json:"agent"`
+	Messages  []messageJSON `json:"messages"`
+	HasMore   bool          `json:"hasMore"`
+	NextAfter int64         `json:"nextAfter"`
 }
 
 type agentJSON struct {
@@ -74,41 +82,67 @@ func (h handler) messages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, messagesResponse{
-		Agent:    agentDTO(detail.Summary),
-		Messages: messageDTOs(detail.Messages),
+		Agent:     agentDTO(detail.Summary),
+		Messages:  messageDTOs(detail.Messages),
+		HasMore:   detail.HasMore,
+		NextAfter: detail.NextAfter,
 	})
 }
 
 func parseMessageQuery(r *http.Request) (application.MessageQuery, error) {
-	after, err := parseAfter(r)
+	values := r.URL.Query()
+	if _, tail := values[queryTail]; tail {
+		return parseTailQuery(values)
+	}
+	return parseCursorQuery(values)
+}
+
+func parseTailQuery(values url.Values) (application.MessageQuery, error) {
+	if hasParam(values, queryAfter, queryLimit) {
+		return application.MessageQuery{}, errTailConflict
+	}
+	tail, err := strconv.Atoi(values.Get(queryTail))
+	if err != nil || tail < minMessageLimit || tail > maxMessageLimit {
+		return application.MessageQuery{}, errInvalidTail
+	}
+	return application.MessageQuery{Limit: tail, Tail: true}, nil
+}
+
+func parseCursorQuery(values url.Values) (application.MessageQuery, error) {
+	after, err := parseAfter(values)
 	if err != nil {
 		return application.MessageQuery{}, err
 	}
-	limit, err := parseLimit(r)
+	limit, err := parseLimit(values)
 	if err != nil {
 		return application.MessageQuery{}, err
 	}
 	return application.MessageQuery{AfterSeq: after, Limit: limit}, nil
 }
 
-func parseLimit(r *http.Request) (int, error) {
-	values, present := r.URL.Query()[queryLimit]
-	if !present {
+func hasParam(values url.Values, names ...string) bool {
+	return slices.ContainsFunc(names, func(name string) bool {
+		_, present := values[name]
+		return present
+	})
+}
+
+func parseLimit(values url.Values) (int, error) {
+	if !hasParam(values, queryLimit) {
 		return defaultMessageLimit, nil
 	}
-	limit, err := strconv.Atoi(values[0])
-	if err != nil || limit < 1 {
+	limit, err := strconv.Atoi(values.Get(queryLimit))
+	if err != nil || limit < minMessageLimit {
 		return 0, errInvalidLimit
 	}
 	return min(limit, maxMessageLimit), nil
 }
 
-func parseAfter(r *http.Request) (int64, error) {
-	values, present := r.URL.Query()[queryAfter]
-	if !present {
+func parseAfter(values url.Values) (int64, error) {
+	if !hasParam(values, queryAfter) {
 		return 0, nil
 	}
-	after, err := strconv.ParseInt(values[0], 10, 64)
+	after, err := strconv.ParseInt(values.Get(queryAfter), 10, 64)
 	if err != nil {
 		return 0, err
 	}

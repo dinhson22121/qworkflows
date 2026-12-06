@@ -15,6 +15,11 @@ const AGENT_ID = 'agent-1';
 const SHORT_TEXT = 'abcdefghij';
 const BACKLOG_OVER_LIMIT = 42;
 const TICKS_PER_SHORT_ROW = 5;
+const TICK_MS = 28;
+const MAX_ROW_TYPING_MS = 1500;
+const LONG_TEXT = 'x'.repeat(5000);
+const MAX_SYNC_PAGES = 20;
+const TAIL_URL = '/api/agents/agent-1/messages?tail=500';
 
 function createNode(tag) {
   return {
@@ -91,9 +96,10 @@ class FakeEventSource {
   }
 }
 
-function harness() {
+function harness(initialHistory) {
   const timers = new Map();
-  const counters = { scheduled: 0 };
+  const counters = { scheduled: 0, elapsedMs: 0 };
+  const requests = [];
   let nextTimerId = 1;
   const elements = {
     terminal: Object.assign(createNode('section'), {
@@ -112,7 +118,7 @@ function harness() {
     }),
     'agent-connection': Object.assign(createNode('span'), { hidden: true }),
   };
-  const state = { history: { agent: { epoch: 1 }, messages: [] } };
+  const state = { history: initialHistory ?? { agent: { epoch: 1 }, messages: [] }, respond: null };
   const document = {
     getElementById: (id) => elements[id] ?? null,
     createElement: createNode,
@@ -122,13 +128,18 @@ function harness() {
     QWTyping: typing,
     document,
     window: { matchMedia: () => ({ matches: false }) },
-    fetch: () => Promise.resolve({ ok: true, json: () => Promise.resolve(state.history) }),
+    fetch: (url) => {
+      requests.push(url);
+      const body = state.respond ? state.respond(url) : state.history;
+      return Promise.resolve({ ok: true, json: () => Promise.resolve(body) });
+    },
     EventSource: FakeEventSource,
     Math: Object.assign(Object.create(Math), { random: () => 0 }),
-    setTimeout(fn) {
+    setTimeout(fn, delay = 0) {
       const id = nextTimerId;
       nextTimerId += 1;
       counters.scheduled += 1;
+      counters.elapsedMs += delay;
       timers.set(id, fn);
       return id;
     },
@@ -142,6 +153,7 @@ function harness() {
     elements,
     state,
     counters,
+    requests,
     pendingTimers: () => timers.size,
     runTimers() {
       while (timers.size > 0) {
@@ -159,8 +171,8 @@ function assistantMessage(seq, text = SHORT_TEXT) {
   return { agentId: AGENT_ID, message: { seq, role: 'assistant', text } };
 }
 
-async function openTerminal() {
-  const ui = harness();
+async function openTerminal(initialHistory) {
+  const ui = harness(initialHistory);
   await flush();
   const source = FakeEventSource.instances.at(-1);
   return { ui, source };
@@ -239,3 +251,92 @@ describe('terminal typing backlog', () => {
     assert.ok(rows.every((row) => textOf(row).includes(SHORT_TEXT)));
   });
 });
+
+function rawMessage(seq, text = SHORT_TEXT) {
+  return { seq, role: 'assistant', text };
+}
+
+describe('terminal history sync', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('loads the latest tail on the initial request', async () => {
+    const { ui } = await openTerminal();
+
+    assert.deepEqual(ui.requests, [TAIL_URL]);
+  });
+
+  test('reconnect pages forward from the last seen seq while more messages remain', async () => {
+    const { ui, source } = await openTerminal({
+      agent: { epoch: 1 },
+      messages: [rawMessage(1), rawMessage(2)],
+    });
+    ui.state.respond = (url) => ({
+      'after=2': { agent: { epoch: 1 }, messages: [rawMessage(3), rawMessage(4)], hasMore: true, nextAfter: 4 },
+      'after=4': { agent: { epoch: 1 }, messages: [rawMessage(5)], hasMore: false, nextAfter: 5 },
+    })[url.split('?')[1]];
+
+    source.dispatch('error');
+    source.dispatch('open');
+    await flush();
+
+    assert.deepEqual(ui.requests, [TAIL_URL, '/api/agents/agent-1/messages?after=2', '/api/agents/agent-1/messages?after=4']);
+    assert.equal(ui.elements.terminal.children.length, 5);
+  });
+
+  test('stops paging after the bounded number of sync pages', async () => {
+    const { ui, source } = await openTerminal();
+    ui.state.respond = () => ({ agent: { epoch: 1 }, messages: [], hasMore: true, nextAfter: 0 });
+
+    source.dispatch('open');
+    await flush();
+
+    assert.equal(ui.requests.length, 1 + MAX_SYNC_PAGES);
+  });
+});
+
+describe('terminal typing cap', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('finishes a very long row within the typing time cap', async () => {
+    const { ui, source } = await openTerminal();
+
+    source.dispatch('message', assistantMessage(1, LONG_TEXT));
+    ui.runTimers();
+
+    assert.ok(ui.counters.elapsedMs <= MAX_ROW_TYPING_MS + TICK_MS, `elapsed ${ui.counters.elapsedMs}`);
+    assert.equal(textOf(ui.elements.terminal.children[0]).includes(LONG_TEXT), true);
+  });
+
+  test('flushes queued rows instantly when a capped row blocks the queue', async () => {
+    const { ui, source } = await openTerminal();
+    source.dispatch('message', assistantMessage(1, LONG_TEXT));
+    for (let seq = 2; seq <= 4; seq += 1) {
+      source.dispatch('message', assistantMessage(seq));
+    }
+
+    ui.runTimers();
+
+    assert.ok(ui.counters.elapsedMs <= MAX_ROW_TYPING_MS + TICK_MS, `elapsed ${ui.counters.elapsedMs}`);
+    const rows = ui.elements.terminal.children;
+    assert.equal(rows.length, 4);
+    assert.equal(textOf(rows[0]).includes(LONG_TEXT), true);
+    assert.ok(rows.slice(1).every((row) => textOf(row).includes(SHORT_TEXT)));
+  });
+
+  test('animates the next row normally once a capped row had nothing waiting', async () => {
+    const { ui, source } = await openTerminal();
+    source.dispatch('message', assistantMessage(1, LONG_TEXT));
+    ui.runTimers();
+    const elapsedAfterCap = ui.counters.elapsedMs;
+
+    source.dispatch('message', assistantMessage(2));
+    ui.runTimers();
+
+    assert.equal(ui.counters.elapsedMs - elapsedAfterCap, TICKS_PER_SHORT_ROW * TICK_MS);
+  });
+});
+

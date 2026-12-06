@@ -184,15 +184,52 @@ var secretCases = []redactCase{
 		want:  "X-Api-Key: " + RedactedMarker,
 	},
 	{
-		name:  "authorization assignment with bearer value leaves no token behind",
+		name:  "authorization header keeps bearer scheme and redacts the token",
 		input: "authorization: Bearer abcdefgh12345",
-		want:  "authorization: " + RedactedMarker + " " + RedactedMarker,
+		want:  "authorization: Bearer " + RedactedMarker,
 	},
 	{
 		name:  "multiple secrets in one line are all redacted",
 		input: "token=aaa123 password: bbb456",
 		want:  "token=" + RedactedMarker + " password: " + RedactedMarker,
 	},
+	{name: "db pass env var segment is redacted", input: "DB_PASS=hunter", want: "DB_PASS=" + RedactedMarker},
+	{name: "mysql pwd env var segment is redacted", input: "MYSQL_PWD=hunter", want: "MYSQL_PWD=" + RedactedMarker},
+	{name: "hyphenated pw segment is redacted", input: "db-pw: hunter", want: "db-pw: " + RedactedMarker},
+	{name: "bare pass key is redacted", input: "pass=hunter", want: "pass=" + RedactedMarker},
+	{name: "camel case pass segment is redacted", input: "dbPass=hunter", want: "dbPass=" + RedactedMarker},
+	{name: "password hint count is over redacted by design", input: "password_hint_count=3", want: "password_hint_count=" + RedactedMarker},
+	{
+		name:  "unterminated json string value is redacted to end of line",
+		input: `{"password": "abc def` + "\n" + `"next": 1}`,
+		want:  `{"password": "` + RedactedMarker + "\n" + `"next": 1}`,
+	},
+	{name: "unterminated json value at end of text is redacted", input: `"token": "abc`, want: `"token": "` + RedactedMarker},
+	{name: "basic authorization keeps scheme and redacts credentials", input: "Authorization: Basic dXNlcjpwYXNz", want: "Authorization: Basic " + RedactedMarker},
+	{
+		name:  "digest authorization redacts the whole remainder",
+		input: `Authorization: Digest username="bob", response="abc"`,
+		want:  "Authorization: Digest " + RedactedMarker,
+	},
+	{name: "proxy authorization keeps scheme", input: "Proxy-Authorization: Token abc123xyz", want: "Proxy-Authorization: Token " + RedactedMarker},
+	{name: "unknown authorization scheme is fully redacted", input: "Authorization: Foo bar", want: "Authorization: " + RedactedMarker},
+	{name: "double quoted value with spaces is fully redacted", input: `password: "correct horse battery"`, want: `password: "` + RedactedMarker + `"`},
+	{name: "single quoted value with spaces is fully redacted", input: "token='a b c' next", want: "token='" + RedactedMarker + "' next"},
+	{
+		name:  "json value with escaped quote is fully redacted",
+		input: `{"password": "a\"b c"}`,
+		want:  `{"password": "` + RedactedMarker + `"}`,
+	},
+	{name: "unquoted equals value stops at whitespace", input: "token=abc def", want: "token=" + RedactedMarker + " def"},
+	{name: "unquoted colon value runs to end of line", input: "api_key: abc def ghi", want: "api_key: " + RedactedMarker},
+	{name: "dotted json key is redacted", input: `{"db.password": "abc"}`, want: `{"db.password": "` + RedactedMarker + `"}`},
+	{
+		name:  "dotted snake case json key is redacted",
+		input: `{"aws.secret_access_key": "abc"}`,
+		want:  `{"aws.secret_access_key": "` + RedactedMarker + `"}`,
+	},
+	{name: "bracketed json key is redacted", input: `{"a[0].token": "abc"}`, want: `{"a[0].token": "` + RedactedMarker + `"}`},
+	{name: "dotted assignment key is redacted", input: "db.password=abc", want: "db.password=" + RedactedMarker},
 }
 
 var untouchedCases = []redactCase{
@@ -212,6 +249,15 @@ var untouchedCases = []redactCase{
 	{name: "short bearer value is untouched", input: "Bearer abc"},
 	{name: "lowercase bearer with short value is untouched", input: "the bearer abc"},
 	{name: "bare jwt header prefix is untouched", input: "eyJ"},
+	{name: "passage key is untouched", input: "passage: ok"},
+	{name: "compass assignment is untouched", input: "compass=north"},
+	{name: "bypass assignment is untouched", input: "bypass=true"},
+	{name: "pass word in prose is untouched", input: "pass the salt please"},
+	{name: "pwned key is untouched", input: "pwned=1"},
+	{name: "authority dotted key is untouched", input: "authority.level: high"},
+	{name: "author colon line is untouched", input: "author: bob smith"},
+	{name: "plain prose with colon is untouched", input: "Note: the build passed"},
+	{name: "authorization word in prose is untouched", input: "the authorization flow passed"},
 }
 
 func TestRedactReplacesSecrets(t *testing.T) {
@@ -247,6 +293,31 @@ func TestRedactIsIdempotent(t *testing.T) {
 			once := Redact(input)
 			if twice := Redact(once); twice != once {
 				t.Fatalf("Redact is not idempotent: once=%q twice=%q", once, twice)
+			}
+		})
+	}
+}
+
+func TestIsSensitiveKeyMatchesSegmentsOnly(t *testing.T) {
+	tests := []struct {
+		key  string
+		want bool
+	}{
+		{key: "pass", want: true},
+		{key: "DB_PASS", want: true},
+		{key: "dbPass", want: true},
+		{key: "db-pw", want: true},
+		{key: "passage", want: false},
+		{key: "compass", want: false},
+		{key: "bypass", want: false},
+		{key: "author", want: false},
+		{key: "authority", want: false},
+		{key: "OAUTH_CLIENT", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			if got := isSensitiveKey(tt.key); got != tt.want {
+				t.Fatalf("isSensitiveKey(%q) = %v, want %v", tt.key, got, tt.want)
 			}
 		})
 	}

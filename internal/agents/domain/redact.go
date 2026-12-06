@@ -4,18 +4,25 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const RedactedMarker = "[REDACTED]"
 
-const assignmentValueStops = " \t\r\n\"'&,"
+const (
+	equalsValueStops = " \t\r\n&"
+	lineBreaks       = "\r\n"
+	escapeChar       = '\\'
+)
 
 var sensitiveFragments = []string{
 	"token", "secret", "password", "passwd", "apikey", "accesskey", "privatekey",
 	"credential", "session", "cookie", "authorization",
 }
 
-var sensitiveSegments = []string{"auth", "oauth"}
+var sensitiveSegments = []string{"auth", "oauth", "pass", "pwd", "pw"}
+
+var authorizationSchemes = []string{"basic", "digest", "bearer", "negotiate", "ntlm", "token", "oauth", "hawk"}
 
 var keySeparators = strings.NewReplacer("_", "", "-", "")
 
@@ -36,25 +43,39 @@ var tokenRules = []rule{
 	{regexp.MustCompile(`((?i:\bBearer)[ \t]+)[A-Za-z0-9._~+/=-]{8,}`), "${1}" + RedactedMarker},
 }
 
+const keyPattern = `([A-Za-z0-9_.\[\]-]+)`
+
 var (
-	jsonKeyPattern       = regexp.MustCompile(`"([A-Za-z0-9_-]+)"([ \t]*:[ \t]*")`)
-	assignmentKeyPattern = regexp.MustCompile(`([A-Za-z0-9_-]+)([ \t]*[=:][ \t]*["']?)`)
+	jsonKeyPattern   = regexp.MustCompile(`"` + keyPattern + `"[ \t]*:[ \t]*(")`)
+	equalsKeyPattern = regexp.MustCompile(keyPattern + `[ \t]*=[ \t]*(["']?)`)
+	colonKeyPattern  = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*(["']?)`)
 )
 
 func Redact(text string) string {
 	for _, rule := range tokenRules {
 		text = rule.pattern.ReplaceAllString(text, rule.replacement)
 	}
-	text = redactKeyedValues(text, jsonKeyPattern, jsonValueEnd)
-	return redactKeyedValues(text, assignmentKeyPattern, assignmentValueEnd)
+	text = redactKeyedValues(text, jsonKeyPattern, quotedValueEnd)
+	text = redactKeyedValues(text, equalsKeyPattern, equalsValueEnd)
+	return redactKeyedValues(text, colonKeyPattern, colonValueEnd)
 }
 
-func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd func(string, int) int) string {
+type valueEndFunc func(text string, start int, quote byte) int
+
+func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc) string {
 	var b strings.Builder
 	last := 0
 	for _, m := range keyed.FindAllStringSubmatchIndex(text, -1) {
-		start, end := m[1], valueEnd(text, m[1])
-		if m[0] < last || end == start || !isSensitiveKey(text[m[2]:m[3]]) {
+		key := text[m[2]:m[3]]
+		if m[0] < last || !isSensitiveKey(key) {
+			continue
+		}
+		start := m[1]
+		if isAuthorizationKey(key) {
+			start = skipAuthorizationScheme(text, start)
+		}
+		end := valueEnd(text, start, quoteOf(text, m))
+		if end == start {
 			continue
 		}
 		b.WriteString(text[last:start])
@@ -65,35 +86,113 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd func(string, 
 	return b.String()
 }
 
-func jsonValueEnd(text string, start int) int {
-	closing := strings.IndexByte(text[start:], '"')
-	if closing < 0 {
-		return start
+func quoteOf(text string, m []int) byte {
+	if m[4] == m[5] {
+		return 0
 	}
-	return start + closing
+	return text[m[4]]
 }
 
-func assignmentValueEnd(text string, start int) int {
+func quotedValueEnd(text string, start int, quote byte) int {
+	for i := start; i < len(text); i++ {
+		switch text[i] {
+		case escapeChar:
+			i++
+		case quote:
+			return i
+		case '\r', '\n':
+			return i
+		}
+	}
+	return len(text)
+}
+
+func equalsValueEnd(text string, start int, quote byte) int {
+	if quote != 0 {
+		return quotedValueEnd(text, start, quote)
+	}
 	end := start
-	for end < len(text) && !strings.ContainsRune(assignmentValueStops, rune(text[end])) {
+	for end < len(text) && !strings.ContainsRune(equalsValueStops, rune(text[end])) {
 		end++
 	}
 	return end
 }
 
+func colonValueEnd(text string, start int, quote byte) int {
+	if quote != 0 {
+		return quotedValueEnd(text, start, quote)
+	}
+	lineEnd := strings.IndexAny(text[start:], lineBreaks)
+	if lineEnd < 0 {
+		return len(text)
+	}
+	return start + lineEnd
+}
+
+func skipAuthorizationScheme(text string, start int) int {
+	rest := text[start:]
+	for _, scheme := range authorizationSchemes {
+		if !hasSchemePrefix(rest, scheme) {
+			continue
+		}
+		next := len(scheme)
+		for next < len(rest) && (rest[next] == ' ' || rest[next] == '\t') {
+			next++
+		}
+		return start + next
+	}
+	return start
+}
+
+func hasSchemePrefix(rest, scheme string) bool {
+	if len(rest) <= len(scheme) || !strings.EqualFold(rest[:len(scheme)], scheme) {
+		return false
+	}
+	return rest[len(scheme)] == ' ' || rest[len(scheme)] == '\t'
+}
+
+func isAuthorizationKey(key string) bool {
+	return strings.Contains(keySeparators.Replace(strings.ToLower(key)), "authorization")
+}
+
 func isSensitiveKey(key string) bool {
-	lower := strings.ToLower(key)
-	normalized := keySeparators.Replace(lower)
+	normalized := keySeparators.Replace(strings.ToLower(key))
 	if slices.ContainsFunc(sensitiveFragments, func(fragment string) bool {
 		return strings.Contains(normalized, fragment)
 	}) {
 		return true
 	}
-	return slices.ContainsFunc(strings.FieldsFunc(lower, isKeySeparator), func(segment string) bool {
+	return slices.ContainsFunc(keySegments(key), func(segment string) bool {
 		return slices.Contains(sensitiveSegments, segment)
 	})
 }
 
+func keySegments(key string) []string {
+	var segments []string
+	var word strings.Builder
+	flush := func() {
+		if word.Len() > 0 {
+			segments = append(segments, word.String())
+			word.Reset()
+		}
+	}
+	var prev rune
+	for _, r := range key {
+		switch {
+		case isKeySeparator(r):
+			flush()
+		case unicode.IsUpper(r) && unicode.IsLower(prev):
+			flush()
+			word.WriteRune(unicode.ToLower(r))
+		default:
+			word.WriteRune(unicode.ToLower(r))
+		}
+		prev = r
+	}
+	flush()
+	return segments
+}
+
 func isKeySeparator(r rune) bool {
-	return r == '_' || r == '-'
+	return strings.ContainsRune("_-.[]", r)
 }

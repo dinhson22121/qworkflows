@@ -28,11 +28,30 @@ func (g fakeGet) Execute(id string, query application.MessageQuery, _ time.Time)
 	if !ok {
 		return application.AgentDetail{}, false
 	}
-	detail.Messages = messagesAfterSeq(detail.Messages, query.AfterSeq)
-	if query.Limit > 0 && len(detail.Messages) > query.Limit {
-		detail.Messages = detail.Messages[len(detail.Messages)-query.Limit:]
-	}
+	detail.Messages, detail.HasMore, detail.NextAfter = pageFake(detail.Messages, query)
 	return detail, true
+}
+
+func pageFake(messages []domain.Message, query application.MessageQuery) ([]domain.Message, bool, int64) {
+	candidates := messagesAfterSeq(messages, query.AfterSeq)
+	if query.Tail {
+		candidates = messages
+	}
+	page := candidates
+	if query.Tail && len(candidates) > query.Limit {
+		page = candidates[len(candidates)-query.Limit:]
+	}
+	if !query.Tail && query.Limit > 0 && len(candidates) > query.Limit {
+		page = candidates[:query.Limit]
+	}
+	next := query.AfterSeq
+	if query.Tail {
+		next = 0
+	}
+	if len(page) > 0 {
+		next = page[len(page)-1].Seq
+	}
+	return page, len(page) < len(candidates), next
 }
 
 func messagesAfterSeq(messages []domain.Message, afterSeq int64) []domain.Message {

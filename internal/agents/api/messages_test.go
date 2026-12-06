@@ -12,8 +12,10 @@ import (
 )
 
 type messagesBody struct {
-	Agent    agentJSON     `json:"agent"`
-	Messages []messageJSON `json:"messages"`
+	Agent     agentJSON     `json:"agent"`
+	Messages  []messageJSON `json:"messages"`
+	HasMore   bool          `json:"hasMore"`
+	NextAfter int64         `json:"nextAfter"`
 }
 
 func messagesDeps(messages ...domain.Message) Deps {
@@ -126,7 +128,7 @@ func seqsOf(messages []messageJSON) []int64 {
 	return seqs
 }
 
-func TestMessagesEndpointLimitReturnsLatestAscending(t *testing.T) {
+func TestMessagesEndpointLimitReturnsOldestAscending(t *testing.T) {
 	tests := []struct {
 		name      string
 		target    string
@@ -135,11 +137,11 @@ func TestMessagesEndpointLimitReturnsLatestAscending(t *testing.T) {
 		wantFirst int64
 		wantLast  int64
 	}{
-		{name: "default limit is 500", target: "/api/agents/agent-1/messages", total: 600, wantCount: 500, wantFirst: 101, wantLast: 600},
-		{name: "explicit limit keeps the tail", target: "/api/agents/agent-1/messages?limit=2", total: 10, wantCount: 2, wantFirst: 9, wantLast: 10},
-		{name: "limit above max is clamped to 2000", target: "/api/agents/agent-1/messages?limit=5000", total: 2500, wantCount: 2000, wantFirst: 501, wantLast: 2500},
+		{name: "default limit is 500", target: "/api/agents/agent-1/messages", total: 600, wantCount: 500, wantFirst: 1, wantLast: 500},
+		{name: "explicit limit keeps the oldest", target: "/api/agents/agent-1/messages?limit=2", total: 10, wantCount: 2, wantFirst: 1, wantLast: 2},
+		{name: "limit above max is clamped to 2000", target: "/api/agents/agent-1/messages?limit=5000", total: 2500, wantCount: 2000, wantFirst: 1, wantLast: 2000},
 		{name: "limit above count returns all", target: "/api/agents/agent-1/messages?limit=50", total: 3, wantCount: 3, wantFirst: 1, wantLast: 3},
-		{name: "cursor applies before limit", target: "/api/agents/agent-1/messages?after=5&limit=3", total: 10, wantCount: 3, wantFirst: 8, wantLast: 10},
+		{name: "cursor applies before limit", target: "/api/agents/agent-1/messages?after=5&limit=3", total: 10, wantCount: 3, wantFirst: 6, wantLast: 8},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -160,6 +162,96 @@ func TestMessagesEndpointLimitReturnsLatestAscending(t *testing.T) {
 			}
 			if !slices.IsSorted(seqs) {
 				t.Fatalf("seqs not ascending: %v", seqs)
+			}
+		})
+	}
+}
+
+func TestMessagesEndpointReportsCursorFields(t *testing.T) {
+	tests := []struct {
+		name      string
+		target    string
+		total     int
+		wantMore  bool
+		wantAfter int64
+	}{
+		{name: "page with more messages", target: "/api/agents/agent-1/messages?limit=500", total: 1200, wantMore: true, wantAfter: 500},
+		{name: "last page has no more", target: "/api/agents/agent-1/messages?after=1000&limit=500", total: 1200, wantMore: false, wantAfter: 1200},
+		{name: "empty page keeps the cursor", target: "/api/agents/agent-1/messages?after=1200", total: 1200, wantMore: false, wantAfter: 1200},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := newTestHandler(t, messagesDeps(manyMessages(tc.total)...))
+
+			rec := get(t, mux, tc.target)
+
+			var body messagesBody
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if body.HasMore != tc.wantMore || body.NextAfter != tc.wantAfter {
+				t.Fatalf("hasMore = %v nextAfter = %d, want %v %d", body.HasMore, body.NextAfter, tc.wantMore, tc.wantAfter)
+			}
+		})
+	}
+}
+
+func TestMessagesEndpointTailReturnsNewestAscending(t *testing.T) {
+	tests := []struct {
+		name      string
+		target    string
+		total     int
+		wantFirst int64
+		wantLast  int64
+		wantMore  bool
+	}{
+		{name: "tail keeps the newest", target: "/api/agents/agent-1/messages?tail=500", total: 1200, wantFirst: 701, wantLast: 1200, wantMore: true},
+		{name: "tail above count returns all", target: "/api/agents/agent-1/messages?tail=50", total: 3, wantFirst: 1, wantLast: 3, wantMore: false},
+		{name: "tail at max is accepted", target: "/api/agents/agent-1/messages?tail=2000", total: 2500, wantFirst: 501, wantLast: 2500, wantMore: true},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := newTestHandler(t, messagesDeps(manyMessages(tc.total)...))
+
+			rec := get(t, mux, tc.target)
+
+			var body messagesBody
+			if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			seqs := seqsOf(body.Messages)
+			if len(seqs) == 0 || seqs[0] != tc.wantFirst || seqs[len(seqs)-1] != tc.wantLast {
+				t.Fatalf("seq range = %v, want %d..%d", seqs, tc.wantFirst, tc.wantLast)
+			}
+			if !slices.IsSorted(seqs) || body.HasMore != tc.wantMore || body.NextAfter != tc.wantLast {
+				t.Fatalf("sorted/hasMore/nextAfter = %v %v %d", slices.IsSorted(seqs), body.HasMore, body.NextAfter)
+			}
+		})
+	}
+}
+
+func TestMessagesEndpointRejectsInvalidTail(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+	}{
+		{name: "zero tail", target: "/api/agents/agent-1/messages?tail=0"},
+		{name: "negative tail", target: "/api/agents/agent-1/messages?tail=-2"},
+		{name: "tail above max", target: "/api/agents/agent-1/messages?tail=2001"},
+		{name: "non numeric tail", target: "/api/agents/agent-1/messages?tail=all"},
+		{name: "empty tail", target: "/api/agents/agent-1/messages?tail="},
+		{name: "tail with after", target: "/api/agents/agent-1/messages?tail=5&after=1"},
+		{name: "tail with limit", target: "/api/agents/agent-1/messages?tail=5&limit=5"},
+		{name: "tail with empty after", target: "/api/agents/agent-1/messages?tail=5&after="},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			mux := newTestHandler(t, messagesDeps())
+
+			rec := get(t, mux, tc.target)
+
+			if rec.Code != http.StatusBadRequest {
+				t.Fatalf("status = %d, want 400", rec.Code)
 			}
 		})
 	}

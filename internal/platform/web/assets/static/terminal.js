@@ -8,6 +8,10 @@
   const TICK_MS = 28;
   const NEAR_BOTTOM_PX = 48;
   const MAX_ANIMATED_BACKLOG = 40;
+  const MAX_ROW_TYPING_MS = 1500;
+  const MAX_ROW_TYPING_CHARS = 400;
+  const TAIL_LIMIT = 500;
+  const MAX_SYNC_PAGES = 20;
   const CONNECTION_CHIP_ID = 'agent-connection';
 
   const config = {
@@ -27,6 +31,7 @@
   let typingTimer = null;
   let lastSeq = 0;
   let epoch = null;
+  let historyLoaded = false;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -192,37 +197,63 @@
     return toggle;
   }
 
-  function scheduleTick(record, shown) {
-    typingTimer = setTimeout(() => tick(record, shown), TICK_MS);
+  function scheduleTick(record, shown, elapsedMs) {
+    typingTimer = setTimeout(() => tick(record, shown, elapsedMs), TICK_MS);
   }
 
-  function tick(record, shown) {
+  function isTypingBudgetSpent(elapsedMs, shown) {
+    return elapsedMs >= MAX_ROW_TYPING_MS || shown >= MAX_ROW_TYPING_CHARS;
+  }
+
+  function tick(record, shown, elapsedMs) {
     const { text } = record.message;
     const next = typing.nextChunk(text, shown, Math.random);
-    if (typing.isTyping(next, text.length)) {
-      follow(() => {
-        record.textNode.data = text.slice(0, next);
-      });
-      scheduleTick(record, next);
+    const spent = elapsedMs + TICK_MS;
+    const finished = !typing.isTyping(next, text.length);
+    if (finished || isTypingBudgetSpent(spent, next)) {
+      completeActive(record, !finished);
       return;
     }
+    follow(() => {
+      record.textNode.data = text.slice(0, next);
+    });
+    scheduleTick(record, next, spent);
+  }
+
+  function completeActive(record, capped) {
     follow(() => finish(record));
     typingActive = false;
+    if (capped) {
+      flushQueue();
+    }
     drain();
+  }
+
+  function renderInstantly(record) {
+    follow(() => {
+      mount(record);
+      finish(record);
+    });
+  }
+
+  function flushQueue() {
+    while (queue.length > 0) {
+      renderInstantly(queue.shift());
+    }
   }
 
   function drain() {
     const animateBacklog = !reduceMotion && typing.isWithinBacklog(queue.length, MAX_ANIMATED_BACKLOG);
     while (!typingActive && queue.length > 0) {
       const record = queue.shift();
-      follow(() => mount(record));
       if (!animateBacklog || !typing.isTyping(0, record.message.text.length)) {
-        follow(() => finish(record));
+        renderInstantly(record);
         continue;
       }
+      follow(() => mount(record));
       typingActive = true;
       startCaret(record);
-      scheduleTick(record, 0);
+      scheduleTick(record, 0, 0);
     }
   }
 
@@ -262,7 +293,7 @@
     }
     if (typeof payload.epoch === 'number' && epoch !== null && payload.epoch !== epoch) {
       resetTerminal();
-      loadHistory().catch((error) => console.error('terminal: could not reload history', error));
+      loadTail().catch((error) => console.error('terminal: could not reload history', error));
     }
     const label = payload.status === 'running' ? status.dataset.labelRunning : status.dataset.labelFinished;
     status.textContent = label ?? '';
@@ -276,6 +307,7 @@
     queue.length = 0;
     lastSeq = 0;
     epoch = null;
+    historyLoaded = false;
     terminal.replaceChildren();
   }
 
@@ -305,26 +337,50 @@
     terminal.scrollTop = terminal.scrollHeight;
   }
 
-  function loadHistory() {
-    return fetch(config.messagesUrl, { credentials: 'same-origin' })
+  function fetchMessages(query) {
+    return fetch(`${config.messagesUrl}?${query}`, { credentials: 'same-origin' })
       .then((response) => {
         if (!response.ok) {
           throw new Error(`history request failed with status ${response.status}`);
         }
         return response.json();
-      })
-      .then(renderHistory);
+      });
+  }
+
+  function loadTail() {
+    return fetchMessages(`tail=${TAIL_LIMIT}`).then((body) => {
+      renderHistory(body);
+      historyLoaded = true;
+    });
+  }
+
+  async function catchUp() {
+    for (let page = 0; page < MAX_SYNC_PAGES; page += 1) {
+      const body = await fetchMessages(`after=${lastSeq}`);
+      renderHistory(body);
+      if (body.hasMore !== true) {
+        return;
+      }
+    }
+  }
+
+  function syncHistory() {
+    const sync = historyLoaded ? catchUp : loadTail;
+    return sync().catch((error) => console.error('terminal: could not sync history', error));
   }
 
   function openStream() {
     const stream = new EventSource(config.streamUrl);
-    stream.addEventListener('open', () => setConnectionState(false));
+    stream.addEventListener('open', () => {
+      setConnectionState(false);
+      syncHistory();
+    });
     stream.addEventListener('error', () => setConnectionState(true));
     stream.addEventListener('message', onMessage);
     stream.addEventListener('agent_changed', onAgentChanged);
   }
 
-  loadHistory()
+  loadTail()
     .catch((error) => console.error('terminal: could not load history', error))
     .finally(openStream);
 })();
