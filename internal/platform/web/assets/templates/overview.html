@@ -1,0 +1,181 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/overview.css">
+<div class="ov-page">
+  <header class="ov-header">
+    <div class="ov-brand">
+      <h1 class="ov-title">{{call .T "app.name"}}</h1>
+      <p class="ov-subtitle">{{call .T "overview.subtitle"}}</p>
+    </div>
+    <div class="ov-controls">
+      <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
+      <form class="ov-logout" method="post" action="/auth/logout">
+        <button type="submit" class="ov-button">{{call .T "nav.logout"}}</button>
+      </form>
+      <nav class="ov-segment ov-segment-compact" aria-label="{{call .T "lang.label"}}">
+        {{range .Languages}}<a href="/auth/lang/{{.Code}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
+      <nav class="ov-segment" aria-label="{{call .T "overview.range.label"}}">
+        {{range .Ranges}}<a href="/?range={{.ID}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
+    </div>
+  </header>
+
+  <div id="live" class="ov-live-region">
+    <section class="ov-kpis">
+      {{range .KPIs}}
+      <article class="ov-card ov-kpi">
+        <span class="ov-muted ov-small">{{.Label}}</span>
+        <span class="ov-kpi-value">{{.Value}}</span>
+        <span class="ov-kpi-note">{{.Note}}</span>
+      </article>
+      {{end}}
+    </section>
+
+    <div class="ov-main">
+      <section class="ov-floor" aria-labelledby="floor-h">
+        <div class="ov-floor-head">
+          <h2 id="floor-h" class="ov-floor-title">{{call .T "overview.floor.title"}}</h2>
+          <div class="ov-legend">
+            <span class="ov-legend-item"><span class="ov-dot fam-opus"></span>Opus</span>
+            <span class="ov-legend-item"><span class="ov-dot fam-sonnet"></span>Sonnet</span>
+            <span class="ov-legend-item"><span class="ov-dot fam-haiku"></span>Haiku</span>
+          </div>
+        </div>
+        <div class="ov-rooms">
+          {{range .Rooms}}
+          <article class="ov-room">
+            <div class="ov-room-head">
+              <h3 class="ov-room-name">{{.Name}}</h3>
+              <span class="ov-room-count">{{.Count}}</span>
+            </div>
+            <p class="ov-room-types">{{.Types}}</p>
+            <div class="ov-room-agents">
+              {{range .Agents}}
+              <div class="ov-agent">
+                <div class="ov-agent-side">
+                  <span class="ov-avatar {{.FamilyClass}}" aria-hidden="true">{{.Initial}}</span>
+                  <span class="ov-desk" aria-hidden="true"></span>
+                </div>
+                <div class="ov-agent-card">
+                  <span class="ov-agent-who">{{.Who}}</span>
+                  <span class="ov-agent-task">{{.Task}}</span>
+                  <span class="ov-agent-meta">{{.Meta}}</span>
+                  {{if .Href}}<a class="ov-agent-link" href="{{.Href}}">{{.LinkText}}</a>{{end}}
+                </div>
+              </div>
+              {{end}}
+              {{if .Empty}}<p class="ov-room-empty">{{.EmptyLabel}}</p>{{end}}
+            </div>
+            <span class="ov-room-foot" aria-hidden="true"></span>
+          </article>
+          {{end}}
+        </div>
+      </section>
+
+      <aside class="ov-aside">
+        <section class="ov-panel" aria-labelledby="tok-h">
+          <div class="ov-stack-sm">
+            <h2 id="tok-h" class="ov-panel-title">{{call .T "overview.models.title"}}</h2>
+            <span class="ov-muted ov-small">{{call .T "overview.models.sub"}}</span>
+          </div>
+          {{range .Models}}
+          <div class="ov-model">
+            <div class="ov-model-head">
+              <span class="ov-strong">{{.Name}}</span>
+              <span class="ov-num">{{.Total}}</span>
+            </div>
+            <div class="ov-bar"><div class="{{.Bar}}"></div></div>
+            <span class="ov-muted ov-small">{{.Agents}}</span>
+          </div>
+          {{end}}
+          <div class="ov-total">
+            <span>{{call .T "overview.models.total"}}</span>
+            <span class="ov-num ov-strong">{{.TotalTokens}}</span>
+          </div>
+        </section>
+        <section class="ov-panel ov-sources" aria-labelledby="src-h">
+          <h2 id="src-h" class="ov-panel-title ov-panel-title-sm">{{call .T "source.title"}}</h2>
+          <div class="ov-source-row"><span>{{call .T "source.claude"}}</span><span class="is-ok">{{call .T "source.reading"}}</span></div>
+          <div class="ov-source-row"><span>{{call .T "source.qgate"}}</span><span class="{{.QgateClass}}">{{.QgateState}}</span></div>
+          <p class="ov-muted ov-small">{{call .T "source.readonly"}}</p>
+        </section>
+      </aside>
+    </div>
+
+    <section class="ov-panel" aria-labelledby="work-h">
+      <div class="ov-section-head">
+        <h2 id="work-h" class="ov-panel-title">{{call .T "overview.work.title"}}</h2>
+        <span class="ov-muted ov-small">{{call .T "overview.work.sub"}}</span>
+      </div>
+      <div class="ov-work-grid">
+        {{range .Work}}
+        <article class="ov-work-card">
+          <div class="ov-work-head">
+            <div class="ov-stack-sm ov-minw">
+              <span class="ov-muted ov-small">{{.Heading}}</span>
+              <h3 class="ov-work-title">{{.Title}}</h3>
+            </div>
+            <span class="{{.StatusClass}}">{{.StatusLabel}}</span>
+          </div>
+          <div class="ov-stages">
+            <span class="ov-muted ov-stages-label">{{call $.T "overview.work.stages"}}</span>
+            {{range .Stages}}<span class="ov-stage {{.Class}}">{{.Label}}</span>{{end}}
+          </div>
+          <div class="ov-place">
+            <span><span class="ov-muted">{{call $.T "overview.work.place"}}</span> · {{.Place}}</span>
+            <span class="ov-path">{{.Path}}</span>
+          </div>
+          <div class="ov-work-foot">
+            <div class="ov-work-tokens">
+              <span>{{.Summary}}</span>
+              {{if .Partial}}<span class="ov-badge-partial">{{call $.T "overview.work.partial"}}</span>{{end}}
+            </div>
+            <div class="ov-seg-track">{{range .Segments}}<span class="{{.Bar}}"></span>{{end}}</div>
+            <div class="ov-seg-legend">
+              {{range .Segments}}<span class="ov-legend-item"><span class="{{.Dot}}"></span>{{.Name}} <strong>{{.Tokens}}</strong> {{.Share}} ≈{{.Cost}}</span>{{end}}
+            </div>
+            <div class="ov-roles">
+              {{range .Roles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail">{{.Detail}}</span><span class="ov-num">{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
+            </div>
+          </div>
+        </article>
+        {{end}}
+      </div>
+    </section>
+
+    <section class="ov-panel" aria-labelledby="list-h">
+      <h2 id="list-h" class="ov-panel-title">{{call .T "overview.table.title"}}</h2>
+      <div class="table-scroll">
+        <table class="ov-table">
+          <thead>
+            <tr>
+              <th scope="col">{{call .T "overview.table.agent"}}</th>
+              <th scope="col">{{call .T "overview.table.team"}}</th>
+              <th scope="col">{{call .T "overview.table.model"}}</th>
+              <th scope="col">{{call .T "overview.table.task"}}</th>
+              <th scope="col">{{call .T "overview.table.project"}}</th>
+              <th scope="col">{{call .T "overview.table.source"}}</th>
+              <th scope="col">{{call .T "overview.table.age"}}</th>
+              <th scope="col" class="ov-num">{{call .T "overview.table.tokens"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Rows}}
+            <tr>
+              <td class="ov-strong">{{.Type}}</td>
+              <td>{{.Team}}</td>
+              <td>{{.Model}}</td>
+              <td>{{.Task}}</td>
+              <td>{{.Project}}</td>
+              <td>{{.Source}}</td>
+              <td class="ov-num">{{.Age}}</td>
+              <td class="ov-num">{{.Tokens}}</td>
+            </tr>
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</div>
+{{end}}
