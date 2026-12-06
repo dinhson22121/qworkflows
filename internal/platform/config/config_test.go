@@ -17,6 +17,7 @@ func requiredEnv() map[string]string {
 		"GOOGLE_CLIENT_ID":     "client-id",
 		"GOOGLE_CLIENT_SECRET": "client-secret",
 		"QW_ALLOWED_EMAILS":    "Dev@Example.com",
+		"QW_SESSION_SECRET":    strings.Repeat("s", 32),
 	}
 }
 
@@ -325,5 +326,40 @@ func TestDefaultTeamIsOther(t *testing.T) {
 
 	if got != "other" {
 		t.Errorf("DefaultTeam() = %q, want other", got)
+	}
+}
+
+func TestFromEnvRequiresSessionSecretOfAtLeast32Bytes(t *testing.T) {
+	tests := []struct {
+		name    string
+		secret  string
+		wantErr string
+	}{
+		{name: "missing", secret: "", wantErr: "QW_SESSION_SECRET"},
+		{name: "too short", secret: strings.Repeat("s", 31), wantErr: "at least 32 bytes"},
+		{name: "exactly 32", secret: strings.Repeat("s", 32)},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := FromEnv(envFrom(withEnv(map[string]string{"QW_SESSION_SECRET": tt.secret})), "/home/dev")
+
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("FromEnv() error = %v", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+				t.Fatalf("FromEnv() error = %v, want containing %q", err, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestParsePricesRejectsNonFiniteValues(t *testing.T) {
+	for _, raw := range []string{"opus=NaN", "opus=Inf", "opus=-Inf", "opus=-1"} {
+		if _, err := ParsePrices(raw); err == nil {
+			t.Errorf("ParsePrices(%q) error = nil, want error", raw)
+		}
 	}
 }

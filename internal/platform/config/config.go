@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/url"
 	"path/filepath"
 	"strconv"
@@ -10,11 +11,12 @@ import (
 )
 
 const (
-	defaultAddr     = "127.0.0.1:8090"
-	defaultQgateURL = "http://127.0.0.1:8080"
-	defaultTeamMap  = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
-	defaultPrices   = "opus=38,sonnet=15,haiku=8"
-	teamOther       = "other"
+	defaultAddr           = "127.0.0.1:8090"
+	defaultQgateURL       = "http://127.0.0.1:8080"
+	defaultTeamMap        = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
+	defaultPrices         = "opus=38,sonnet=15,haiku=8"
+	teamOther             = "other"
+	minSessionSecretBytes = 32
 )
 
 type Config struct {
@@ -82,8 +84,14 @@ func (c Config) validate() error {
 	if len(c.AllowedEmails) == 0 {
 		missing = append(missing, "QW_ALLOWED_EMAILS")
 	}
+	if c.SessionSecret == "" {
+		missing = append(missing, "QW_SESSION_SECRET")
+	}
 	if len(missing) > 0 {
 		return fmt.Errorf("missing required config: %s", strings.Join(missing, ", "))
+	}
+	if len(c.SessionSecret) < minSessionSecretBytes {
+		return fmt.Errorf("QW_SESSION_SECRET must be at least %d bytes (generate with: openssl rand -hex 32)", minSessionSecretBytes)
 	}
 	return nil
 }
@@ -124,7 +132,7 @@ func ParsePrices(raw string) (map[string]float64, error) {
 	for _, pair := range splitList(raw) {
 		family, value, ok := strings.Cut(pair, "=")
 		price, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-		if !ok || err != nil || price < 0 {
+		if !ok || err != nil || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
 			return nil, fmt.Errorf("invalid QW_PRICES entry %q", pair)
 		}
 		prices[strings.ToLower(strings.TrimSpace(family))] = price

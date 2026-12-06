@@ -139,3 +139,22 @@ func writeEnvFile(t *testing.T, content string) string {
 	}
 	return path
 }
+
+func TestParseDotEnvLineStripsInlineCommentsButKeepsQuotedHash(t *testing.T) {
+	tests := []struct {
+		line, wantValue string
+	}{
+		{"KEY=value # comment", "value"},
+		{"KEY=va#lue", "va#lue"},
+		{`KEY="va # lue" # comment`, "va # lue"},
+		{`KEY='single # quoted'`, "single # quoted"},
+		{`KEY="unterminated`, `"unterminated`},
+	}
+	for _, tt := range tests {
+		_, got, ok := parseDotEnvLine(tt.line)
+
+		if !ok || got != tt.wantValue {
+			t.Errorf("parseDotEnvLine(%q) = %q, %v; want %q", tt.line, got, ok, tt.wantValue)
+		}
+	}
+}

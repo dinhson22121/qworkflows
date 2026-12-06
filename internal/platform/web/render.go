@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log"
 	"net/http"
 	"path"
 )
@@ -47,6 +48,7 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, page string, data a
 	}
 	var buf bytes.Buffer
 	if err := t.ExecuteTemplate(&buf, "layout", data); err != nil {
+		log.Printf("render %s: %v", page, err)
 		http.Error(w, "render error", http.StatusInternalServerError)
 		return
 	}

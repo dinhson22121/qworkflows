@@ -39,14 +39,20 @@ func parseDotEnvLine(line string) (string, string, bool) {
 	if !found || key == "" {
 		return "", "", false
 	}
-	return key, unquote(strings.TrimSpace(value)), true
+	return key, parseValue(strings.TrimSpace(value)), true
 }
 
-func unquote(v string) string {
-	if len(v) >= 2 && (v[0] == '"' || v[0] == '\'') && v[len(v)-1] == v[0] {
-		return v[1 : len(v)-1]
+func parseValue(v string) string {
+	if len(v) > 0 && (v[0] == '"' || v[0] == '\'') {
+		if end := strings.IndexByte(v[1:], v[0]); end >= 0 {
+			return v[1 : end+1]
+		}
+		return v
 	}
-	return v
+	if i := strings.Index(v, " #"); i >= 0 {
+		v = v[:i]
+	}
+	return strings.TrimSpace(v)
 }
 
 func Lookup(fileValues map[string]string, getenv func(string) string) func(string) string {
