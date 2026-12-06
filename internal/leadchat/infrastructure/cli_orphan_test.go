@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -13,14 +14,19 @@ import (
 )
 
 const (
-	spawnChildScript = "spawn-child"
-	spawnExitScript  = "spawn-exit"
-	scriptVar        = "CLAUDE_FAKECLI_SCRIPT"
-	pidFileVar       = "CLAUDE_FAKECLI_PIDFILE"
+	spawnChildScript      = "spawn-child"
+	spawnExitScript       = "spawn-exit"
+	spawnTrapTermScript   = "spawn-trap-term"
+	spawnIgnoreTermScript = "spawn-ignore-term"
+	scriptVar             = "CLAUDE_FAKECLI_SCRIPT"
+	pidFileVar            = "CLAUDE_FAKECLI_PIDFILE"
+	markerVar             = "CLAUDE_FAKECLI_MARKER"
+	cleanExitMarker       = "clean\n"
+	groupChildGrace       = 500 * time.Millisecond
 )
 
 func TestCloseKillsBackgroundChildInProcessGroup(t *testing.T) {
-	proc, childPID := startWithBackgroundChild(t, spawnChildScript)
+	proc, childPID := startWithBackgroundChild(t, newFakeLauncher(), spawnChildScript)
 
 	if err := proc.Close(); err != nil {
 		t.Fatalf("Close: %v", err)
@@ -30,19 +36,19 @@ func TestCloseKillsBackgroundChildInProcessGroup(t *testing.T) {
 }
 
 func TestBackgroundChildKilledWhenLeaderExitsOnItsOwn(t *testing.T) {
-	proc, childPID := startWithBackgroundChild(t, spawnExitScript)
+	proc, childPID := startWithBackgroundChild(t, newFakeLauncher(), spawnExitScript)
 
 	waitForProcExited(t, proc.Events())
 
 	assertProcessGone(t, childPID)
 }
 
-func startWithBackgroundChild(t *testing.T, script string) (application.Process, int) {
+func startWithBackgroundChild(t *testing.T, launcher *CLILauncher, script string) (application.Process, int) {
 	t.Helper()
 	pidFile := filepath.Join(t.TempDir(), "child.pid")
 	t.Setenv(scriptVar, script)
 	t.Setenv(pidFileVar, pidFile)
-	proc := startFake(t, newFakeLauncher())
+	proc := startFake(t, launcher)
 	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcInit {
 		t.Fatalf("first event = %+v", ev)
 	}
@@ -55,7 +61,7 @@ func readChildPID(t *testing.T, path string) int {
 	if err != nil {
 		t.Fatalf("read child pid file: %v", err)
 	}
-	pid, err := strconv.Atoi(string(raw))
+	pid, err := strconv.Atoi(strings.TrimSpace(string(raw)))
 	if err != nil {
 		t.Fatalf("parse child pid %q: %v", raw, err)
 	}
@@ -92,4 +98,36 @@ func assertProcessGone(t *testing.T, pid int) {
 		}
 		time.Sleep(goroutinePoll)
 	}
+}
+
+func TestGroupChildGetsTermGraceToExitCleanly(t *testing.T) {
+	marker := filepath.Join(t.TempDir(), "clean.marker")
+	t.Setenv(markerVar, marker)
+	launcher := newFakeLauncher()
+	launcher.termGrace = groupChildGrace
+	proc, _ := startWithBackgroundChild(t, launcher, spawnTrapTermScript)
+
+	waitForProcExited(t, proc.Events())
+
+	raw, err := os.ReadFile(marker)
+	if err != nil {
+		t.Fatalf("child was SIGKILLed before its SIGTERM handler finished: %v", err)
+	}
+	if string(raw) != cleanExitMarker {
+		t.Fatalf("marker = %q, want %q", raw, cleanExitMarker)
+	}
+}
+
+func TestGroupChildIgnoringTermIsKilledOnlyAfterGrace(t *testing.T) {
+	launcher := newFakeLauncher()
+	launcher.termGrace = groupChildGrace
+	start := time.Now()
+	proc, childPID := startWithBackgroundChild(t, launcher, spawnIgnoreTermScript)
+
+	waitForProcExited(t, proc.Events())
+
+	if elapsed := time.Since(start); elapsed < groupChildGrace {
+		t.Fatalf("SIGKILL sweep came after %s, want at least the %s term grace", elapsed, groupChildGrace)
+	}
+	assertProcessGone(t, childPID)
 }

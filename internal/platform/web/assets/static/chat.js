@@ -20,7 +20,6 @@
   const KEY_DETAIL_SHOW_FULL = 'chat.detail.show_full';
   const KEY_DETAIL_MUST_EXPAND = 'chat.detail.must_expand';
   const KEY_DETAIL_TRUNCATED = 'chat.detail.truncated_warning';
-  const KEY_DETAIL_REDACTED = 'chat.detail.redacted_warning';
   const KEY_DETAIL_DENIED = 'chat.detail.truncated_denied';
   const KEY_STREAM_CLOSED = 'chat.stream.closed';
   const DECISION_ALLOW = 'allow';
@@ -128,7 +127,6 @@
       summary: event.summary || event.text || '',
       detail: String(event.detail ?? ''),
       detailTruncated: event.detailTruncated === true,
-      detailRedacted: event.detailRedacted === true,
     };
   }
 
@@ -153,7 +151,6 @@
         summary: '',
         detail: '',
         detailTruncated: false,
-        detailRedacted: false,
         decision,
       };
       return appendRow(rows, makeRow(event, orphan));
@@ -317,16 +314,13 @@
   }
 
   function detailNotices(row, ctx) {
-    const notices = [];
-    if (row.detailRedacted) {
-      notices.push(el('span', 'chat-detail-redacted', labelOf(ctx.labels, KEY_DETAIL_REDACTED)));
-    }
     if (row.detailTruncated) {
-      notices.push(...truncatedNotices(ctx));
-    } else if (needsExpansion(row.detail, false)) {
-      notices.push(el('span', 'chat-detail-notice', labelOf(ctx.labels, KEY_DETAIL_MUST_EXPAND)));
+      return truncatedNotices(ctx);
     }
-    return notices;
+    if (needsExpansion(row.detail, false)) {
+      return [el('span', 'chat-detail-notice', labelOf(ctx.labels, KEY_DETAIL_MUST_EXPAND))];
+    }
+    return [];
   }
 
   function buildDetailNodes(row, ctx, allow) {

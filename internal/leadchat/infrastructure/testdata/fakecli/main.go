@@ -20,6 +20,12 @@ const (
 	exitAfterInitMode = "exit-after-init"
 	spawnChildMode    = "spawn-child"
 	spawnExitMode     = "spawn-exit"
+	spawnTrapTermMode = "spawn-trap-term"
+	spawnIgnoreMode   = "spawn-ignore-term"
+	markerEnv         = "CLAUDE_FAKECLI_MARKER"
+	trapTermScript    = `trap 'sleep 0.3; echo clean > "$1"; exit 0' TERM; echo $$ > "$2"; while :; do sleep 0.05; done`
+	ignoreTermScript  = `trap '' TERM; echo $$ > "$1"; exec sleep 300`
+	readyPoll         = 5 * time.Millisecond
 	pidFileEnv        = "CLAUDE_FAKECLI_PIDFILE"
 	childSleepArg     = "300"
 	ignoreTermEnv     = "CLAUDE_FAKECLI_IGNORE_TERM"
@@ -65,11 +71,11 @@ type controlResponseLine struct {
 
 func main() {
 	mode := os.Getenv(scriptEnv)
-	if mode == spawnChildMode || mode == spawnExitMode {
-		spawnBackgroundChild()
+	if isBackgroundMode(mode) {
+		spawnBackgroundChild(mode)
 	}
 	emit(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID})
-	if mode == exitAfterInitMode || mode == spawnExitMode {
+	if exitsAfterInit(mode) {
 		return
 	}
 	lines := readLines()
@@ -78,13 +84,46 @@ func main() {
 	}
 }
 
-func spawnBackgroundChild() {
-	child := exec.Command(sleepCommand, childSleepArg)
+func isBackgroundMode(mode string) bool {
+	return mode == spawnChildMode || mode == spawnExitMode || mode == spawnTrapTermMode || mode == spawnIgnoreMode
+}
+
+func exitsAfterInit(mode string) bool {
+	return mode == exitAfterInitMode || mode == spawnExitMode || mode == spawnTrapTermMode || mode == spawnIgnoreMode
+}
+
+func spawnBackgroundChild(mode string) {
+	child := backgroundCommand(mode)
 	child.Stdout = os.Stdout
 	if err := child.Start(); err != nil {
 		os.Exit(1)
 	}
+	if mode == spawnTrapTermMode || mode == spawnIgnoreMode {
+		awaitChildReady(os.Getenv(pidFileEnv))
+		return
+	}
 	_ = os.WriteFile(os.Getenv(pidFileEnv), []byte(strconv.Itoa(child.Process.Pid)), 0o600)
+}
+
+func awaitChildReady(pidFile string) {
+	for {
+		raw, err := os.ReadFile(pidFile)
+		if err == nil && strings.HasSuffix(string(raw), "\n") {
+			return
+		}
+		time.Sleep(readyPoll)
+	}
+}
+
+func backgroundCommand(mode string) *exec.Cmd {
+	switch mode {
+	case spawnTrapTermMode:
+		return exec.Command("sh", "-c", trapTermScript, "sh", os.Getenv(markerEnv), os.Getenv(pidFileEnv))
+	case spawnIgnoreMode:
+		return exec.Command("sh", "-c", ignoreTermScript, "sh", os.Getenv(pidFileEnv))
+	default:
+		return exec.Command(sleepCommand, childSleepArg)
+	}
 }
 
 func readLines() <-chan string {

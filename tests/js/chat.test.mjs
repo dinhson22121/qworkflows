@@ -294,31 +294,9 @@ describe('canAllow', () => {
   });
 });
 
-describe('permission redaction and truncation flags', () => {
-  test('records the redacted flag on the permission row', () => {
-    const state = reduceEvents([
-      ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', detail: 'export K=[x]', detailRedacted: true }),
-    ]);
-    assert.equal(state.rows[0].detailRedacted, true);
-  });
-
-  test('defaults the redacted flag to false when the server omits it', () => {
-    const state = reduceEvents([ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', detail: 'ls' })]);
-    assert.equal(state.rows[0].detailRedacted, false);
-  });
-
-  test('keeps the truncated and redacted flags independent', () => {
-    const state = reduceEvents([
-      ev(1, 'permission', { requestId: 'r1', detail: 'x', detailTruncated: true, detailRedacted: false }),
-    ]);
-    assert.deepEqual(
-      { truncated: state.rows[0].detailTruncated, redacted: state.rows[0].detailRedacted },
-      { truncated: true, redacted: false }
-    );
-  });
-
-  test('an orphan decision row carries a false redacted flag', () => {
+describe('permission truncation flags', () => {
+  test('an orphan decision row carries a false truncated flag', () => {
     const state = reduceEvents([ev(1, 'permission_decided', { requestId: 'late', decision: 'allow' })]);
-    assert.equal(state.rows[0].detailRedacted, false);
+    assert.equal(state.rows[0].detailTruncated, false);
   });
 });

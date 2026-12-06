@@ -68,7 +68,6 @@ type chatEventJSON struct {
 	Summary         string `json:"summary"`
 	Detail          string `json:"detail"`
 	DetailTruncated bool   `json:"detailTruncated"`
-	DetailRedacted  bool   `json:"detailRedacted"`
 	Decision        string `json:"decision"`
 	IsError         bool   `json:"isError"`
 }

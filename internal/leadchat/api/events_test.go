@@ -363,25 +363,3 @@ func TestEventsTextAndSummaryStillRedactedWhenDetailIsNot(t *testing.T) {
 		t.Fatalf("detail = %v want verbatim", payload["detail"])
 	}
 }
-
-func TestEventsCarryDetailRedactedFlag(t *testing.T) {
-	ev := domain.ChatEvent{Seq: 1, Kind: domain.EventPermission, Detail: "export K=[REDACTED]", DetailRedacted: true}
-	env := newEnv(t, func(d *Deps) { d.Subscribe = newStreamFake(ev) })
-	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
-	c.frame(t)
-	payload := frameData(t, c.frame(t))
-	if payload["detailRedacted"] != true {
-		t.Fatalf("detailRedacted = %v want true", payload["detailRedacted"])
-	}
-}
-
-func TestEventsDetailRedactedFlagDefaultsFalse(t *testing.T) {
-	ev := domain.ChatEvent{Seq: 1, Kind: domain.EventPermission, Detail: "ls"}
-	env := newEnv(t, func(d *Deps) { d.Subscribe = newStreamFake(ev) })
-	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
-	c.frame(t)
-	payload := frameData(t, c.frame(t))
-	if payload["detailRedacted"] != false {
-		t.Fatalf("detailRedacted = %v want false", payload["detailRedacted"])
-	}
-}

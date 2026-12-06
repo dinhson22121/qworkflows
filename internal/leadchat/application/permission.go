@@ -20,7 +20,6 @@ type permissionRequest struct {
 	summary         string
 	detail          string
 	detailTruncated bool
-	detailRedacted  bool
 	resolved        chan struct{}
 }
 
@@ -68,9 +67,7 @@ func (s *Sessions) autoDeny(sess *session, pending *permissionRequest, reason st
 }
 
 func (s *Sessions) withDetail(req domain.ToolRequest, pending *permissionRequest) {
-	text, changed := s.detailRedacted(domain.Describe(req))
-	pending.detail, pending.detailTruncated = domain.FitDetail(text)
-	pending.detailRedacted = changed
+	pending.detail, pending.detailTruncated = domain.FitDetail(domain.Describe(req))
 }
 
 func (s *Sessions) askUser(sess *session, req *permissionRequest) {
@@ -93,7 +90,6 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		Summary:         req.summary,
 		Detail:          req.detail,
 		DetailTruncated: req.detailTruncated,
-		DetailRedacted:  req.detailRedacted,
 	})
 	updateStateLocked(sess, domain.StateBusy)
 	sess.mu.Unlock()

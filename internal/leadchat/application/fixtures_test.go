@@ -163,17 +163,7 @@ func newHarnessWithRedactor(t *testing.T, redact Redactor) *harness {
 	return newHarnessWith(t, redact, fixedClock())
 }
 
-func newHarnessWithDetail(t *testing.T, detailRedact DetailRedactor) *harness {
-	t.Helper()
-	return newHarnessFull(t, nil, detailRedact, fixedClock())
-}
-
 func newHarnessWith(t *testing.T, redact Redactor, clock Clock) *harness {
-	t.Helper()
-	return newHarnessFull(t, redact, nil, clock)
-}
-
-func newHarnessFull(t *testing.T, redact Redactor, detailRedact DetailRedactor, clock Clock) *harness {
 	t.Helper()
 	projectDir := filepath.Join(t.TempDir(), testProject)
 	if err := os.MkdirAll(projectDir, 0o755); err != nil {
@@ -187,7 +177,7 @@ func newHarnessFull(t *testing.T, redact Redactor, detailRedact DetailRedactor, 
 	catalog, _ := domain.NewCatalog([]string{projectDir})
 	h := &harness{t: t, proc: newFakeProcess(), audit: &fakeAudit{}, projectDir: projectDir}
 	h.launcher = &fakeLauncher{proc: h.proc}
-	h.sessions = NewSessions(context.Background(), h.launcher, catalog, h.audit, redact, detailRedact, sequentialIDs(), clock)
+	h.sessions = NewSessions(context.Background(), h.launcher, catalog, h.audit, redact, sequentialIDs(), clock)
 	t.Cleanup(h.sessions.StopAll)
 	return h
 }

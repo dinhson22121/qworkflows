@@ -180,7 +180,7 @@ func (p *cliProcess) terminateGroupOnce() {
 func (p *cliProcess) terminateGroup() {
 	_ = waitClosed(p.leaderExited, p.grace.exit)
 	p.signalGroup(syscall.SIGTERM)
-	_ = waitClosed(p.leaderExited, p.grace.term)
+	time.Sleep(p.grace.term)
 	p.signalGroup(syscall.SIGKILL)
 }
 

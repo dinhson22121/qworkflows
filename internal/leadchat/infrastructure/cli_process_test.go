@@ -81,7 +81,7 @@ func TestProcessExitEmitsProcExitedThenCloses(t *testing.T) {
 func TestCloseEscalatesToSigtermWhenStdinClosedButProcessSleeps(t *testing.T) {
 	launcher := newFakeLauncher()
 	launcher.exitGrace = shortGrace
-	launcher.termGrace = forcedCloseCap
+	launcher.termGrace = shortGrace
 	proc := startFake(t, launcher)
 	nextEvent(t, proc.Events())
 	if err := proc.Send("sleep"); err != nil {

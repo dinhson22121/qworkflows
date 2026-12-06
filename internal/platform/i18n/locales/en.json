@@ -180,7 +180,6 @@
   "chat.detail.show_full": "Show full",
   "chat.detail.must_expand": "The content is longer than the preview. Review the full content before allowing.",
   "chat.detail.truncated_warning": "The server could not send the whole command. Review what was received before allowing.",
-  "chat.detail.redacted_warning": "Some secret-looking values were replaced before display, so the real command may differ. Review it carefully before allowing.",
   "chat.detail.truncated_denied": "This request will be denied automatically because the content is incomplete. Choose Deny.",
   "chat.state.starting": "Starting",
   "chat.state.idle": "Idle",

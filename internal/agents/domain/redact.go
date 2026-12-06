@@ -54,11 +54,6 @@ var (
 	colonKeyPattern   = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*(["']?)`)
 )
 
-func RedactTokens(text string) (string, bool) {
-	redacted := applyTokenRules(text)
-	return redacted, redacted != text
-}
-
 func applyTokenRules(text string) string {
 	for _, rule := range tokenRules {
 		text = rule.pattern.ReplaceAllString(text, rule.replacement)

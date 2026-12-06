@@ -45,7 +45,6 @@ type ChatEvent struct {
 	Summary         string
 	Detail          string
 	DetailTruncated bool
-	DetailRedacted  bool
 	Decision        string
 	IsError         bool
 	At              time.Time

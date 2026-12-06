@@ -13,15 +13,12 @@ type Redactor func(string) string
 
 type IDGenerator func() string
 
-type DetailRedactor func(string) (string, bool)
-
 type Sessions struct {
 	root            context.Context
 	launcher        Launcher
 	catalog         domain.Catalog
 	audit           AuditLog
 	redact          Redactor
-	detailRedact    DetailRedactor
 	newID           IDGenerator
 	clock           Clock
 	approvalTimeout time.Duration
@@ -31,7 +28,7 @@ type Sessions struct {
 	creation []*session
 }
 
-func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, detailRedact DetailRedactor, newID IDGenerator, clock Clock) *Sessions {
+func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, newID IDGenerator, clock Clock) *Sessions {
 	if clock == nil {
 		clock = time.Now
 	}
@@ -41,7 +38,6 @@ func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog
 		catalog:         catalog,
 		audit:           audit,
 		redact:          redact,
-		detailRedact:    detailRedact,
 		newID:           newID,
 		clock:           clock,
 		approvalTimeout: ApprovalTimeout,
@@ -76,13 +72,6 @@ func (s *Sessions) redacted(text string) string {
 		return text
 	}
 	return s.redact(text)
-}
-
-func (s *Sessions) detailRedacted(text string) (string, bool) {
-	if s.detailRedact == nil {
-		return text, false
-	}
-	return s.detailRedact(text)
 }
 
 func (s *Sessions) lookup(id string) (*session, error) {
