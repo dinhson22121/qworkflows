@@ -46,6 +46,7 @@ func withUsage(agent agentsapp.Summary, family string, input int64) agentsapp.Su
 	usage := agentsdomain.TokenUsage{Input: input}
 	agent.Tokens = usage
 	agent.TokensByFamily = map[string]agentsdomain.TokenUsage{family: usage}
+	agent.TodayByFamily = map[string]agentsdomain.TokenUsage{family: usage}
 	agent.ModelFamily = family
 	return agent
 }

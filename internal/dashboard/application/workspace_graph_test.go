@@ -75,7 +75,7 @@ func TestBuildGraphNodesFilterByWindowAndOrder(t *testing.T) {
 
 	graph := buildGraph(all, filterAgents(all, isRunning), lead, testNow)
 
-	want := []string{"sub-recent", "sub-first", "sub-a", "sub-b"}
+	want := []string{"sub-first", "sub-a", "sub-b", "sub-recent"}
 	if got := nodeIDs(graph.Nodes); !reflect.DeepEqual(got, want) {
 		t.Fatalf("node ids = %v, want %v", got, want)
 	}
@@ -106,5 +106,26 @@ func TestBuildGraphSetsLeadFamilyAndID(t *testing.T) {
 
 	if graph.LeadID != "lead-alice" || graph.LeadFamily != agentsdomain.FamilyOpus {
 		t.Fatalf("graph = %+v", graph)
+	}
+}
+
+func TestBuildGraphCapKeepsRunningAndMostRecentSubagents(t *testing.T) {
+	lead := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
+	all := []agentsapp.Summary{lead}
+	for index := range maxGraphNodes {
+		id := "old-" + strconv.Itoa(index)
+		first := testNow.Add(-time.Duration(60-index) * time.Second)
+		all = append(all, demoSub(id, lead.ID, agentsdomain.StatusFinished, first, testNow.Add(-time.Minute)))
+	}
+	all = append(all,
+		demoSub("late-running", lead.ID, agentsdomain.StatusRunning, testNow, testNow),
+		demoSub("late-finished", lead.ID, agentsdomain.StatusFinished, testNow, testNow.Add(-time.Second)),
+	)
+
+	graph := buildGraph(all, filterAgents(all, isRunning), lead, testNow)
+
+	ids := nodeIDs(graph.Nodes)
+	if len(ids) != maxGraphNodes || ids[0] != "late-running" || ids[1] != "late-finished" {
+		t.Fatalf("node ids = %v, want running then most recent first", ids)
 	}
 }

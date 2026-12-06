@@ -63,11 +63,12 @@ func (a *Agent) applyUsage(entry Entry) {
 	usage := *entry.Usage
 	if entry.MessageID == "" {
 		a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)
+		a.unkeyedUsage = append(a.unkeyedUsage, messageUsage{Model: entry.Model, Usage: usage, At: entry.Timestamp})
 		return
 	}
 	if prev, seen := a.usageByMessage[entry.MessageID]; seen {
 		a.Tokens[prev.Model] = a.Tokens[prev.Model].Sub(prev.Usage)
 	}
 	a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)
-	a.usageByMessage[entry.MessageID] = messageUsage{Model: entry.Model, Usage: usage}
+	a.usageByMessage[entry.MessageID] = messageUsage{Model: entry.Model, Usage: usage, At: entry.Timestamp}
 }

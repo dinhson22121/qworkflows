@@ -1,6 +1,7 @@
 package application
 
 import (
+	"math"
 	"reflect"
 	"testing"
 	"time"
@@ -40,14 +41,19 @@ func TestWorkspaceKPIsCountRunningAgentsAndQgateInProgress(t *testing.T) {
 	}
 }
 
-func TestWorkspaceTokensTodayOnlyCountsSinceStartOfDay(t *testing.T) {
-	today := withUsage(demoLead("lead-alice", agentsdomain.StatusFinished, testNow), agentsdomain.FamilySonnet, 10)
-	yesterday := withUsage(demoLead("lead-old", agentsdomain.StatusFinished, testNow.Add(-13*time.Hour)), agentsdomain.FamilySonnet, 100)
+func TestWorkspaceTokensTodayCountsOnlyUsageAfterMidnightForAgentSpanningDays(t *testing.T) {
+	spanning := withUsage(demoLead("lead-alice", agentsdomain.StatusRunning, testNow), agentsdomain.FamilySonnet, 1000)
+	spanning.TodayByFamily = map[string]agentsdomain.TokenUsage{agentsdomain.FamilySonnet: {Input: 10}}
+	idle := withUsage(demoLead("lead-old", agentsdomain.StatusFinished, testNow), agentsdomain.FamilySonnet, 500)
+	idle.TodayByFamily = nil
 
-	workspace := buildWorkspaceWith([]agentsapp.Summary{today, yesterday}, nil, nil).Execute("", testNow)
+	workspace := buildWorkspaceWith([]agentsapp.Summary{spanning, idle}, nil, nil).Execute("", testNow)
 
 	if workspace.KPIs.TokensToday != 10 || workspace.TotalTokens != 10 {
 		t.Fatalf("tokens today = %d, total = %d; want 10 and 10", workspace.KPIs.TokensToday, workspace.TotalTokens)
+	}
+	if math.Abs(workspace.TotalCost-3e-05) > 1e-12 {
+		t.Errorf("cost = %v, want only today's tokens priced", workspace.TotalCost)
 	}
 }
 

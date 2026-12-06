@@ -2,8 +2,6 @@ package application
 
 import (
 	"time"
-
-	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 type BuildWorkspace struct {
@@ -18,7 +16,7 @@ func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 	snapshot := b.Qgate.Execute()
 	running := filterAgents(all, isRunning)
 	inProgress := inProgressItems(snapshot.Items)
-	today := activeSince(all, domain.StartOfDay(now))
+	today := usageToday(all)
 	models, totalTokens, totalCost := buildModels(today, priceTable(b.PricePerMillion))
 	selected := selectAgent(running, selectedID)
 	return Workspace{

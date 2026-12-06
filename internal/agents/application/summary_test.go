@@ -79,6 +79,10 @@ func TestSummarize(t *testing.T) {
 					domain.FamilyOpus:  {Input: 10, Output: 5},
 					domain.FamilyHaiku: {Input: 3, Output: 2},
 				},
+				TodayByFamily: map[string]domain.TokenUsage{
+					domain.FamilyOpus:  {Input: 10, Output: 5},
+					domain.FamilyHaiku: {Input: 3, Output: 2},
+				},
 			},
 		},
 		{
@@ -96,6 +100,7 @@ func TestSummarize(t *testing.T) {
 				Team:           domain.TeamQgate,
 				Status:         string(domain.StatusFinished),
 				TokensByFamily: map[string]domain.TokenUsage{},
+				TodayByFamily:  map[string]domain.TokenUsage{},
 				Partial:        true,
 			},
 		},
@@ -115,6 +120,7 @@ func TestSummarize(t *testing.T) {
 				LastActivity:   testLastActivity,
 				Tokens:         domain.TokenUsage{Input: 4, Output: 1},
 				TokensByFamily: map[string]domain.TokenUsage{domain.FamilyOther: {Input: 4, Output: 1}},
+				TodayByFamily:  map[string]domain.TokenUsage{domain.FamilyOther: {Input: 4, Output: 1}},
 			},
 		},
 	}

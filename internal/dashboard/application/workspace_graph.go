@@ -59,7 +59,7 @@ func graphNodes(all []agentsapp.Summary, leadID string, now time.Time) []GraphNo
 	children := filterAgents(all, func(agent agentsapp.Summary) bool {
 		return agent.ParentID == leadID && isSubagent(agent) && isGraphVisible(agent, cutoff)
 	})
-	slices.SortStableFunc(children, compareByFirstSeen)
+	slices.SortStableFunc(children, compareByRelevance)
 	children = children[:min(len(children), maxGraphNodes)]
 	nodes := make([]GraphNode, 0, len(children))
 	for _, child := range children {
@@ -78,6 +78,19 @@ func isGraphVisible(agent agentsapp.Summary, cutoff time.Time) bool {
 		return true
 	}
 	return isFinished(agent) && !agent.LastActivity.Before(cutoff)
+}
+
+func compareByRelevance(a, b agentsapp.Summary) int {
+	if aRunning, bRunning := isRunning(a), isRunning(b); aRunning != bRunning {
+		if aRunning {
+			return -1
+		}
+		return 1
+	}
+	if order := b.LastActivity.Compare(a.LastActivity); order != 0 {
+		return order
+	}
+	return compareByFirstSeen(a, b)
 }
 
 func compareByFirstSeen(a, b agentsapp.Summary) int {

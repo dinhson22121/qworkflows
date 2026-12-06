@@ -7,6 +7,7 @@ func (a *Agent) ResetTranscript() {
 	a.Messages = nil
 	a.Tokens = map[string]TokenUsage{}
 	a.usageByMessage = map[string]messageUsage{}
+	a.unkeyedUsage = nil
 	a.seenBlocks = map[string]struct{}{}
 	a.hasUsage = false
 	a.FirstSeen = time.Time{}
