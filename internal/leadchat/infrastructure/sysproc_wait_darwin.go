@@ -1,6 +1,9 @@
 package infrastructure
 
-import "syscall"
+import (
+	"errors"
+	"syscall"
+)
 
 func awaitLeaderExit(pid int) error {
 	kq, err := syscall.Kqueue()
@@ -15,13 +18,13 @@ func awaitLeaderExit(pid int) error {
 		Fflags: syscall.NOTE_EXIT,
 	}
 	if _, err := syscall.Kevent(kq, []syscall.Kevent_t{register}, nil, nil); err != nil {
-		return registrationError(pid, err)
+		return registrationError(err)
 	}
 	return waitForExitEvent(kq)
 }
 
-func registrationError(pid int, err error) error {
-	if err == syscall.ESRCH && syscall.Kill(pid, 0) == nil {
+func registrationError(err error) error {
+	if errors.Is(err, syscall.ESRCH) {
 		return nil
 	}
 	return err

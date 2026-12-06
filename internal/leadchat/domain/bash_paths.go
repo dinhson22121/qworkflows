@@ -2,18 +2,18 @@ package domain
 
 import (
 	"os"
-	"path/filepath"
 	"strings"
 )
 
 func bashPathReason(arg, projectDir string, mustBeFile bool) string {
-	if strings.HasPrefix(arg, "/") || strings.Contains(arg, parentSegment) {
+	resolved, inside := resolveInside(arg, projectDir)
+	if strings.HasPrefix(arg, "/") || (hasSegment(arg, parentSegment) && !inside) {
 		return reasonBashAsk
 	}
 	if reason := readPathReason(arg, projectDir); reason != "" {
 		return reason
 	}
-	if mustBeFile && !isRegularFile(filepath.Join(projectDir, arg)) {
+	if mustBeFile && !isRegularFile(resolved.abs) {
 		return reasonBashAsk
 	}
 	return ""

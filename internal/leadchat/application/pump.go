@@ -56,7 +56,7 @@ func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
 	sess.emit(domain.ChatEvent{
 		Kind:      domain.EventToolResult,
 		ToolUseID: ev.ToolUseID,
-		Text:      s.redacted(domain.Truncate(ev.Text, toolResultRunes)),
+		Text:      domain.Truncate(s.redacted(ev.Text), toolResultRunes),
 		IsError:   ev.IsError,
 	})
 	entry, approved := sess.takeApproval(ev.ToolUseID)

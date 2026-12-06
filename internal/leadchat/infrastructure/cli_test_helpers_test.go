@@ -2,18 +2,34 @@ package infrastructure
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 )
 
-const eventTimeout = 10 * time.Second
+const (
+	eventTimeout  = 10 * time.Second
+	fakeSecretLen = 40
+)
+
+func fakeSecret() string {
+	return strings.Repeat("0", fakeSecretLen)
+}
 
 var fakeCLIPath string
+
+var (
+	fakeCLIMu   sync.Mutex
+	fakeCLIPIDs = map[int]string{}
+)
 
 func TestMain(m *testing.M) {
 	os.Exit(runWithFakeCLI(m))
@@ -32,7 +48,45 @@ func runWithFakeCLI(m *testing.M) int {
 		return failSetup(err)
 	}
 	fakeCLIPath = bin
-	return m.Run()
+	code := m.Run()
+	if leaked := killLeakedFakeCLI(); len(leaked) > 0 {
+		os.Stderr.WriteString("fakecli processes outlived their tests: " + strings.Join(leaked, "; ") + "\n")
+		if code == 0 {
+			code = 1
+		}
+	}
+	return code
+}
+
+func killLeakedFakeCLI() []string {
+	fakeCLIMu.Lock()
+	defer fakeCLIMu.Unlock()
+	var leaked []string
+	for pid, owner := range fakeCLIPIDs {
+		if !isAlive(pid) {
+			continue
+		}
+		leaked = append(leaked, fmt.Sprintf("pid %d started by %s", pid, owner))
+		_ = signalProcessGroup(pid, syscall.SIGKILL)
+	}
+	return leaked
+}
+
+func isAlive(pid int) bool {
+	proc, err := os.FindProcess(pid)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = proc.Release() }()
+	return proc.Signal(syscall.Signal(0)) == nil
+}
+
+func trackFakeCLI(t *testing.T, proc application.Process) {
+	t.Helper()
+	pid := proc.(*cliProcess).cmd.Process.Pid
+	fakeCLIMu.Lock()
+	defer fakeCLIMu.Unlock()
+	fakeCLIPIDs[pid] = t.Name()
 }
 
 func failSetup(err error) int {
@@ -51,6 +105,7 @@ func startFake(t *testing.T, launcher *CLILauncher) application.Process {
 		t.Fatalf("Start: %v", err)
 	}
 	t.Cleanup(func() { _ = proc.Close() })
+	trackFakeCLI(t, proc)
 	return proc
 }
 

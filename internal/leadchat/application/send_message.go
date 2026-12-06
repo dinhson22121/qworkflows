@@ -49,6 +49,9 @@ func beginTurn(sess *session, text string) (Process, error) {
 	if sess.state == domain.StateStopped {
 		return nil, ErrSessionStopped
 	}
+	if sess.proc == nil {
+		return nil, ErrLeadNotReady
+	}
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventUser, Text: text})
 	updateStateLocked(sess, domain.StateBusy)
 	return sess.proc, nil

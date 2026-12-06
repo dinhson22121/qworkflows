@@ -31,7 +31,7 @@ const (
 var (
 	decisionNames = []string{
 		string(domain.AuditAllow), string(domain.AuditDeny), string(domain.AuditAutoAllow),
-		string(domain.AuditAutoDeny), string(domain.AuditTimeout), string(domain.AuditCancelled),
+		string(domain.AuditAutoDeny), string(domain.AuditTimeout), string(domain.AuditCancelled), string(domain.AuditDeliveryFailed),
 	}
 	leadStates = []string{
 		string(domain.StateStarting), string(domain.StateIdle), string(domain.StateBusy),

@@ -195,13 +195,14 @@ func TestParseLineMapsProtocolLines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			ev, ok := parseLine([]byte(tt.line))
-			if ok != tt.wantOK {
-				t.Fatalf("ok = %v, want %v (event %+v)", ok, tt.wantOK, ev)
+			events := parseLine([]byte(tt.line))
+			if ok := len(events) > 0; ok != tt.wantOK {
+				t.Fatalf("ok = %v, want %v (events %+v)", ok, tt.wantOK, events)
 			}
-			if !ok {
+			if !tt.wantOK {
 				return
 			}
+			ev := events[0]
 			if ev.Kind != tt.wantKind {
 				t.Fatalf("Kind = %q, want %q", ev.Kind, tt.wantKind)
 			}
@@ -216,31 +217,76 @@ func TestParseLineTruncatesToolResultToRunes(t *testing.T) {
 	long := strings.Repeat("é", maxToolResultRunes+10)
 	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"` + long + `"}]}}`
 
-	ev, ok := parseLine([]byte(line))
+	events := parseLine([]byte(line))
 
-	if !ok {
-		t.Fatal("expected tool result event")
+	if len(events) != 1 {
+		t.Fatalf("events = %+v, want one tool result", events)
 	}
-	if got := len([]rune(ev.Text)); got != maxToolResultRunes {
+	if got := len([]rune(events[0].Text)); got != maxToolResultRunes {
 		t.Fatalf("rune length = %d, want %d", got, maxToolResultRunes)
 	}
 }
 
 func TestParseLineKeepsShortToolResultIntact(t *testing.T) {
-	ev, ok := parseLine([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"short"}]}}`))
+	events := parseLine([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"short"}]}}`))
 
-	if !ok || ev.Text != "short" {
-		t.Fatalf("got %+v ok=%v", ev, ok)
+	if len(events) != 1 || events[0].Text != "short" {
+		t.Fatalf("got %+v", events)
 	}
 }
 
-func TestParseLineSkipsThinkingAndTakesFirstMappableBlock(t *testing.T) {
-	line := `{"type":"assistant","message":{"id":"m","content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"answer"}]}}`
+func TestParseLineSkipsThinkingAndKeepsMappableBlocksInOrder(t *testing.T) {
+	line := `{"type":"assistant","message":{"id":"m","content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"first"},{"type":"text","text":"second"}]}}`
 
-	ev, ok := parseLine([]byte(line))
+	events := parseLine([]byte(line))
 
-	if !ok || ev.Kind != application.ProcAssistantText || ev.Text != "answer" {
-		t.Fatalf("got %+v ok=%v", ev, ok)
+	want := []application.ProcessEvent{
+		{Kind: application.ProcAssistantText, Text: "first"},
+		{Kind: application.ProcAssistantText, Text: "second"},
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %+v, want %+v", events, want)
+	}
+}
+
+func TestParseLineEmitsEveryToolUseBlockInOrder(t *testing.T) {
+	line := `{"type":"assistant","message":{"content":[` +
+		`{"type":"text","text":"working"},` +
+		`{"type":"tool_use","id":"toolu_a","name":"Write","input":{"file_path":"/a"}},` +
+		`{"type":"tool_use","id":"toolu_b","name":"Bash","input":{"command":"ls"}},` +
+		`{"type":"tool_use","id":"toolu_c","name":"Read","input":{"file_path":"/c"}}]}}`
+
+	events := parseLine([]byte(line))
+
+	wantIDs := []string{"", "toolu_a", "toolu_b", "toolu_c"}
+	if len(events) != len(wantIDs) {
+		t.Fatalf("events = %+v, want %d", events, len(wantIDs))
+	}
+	for i, id := range wantIDs[1:] {
+		if events[i+1].Kind != application.ProcToolUse || events[i+1].ToolUseID != id {
+			t.Fatalf("event[%d] = %+v, want tool use %s", i+1, events[i+1], id)
+		}
+	}
+	if events[1].ToolName != "Write" || events[3].ToolName != "Read" {
+		t.Fatalf("tool names = %q, %q", events[1].ToolName, events[3].ToolName)
+	}
+}
+
+func TestParseLineEmitsEveryToolResultBlockInOrder(t *testing.T) {
+	line := `{"type":"user","message":{"content":[` +
+		`{"type":"tool_result","tool_use_id":"toolu_a","content":"done","is_error":false},` +
+		`{"type":"tool_result","tool_use_id":"toolu_b","content":[{"type":"text","text":"boom"}],"is_error":true},` +
+		`{"type":"tool_result","tool_use_id":"toolu_c","content":"ok"}]}}`
+
+	events := parseLine([]byte(line))
+
+	want := []application.ProcessEvent{
+		{Kind: application.ProcToolResult, ToolUseID: "toolu_a", Text: "done"},
+		{Kind: application.ProcToolResult, ToolUseID: "toolu_b", Text: "boom", IsError: true},
+		{Kind: application.ProcToolResult, ToolUseID: "toolu_c", Text: "ok"},
+	}
+	if !reflect.DeepEqual(events, want) {
+		t.Fatalf("events = %+v, want %+v", events, want)
 	}
 }
 

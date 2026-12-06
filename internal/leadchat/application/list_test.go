@@ -46,13 +46,13 @@ func TestListLeadsEmpty(t *testing.T) {
 	}
 }
 
-func TestListAuditReadsFullWindowBeforeOwnerFilter(t *testing.T) {
+func TestListAuditPassesClampedLimitToOwnerScan(t *testing.T) {
 	h := newHarness(t)
 
 	ListAudit{Sessions: h.sessions}.Execute(testUser, 3)
 
-	if h.audit.recentLimit != maxAuditLimit {
-		t.Fatalf("Recent limit = %d, want %d", h.audit.recentLimit, maxAuditLimit)
+	if h.audit.recentLimit != 3 {
+		t.Fatalf("RecentFor limit = %d, want 3", h.audit.recentLimit)
 	}
 }
 

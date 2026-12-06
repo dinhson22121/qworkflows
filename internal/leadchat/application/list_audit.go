@@ -12,11 +12,12 @@ type ListAudit struct {
 }
 
 func (c ListAudit) Execute(user string, limit int) []domain.AuditEntry {
-	entries, err := c.Sessions.audit.Recent(maxAuditLimit)
+	clamped := min(max(limit, minAuditLimit), maxAuditLimit)
+	entries, err := c.Sessions.audit.RecentFor(user, clamped)
 	if err != nil {
 		return []domain.AuditEntry{}
 	}
-	return ownedEntries(entries, user, min(max(limit, minAuditLimit), maxAuditLimit))
+	return ownedEntries(entries, user, clamped)
 }
 
 func ownedEntries(entries []domain.AuditEntry, user string, limit int) []domain.AuditEntry {

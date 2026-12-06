@@ -233,3 +233,15 @@ func assertStatus(t *testing.T, rec *httptest.ResponseRecorder, status int, code
 		t.Fatalf("body %s does not carry code %q", rec.Body.String(), code)
 	}
 }
+
+func TestUseCaseErrorsMapNotReadyAndDeliveryFailed(t *testing.T) {
+	notReadyStatus, notReadyCode := mapUseCaseError(application.ErrLeadNotReady)
+	failedStatus, failedCode := mapUseCaseError(application.ErrDeliveryFailed)
+
+	if notReadyStatus != http.StatusConflict || notReadyCode != codeLeadNotReady {
+		t.Errorf("not ready = %d %s", notReadyStatus, notReadyCode)
+	}
+	if failedStatus != http.StatusBadGateway || failedCode != codeDeliveryFailed {
+		t.Errorf("delivery failed = %d %s", failedStatus, failedCode)
+	}
+}

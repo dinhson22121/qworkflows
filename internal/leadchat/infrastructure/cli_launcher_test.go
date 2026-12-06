@@ -95,11 +95,11 @@ func TestNoisyStdoutIsTolerated(t *testing.T) {
 }
 
 func TestAllowlistHidesNonAllowedVariablesFromChild(t *testing.T) {
-	t.Setenv("QW_SECRET", "s1")
-	t.Setenv("GOOGLE_CLIENT_SECRET", "s2")
-	t.Setenv("AWS_ACCESS_KEY_ID", "a")
-	t.Setenv("GITHUB_TOKEN", "g")
-	t.Setenv("ANTHROPIC_API_KEY", "k")
+	t.Setenv("QW_SECRET", fakeSecret())
+	t.Setenv("GOOGLE_CLIENT_SECRET", fakeSecret())
+	t.Setenv("AWS_ACCESS_KEY_ID", fakeSecret())
+	t.Setenv("GITHUB_TOKEN", fakeSecret())
+	t.Setenv("ANTHROPIC_API_KEY", fakeSecret())
 	proc := startFake(t, newFakeLauncher())
 	nextEvent(t, proc.Events())
 
@@ -115,7 +115,7 @@ func TestStartFiltersInjectedEnvironmentThroughAllowlist(t *testing.T) {
 	launcher := &CLILauncher{
 		Bin: fakeCLIPath,
 		Env: func() []string {
-			return []string{"PATH=" + os.Getenv("PATH"), "QW_DB_TOKEN=x", "ANTHROPIC_API_KEY=k", "RANDOM=r"}
+			return []string{"PATH=" + os.Getenv("PATH"), "QW_DB_TOKEN=" + fakeSecret(), "ANTHROPIC_API_KEY=" + fakeSecret(), "RANDOM=r"}
 		},
 	}
 	proc := startFake(t, launcher)
@@ -222,4 +222,14 @@ func findKind(events []application.ProcessEvent, kind application.ProcessEventKi
 		}
 	}
 	return application.ProcessEvent{}
+}
+
+func TestLauncherArgsKeepManualPermissionModeVerifiedAgainstRealCLI(t *testing.T) {
+	joined := strings.Join(argsAfterModel, " ")
+
+	for _, want := range []string{"--permission-mode manual", "--permission-prompt-tool stdio", "--strict-mcp-config"} {
+		if !strings.Contains(joined, want) {
+			t.Errorf("launcher args %q missing %q", joined, want)
+		}
+	}
 }

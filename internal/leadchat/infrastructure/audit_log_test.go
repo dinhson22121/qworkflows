@@ -284,3 +284,33 @@ func appendRaw(t *testing.T, path, content string) {
 		t.Fatalf("close: %v", err)
 	}
 }
+
+func TestRecentForReadsPastOtherUsersEntriesUntilLimitOrFileEnd(t *testing.T) {
+	log, err := NewFileAuditLog(filepath.Join(t.TempDir(), "audit.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for i := 0; i < 3; i++ {
+		if err := log.Append(domain.AuditEntry{At: now, User: "Alice@Example.com", RequestID: "mine"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i := 0; i < 3000; i++ {
+		if err := log.Append(domain.AuditEntry{At: now, User: "bob@example.com", RequestID: "theirs"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, err := log.RecentFor("alice@example.com", 10)
+
+	if err != nil || len(got) != 3 {
+		t.Fatalf("RecentFor = %d entries, err %v; want 3", len(got), err)
+	}
+	if limited, _ := log.RecentFor("bob@example.com", 2); len(limited) != 2 {
+		t.Fatalf("limit not honoured: %d", len(limited))
+	}
+	if none, _ := log.RecentFor("alice@example.com", 0); len(none) != 0 {
+		t.Fatal("limit 0 must return nothing")
+	}
+}

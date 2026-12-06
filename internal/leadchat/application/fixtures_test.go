@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -98,11 +99,15 @@ type fakeLauncher struct {
 	mu    sync.Mutex
 	proc  *fakeProcess
 	err   error
+	gate  chan struct{}
 	specs []StartSpec
 	ctxs  []context.Context
 }
 
 func (l *fakeLauncher) Start(ctx context.Context, spec StartSpec) (Process, error) {
+	if l.gate != nil {
+		<-l.gate
+	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.specs = append(l.specs, spec)
@@ -136,6 +141,22 @@ func (a *fakeAudit) Recent(limit int) ([]domain.AuditEntry, error) {
 		return nil, a.recentErr
 	}
 	return append([]domain.AuditEntry(nil), a.entries...), nil
+}
+
+func (a *fakeAudit) RecentFor(user string, limit int) ([]domain.AuditEntry, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.recentLimit = limit
+	if a.recentErr != nil {
+		return nil, a.recentErr
+	}
+	var owned []domain.AuditEntry
+	for i := len(a.entries) - 1; i >= 0 && len(owned) < limit; i-- {
+		if strings.EqualFold(user, a.entries[i].User) {
+			owned = append(owned, a.entries[i])
+		}
+	}
+	return owned, nil
 }
 
 func (a *fakeAudit) snapshot() []domain.AuditEntry {

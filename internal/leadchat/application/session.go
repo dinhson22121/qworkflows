@@ -144,6 +144,7 @@ func (sess *session) claimAllLocked() []*permissionRequest {
 		close(req.resolved)
 		claimed = append(claimed, req)
 		delete(sess.pending, id)
+		sess.redactSettledDetailLocked(id)
 	}
 	return claimed
 }
@@ -157,7 +158,21 @@ func (sess *session) claimPending(id string) (*permissionRequest, bool) {
 	}
 	delete(sess.pending, id)
 	close(req.resolved)
+	sess.redactSettledDetailLocked(id)
 	return req, true
+}
+
+func (sess *session) redactSettledDetailLocked(requestID string) {
+	index := slices.IndexFunc(sess.events, func(ev domain.ChatEvent) bool {
+		return ev.Kind == domain.EventPermission && ev.RequestID == requestID
+	})
+	if index < 0 {
+		return
+	}
+	settled := sess.events[index]
+	settled.Detail = settled.Summary
+	settled.DetailTruncated = false
+	sess.events[index] = settled
 }
 
 func (sess *session) rememberApproval(toolUseID string, entry domain.AuditEntry) {

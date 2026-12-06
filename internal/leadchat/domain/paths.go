@@ -15,18 +15,18 @@ type resolvedPath struct {
 }
 
 func resolveInside(path, projectDir string) (resolvedPath, bool) {
-	if strings.HasPrefix(path, "~") {
+	if strings.HasPrefix(path, homePrefix) {
 		return resolvedPath{}, false
 	}
 	root, err := resolveDeep(projectDir)
 	if err != nil {
 		return resolvedPath{}, false
 	}
-	target := path
-	if !filepath.IsAbs(path) {
-		target = filepath.Join(projectDir, path)
+	start := root
+	if filepath.IsAbs(path) {
+		start = string(filepath.Separator)
 	}
-	resolved, err := resolveDeep(target)
+	resolved, err := walkComponents(start, path)
 	if err != nil {
 		return resolvedPath{}, false
 	}
@@ -52,23 +52,37 @@ func resolveDeep(path string) (string, error) {
 	if !filepath.IsAbs(path) {
 		return "", errNotAbsolute
 	}
-	current := filepath.Clean(path)
-	var missing []string
-	for {
-		resolved, err := filepath.EvalSymlinks(current)
-		if err == nil {
-			return filepath.Join(append([]string{resolved}, missing...)...), nil
-		}
-		if _, statErr := os.Lstat(current); statErr == nil {
+	return walkComponents(string(filepath.Separator), path)
+}
+
+func walkComponents(start, path string) (string, error) {
+	current := start
+	for _, part := range strings.Split(path, string(filepath.Separator)) {
+		next, err := advanceComponent(current, part)
+		if err != nil {
 			return "", err
 		}
-		parent := filepath.Dir(current)
-		if parent == current {
-			return "", err
-		}
-		missing = append([]string{filepath.Base(current)}, missing...)
-		current = parent
+		current = next
 	}
+	return current, nil
+}
+
+func advanceComponent(current, part string) (string, error) {
+	switch part {
+	case "", ".":
+		return current, nil
+	case parentSegment:
+		return filepath.Dir(current), nil
+	}
+	next := filepath.Join(current, part)
+	resolved, err := filepath.EvalSymlinks(next)
+	if err == nil {
+		return resolved, nil
+	}
+	if _, statErr := os.Lstat(next); statErr == nil {
+		return "", err
+	}
+	return next, nil
 }
 
 func resolveDirectory(dir string) (string, bool) {

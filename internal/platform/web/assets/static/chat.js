@@ -24,6 +24,8 @@
   const KEY_STREAM_CLOSED = 'chat.stream.closed';
   const DECISION_ALLOW = 'allow';
   const DECISION_DENY = 'deny';
+  const STATE_IDLE = 'idle';
+  const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
 
   const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
 
@@ -33,6 +35,10 @@
 
   function runeLength(text) {
     return Array.from(text).length;
+  }
+
+  function canSend(state, sending) {
+    return sending !== true && state === STATE_IDLE;
   }
 
   function validateDraft(text, max = MAX_MESSAGE_RUNES) {
@@ -72,6 +78,18 @@
 
   function addUser(rows, event) {
     return appendRow(rows, makeRow(event, { kind: 'user', text: textOf(event) }));
+  }
+
+  function closeStreaming(rows) {
+    const index = findLastIndex(rows, isStreaming);
+    if (index < 0) {
+      return rows;
+    }
+    return replaceAt(rows, index, { ...rows[index], streaming: false });
+  }
+
+  function rowsForKind(kind, rows) {
+    return STREAM_KINDS.has(kind) ? rows : closeStreaming(rows);
   }
 
   function appendDelta(rows, event) {
@@ -183,7 +201,7 @@
       return state;
     }
     const handler = HANDLERS.get(event.kind);
-    const rows = handler ? handler(state.rows, event) : state.rows;
+    const rows = handler ? handler(rowsForKind(event.kind, state.rows), event) : state.rows;
     return { rows, lastSeq: event.seq };
   }
 
@@ -225,6 +243,7 @@
     trimDraft,
     runeLength,
     validateDraft,
+    canSend,
     applyEvent,
     reduceEvents,
     errorLabel,
@@ -524,16 +543,14 @@
         }
         return;
       }
-      send.disabled = true;
+      ctx.setSending(true);
       postJson(config.messagesUrl, { text: check.text })
         .then(() => {
           input.value = '';
           hideBanner(ctx.banner);
         })
         .catch((error) => showBanner(ctx.banner, errorLabel(config.labels, error.code)))
-        .finally(() => {
-          send.disabled = ctx.isStopped();
-        });
+        .finally(() => ctx.setSending(false));
     };
     send.addEventListener('click', submit);
     input.addEventListener('keydown', (event) => {
@@ -578,10 +595,14 @@
       labels: config.labels,
       banner,
       caret: !reduceMotion,
-      stopped: false,
-      isStopped: () => ctx.stopped,
+      leadState: '',
+      sending: false,
       decide: (requestId, decision, buttons) => decide(config, ctx, requestId, decision, buttons),
       setState: (state) => setLeadState(ctx, stateChip, state),
+      setSending: (sending) => {
+        ctx.sending = sending;
+        applyControls(ctx);
+      },
       dispatch: null,
     };
     const render = createLogRenderer(log, ctx);
@@ -599,16 +620,27 @@
     bindStream(config, ctx);
   }
 
-  function setLeadState(ctx, chip, state) {
-    chip.textContent = labelOf(ctx.labels, STATE_PREFIX + state) || String(state ?? '');
-    chip.dataset.state = String(state ?? '');
-    ctx.stopped = state === STOPPED_STATE;
-    for (const id of ['chat-input', 'chat-send', 'chat-stop']) {
-      const node = ctx.doc.getElementById(id);
+  function setDisabled(doc, ids, disabled) {
+    for (const id of ids) {
+      const node = doc.getElementById(id);
       if (node) {
-        node.disabled = ctx.stopped;
+        node.disabled = disabled;
       }
     }
+  }
+
+  function applyControls(ctx) {
+    const sendable = canSend(ctx.leadState, ctx.sending);
+    setDisabled(ctx.doc, ['chat-input', 'chat-send'], !sendable);
+    setDisabled(ctx.doc, ['chat-stop'], ctx.leadState === STOPPED_STATE);
+  }
+
+  function setLeadState(ctx, chip, state) {
+    const name = String(state ?? '');
+    chip.textContent = labelOf(ctx.labels, STATE_PREFIX + name) || name;
+    chip.dataset.state = name;
+    ctx.leadState = name;
+    applyControls(ctx);
   }
 
   function decide(config, ctx, requestId, decision, buttons) {

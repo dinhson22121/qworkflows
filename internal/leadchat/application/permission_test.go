@@ -239,34 +239,54 @@ func TestPermissionDuplicateRequestIDRejected(t *testing.T) {
 	}
 }
 
-func TestPermissionRespondErrorEmitsEventButStillAudits(t *testing.T) {
+func TestPermissionDeliveryFailureAuditedAsDeliveryFailed(t *testing.T) {
 	h := newHarness(t)
 	h.proc.respondErr = errFake
 	info, sub := h.startAndInit()
 	askBash(h, "r1")
 	nextKind(t, sub.Live, domain.EventPermission)
 
-	if err := decide(h, info.ID, "r1", true); err != nil {
-		t.Fatalf("DecidePermission: %v", err)
-	}
+	err := decide(h, info.ID, "r1", true)
 
-	if ev := nextKind(t, sub.Live, domain.EventError); ev.Text != "failed to deliver permission decision" {
+	if !errors.Is(err, ErrDeliveryFailed) || !errors.Is(err, errFake) {
+		t.Fatalf("DecidePermission err = %v, want ErrDeliveryFailed wrapping cause", err)
+	}
+	if ev := nextKind(t, sub.Live, domain.EventError); ev.Text != deliveryFailedEvent {
 		t.Fatalf("error = %+v", ev)
 	}
-	if n := len(h.audit.snapshot()); n != 1 {
-		t.Fatalf("audit entries = %d, want 1", n)
+	entries := h.audit.snapshot()
+	if len(entries) != 1 || entries[0].Outcome != domain.AuditDeliveryFailed || entries[0].By != byUser || entries[0].User != testUser {
+		t.Fatalf("audit = %+v", entries)
 	}
 }
 
-func TestPermissionAutoAllowRespondErrorEmitsEvent(t *testing.T) {
+func TestPermissionDeliveryFailureReportsDecidedOutcome(t *testing.T) {
+	h := newHarness(t)
+	h.proc.respondErr = errFake
+	info, sub := h.startAndInit()
+	askBash(h, "r1")
+	nextKind(t, sub.Live, domain.EventPermission)
+
+	_ = decide(h, info.ID, "r1", false)
+
+	if decided := nextKind(t, sub.Live, domain.EventPermissionDecided); decided.Decision != string(domain.AuditDeliveryFailed) {
+		t.Fatalf("decided = %+v", decided)
+	}
+}
+
+func TestPermissionAutoAllowRespondErrorEmitsEventAndAuditsDeliveryFailed(t *testing.T) {
 	h := newHarness(t)
 	h.proc.respondErr = errFake
 	_, sub := h.startAndInit()
 
 	autoAllowRead(h, "r1")
 
-	if ev := nextKind(t, sub.Live, domain.EventError); ev.Text != "failed to deliver permission decision" {
+	if ev := nextKind(t, sub.Live, domain.EventError); ev.Text != deliveryFailedEvent {
 		t.Fatalf("error = %+v", ev)
+	}
+	waitFor(t, "delivery failure audit", func() bool { return len(h.audit.snapshot()) == 1 })
+	if entry := h.audit.snapshot()[0]; entry.Outcome != domain.AuditDeliveryFailed {
+		t.Fatalf("audit = %+v", entry)
 	}
 }
 

@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const chat = require('../../internal/platform/web/assets/static/chat.js');
 
-const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel, previewOf, needsExpansion, canAllow } = chat;
+const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel, previewOf, needsExpansion, canAllow, canSend } = chat;
 
 function ev(seq, kind, fields = {}) {
   return { seq, kind, ...fields };
@@ -83,6 +83,81 @@ describe('applyEvent streaming', () => {
     ]);
     assert.equal(state.rows.length, 2);
     assert.equal(state.rows[1].text, 'second');
+  });
+});
+
+describe('applyEvent closes the streaming row on non-delta events', () => {
+  test('a tool call between deltas splits them into two assistant rows', () => {
+    const state = reduceEvents([
+      ev(1, 'assistant_delta', { text: 'a' }),
+      ev(2, 'assistant_delta', { text: 'b' }),
+      ev(3, 'tool', { toolName: 'Bash', toolUseId: 't1', summary: 'ls' }),
+      ev(4, 'assistant_delta', { text: 'c' }),
+    ]);
+    assert.deepEqual(state.rows.map((row) => row.kind), ['assistant', 'tool', 'assistant']);
+    assert.deepEqual(
+      { text: state.rows[0].text, streaming: state.rows[0].streaming },
+      { text: 'ab', streaming: false }
+    );
+    assert.deepEqual({ text: state.rows[2].text, streaming: state.rows[2].streaming }, { text: 'c', streaming: true });
+  });
+
+  test('a status event between deltas starts a new assistant row', () => {
+    const state = reduceEvents([
+      ev(1, 'assistant_delta', { text: 'x' }),
+      ev(2, 'status', { text: 'busy' }),
+      ev(3, 'assistant_delta', { text: 'y' }),
+    ]);
+    assert.deepEqual(state.rows.map((row) => row.kind), ['assistant', 'status', 'assistant']);
+    assert.equal(state.rows[0].streaming, false);
+    assert.equal(state.rows[2].text, 'y');
+  });
+
+  test('a final assistant text closes only the currently open streaming row', () => {
+    const state = reduceEvents([
+      ev(1, 'assistant_delta', { text: 'before' }),
+      ev(2, 'tool', { toolName: 'Read', toolUseId: 't1' }),
+      ev(3, 'assistant_delta', { text: 'draft' }),
+      ev(4, 'assistant', { text: 'final' }),
+    ]);
+    assert.deepEqual(state.rows.map((row) => row.kind), ['assistant', 'tool', 'assistant']);
+    assert.equal(state.rows[0].text, 'before');
+    assert.equal(state.rows[2].text, 'final');
+    assert.equal(state.rows[2].streaming, false);
+  });
+
+  test('an unknown kind leaves the streaming row open', () => {
+    const state = reduceEvents([
+      ev(1, 'assistant_delta', { text: 'a' }),
+      ev(2, 'mystery'),
+      ev(3, 'assistant_delta', { text: 'b' }),
+    ]);
+    assert.equal(state.rows.length, 1);
+    assert.equal(state.rows[0].text, 'ab');
+  });
+});
+
+describe('canSend', () => {
+  test('allows sending when the lead is idle and no POST is in flight', () => {
+    assert.equal(canSend('idle', false), true);
+  });
+
+  test('blocks sending while a POST is in flight, even when idle', () => {
+    assert.equal(canSend('idle', true), false);
+  });
+
+  test('blocks sending while busy or waiting for approval', () => {
+    assert.equal(canSend('busy', false), false);
+    assert.equal(canSend('waiting_approval', false), false);
+  });
+
+  test('blocks sending when stopped or still starting', () => {
+    assert.equal(canSend('stopped', false), false);
+    assert.equal(canSend('starting', false), false);
+  });
+
+  test('blocks sending before any lead state is known', () => {
+    assert.equal(canSend('', false), false);
   });
 });
 

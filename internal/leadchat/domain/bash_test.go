@@ -179,3 +179,55 @@ func TestClassifyBashSymlinkToGitOrSecretIsAsk(t *testing.T) {
 		})
 	}
 }
+
+func TestClassifyBashUnsafeSeparatorsAsk(t *testing.T) {
+	fx := newPolicyFixture(t)
+	tests := []struct {
+		name    string
+		command string
+	}{
+		{"vertical tab", "ls\vx"},
+		{"form feed", "ls\fx"},
+		{"carriage return", "echo\rhi"},
+		{"line feed", "echo\nhi"},
+		{"nul", "echo\x00hi"},
+		{"escape", "echo\x1bhi"},
+		{"delete", "echo\x7fhi"},
+		{"no-break space", "echo hi"},
+		{"next line", "echo\u0085hi"},
+		{"line separator", "echo hi"},
+		{"paragraph separator", "echo hi"},
+		{"em space", "echo hi"},
+		{"ideographic space", "echo　hi"},
+		{"leading no-break space", " echo hi"},
+		{"only no-break space", " "},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			verdict := Classify(ToolRequest{ToolName: "Bash", Input: map[string]any{"command": tc.command}}, fx.project)
+			if verdict.Decision != DecisionAsk || verdict.Reason != reasonBashAsk {
+				t.Fatalf("Classify(%q) = %+v, want ask/%q", tc.command, verdict, reasonBashAsk)
+			}
+		})
+	}
+}
+
+func TestClassifyBashSpaceAndTabSeparatorsStayAllowed(t *testing.T) {
+	fx := newPolicyFixture(t)
+	tests := []struct {
+		name    string
+		command string
+	}{
+		{"space", "echo hi there"},
+		{"tab", "echo\thi\tthere"},
+		{"mixed padding", " \techo hi \t"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			verdict := Classify(ToolRequest{ToolName: "Bash", Input: map[string]any{"command": tc.command}}, fx.project)
+			if verdict.Decision != DecisionAllow || verdict.Reason != reasonReadCmd {
+				t.Fatalf("Classify(%q) = %+v, want allow/%q", tc.command, verdict, reasonReadCmd)
+			}
+		})
+	}
+}

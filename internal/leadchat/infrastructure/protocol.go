@@ -61,25 +61,32 @@ type wireControl struct {
 	ToolUseID string         `json:"tool_use_id"`
 }
 
-func parseLine(line []byte) (application.ProcessEvent, bool) {
+func parseLine(line []byte) []application.ProcessEvent {
 	var w wireLine
 	if err := json.Unmarshal(line, &w); err != nil {
-		return application.ProcessEvent{}, false
+		return nil
 	}
 	switch w.Type {
 	case lineSystem:
-		return parseSystem(w)
+		return single(parseSystem(w))
 	case lineStreamEvent:
-		return parseStreamEvent(w.Event)
+		return single(parseStreamEvent(w.Event))
 	case lineAssistant, lineUser:
 		return parseMessage(w.Type, w.Message)
 	case lineControl:
-		return parseControl(w)
+		return single(parseControl(w))
 	case lineResult:
-		return application.ProcessEvent{Kind: application.ProcResult, IsError: w.IsError}, true
+		return []application.ProcessEvent{{Kind: application.ProcResult, IsError: w.IsError}}
 	default:
-		return application.ProcessEvent{}, false
+		return nil
 	}
+}
+
+func single(ev application.ProcessEvent, ok bool) []application.ProcessEvent {
+	if !ok {
+		return nil
+	}
+	return []application.ProcessEvent{ev}
 }
 
 func parseSystem(w wireLine) (application.ProcessEvent, bool) {
@@ -100,19 +107,20 @@ func parseStreamEvent(raw json.RawMessage) (application.ProcessEvent, bool) {
 	return application.ProcessEvent{Kind: application.ProcTextDelta, Text: ev.Delta.Text}, true
 }
 
-func parseMessage(lineType string, raw json.RawMessage) (application.ProcessEvent, bool) {
+func parseMessage(lineType string, raw json.RawMessage) []application.ProcessEvent {
 	var msg struct {
 		Content []wireBlock `json:"content"`
 	}
 	if err := json.Unmarshal(raw, &msg); err != nil {
-		return application.ProcessEvent{}, false
+		return nil
 	}
+	events := make([]application.ProcessEvent, 0, len(msg.Content))
 	for _, block := range msg.Content {
 		if ev, ok := blockEvent(lineType, block); ok {
-			return ev, true
+			events = append(events, ev)
 		}
 	}
-	return application.ProcessEvent{}, false
+	return events
 }
 
 func blockEvent(lineType string, block wireBlock) (application.ProcessEvent, bool) {

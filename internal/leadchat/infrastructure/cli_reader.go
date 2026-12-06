@@ -31,8 +31,13 @@ func (p *cliProcess) readLoop(r io.ReadCloser) {
 }
 
 func (p *cliProcess) dispatch(line []byte, seenTools map[string]struct{}) {
-	ev, ok := parseLine(line)
-	if !ok || isDuplicateToolUse(ev, seenTools) {
+	for _, ev := range parseLine(line) {
+		p.dispatchEvent(ev, seenTools)
+	}
+}
+
+func (p *cliProcess) dispatchEvent(ev application.ProcessEvent, seenTools map[string]struct{}) {
+	if isDuplicateToolUse(ev, seenTools) {
 		return
 	}
 	if ev.Kind == application.ProcPermissionRequest {

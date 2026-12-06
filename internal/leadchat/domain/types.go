@@ -53,12 +53,13 @@ type ChatEvent struct {
 type AuditOutcome string
 
 const (
-	AuditAllow     AuditOutcome = "allow"
-	AuditDeny      AuditOutcome = "deny"
-	AuditAutoAllow AuditOutcome = "auto_allow"
-	AuditAutoDeny  AuditOutcome = "auto_deny"
-	AuditTimeout   AuditOutcome = "timeout"
-	AuditCancelled AuditOutcome = "cancelled"
+	AuditAllow          AuditOutcome = "allow"
+	AuditDeny           AuditOutcome = "deny"
+	AuditAutoAllow      AuditOutcome = "auto_allow"
+	AuditAutoDeny       AuditOutcome = "auto_deny"
+	AuditTimeout        AuditOutcome = "timeout"
+	AuditCancelled      AuditOutcome = "cancelled"
+	AuditDeliveryFailed AuditOutcome = "delivery_failed"
 )
 
 type AuditEntry struct {

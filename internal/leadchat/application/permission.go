@@ -1,6 +1,7 @@
 package application
 
 import (
+	"fmt"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
@@ -11,6 +12,7 @@ const (
 	reasonDeniedByUser    = "denied by user"
 	reasonDuplicateID     = "duplicate permission request id"
 	reasonInputTooLarge   = "input too large to review"
+	deliveryFailedEvent   = "failed to deliver permission decision"
 )
 
 type permissionRequest struct {
@@ -44,7 +46,7 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 	verdict := domain.Classify(req, sess.dir)
 	switch verdict.Decision {
 	case domain.DecisionAllow:
-		s.settle(sess, &pending, decision{allow: true, outcome: domain.AuditAutoAllow, user: sess.owner, by: byPolicy})
+		_ = s.settle(sess, &pending, decision{allow: true, outcome: domain.AuditAutoAllow, user: sess.owner, by: byPolicy})
 	case domain.DecisionDeny:
 		s.autoDeny(sess, &pending, verdict.Reason)
 	default:
@@ -62,7 +64,7 @@ func (s *Sessions) reviewOrAsk(sess *session, req domain.ToolRequest, pending *p
 }
 
 func (s *Sessions) autoDeny(sess *session, pending *permissionRequest, reason string) {
-	s.settle(sess, pending, decision{message: reason, result: reason, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
+	_ = s.settle(sess, pending, decision{message: reason, result: reason, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
 	sess.emit(domain.ChatEvent{Kind: domain.EventStatus, Text: reason})
 }
 
@@ -97,7 +99,7 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 }
 
 func (s *Sessions) respondDuplicate(sess *session, req *permissionRequest) {
-	s.respond(sess, req.id, false, reasonDuplicateID)
+	_ = s.respond(sess, req.id, false, reasonDuplicateID)
 	sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: reasonDuplicateID})
 }
 
@@ -109,41 +111,58 @@ func (s *Sessions) awaitDecision(sess *session, req *permissionRequest) {
 	case <-sess.ctx.Done():
 	case <-timer.C:
 		if _, claimed := sess.claimPending(req.id); claimed {
-			s.settlePending(sess, req, decision{message: reasonApprovalTimeout, outcome: domain.AuditTimeout, user: sess.owner, by: bySystem})
+			_ = s.settlePending(sess, req, decision{message: reasonApprovalTimeout, outcome: domain.AuditTimeout, user: sess.owner, by: bySystem})
 		}
 	}
 }
 
-func (s *Sessions) decidePending(sess *session, req *permissionRequest, allow bool, user string) {
+func (s *Sessions) decidePending(sess *session, req *permissionRequest, allow bool, user string) error {
 	d := decision{allow: allow, outcome: domain.AuditAllow, user: user, by: byUser}
 	if !allow {
 		d = decision{message: reasonDeniedByUser, outcome: domain.AuditDeny, user: user, by: byUser}
 	}
-	s.settlePending(sess, req, d)
+	return s.settlePending(sess, req, d)
 }
 
-func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decision) {
-	s.settle(sess, req, d)
+func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decision) error {
+	err := s.settle(sess, req, d)
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(d.outcome)})
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(settledOutcome(d, err))})
 	updateStateLocked(sess, domain.StateBusy)
+	return err
 }
 
-func (s *Sessions) settle(sess *session, req *permissionRequest, d decision) {
+func settledOutcome(d decision, err error) domain.AuditOutcome {
+	if err != nil {
+		return domain.AuditDeliveryFailed
+	}
+	return d.outcome
+}
+
+func (s *Sessions) settle(sess *session, req *permissionRequest, d decision) error {
 	entry := s.entry(sess, req, d.user, d.outcome, d.by)
 	entry.Result = d.result
 	if d.allow && req.toolUseID != "" {
 		sess.rememberApproval(req.toolUseID, entry)
 	}
-	s.respond(sess, req.id, d.allow, d.message)
+	if err := s.respond(sess, req.id, d.allow, d.message); err != nil {
+		sess.takeApproval(req.toolUseID)
+		entry.Outcome = domain.AuditDeliveryFailed
+		s.appendAudit(sess, entry)
+		sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: deliveryFailedEvent})
+		return fmt.Errorf("%w: %w", ErrDeliveryFailed, err)
+	}
 	s.appendAudit(sess, entry)
+	return nil
 }
 
-func (s *Sessions) respond(sess *session, requestID string, allow bool, message string) {
-	if err := sess.process().Respond(requestID, allow, message); err != nil {
-		sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: "failed to deliver permission decision"})
+func (s *Sessions) respond(sess *session, requestID string, allow bool, message string) error {
+	proc := sess.process()
+	if proc == nil {
+		return ErrLeadNotReady
 	}
+	return proc.Respond(requestID, allow, message)
 }
 
 func (s *Sessions) entry(sess *session, req *permissionRequest, user string, outcome domain.AuditOutcome, by string) domain.AuditEntry {

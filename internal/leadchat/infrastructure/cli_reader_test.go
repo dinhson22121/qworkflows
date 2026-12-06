@@ -54,6 +54,30 @@ func TestReadLoopDedupesToolUseAndRemembersPermissionInput(t *testing.T) {
 	}
 }
 
+func TestReadLoopEmitsEveryToolBlockAndDedupesToolUseAcrossLines(t *testing.T) {
+	multiUse := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Write","input":{}},{"type":"tool_use","id":"toolu_2","name":"Read","input":{}}]}}`
+	repeatUse := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_2","name":"Read","input":{}},{"type":"tool_use","id":"toolu_3","name":"Bash","input":{}}]}}`
+	multiResult := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"a"},{"type":"tool_result","tool_use_id":"toolu_2","content":"b"}]}}`
+	stream := multiUse + "\n" + repeatUse + "\n" + multiResult + "\n"
+	p := newReaderProcess()
+
+	p.readLoop(nopReadCloser{strings.NewReader(stream)})
+
+	events := drainEvents(t, p.events)
+	want := []application.ProcessEventKind{
+		application.ProcToolUse, application.ProcToolUse,
+		application.ProcToolUse,
+		application.ProcToolResult, application.ProcToolResult,
+		application.ProcExited,
+	}
+	if got := kindsOf(events); !equalKinds(got, want) {
+		t.Fatalf("kinds = %v, want %v", got, want)
+	}
+	if events[2].ToolUseID != "toolu_3" {
+		t.Fatalf("third tool use = %q, want toolu_3 after dedupe", events[2].ToolUseID)
+	}
+}
+
 func TestReadLoopSkipsOversizedAndMalformedLinesAndEmitsExit(t *testing.T) {
 	oversized := `{"type":"noise","payload":"` + strings.Repeat("x", maxLineBytes+1) + `"}`
 	stream := "{broken\n" + oversized + "\n" + `{"type":"result","is_error":false}` + "\n"

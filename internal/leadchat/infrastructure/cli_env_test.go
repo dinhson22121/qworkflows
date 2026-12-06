@@ -25,15 +25,15 @@ func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
 		{"ssl cert dir allowed", "SSL_CERT_DIR=/certs", true},
 		{"mixed case proxy name dropped", "Https_Proxy=http://p", false},
 		{"locale prefix allowed", "LC_CTYPE=UTF-8", true},
-		{"anthropic api key allowed", "ANTHROPIC_API_KEY=k", true},
-		{"anthropic auth token allowed", "ANTHROPIC_AUTH_TOKEN=t", true},
+		{"anthropic api key allowed", "ANTHROPIC_API_KEY=" + fakeSecret(), true},
+		{"anthropic auth token allowed", "ANTHROPIC_AUTH_TOKEN=" + fakeSecret(), true},
 		{"claude config allowed", "CLAUDE_CONFIG_DIR=/c", true},
-		{"claude oauth token allowed", "CLAUDE_CODE_OAUTH_TOKEN=t", true},
+		{"claude oauth token allowed", "CLAUDE_CODE_OAUTH_TOKEN=" + fakeSecret(), true},
 		{"qw prefix dropped", "QW_DB_PATH=/x", false},
-		{"qw secret dropped", "QW_SECRET=x", false},
-		{"google secret dropped", "GOOGLE_CLIENT_SECRET=y", false},
-		{"aws key dropped", "AWS_ACCESS_KEY_ID=a", false},
-		{"github token dropped", "GITHUB_TOKEN=g", false},
+		{"qw secret dropped", "QW_SECRET=" + fakeSecret(), false},
+		{"google secret dropped", "GOOGLE_CLIENT_SECRET=" + fakeSecret(), false},
+		{"aws key dropped", "AWS_ACCESS_KEY_ID=" + fakeSecret(), false},
+		{"github token dropped", "GITHUB_TOKEN=" + fakeSecret(), false},
 		{"random name dropped", "RANDOM_NAME=r", false},
 		{"lowercase allowlisted name dropped", "path=/x", false},
 		{"anthropic without separator dropped", "ANTHROPIC=1", false},
@@ -49,11 +49,12 @@ func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
 }
 
 func TestAllowlistEnvKeepsOnlyAllowedEntriesInOrder(t *testing.T) {
-	env := []string{"PATH=/bin", "QW_SECRET=x", "ANTHROPIC_API_KEY=k", "GITHUB_TOKEN=g", "HOME=/h", "RANDOM=r", "HTTPS_PROXY=http://p", "AWS_SECRET_ACCESS_KEY=a"}
+	secret := fakeSecret()
+	env := []string{"PATH=/bin", "QW_SECRET=" + secret, "ANTHROPIC_API_KEY=" + secret, "GITHUB_TOKEN=" + secret, "HOME=/h", "RANDOM=r", "HTTPS_PROXY=http://p", "AWS_SECRET_ACCESS_KEY=" + secret}
 
 	got := allowlistEnv(env)
 
-	want := []string{"PATH=/bin", "ANTHROPIC_API_KEY=k", "HOME=/h", "HTTPS_PROXY=http://p"}
+	want := []string{"PATH=/bin", "ANTHROPIC_API_KEY=" + secret, "HOME=/h", "HTTPS_PROXY=http://p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("allowlistEnv = %v, want %v", got, want)
 	}

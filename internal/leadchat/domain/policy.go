@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
 )
@@ -204,10 +203,6 @@ func isScopedToFile(input map[string]any, projectDir string) bool {
 	if !ok || path == "" {
 		return false
 	}
-	resolved := path
-	if !filepath.IsAbs(resolved) {
-		resolved = filepath.Join(projectDir, resolved)
-	}
-	info, err := os.Stat(resolved)
-	return err == nil && info.Mode().IsRegular()
+	resolved, inside := resolveInside(path, projectDir)
+	return inside && isRegularFile(resolved.abs)
 }

@@ -13,6 +13,5 @@ func (c DecidePermission) Execute(user, id, requestID string, allow bool) error 
 	if !claimed {
 		return ErrUnknownRequest
 	}
-	c.Sessions.decidePending(sess, req, allow, user)
-	return nil
+	return c.Sessions.decidePending(sess, req, allow, user)
 }

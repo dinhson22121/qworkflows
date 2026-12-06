@@ -19,6 +19,8 @@ const (
 	codeTextTooLong      = "text_too_long"
 	codeSessionStopped   = "session_stopped"
 	codeUnknownRequest   = "unknown_request"
+	codeLeadNotReady     = "lead_not_ready"
+	codeDeliveryFailed   = "delivery_failed"
 	codeTooManySessions  = "too_many_sessions"
 	codeInternal         = "internal_error"
 	headerContentType    = "Content-Type"
@@ -29,7 +31,7 @@ var errorCodes = []string{
 	codeInvalidID, codeInvalidJSON, codeInvalidDecision, codeUnsupportedMedia,
 	codeBodyTooLarge, codeUnauthorized, codeNotFound, codeInvalidProject,
 	codeInvalidModel, codeEmptyText, codeTextTooLong, codeSessionStopped,
-	codeUnknownRequest, codeTooManySessions, codeInternal,
+	codeUnknownRequest, codeTooManySessions, codeLeadNotReady, codeDeliveryFailed, codeInternal,
 }
 
 type errorJSON struct {

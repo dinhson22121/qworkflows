@@ -188,10 +188,6 @@ func (p *cliProcess) signalGroup(sig syscall.Signal) {
 	_ = p.hooks.killGroup(p.cmd.Process.Pid, sig)
 }
 
-func signalProcessGroup(pgid int, sig syscall.Signal) error {
-	return syscall.Kill(-pgid, sig)
-}
-
 func waitClosed(ch <-chan struct{}, d time.Duration) bool {
 	timer := time.NewTimer(d)
 	defer timer.Stop()

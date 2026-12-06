@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +20,7 @@ const (
 	auditDirPerm    = 0o700
 	auditFilePerm   = 0o600
 	auditReadWindow = 1 << 20
+	auditScanWindow = 64 << 20
 	lineDelimiter   = '\n'
 )
 
@@ -78,6 +80,19 @@ func (l *FileAuditLog) Recent(limit int) ([]domain.AuditEntry, error) {
 	return decodeNewest(data, limit), nil
 }
 
+func (l *FileAuditLog) RecentFor(user string, limit int) ([]domain.AuditEntry, error) {
+	if limit <= 0 {
+		return []domain.AuditEntry{}, nil
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	data, err := readTail(l.path, auditScanWindow)
+	if err != nil {
+		return nil, err
+	}
+	return decodeNewestFor(data, user, limit), nil
+}
+
 func touchFile(path string) error {
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, auditFilePerm)
 	if err != nil {
@@ -133,6 +148,17 @@ func decodeNewest(data []byte, limit int) []domain.AuditEntry {
 	out := make([]domain.AuditEntry, 0, min(limit, len(lines)))
 	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
 		if entry, ok := decodeLine(lines[i]); ok {
+			out = append(out, entry)
+		}
+	}
+	return out
+}
+
+func decodeNewestFor(data []byte, user string, limit int) []domain.AuditEntry {
+	lines := bytes.Split(data, []byte{lineDelimiter})
+	out := make([]domain.AuditEntry, 0, min(limit, len(lines)))
+	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
+		if entry, ok := decodeLine(lines[i]); ok && strings.EqualFold(entry.User, user) {
 			out = append(out, entry)
 		}
 	}

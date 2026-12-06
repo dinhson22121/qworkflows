@@ -51,6 +51,7 @@ type Launcher interface {
 type AuditLog interface {
 	Append(entry domain.AuditEntry) error
 	Recent(limit int) ([]domain.AuditEntry, error)
+	RecentFor(user string, limit int) ([]domain.AuditEntry, error)
 }
 
 type Clock func() time.Time
@@ -65,6 +66,8 @@ var (
 	ErrUnknownRequest  = errors.New("no pending permission request with that id")
 	ErrTooManySessions = errors.New("too many active lead sessions")
 	ErrUserRequired    = errors.New("user is required")
+	ErrLeadNotReady    = errors.New("lead process is not ready")
+	ErrDeliveryFailed  = errors.New("permission decision could not be delivered to lead process")
 )
 
 const (
