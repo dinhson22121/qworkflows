@@ -1,0 +1,170 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"path/filepath"
+	"strconv"
+	"strings"
+)
+
+const (
+	defaultAddr     = "127.0.0.1:8090"
+	defaultQgateURL = "http://127.0.0.1:8080"
+	defaultTeamMap  = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
+	defaultPrices   = "opus=38,sonnet=15,haiku=8"
+	teamOther       = "other"
+)
+
+type Config struct {
+	Addr               string
+	BaseURL            string
+	TranscriptsDir     string
+	QgateURL           string
+	QgateToken         string
+	QgateCookie        string
+	TeamRules          []TeamRule
+	PricePerMillion    map[string]float64
+	AllowedEmails      []string
+	GoogleClientID     string
+	GoogleClientSecret string
+	SessionSecret      string
+	LeadProjects       []string
+	ClaudeBin          string
+}
+
+type TeamRule struct {
+	Pattern string
+	Team    string
+}
+
+func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
+	cfg := Config{
+		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
+		TranscriptsDir:     valueOr(getenv("QW_TRANSCRIPTS_DIR"), filepath.Join(homeDir, ".claude", "projects")),
+		QgateURL:           strings.TrimRight(valueOr(getenv("QW_QGATE_URL"), defaultQgateURL), "/"),
+		QgateToken:         getenv("QW_QGATE_TOKEN"),
+		QgateCookie:        getenv("QW_QGATE_COOKIE"),
+		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
+		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
+		AllowedEmails:      splitLower(getenv("QW_ALLOWED_EMAILS")),
+		SessionSecret:      getenv("QW_SESSION_SECRET"),
+		LeadProjects:       splitList(getenv("QW_LEAD_PROJECTS")),
+		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
+	}
+	rules, err := ParseTeamRules(valueOr(getenv("QW_TEAM_MAP"), defaultTeamMap))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.TeamRules = rules
+	prices, err := ParsePrices(valueOr(getenv("QW_PRICES"), defaultPrices))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.PricePerMillion = prices
+	baseURL, err := normalizeBaseURL(valueOr(getenv("QW_BASE_URL"), "http://"+cfg.Addr))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.BaseURL = baseURL
+	return cfg, cfg.validate()
+}
+
+func (c Config) validate() error {
+	var missing []string
+	if c.GoogleClientID == "" {
+		missing = append(missing, "GOOGLE_CLIENT_ID")
+	}
+	if c.GoogleClientSecret == "" {
+		missing = append(missing, "GOOGLE_CLIENT_SECRET")
+	}
+	if len(c.AllowedEmails) == 0 {
+		missing = append(missing, "QW_ALLOWED_EMAILS")
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("missing required config: %s", strings.Join(missing, ", "))
+	}
+	return nil
+}
+
+func (c Config) GoogleRedirectURL() string {
+	return c.BaseURL + "/auth/google/callback"
+}
+
+func (c Config) SecureCookies() bool {
+	return !strings.HasPrefix(c.BaseURL, "http://localhost") && !strings.HasPrefix(c.BaseURL, "http://127.0.0.1")
+}
+
+func (c Config) IsEmailAllowed(email string) bool {
+	email = strings.ToLower(strings.TrimSpace(email))
+	for _, allowed := range c.AllowedEmails {
+		if allowed == email {
+			return true
+		}
+	}
+	return false
+}
+
+func ParseTeamRules(raw string) ([]TeamRule, error) {
+	var rules []TeamRule
+	for _, pair := range splitList(raw) {
+		pattern, team, ok := strings.Cut(pair, "=")
+		pattern, team = strings.TrimSpace(pattern), strings.TrimSpace(team)
+		if !ok || pattern == "" || team == "" {
+			return nil, fmt.Errorf("invalid QW_TEAM_MAP entry %q", pair)
+		}
+		rules = append(rules, TeamRule{Pattern: pattern, Team: team})
+	}
+	return rules, nil
+}
+
+func ParsePrices(raw string) (map[string]float64, error) {
+	prices := map[string]float64{}
+	for _, pair := range splitList(raw) {
+		family, value, ok := strings.Cut(pair, "=")
+		price, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
+		if !ok || err != nil || price < 0 {
+			return nil, fmt.Errorf("invalid QW_PRICES entry %q", pair)
+		}
+		prices[strings.ToLower(strings.TrimSpace(family))] = price
+	}
+	return prices, nil
+}
+
+func DefaultTeam() string { return teamOther }
+
+var errInvalidBaseURL = errors.New("QW_BASE_URL must be an absolute http or https URL without path")
+
+func normalizeBaseURL(raw string) (string, error) {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.User != nil {
+		return "", errInvalidBaseURL
+	}
+	return u.Scheme + "://" + u.Host, nil
+}
+
+func splitList(raw string) []string {
+	var out []string
+	for _, part := range strings.Split(raw, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
+}
+
+func splitLower(raw string) []string {
+	parts := splitList(raw)
+	for i, p := range parts {
+		parts[i] = strings.ToLower(p)
+	}
+	return parts
+}
+
+func valueOr(v, fallback string) string {
+	if strings.TrimSpace(v) == "" {
+		return fallback
+	}
+	return strings.TrimSpace(v)
+}

@@ -1,0 +1,329 @@
+package config
+
+import (
+	"slices"
+	"strings"
+	"testing"
+)
+
+func envFrom(values map[string]string) func(string) string {
+	return func(key string) string {
+		return values[key]
+	}
+}
+
+func requiredEnv() map[string]string {
+	return map[string]string{
+		"GOOGLE_CLIENT_ID":     "client-id",
+		"GOOGLE_CLIENT_SECRET": "client-secret",
+		"QW_ALLOWED_EMAILS":    "Dev@Example.com",
+	}
+}
+
+func withEnv(overrides map[string]string) map[string]string {
+	env := requiredEnv()
+	for key, value := range overrides {
+		env[key] = value
+	}
+	return env
+}
+
+func TestFromEnvAppliesDefaultsWhenOptionalVariablesAreUnset(t *testing.T) {
+	env := requiredEnv()
+
+	cfg, err := FromEnv(envFrom(env), "/home/dev")
+
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	if cfg.Addr != "127.0.0.1:8090" {
+		t.Errorf("Addr = %q, want default", cfg.Addr)
+	}
+	if cfg.BaseURL != "http://127.0.0.1:8090" {
+		t.Errorf("BaseURL = %q, want derived from addr", cfg.BaseURL)
+	}
+	if cfg.TranscriptsDir != "/home/dev/.claude/projects" {
+		t.Errorf("TranscriptsDir = %q, want default under home", cfg.TranscriptsDir)
+	}
+	if cfg.QgateURL != "http://127.0.0.1:8080" {
+		t.Errorf("QgateURL = %q, want default", cfg.QgateURL)
+	}
+	if cfg.ClaudeBin != "claude" {
+		t.Errorf("ClaudeBin = %q, want claude", cfg.ClaudeBin)
+	}
+	if len(cfg.TeamRules) != 10 {
+		t.Errorf("len(TeamRules) = %d, want 10 default rules", len(cfg.TeamRules))
+	}
+	if cfg.PricePerMillion["opus"] != 38 || cfg.PricePerMillion["haiku"] != 8 {
+		t.Errorf("PricePerMillion = %v, want default prices", cfg.PricePerMillion)
+	}
+	if !slices.Equal(cfg.AllowedEmails, []string{"dev@example.com"}) {
+		t.Errorf("AllowedEmails = %v, want lowercased list", cfg.AllowedEmails)
+	}
+}
+
+func TestFromEnvReturnsErrorNamingMissingRequiredVariables(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		missing []string
+	}{
+		{
+			name:    "missing google client id",
+			env:     map[string]string{"GOOGLE_CLIENT_SECRET": "s", "QW_ALLOWED_EMAILS": "a@b.c"},
+			missing: []string{"GOOGLE_CLIENT_ID"},
+		},
+		{
+			name:    "missing google client secret",
+			env:     map[string]string{"GOOGLE_CLIENT_ID": "i", "QW_ALLOWED_EMAILS": "a@b.c"},
+			missing: []string{"GOOGLE_CLIENT_SECRET"},
+		},
+		{
+			name:    "missing allowed emails",
+			env:     map[string]string{"GOOGLE_CLIENT_ID": "i", "GOOGLE_CLIENT_SECRET": "s"},
+			missing: []string{"QW_ALLOWED_EMAILS"},
+		},
+		{
+			name:    "blank allowed emails list",
+			env:     map[string]string{"GOOGLE_CLIENT_ID": "i", "GOOGLE_CLIENT_SECRET": "s", "QW_ALLOWED_EMAILS": " , "},
+			missing: []string{"QW_ALLOWED_EMAILS"},
+		},
+		{
+			name:    "all required variables missing",
+			env:     map[string]string{},
+			missing: []string{"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "QW_ALLOWED_EMAILS"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := FromEnv(envFrom(tt.env), t.TempDir())
+
+			if err == nil {
+				t.Fatal("FromEnv() error = nil, want missing config error")
+			}
+			for _, name := range tt.missing {
+				if !strings.Contains(err.Error(), name) {
+					t.Errorf("error %q does not name %s", err, name)
+				}
+			}
+		})
+	}
+}
+
+func TestFromEnvRejectsInvalidSettings(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		errPart string
+	}{
+		{name: "team map entry without equals", env: withEnv(map[string]string{"QW_TEAM_MAP": "code-reviewer"}), errPart: "QW_TEAM_MAP"},
+		{name: "non numeric price", env: withEnv(map[string]string{"QW_PRICES": "opus=abc"}), errPart: "QW_PRICES"},
+		{name: "base url with ftp scheme", env: withEnv(map[string]string{"QW_BASE_URL": "ftp://example.com"}), errPart: "QW_BASE_URL"},
+		{name: "base url without scheme", env: withEnv(map[string]string{"QW_BASE_URL": "example.com"}), errPart: "QW_BASE_URL"},
+		{name: "base url with path", env: withEnv(map[string]string{"QW_BASE_URL": "https://example.com/app"}), errPart: "QW_BASE_URL"},
+		{name: "base url with user info", env: withEnv(map[string]string{"QW_BASE_URL": "https://user:pw@example.com"}), errPart: "QW_BASE_URL"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := FromEnv(envFrom(tt.env), t.TempDir())
+
+			if err == nil || !strings.Contains(err.Error(), tt.errPart) {
+				t.Fatalf("FromEnv() error = %v, want error mentioning %s", err, tt.errPart)
+			}
+		})
+	}
+}
+
+func TestFromEnvHonoursOverridesAndNormalisesValues(t *testing.T) {
+	env := withEnv(map[string]string{
+		"QW_ADDR":            "0.0.0.0:9000",
+		"QW_BASE_URL":        "https://qw.example.com/",
+		"QW_QGATE_URL":       "http://qgate.internal:8080//",
+		"QW_TRANSCRIPTS_DIR": "/data/transcripts",
+		"QW_CLAUDE_BIN":      "/usr/local/bin/claude",
+		"QW_LEAD_PROJECTS":   "ALPHA, beta ,,",
+		"QW_QGATE_TOKEN":     "token-value",
+	})
+
+	cfg, err := FromEnv(envFrom(env), "/home/dev")
+
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	if cfg.Addr != "0.0.0.0:9000" {
+		t.Errorf("Addr = %q", cfg.Addr)
+	}
+	if cfg.BaseURL != "https://qw.example.com" {
+		t.Errorf("BaseURL = %q, want normalised origin", cfg.BaseURL)
+	}
+	if cfg.QgateURL != "http://qgate.internal:8080" {
+		t.Errorf("QgateURL = %q, want trailing slashes trimmed", cfg.QgateURL)
+	}
+	if cfg.TranscriptsDir != "/data/transcripts" {
+		t.Errorf("TranscriptsDir = %q", cfg.TranscriptsDir)
+	}
+	if cfg.ClaudeBin != "/usr/local/bin/claude" {
+		t.Errorf("ClaudeBin = %q", cfg.ClaudeBin)
+	}
+	if cfg.QgateToken != "token-value" {
+		t.Errorf("QgateToken = %q", cfg.QgateToken)
+	}
+	if !slices.Equal(cfg.LeadProjects, []string{"ALPHA", "beta"}) {
+		t.Errorf("LeadProjects = %v", cfg.LeadProjects)
+	}
+}
+
+func TestFromEnvDerivesBaseURLFromAddrWhenUnset(t *testing.T) {
+	env := withEnv(map[string]string{"QW_ADDR": "0.0.0.0:9000"})
+
+	cfg, err := FromEnv(envFrom(env), "/home/dev")
+
+	if err != nil {
+		t.Fatalf("FromEnv() error = %v", err)
+	}
+	if cfg.BaseURL != "http://0.0.0.0:9000" {
+		t.Errorf("BaseURL = %q, want http://0.0.0.0:9000", cfg.BaseURL)
+	}
+}
+
+func TestSecureCookiesDependsOnLocalHTTPBaseURL(t *testing.T) {
+	tests := []struct {
+		name    string
+		baseURL string
+		want    bool
+	}{
+		{name: "http localhost is insecure", baseURL: "http://localhost:8090", want: false},
+		{name: "http loopback ip is insecure", baseURL: "http://127.0.0.1:8090", want: false},
+		{name: "https is secure", baseURL: "https://qw.example.com", want: true},
+		{name: "https localhost is secure", baseURL: "https://localhost:8443", want: true},
+		{name: "plain http remote host is secure", baseURL: "http://qw.example.com", want: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := Config{BaseURL: tt.baseURL}
+
+			got := cfg.SecureCookies()
+
+			if got != tt.want {
+				t.Errorf("SecureCookies() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestIsEmailAllowedMatchesCaseInsensitively(t *testing.T) {
+	tests := []struct {
+		name  string
+		email string
+		want  bool
+	}{
+		{name: "exact match", email: "dev@example.com", want: true},
+		{name: "upper case input", email: "DEV@EXAMPLE.COM", want: true},
+		{name: "surrounding whitespace", email: "  Dev@Example.com ", want: true},
+		{name: "other address", email: "other@example.com", want: false},
+		{name: "empty input", email: "", want: false},
+	}
+	cfg := Config{AllowedEmails: []string{"dev@example.com"}}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := cfg.IsEmailAllowed(tt.email)
+
+			if got != tt.want {
+				t.Errorf("IsEmailAllowed(%q) = %v, want %v", tt.email, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestGoogleRedirectURLAppendsCallbackPath(t *testing.T) {
+	cfg := Config{BaseURL: "https://qw.example.com"}
+
+	got := cfg.GoogleRedirectURL()
+
+	if got != "https://qw.example.com/auth/google/callback" {
+		t.Errorf("GoogleRedirectURL() = %q", got)
+	}
+}
+
+func TestParseTeamRulesParsesPairs(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    []TeamRule
+		wantErr bool
+	}{
+		{name: "empty input yields no rules", raw: "", want: nil},
+		{name: "pairs are trimmed", raw: " code-reviewer = qa , *build-resolver=dev", want: []TeamRule{
+			{Pattern: "code-reviewer", Team: "qa"},
+			{Pattern: "*build-resolver", Team: "dev"},
+		}},
+		{name: "entry without equals", raw: "code-reviewer", wantErr: true},
+		{name: "entry with empty pattern", raw: "=qa", wantErr: true},
+		{name: "entry with empty team", raw: "code-reviewer=", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseTeamRules(tt.raw)
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("ParseTeamRules() error = nil, want error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParseTeamRules() error = %v", err)
+			}
+			if !slices.Equal(got, tt.want) {
+				t.Errorf("ParseTeamRules() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestParsePricesNormalisesFamilyNames(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    map[string]float64
+		wantErr bool
+	}{
+		{name: "empty input yields empty map", raw: "", want: map[string]float64{}},
+		{name: "families are lowercased and values parsed", raw: "Opus=38, sonnet = 15.5", want: map[string]float64{"opus": 38, "sonnet": 15.5}},
+		{name: "zero price is allowed", raw: "haiku=0", want: map[string]float64{"haiku": 0}},
+		{name: "entry without equals", raw: "opus", wantErr: true},
+		{name: "non numeric value", raw: "opus=cheap", wantErr: true},
+		{name: "negative value", raw: "opus=-1", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParsePrices(tt.raw)
+
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("ParsePrices() error = nil, want error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("ParsePrices() error = %v", err)
+			}
+			if len(got) != len(tt.want) {
+				t.Fatalf("ParsePrices() = %v, want %v", got, tt.want)
+			}
+			for family, price := range tt.want {
+				if got[family] != price {
+					t.Errorf("price[%q] = %v, want %v", family, got[family], price)
+				}
+			}
+		})
+	}
+}
+
+func TestDefaultTeamIsOther(t *testing.T) {
+	got := DefaultTeam()
+
+	if got != "other" {
+		t.Errorf("DefaultTeam() = %q, want other", got)
+	}
+}

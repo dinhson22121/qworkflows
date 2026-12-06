@@ -1,0 +1,15 @@
+{
+  "app.name": "qworkflows",
+  "lang.label": "Ngôn ngữ / Language",
+  "login.title": "qworkflows — sign in",
+  "login.intro": "Sign in to see the agent office on your machine.",
+  "login.google": "Sign in with Google",
+  "login.allowlist": "Only allowlisted emails can sign in.",
+  "login.session": "Sessions last 7 days.",
+  "login.denied.tag": "WHEN THE EMAIL IS NOT ALLOWED",
+  "login.denied.title": "This account is not allowed yet",
+  "login.denied.body": "%s is not on the allowlist. Ask the machine owner to add it to the config.",
+  "login.denied.other": "Use another account",
+  "login.failed": "Sign-in failed. Please try again.",
+  "nav.logout": "Sign out"
+}
