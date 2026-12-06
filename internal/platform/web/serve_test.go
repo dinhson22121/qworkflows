@@ -3,6 +3,7 @@ package web
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"log"
 	"net"
@@ -15,15 +16,17 @@ import (
 	"time"
 )
 
-func freeAddr(t *testing.T) string {
+func listenLocal(t *testing.T) net.Listener {
 	t.Helper()
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer l.Close()
-	return l.Addr().String()
+	t.Cleanup(func() { _ = l.Close() })
+	return l
 }
+
+const clientWait = 3 * time.Second
 
 func TestNewServerSetsAllTimeouts(t *testing.T) {
 	s := NewServer("127.0.0.1:0", http.NewServeMux())
@@ -33,56 +36,51 @@ func TestNewServerSetsAllTimeouts(t *testing.T) {
 	}
 }
 
+func getBody(url string, out chan<- string) {
+	resp, err := http.Get(url)
+	if err != nil {
+		out <- "error: " + err.Error()
+		return
+	}
+	defer resp.Body.Close()
+	b, _ := io.ReadAll(resp.Body)
+	out <- string(b)
+}
+
 func TestServeWaitsForInflightRequestsBeforeReturning(t *testing.T) {
-	addr := freeAddr(t)
+	listener := listenLocal(t)
 	started := make(chan struct{})
 	mux := http.NewServeMux()
 	mux.HandleFunc("/slow", func(w http.ResponseWriter, _ *http.Request) {
 		close(started)
-		time.Sleep(300 * time.Millisecond)
+		time.Sleep(200 * time.Millisecond)
 		_, _ = io.WriteString(w, "done")
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, NewServer(addr, mux), 5*time.Second) }()
+	go func() { served <- ServeListener(ctx, NewServer("", mux), listener, 5*time.Second) }()
 	body := make(chan string, 1)
-	go func() {
-		var resp *http.Response
-		var err error
-		for range 50 {
-			if resp, err = http.Get("http://" + addr + "/slow"); err == nil {
-				break
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-		if err != nil {
-			body <- err.Error()
-			return
-		}
-		defer resp.Body.Close()
-		b, _ := io.ReadAll(resp.Body)
-		body <- string(b)
-	}()
+	go getBody("http://"+listener.Addr().String()+"/slow", body)
 	<-started
 
 	cancel()
 	err := <-served
 
 	if err != nil {
-		t.Fatalf("Serve() error = %v", err)
+		t.Fatalf("ServeListener() error = %v", err)
 	}
 	select {
 	case got := <-body:
 		if got != "done" {
 			t.Fatalf("in-flight response = %q, want done", got)
 		}
-	default:
-		t.Fatal("Serve returned before the in-flight request finished")
+	case <-time.After(clientWait):
+		t.Fatal("in-flight request did not complete")
 	}
 }
 
-func TestServeReturnsShutdownTimeoutError(t *testing.T) {
-	addr := freeAddr(t)
+func TestServeForceClosesConnectionsWhenShutdownTimesOut(t *testing.T) {
+	listener := listenLocal(t)
 	started := make(chan struct{})
 	release := make(chan struct{})
 	mux := http.NewServeMux()
@@ -92,38 +90,75 @@ func TestServeReturnsShutdownTimeoutError(t *testing.T) {
 	})
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
-	go func() { served <- Serve(ctx, NewServer(addr, mux), 50*time.Millisecond) }()
-	go func() {
-		for range 50 {
-			if resp, err := http.Get("http://" + addr + "/hang"); err == nil {
-				resp.Body.Close()
-				return
-			}
-			time.Sleep(20 * time.Millisecond)
-		}
-	}()
+	go func() { served <- ServeListener(ctx, NewServer("", mux), listener, 50*time.Millisecond) }()
+	body := make(chan string, 1)
+	go getBody("http://"+listener.Addr().String()+"/hang", body)
 	<-started
 
 	cancel()
 	err := <-served
 	close(release)
 
-	if err == nil {
-		t.Fatal("Serve() error = nil, want shutdown timeout error")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("ServeListener() error = %v, want deadline exceeded", err)
+	}
+	select {
+	case got := <-body:
+		if !strings.HasPrefix(got, "error:") {
+			t.Fatalf("client body = %q, want connection error after force close", got)
+		}
+	case <-time.After(clientWait):
+		t.Fatal("client was not disconnected by force close")
 	}
 }
 
 func TestServeReturnsListenError(t *testing.T) {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer l.Close()
+	listener := listenLocal(t)
 
-	err = Serve(context.Background(), NewServer(l.Addr().String(), http.NewServeMux()), time.Second)
+	err := Serve(context.Background(), NewServer(listener.Addr().String(), http.NewServeMux()), time.Second)
 
 	if err == nil {
 		t.Fatal("Serve() error = nil, want address in use error")
+	}
+}
+
+func TestServeListenerStopsShutdownWatcherWhenServeFailsEarly(t *testing.T) {
+	listener := listenLocal(t)
+	_ = listener.Close()
+	done := make(chan error, 1)
+
+	go func() {
+		done <- ServeListener(context.Background(), NewServer("", http.NewServeMux()), listener, time.Second)
+	}()
+
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Fatal("ServeListener() error = nil, want error from closed listener")
+		}
+	case <-time.After(clientWait):
+		t.Fatal("ServeListener did not return after serve failure")
+	}
+}
+
+func TestServeStopsOnContextCancelThroughAddress(t *testing.T) {
+	l := listenLocal(t)
+	addr := l.Addr().String()
+	_ = l.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	served := make(chan error, 1)
+	go func() { served <- Serve(ctx, NewServer(addr, http.NewServeMux()), time.Second) }()
+	time.Sleep(100 * time.Millisecond)
+
+	cancel()
+
+	select {
+	case err := <-served:
+		if err != nil {
+			t.Fatalf("Serve() error = %v", err)
+		}
+	case <-time.After(clientWait):
+		t.Fatal("Serve did not stop after cancel")
 	}
 }
 

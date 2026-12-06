@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net"
 	"net/url"
 	"path/filepath"
 	"strconv"
@@ -65,7 +66,14 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.PricePerMillion = prices
-	baseURL, err := normalizeBaseURL(valueOr(getenv("QW_BASE_URL"), "http://"+cfg.Addr))
+	rawBaseURL := getenv("QW_BASE_URL")
+	if rawBaseURL == "" {
+		rawBaseURL, err = deriveBaseURL(cfg.Addr)
+		if err != nil {
+			return Config{}, err
+		}
+	}
+	baseURL, err := normalizeBaseURL(rawBaseURL)
 	if err != nil {
 		return Config{}, err
 	}
@@ -101,7 +109,7 @@ func (c Config) GoogleRedirectURL() string {
 }
 
 func (c Config) SecureCookies() bool {
-	return !strings.HasPrefix(c.BaseURL, "http://localhost") && !strings.HasPrefix(c.BaseURL, "http://127.0.0.1")
+	return strings.HasPrefix(c.BaseURL, "https://")
 }
 
 func (c Config) IsEmailAllowed(email string) bool {
@@ -142,12 +150,42 @@ func ParsePrices(raw string) (map[string]float64, error) {
 
 func DefaultTeam() string { return teamOther }
 
-var errInvalidBaseURL = errors.New("QW_BASE_URL must be an absolute http or https URL without path")
+var (
+	errInvalidBaseURL   = errors.New("QW_BASE_URL must be an absolute http or https URL with a host and without path")
+	errInsecureBaseURL  = errors.New("QW_BASE_URL must use https unless the host is loopback (localhost, 127.0.0.1, ::1)")
+	errWildcardBind     = errors.New("QW_ADDR binds all interfaces: set QW_BASE_URL explicitly")
+	errInvalidListenAdr = errors.New("QW_ADDR must be host:port")
+)
+
+func deriveBaseURL(addr string) (string, error) {
+	host, port, err := net.SplitHostPort(addr)
+	if err != nil {
+		return "", errInvalidListenAdr
+	}
+	if ip := net.ParseIP(host); ip != nil && ip.IsUnspecified() {
+		return "", errWildcardBind
+	}
+	if host == "" {
+		host = "127.0.0.1"
+	}
+	return "http://" + net.JoinHostPort(host, port), nil
+}
+
+func isLoopbackHost(host string) bool {
+	if strings.EqualFold(host, "localhost") {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
 
 func normalizeBaseURL(raw string) (string, error) {
 	u, err := url.Parse(strings.TrimSpace(raw))
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || (u.Path != "" && u.Path != "/") || u.User != nil {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || (u.Path != "" && u.Path != "/") || u.User != nil {
 		return "", errInvalidBaseURL
+	}
+	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
+		return "", errInsecureBaseURL
 	}
 	return u.Scheme + "://" + u.Host, nil
 }

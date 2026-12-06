@@ -174,16 +174,37 @@ func TestFromEnvHonoursOverridesAndNormalisesValues(t *testing.T) {
 	}
 }
 
-func TestFromEnvDerivesBaseURLFromAddrWhenUnset(t *testing.T) {
-	env := withEnv(map[string]string{"QW_ADDR": "0.0.0.0:9000"})
-
-	cfg, err := FromEnv(envFrom(env), "/home/dev")
-
-	if err != nil {
-		t.Fatalf("FromEnv() error = %v", err)
+func TestFromEnvDerivesBaseURLFromListenAddress(t *testing.T) {
+	tests := []struct {
+		name, addr, baseURL, want, wantErr string
+	}{
+		{name: "empty host becomes loopback", addr: ":8090", want: "http://127.0.0.1:8090"},
+		{name: "loopback ipv6", addr: "[::1]:8090", want: "http://[::1]:8090"},
+		{name: "localhost", addr: "localhost:9000", want: "http://localhost:9000"},
+		{name: "ipv4 wildcard needs explicit base url", addr: "0.0.0.0:9000", wantErr: "QW_BASE_URL"},
+		{name: "ipv6 wildcard needs explicit base url", addr: "[::]:8090", wantErr: "QW_BASE_URL"},
+		{name: "wildcard with explicit https base url", addr: "0.0.0.0:9000", baseURL: "https://qw.example.com", want: "https://qw.example.com"},
+		{name: "non loopback plain http rejected", addr: "192.168.1.5:8090", wantErr: "https"},
+		{name: "address without port", addr: "localhost", wantErr: "host:port"},
+		{name: "hostless explicit base url", addr: "127.0.0.1:8090", baseURL: "http://:8090", wantErr: "host"},
+		{name: "explicit remote http base url", addr: "127.0.0.1:8090", baseURL: "http://qw.example.com", wantErr: "https"},
 	}
-	if cfg.BaseURL != "http://0.0.0.0:9000" {
-		t.Errorf("BaseURL = %q, want http://0.0.0.0:9000", cfg.BaseURL)
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := withEnv(map[string]string{"QW_ADDR": tt.addr, "QW_BASE_URL": tt.baseURL})
+
+			cfg, err := FromEnv(envFrom(env), "/home/dev")
+
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("FromEnv() error = %v, want containing %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || cfg.BaseURL != tt.want {
+				t.Fatalf("BaseURL = %q, err = %v, want %q", cfg.BaseURL, err, tt.want)
+			}
+		})
 	}
 }
 
@@ -197,7 +218,6 @@ func TestSecureCookiesDependsOnLocalHTTPBaseURL(t *testing.T) {
 		{name: "http loopback ip is insecure", baseURL: "http://127.0.0.1:8090", want: false},
 		{name: "https is secure", baseURL: "https://qw.example.com", want: true},
 		{name: "https localhost is secure", baseURL: "https://localhost:8443", want: true},
-		{name: "plain http remote host is secure", baseURL: "http://qw.example.com", want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -3,6 +3,7 @@ package web
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"time"
 )
@@ -26,15 +27,38 @@ func NewServer(addr string, handler http.Handler) *http.Server {
 }
 
 func Serve(ctx context.Context, server *http.Server, shutdownTimeout time.Duration) error {
+	listener, err := net.Listen("tcp", server.Addr)
+	if err != nil {
+		return err
+	}
+	return ServeListener(ctx, server, listener, shutdownTimeout)
+}
+
+func ServeListener(ctx context.Context, server *http.Server, listener net.Listener, shutdownTimeout time.Duration) error {
+	serveDone := make(chan struct{})
 	shutdownResult := make(chan error, 1)
 	go func() {
-		<-ctx.Done()
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
-		defer cancel()
-		shutdownResult <- server.Shutdown(shutdownCtx)
+		select {
+		case <-ctx.Done():
+			shutdownResult <- shutdownOrClose(server, shutdownTimeout)
+		case <-serveDone:
+			shutdownResult <- nil
+		}
 	}()
-	if err := server.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+	err := server.Serve(listener)
+	close(serveDone)
+	if !errors.Is(err, http.ErrServerClosed) {
 		return err
 	}
 	return <-shutdownResult
+}
+
+func shutdownOrClose(server *http.Server, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
+	err := server.Shutdown(ctx)
+	if err != nil {
+		_ = server.Close()
+	}
+	return err
 }
