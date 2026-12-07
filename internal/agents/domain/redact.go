@@ -20,7 +20,7 @@ var sensitiveFragments = []string{
 	"credential", "session", "cookie", "authorization",
 }
 
-var sensitiveSegments = []string{"auth", "oauth", "pass", "pwd", "pw"}
+var sensitiveSegments = []string{"auth", "oauth", "pass", "pwd", "pw", "key", "bearer"}
 
 var authorizationSchemes = []string{"basic", "digest", "bearer", "negotiate", "ntlm", "token", "oauth", "hawk"}
 
@@ -162,6 +162,10 @@ func hasSchemePrefix(rest, scheme string) bool {
 
 func isAuthorizationKey(key string) bool {
 	return strings.Contains(keySeparators.Replace(strings.ToLower(key)), "authorization")
+}
+
+func IsSensitiveKey(name string) bool {
+	return isSensitiveKey(name)
 }
 
 func isSensitiveKey(key string) bool {

@@ -28,3 +28,21 @@ func TestPumpToolResultRedactsSecretStraddlingTruncationCut(t *testing.T) {
 		t.Fatalf("tool result length = %d, want <= %d", got, toolResultRunes)
 	}
 }
+
+func TestPumpRedactsProcErrorAndWarningText(t *testing.T) {
+	for _, kind := range []ProcessEventKind{ProcError, ProcWarning} {
+		h := newHarnessWithRedactor(t, func(s string) string { return strings.ReplaceAll(s, straddledValue, straddledMark) })
+		_, sub := h.startAndInit()
+
+		h.proc.emit(ProcessEvent{Kind: kind, Text: "failed " + straddledValue})
+
+		want := domain.EventError
+		if kind == ProcWarning {
+			want = domain.EventStatus
+		}
+		ev := nextKind(t, sub.Live, want)
+		if strings.Contains(ev.Text, "SECRET") || !strings.Contains(ev.Text, straddledMark) {
+			t.Fatalf("%s text = %q, want redacted", kind, ev.Text)
+		}
+	}
+}

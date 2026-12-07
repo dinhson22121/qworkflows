@@ -83,6 +83,12 @@ func TestGenericSummarySkipsSensitiveKeys(t *testing.T) {
 		"user" + "_session",
 		"cre" + "dentials",
 		"my" + "secret",
+		"auth",
+		"pw" + "d",
+		"db" + "_pass",
+		"key",
+		"bear" + "er",
+		"api" + "." + "key",
 	}
 	for _, key := range sensitiveKeys {
 		t.Run(key, func(t *testing.T) {
@@ -100,5 +106,13 @@ func TestGenericSummaryOmitsToolNameWhenOnlySensitiveKeysPresent(t *testing.T) {
 	req := ToolRequest{ToolName: "mcp__x__y", Input: map[string]any{key: strings.Repeat("v", 12)}}
 	if got := Summarize(req); got != "mcp__x__y" {
 		t.Fatalf("Summarize() = %q, want bare tool name", got)
+	}
+}
+
+func TestSummarizeEscapesHiddenCharacters(t *testing.T) {
+	command := "echo hi " + string(rune(0x202e)) + "; ls"
+	got := Summarize(ToolRequest{ToolName: "Bash", Input: map[string]any{"command": command}})
+	if strings.ContainsRune(got, rune(0x202e)) || !strings.Contains(got, "\\u202E") {
+		t.Fatalf("summary = %q, want escaped bidi", got)
 	}
 }

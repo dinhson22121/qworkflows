@@ -36,19 +36,20 @@ type session struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 
-	sendMu       sync.Mutex
-	mu           sync.Mutex
-	proc         Process
-	cliSessionID string
-	state        domain.SessionState
-	turnActive   bool
-	stoppedAt    time.Time
-	seq          int64
-	held         string
-	events       []domain.ChatEvent
-	pending      map[string]*permissionRequest
-	approvals    map[string]domain.AuditEntry
-	subs         map[*subscriber]struct{}
+	sendMu           sync.Mutex
+	mu               sync.Mutex
+	proc             Process
+	cliSessionID     string
+	state            domain.SessionState
+	turnActive       bool
+	stoppedAt        time.Time
+	seq              int64
+	held             string
+	forcedAttemptLen int
+	events           []domain.ChatEvent
+	pending          map[string]*permissionRequest
+	approvals        map[string]domain.AuditEntry
+	subs             map[*subscriber]struct{}
 }
 
 func newSession(root context.Context, id, owner string, project domain.Project, model string, clock Clock) *session {

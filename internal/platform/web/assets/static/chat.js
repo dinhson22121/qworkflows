@@ -11,6 +11,7 @@
   const DECISION_PREFIX = 'chat.decision.';
   const STATE_PREFIX = 'chat.state.';
   const ERROR_PREFIX = 'chat.error.';
+  const EVENT_LABEL_PREFIX = 'chat.event.';
   const KEY_ERROR_GENERIC = 'chat.error.generic';
   const KEY_ERROR_NETWORK = 'chat.error.network';
   const KEY_PERM_ARIA = 'chat.perm.aria';
@@ -234,6 +235,10 @@
     return labels[ERROR_PREFIX + code] ?? labels[KEY_ERROR_GENERIC] ?? '';
   }
 
+  function eventLabel(labels, text) {
+    return labels[EVENT_LABEL_PREFIX + text] ?? text;
+  }
+
   function decisionLabel(labels, decision) {
     return labels[DECISION_PREFIX + decision] ?? decision;
   }
@@ -248,6 +253,7 @@
     applyEvent,
     reduceEvents,
     errorLabel,
+    eventLabel,
     decisionLabel,
     previewOf,
     needsExpansion,
@@ -399,12 +405,12 @@
     return card;
   }
 
-  function buildStatusRow(row) {
-    return el('div', 'chat-status', row.text);
+  function buildStatusRow(row, ctx) {
+    return el('div', 'chat-status', eventLabel(ctx.labels, row.text));
   }
 
-  function buildErrorRow(row) {
-    return el('div', 'chat-error-row', row.text);
+  function buildErrorRow(row, ctx) {
+    return el('div', 'chat-error-row', eventLabel(ctx.labels, row.text));
   }
 
   const BUILDERS = new Map([

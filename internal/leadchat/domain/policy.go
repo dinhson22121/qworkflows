@@ -24,6 +24,7 @@ const (
 	reasonUnscopedSearch = "search is not limited to a single file and may read secrets"
 	reasonAmbiguousPaths = "ambiguous path inputs"
 	reasonPathMissing    = "target path missing"
+	reasonHiddenChars    = "input contains hidden or control characters requires approval"
 )
 
 var (
@@ -47,6 +48,14 @@ var (
 )
 
 func Classify(req ToolRequest, projectDir string) Verdict {
+	verdict := classifyByTool(req, projectDir)
+	if verdict.Decision == DecisionAllow && containsHiddenChars(req.Input) {
+		return ask(reasonHiddenChars)
+	}
+	return verdict
+}
+
+func classifyByTool(req ToolRequest, projectDir string) Verdict {
 	switch {
 	case readOnlyTools[req.ToolName]:
 		return classifyReadTool(req.ToolName, req.Input, projectDir)

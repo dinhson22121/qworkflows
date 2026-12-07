@@ -18,7 +18,14 @@ const (
 	ProcToolResult        ProcessEventKind = "tool_result"
 	ProcPermissionRequest ProcessEventKind = "permission_request"
 	ProcResult            ProcessEventKind = "result"
+	ProcError             ProcessEventKind = "error"
+	ProcWarning           ProcessEventKind = "warning"
 	ProcExited            ProcessEventKind = "exited"
+)
+
+const (
+	CodeLineTooLarge        = "line_too_large"
+	CodeLineTooLargeSkipped = "line_too_large_skipped"
 )
 
 type ProcessEvent struct {

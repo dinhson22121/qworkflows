@@ -221,5 +221,7 @@
   "chat.error.session_stopped": "Lead này đã dừng.",
   "chat.error.unknown_request": "Yêu cầu duyệt này không còn hiệu lực.",
   "chat.error.too_many_sessions": "Đã đạt số lead tối đa.",
-  "chat.error.internal_error": "Máy chủ gặp lỗi."
+  "chat.error.internal_error": "Máy chủ gặp lỗi.",
+  "chat.event.line_too_large": "Lead đã dừng vì đầu ra có một dòng vượt quá 4 MiB.",
+  "chat.event.line_too_large_skipped": "Kết quả công cụ quá lớn để hiển thị nên đã bỏ qua."
 }

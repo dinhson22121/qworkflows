@@ -106,8 +106,12 @@ func TestReadLoopStopsLeadOnOversizedLineAndEmitsExit(t *testing.T) {
 	p.readLoop(nopReadCloser{strings.NewReader(stream)})
 
 	events := drainEvents(t, p.events)
-	if !equalKinds(kindsOf(events), []application.ProcessEventKind{application.ProcExited}) {
-		t.Fatalf("kinds = %v, want only exited", kindsOf(events))
+	want := []application.ProcessEventKind{application.ProcError, application.ProcExited}
+	if !equalKinds(kindsOf(events), want) {
+		t.Fatalf("kinds = %v, want %v", kindsOf(events), want)
+	}
+	if events[0].Text != application.CodeLineTooLarge {
+		t.Fatalf("error code = %q, want %q", events[0].Text, application.CodeLineTooLarge)
 	}
 	select {
 	case sig := <-killed:
@@ -116,6 +120,79 @@ func TestReadLoopStopsLeadOnOversizedLineAndEmitsExit(t *testing.T) {
 		}
 	case <-time.After(eventTimeout):
 		t.Fatal("process group was not signalled after oversized line")
+	}
+}
+
+func TestReadLoopSkipsOversizedToolResultAndKeepsGoing(t *testing.T) {
+	oversized := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_9","content":"` + strings.Repeat("z", maxLineBytes+1) + `"}]}}`
+	stream := oversized + "\n" + `{"type":"result","is_error":false}` + "\n"
+	killed := make(chan syscall.Signal, 4)
+	p := newStoppableReaderProcess(killed)
+
+	p.readLoop(nopReadCloser{strings.NewReader(stream)})
+
+	events := drainEvents(t, p.events)
+	want := []application.ProcessEventKind{application.ProcWarning, application.ProcResult, application.ProcExited}
+	if !equalKinds(kindsOf(events), want) {
+		t.Fatalf("kinds = %v, want %v", kindsOf(events), want)
+	}
+	if events[0].Text != application.CodeLineTooLargeSkipped {
+		t.Fatalf("warning code = %q, want %q", events[0].Text, application.CodeLineTooLargeSkipped)
+	}
+	select {
+	case sig := <-killed:
+		t.Fatalf("lead was signalled with %v after skipped tool result", sig)
+	default:
+	}
+}
+
+func TestReadLoopFailsClosedOnOversizedNonToolResultLines(t *testing.T) {
+	padding := strings.Repeat("p", maxLineBytes+1)
+	cases := map[string]string{
+		"control request":             `{"type":"control_request","request_id":"req-9","request":{"subtype":"can_use_tool","payload":"` + padding + `"}}`,
+		"control response":            `{"type":"control_response","response":{"payload":"` + padding + `"}}`,
+		"user without tool result":    `{"type":"user","message":{"content":"` + padding + `"}}`,
+		"tool result key beyond head": `{"type":"user","message":{"content":"` + strings.Repeat("q", headLineBytes) + `","x":"tool_result"` + padding + `"}}`,
+	}
+	for name, line := range cases {
+		t.Run(name, func(t *testing.T) {
+			killed := make(chan syscall.Signal, 4)
+			p := newStoppableReaderProcess(killed)
+
+			p.readLoop(nopReadCloser{strings.NewReader(line + "\n")})
+
+			events := drainEvents(t, p.events)
+			want := []application.ProcessEventKind{application.ProcError, application.ProcExited}
+			if !equalKinds(kindsOf(events), want) {
+				t.Fatalf("kinds = %v, want %v", kindsOf(events), want)
+			}
+			select {
+			case <-killed:
+			case <-time.After(eventTimeout):
+				t.Fatal("process group was not signalled")
+			}
+		})
+	}
+}
+
+func TestIsToolResultHeadMatchesOnlyUserToolResultLines(t *testing.T) {
+	cases := []struct {
+		name string
+		head string
+		want bool
+	}{
+		{"user tool result", `{"type":"user","message":{"content":[{"type":"tool_result"`, true},
+		{"control request", `{"type":"control_request","request":{"tool_result":true}}`, false},
+		{"user without tool result", `{"type":"user","message":{"content":"hi"}}`, false},
+		{"tool result before type", `{"message":{"type":"tool_result"},"type":"user"}`, false},
+		{"empty", ``, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := isToolResultHead([]byte(c.head)); got != c.want {
+				t.Fatalf("isToolResultHead(%q) = %v, want %v", c.head, got, c.want)
+			}
+		})
 	}
 }
 
@@ -165,11 +242,44 @@ func TestReadCappedLineHandlesLongLinesAndEOF(t *testing.T) {
 	if string(first) != "short\n" || firstTooLong || firstErr != nil {
 		t.Fatalf("first = %q tooLong=%v err=%v", first, firstTooLong, firstErr)
 	}
-	if len(second) != 0 || !secondTooLong || secondErr != nil {
+	if len(second) != headLineBytes || !secondTooLong || secondErr != nil {
 		t.Fatalf("second len=%d tooLong=%v err=%v", len(second), secondTooLong, secondErr)
 	}
 	if string(third) != "last" || thirdTooLong || thirdErr == nil {
 		t.Fatalf("third = %q tooLong=%v err=%v", third, thirdTooLong, thirdErr)
+	}
+}
+
+func TestReadCappedLineKeepsOnlyLeadingBytesOfOversizedLine(t *testing.T) {
+	head := `{"type":"user"` + strings.Repeat("h", headLineBytes)
+	line := head + strings.Repeat("t", maxLineBytes) + "\n"
+	reader := bufio.NewReaderSize(strings.NewReader(line+"next\n"), 4096)
+
+	got, tooLong, err := readCappedLine(reader)
+
+	if !tooLong || err != nil {
+		t.Fatalf("tooLong=%v err=%v", tooLong, err)
+	}
+	if string(got) != head[:headLineBytes] {
+		t.Fatalf("head = %d bytes, want first %d bytes of line", len(got), headLineBytes)
+	}
+	if cap(got) > 2*headLineBytes {
+		t.Fatalf("head retains cap=%d, want bounded near %d", cap(got), headLineBytes)
+	}
+	next, nextTooLong, _ := readCappedLine(reader)
+	if string(next) != "next\n" || nextTooLong {
+		t.Fatalf("next line = %q tooLong=%v", next, nextTooLong)
+	}
+}
+
+func TestReadCappedLineAcceptsLineExactlyAtLimit(t *testing.T) {
+	line := strings.Repeat("e", maxLineBytes-1) + "\n"
+	reader := bufio.NewReaderSize(strings.NewReader(line), 4096)
+
+	got, tooLong, err := readCappedLine(reader)
+
+	if tooLong || err != nil || len(got) != maxLineBytes {
+		t.Fatalf("len=%d tooLong=%v err=%v", len(got), tooLong, err)
 	}
 }
 
