@@ -26,11 +26,14 @@ func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
 }
 
 func (s *Sessions) handle(sess *session, ev ProcessEvent) {
+	if ev.Kind != ProcTextDelta {
+		s.flushHeld(sess)
+	}
 	switch ev.Kind {
 	case ProcInit:
 		s.handleInit(sess, ev)
 	case ProcTextDelta:
-		sess.emit(domain.ChatEvent{Kind: domain.EventAssistantDelta, Text: s.redacted(ev.Text)})
+		s.holdDelta(sess, ev.Text)
 	case ProcAssistantText:
 		sess.emit(domain.ChatEvent{Kind: domain.EventAssistant, Text: s.redacted(ev.Text)})
 	case ProcToolUse:
@@ -48,7 +51,9 @@ func (s *Sessions) handleInit(sess *session, ev ProcessEvent) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	sess.cliSessionID = ev.SessionID
-	updateStateLocked(sess, domain.StateIdle)
+	if sess.state == domain.StateStarting && !sess.turnActive {
+		updateStateLocked(sess, domain.StateIdle)
+	}
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: "ready"})
 }
 

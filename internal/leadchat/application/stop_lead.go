@@ -5,7 +5,7 @@ type StopLead struct {
 }
 
 func (c StopLead) Execute(user, id string) error {
-	sess, err := c.Sessions.lookupOwned(user, id)
+	sess, err := c.Sessions.lookupOwned(normaliseUser(user), id)
 	if err != nil {
 		return err
 	}

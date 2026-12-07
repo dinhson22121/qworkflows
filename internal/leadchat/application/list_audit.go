@@ -17,6 +17,7 @@ type ListAudit struct {
 }
 
 func (c ListAudit) Execute(user string, limit int) AuditPage {
+	user = normaliseUser(user)
 	clamped := min(max(limit, minAuditLimit), maxAuditLimit)
 	entries, partial, err := c.Sessions.audit.RecentFor(user, clamped)
 	if err != nil {
@@ -31,7 +32,7 @@ func ownedEntries(entries []domain.AuditEntry, user string, limit int) []domain.
 		if len(owned) == limit {
 			break
 		}
-		if sameUser(user, entry.User) {
+		if sameUser(user, normaliseUser(entry.User)) {
 			owned = append(owned, entry)
 		}
 	}

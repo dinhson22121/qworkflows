@@ -21,6 +21,7 @@ const (
 	auditFilePerm   = 0o600
 	auditReadWindow = 1 << 20
 	auditScanWindow = 64 << 20
+	auditChunkSize  = 64 << 10
 	lineDelimiter   = '\n'
 )
 
@@ -28,6 +29,7 @@ type FileAuditLog struct {
 	mu            sync.Mutex
 	path          string
 	scanWindow    int64
+	chunkSize     int64
 	afterSnapshot func()
 }
 
@@ -56,7 +58,7 @@ func NewFileAuditLog(path string) (*FileAuditLog, error) {
 	if err := os.Chmod(path, auditFilePerm); err != nil {
 		return nil, err
 	}
-	return &FileAuditLog{path: path, scanWindow: auditScanWindow}, nil
+	return &FileAuditLog{path: path, scanWindow: auditScanWindow, chunkSize: auditChunkSize}, nil
 }
 
 func (l *FileAuditLog) Append(entry domain.AuditEntry) error {
@@ -75,11 +77,12 @@ func (l *FileAuditLog) Recent(limit int) ([]domain.AuditEntry, error) {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	data, err := readTail(l.path, auditReadWindow)
+	size, err := fileSize(l.path)
 	if err != nil {
 		return nil, err
 	}
-	return decodeNewest(data, limit), nil
+	entries, _, err := scanNewest(l.path, size, auditReadWindow, l.chunk(), limit, anyEntry)
+	return entries, err
 }
 
 func (l *FileAuditLog) RecentFor(user string, limit int) ([]domain.AuditEntry, bool, error) {
@@ -93,12 +96,18 @@ func (l *FileAuditLog) RecentFor(user string, limit int) ([]domain.AuditEntry, b
 	if l.afterSnapshot != nil {
 		l.afterSnapshot()
 	}
-	data, truncated, err := readRange(l.path, size, l.scanWindow)
+	entries, truncated, err := scanNewest(l.path, size, l.scanWindow, l.chunk(), limit, ownedBy(user))
 	if err != nil {
 		return nil, false, err
 	}
-	entries := decodeNewestFor(data, user, limit)
 	return entries, truncated && len(entries) < limit, nil
+}
+
+func (l *FileAuditLog) chunk() int64 {
+	if l.chunkSize > 0 {
+		return l.chunkSize
+	}
+	return auditChunkSize
 }
 
 func (l *FileAuditLog) snapshotSize() (int64, error) {
@@ -162,63 +171,73 @@ func endsWithTornLine(f *os.File) (bool, error) {
 	return last[0] != lineDelimiter, nil
 }
 
-func readRange(path string, size, window int64) ([]byte, bool, error) {
+func scanNewest(path string, size, window, chunk int64, limit int, keep func(domain.AuditEntry) bool) ([]domain.AuditEntry, bool, error) {
+	if size == 0 {
+		return []domain.AuditEntry{}, false, nil
+	}
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, false, nil
+		return []domain.AuditEntry{}, false, nil
 	}
 	if err != nil {
 		return nil, false, err
 	}
 	defer func() { _ = f.Close() }()
 	offset := max(0, size-window)
-	data, err := io.ReadAll(io.NewSectionReader(f, offset, size-offset))
+	entries, err := scanBackwards(f, offset, size, chunk, limit, keep)
 	if err != nil {
 		return nil, false, err
 	}
-	if offset == 0 {
-		return data, false, nil
-	}
-	return dropPartialHead(data), true, nil
+	return entries, offset > 0, nil
 }
 
-func dropPartialHead(data []byte) []byte {
-	idx := bytes.IndexByte(data, lineDelimiter)
-	if idx < 0 {
-		return nil
+func scanBackwards(r io.ReaderAt, offset, end, chunk int64, limit int, keep func(domain.AuditEntry) bool) ([]domain.AuditEntry, error) {
+	entries := make([]domain.AuditEntry, 0)
+	var head []byte
+	for pos := end; pos > offset && len(entries) < limit; {
+		n := min(chunk, pos-offset)
+		pos -= n
+		piece, err := readSection(r, pos, n)
+		if err != nil {
+			return nil, err
+		}
+		segments := bytes.Split(append(piece, head...), []byte{lineDelimiter})
+		head = segments[0]
+		for i := len(segments) - 1; i > 0 && len(entries) < limit; i-- {
+			entries = appendMatching(entries, segments[i], keep)
+		}
 	}
-	return data[idx+1:]
+	if offset == 0 && len(entries) < limit {
+		entries = appendMatching(entries, head, keep)
+	}
+	return entries, nil
 }
 
-func readTail(path string, window int64) ([]byte, error) {
-	size, err := fileSize(path)
-	if err != nil {
+func readSection(r io.ReaderAt, offset, n int64) ([]byte, error) {
+	buf := make([]byte, n)
+	read, err := r.ReadAt(buf, offset)
+	if err != nil && !errors.Is(err, io.EOF) {
 		return nil, err
 	}
-	data, _, err := readRange(path, size, window)
-	return data, err
+	return buf[:read], nil
 }
 
-func decodeNewest(data []byte, limit int) []domain.AuditEntry {
-	lines := bytes.Split(data, []byte{lineDelimiter})
-	out := make([]domain.AuditEntry, 0, min(limit, len(lines)))
-	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
-		if entry, ok := decodeLine(lines[i]); ok {
-			out = append(out, entry)
-		}
+func appendMatching(entries []domain.AuditEntry, line []byte, keep func(domain.AuditEntry) bool) []domain.AuditEntry {
+	entry, ok := decodeLine(line)
+	if !ok || !keep(entry) {
+		return entries
 	}
-	return out
+	return append(entries, entry)
 }
 
-func decodeNewestFor(data []byte, user string, limit int) []domain.AuditEntry {
-	lines := bytes.Split(data, []byte{lineDelimiter})
-	out := make([]domain.AuditEntry, 0, min(limit, len(lines)))
-	for i := len(lines) - 1; i >= 0 && len(out) < limit; i-- {
-		if entry, ok := decodeLine(lines[i]); ok && strings.EqualFold(entry.User, user) {
-			out = append(out, entry)
-		}
+func anyEntry(domain.AuditEntry) bool {
+	return true
+}
+
+func ownedBy(user string) func(domain.AuditEntry) bool {
+	return func(entry domain.AuditEntry) bool {
+		return strings.EqualFold(entry.User, user)
 	}
-	return out
 }
 
 func decodeLine(line []byte) (domain.AuditEntry, bool) {

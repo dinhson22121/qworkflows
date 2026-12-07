@@ -17,8 +17,12 @@ const (
 	byPolicy = "policy"
 )
 
+func normaliseUser(user string) string {
+	return strings.ToLower(user)
+}
+
 func sameUser(user, owner string) bool {
-	return user != "" && strings.EqualFold(user, owner)
+	return user != "" && user == owner
 }
 
 type session struct {
@@ -40,6 +44,7 @@ type session struct {
 	turnActive   bool
 	stoppedAt    time.Time
 	seq          int64
+	held         string
 	events       []domain.ChatEvent
 	pending      map[string]*permissionRequest
 	approvals    map[string]domain.AuditEntry
@@ -191,6 +196,15 @@ func (sess *session) takeApproval(toolUseID string) (domain.AuditEntry, bool) {
 		delete(sess.approvals, toolUseID)
 	}
 	return entry, ok
+}
+
+func (sess *session) settleStateLocked() {
+	switch {
+	case sess.turnActive:
+		updateStateLocked(sess, domain.StateBusy)
+	case sess.state == domain.StateWaitingApproval:
+		updateStateLocked(sess, domain.StateIdle)
+	}
 }
 
 func updateStateLocked(sess *session, base domain.SessionState) {

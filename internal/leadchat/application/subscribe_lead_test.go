@@ -9,8 +9,8 @@ import (
 func TestSubscribeReplaysOnlyEventsAfterSeq(t *testing.T) {
 	h := newHarness(t)
 	info, _ := h.startAndInit()
-	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "a"})
-	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "b"})
+	h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "a"})
+	h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "b"})
 	waitFor(t, "two deltas", func() bool { return len(h.replayLen(info.ID)) == 3 })
 
 	sub := h.subscribe(info.ID, 1)
@@ -41,7 +41,7 @@ func TestSubscribeSlowSubscriberIsDropped(t *testing.T) {
 	sub := h.subscribe(info.ID, 0)
 
 	for range subscriberBuffer + 10 {
-		h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "x"})
+		h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "x"})
 	}
 	waitFor(t, "all deltas", func() bool { return len(h.replayLen(info.ID)) == 1+subscriberBuffer+10 })
 

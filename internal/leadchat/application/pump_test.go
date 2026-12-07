@@ -141,7 +141,7 @@ func TestEventSequenceIsMonotonicAndCapped(t *testing.T) {
 	info, _ := h.startAndInit()
 	const deltas = EventHistory + 50
 	for range deltas {
-		h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "x"})
+		h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "x"})
 	}
 	lastSeq := int64(deltas + 1)
 	waitFor(t, "all deltas processed", func() bool {

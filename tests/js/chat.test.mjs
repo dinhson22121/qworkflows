@@ -375,3 +375,24 @@ describe('permission truncation flags', () => {
     assert.equal(state.rows[0].detailTruncated, false);
   });
 });
+
+describe('parseSuccessBody', () => {
+  test('resolves to null for an empty 2xx body', () => {
+    assert.equal(chat.parseSuccessBody('', 'application/json'), null);
+    assert.equal(chat.parseSuccessBody('', null), null);
+  });
+
+  test('ignores the body when the content type is not JSON', () => {
+    assert.equal(chat.parseSuccessBody('<html>ok</html>', 'text/html; charset=utf-8'), null);
+    assert.equal(chat.parseSuccessBody('ok', null), null);
+  });
+
+  test('parses a JSON body, including one with a charset parameter', () => {
+    assert.deepEqual(chat.parseSuccessBody('{"id":"lead-1"}', 'application/json'), { id: 'lead-1' });
+    assert.deepEqual(chat.parseSuccessBody('{"id":"lead-2"}', 'application/json; charset=utf-8'), { id: 'lead-2' });
+  });
+
+  test('rejects a malformed JSON body when the content type says JSON', () => {
+    assert.throws(() => chat.parseSuccessBody('{"id":', 'application/json'), SyntaxError);
+  });
+});

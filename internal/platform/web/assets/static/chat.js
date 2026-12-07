@@ -7,6 +7,7 @@
   const EVENT_INFO = 'info';
   const EVENT_SOURCE_CLOSED = 2;
   const STOPPED_STATE = 'stopped';
+  const JSON_MEDIA_TYPE = /^application\/json\s*(;|$)/i;
   const DECISION_PREFIX = 'chat.decision.';
   const STATE_PREFIX = 'chat.state.';
   const ERROR_PREFIX = 'chat.error.';
@@ -251,6 +252,7 @@
     previewOf,
     needsExpansion,
     canAllow,
+    parseSuccessBody,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -268,6 +270,17 @@
       node.textContent = text;
     }
     return node;
+  }
+
+  function isJsonMediaType(contentType) {
+    return typeof contentType === 'string' && JSON_MEDIA_TYPE.test(contentType);
+  }
+
+  function parseSuccessBody(text, contentType) {
+    if (!text || !isJsonMediaType(contentType)) {
+      return null;
+    }
+    return JSON.parse(text);
   }
 
   function parseJson(raw) {
@@ -476,7 +489,7 @@
     if (!response.ok) {
       throw new RequestError(await errorCodeOf(response));
     }
-    return response.status === 204 ? null : response.json();
+    return parseSuccessBody(await response.text(), response.headers.get('Content-Type'));
   }
 
   function readConfig(root) {

@@ -128,8 +128,8 @@ func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decisi
 	err := s.settle(sess, req, d)
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
+	sess.settleStateLocked()
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(settledOutcome(d, err))})
-	updateStateLocked(sess, domain.StateBusy)
 	return err
 }
 

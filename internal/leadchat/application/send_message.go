@@ -17,7 +17,7 @@ func (c SendMessage) Execute(user, id, text string) error {
 	if err := validateMessage(trimmed); err != nil {
 		return err
 	}
-	sess, err := c.Sessions.lookupOwned(user, id)
+	sess, err := c.Sessions.lookupOwned(normaliseUser(user), id)
 	if err != nil {
 		return err
 	}
@@ -51,10 +51,10 @@ func beginTurn(sess *session, text string) (Process, error) {
 	switch {
 	case sess.state == domain.StateStopped:
 		return nil, ErrSessionStopped
+	case sess.state == domain.StateStarting:
+		return nil, ErrLeadNotReady
 	case isBusy(sess.state):
 		return nil, ErrLeadBusy
-	case sess.proc == nil:
-		return nil, ErrLeadNotReady
 	}
 	sess.turnActive = true
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventUser, Text: text})

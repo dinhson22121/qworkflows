@@ -70,6 +70,7 @@ func TestPermissionAutoDenyRespondsWithReason(t *testing.T) {
 func TestPermissionAskThenAllow(t *testing.T) {
 	h := newHarness(t)
 	info, sub := h.startAndInit()
+	sendTurn(t, h, info.ID)
 	askBash(h, "r1")
 
 	ev := nextKind(t, sub.Live, domain.EventPermission)
@@ -204,6 +205,7 @@ func TestPermissionProcessExitCancelsPendingAsSystem(t *testing.T) {
 func TestPermissionStateWaitsUntilAllPendingResolved(t *testing.T) {
 	h := newHarness(t)
 	info, sub := h.startAndInit()
+	sendTurn(t, h, info.ID)
 	askBash(h, "r1")
 	askBash(h, "r2")
 	nextKind(t, sub.Live, domain.EventPermission)

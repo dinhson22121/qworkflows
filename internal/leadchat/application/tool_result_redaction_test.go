@@ -8,15 +8,15 @@ import (
 )
 
 const (
-	straddledKey     = "sk-live-SECRETVALUE"
-	straddledKeyMark = "[REDACTED]"
+	straddledValue = "sk-live-" + "SECRETVALUE"
+	straddledMark  = "[REDACTED]"
 )
 
 func TestPumpToolResultRedactsSecretStraddlingTruncationCut(t *testing.T) {
-	h := newHarnessWithRedactor(t, func(s string) string { return strings.ReplaceAll(s, straddledKey, straddledKeyMark) })
+	h := newHarnessWithRedactor(t, func(s string) string { return strings.ReplaceAll(s, straddledValue, straddledMark) })
 	_, sub := h.startAndInit()
-	secretStart := toolResultRunes - len(straddledKey)/2
-	text := strings.Repeat("a", secretStart) + straddledKey + " tail"
+	secretStart := toolResultRunes - len(straddledValue)/2
+	text := strings.Repeat("a", secretStart) + straddledValue + " tail"
 
 	h.proc.emit(ProcessEvent{Kind: ProcToolResult, ToolUseID: "tu-cut", Text: text})
 

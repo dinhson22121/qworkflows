@@ -7,6 +7,7 @@ type ListLeads struct {
 }
 
 func (c ListLeads) Execute(user string) []SessionInfo {
+	user = normaliseUser(user)
 	list := c.Sessions.snapshot()
 	infos := make([]SessionInfo, 0, len(list))
 	for _, sess := range slices.Backward(list) {

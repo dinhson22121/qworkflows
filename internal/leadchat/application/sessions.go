@@ -167,6 +167,7 @@ func (s *Sessions) activeCountLocked() int {
 }
 
 func (s *Sessions) stopSession(sess *session, by string) bool {
+	s.flushHeld(sess)
 	proc, claimed, ok := sess.markStopped()
 	if !ok {
 		return false
