@@ -4,9 +4,12 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"sync"
+	"time"
 
 	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
+	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -19,9 +22,27 @@ type App struct {
 	background []func(context.Context)
 }
 
-func (a *App) RunBackground(ctx context.Context) {
+func (a *App) RunBackground(ctx context.Context) (wait func(timeout time.Duration) bool) {
+	var group sync.WaitGroup
 	for _, task := range a.background {
-		go task(ctx)
+		group.Add(1)
+		go func() {
+			defer group.Done()
+			task(ctx)
+		}()
+	}
+	return func(timeout time.Duration) bool {
+		done := make(chan struct{})
+		go func() {
+			group.Wait()
+			close(done)
+		}()
+		select {
+		case <-done:
+			return true
+		case <-time.After(timeout):
+			return false
+		}
 	}
 }
 
@@ -50,8 +71,13 @@ func New(cfg config.Config) (*App, error) {
 	agentsapi.Register(mux, agents.apiDeps)
 	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, qgate, renderer, bundle))
 	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, qgate, renderer, bundle))
+	chat, err := newLeadchatModule(cfg, agents.list, renderer, bundle)
+	if err != nil {
+		return nil, err
+	}
+	leadchatapi.Register(mux, chat.deps)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler)
-	return &App{Handler: handler, background: []func(context.Context){agents.run, qgate.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, qgate.run, chat.run}}, nil
 }

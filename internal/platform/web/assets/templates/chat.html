@@ -1,0 +1,110 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/terminal.css">
+<link rel="stylesheet" href="/static/chat.css">
+<div id="chat-root" class="chat-shell" data-lead-id="{{with .Selected}}{{.ID}}{{end}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-stop-url="{{.StopURL}}" data-decision-base="{{.DecisionBase}}" data-labels="{{.Labels}}">
+  <aside class="chat-side" aria-labelledby="chat-h-leads">
+    <div class="chat-side-head">
+      <a class="chat-logo" href="/workspace" aria-label="{{call .T "chat.nav.back"}}">q</a>
+      <h2 id="chat-h-leads" class="chat-side-title">{{call .T "chat.leads.title"}}</h2>
+    </div>
+    <nav class="chat-side-list" aria-label="{{call .T "chat.leads.title"}}">
+      <span class="chat-section">{{call .T "chat.leads.managed"}}</span>
+      {{range .Leads}}
+      <a class="chat-lead{{if .Selected}} is-selected{{end}}" href="/chat?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
+        <span class="chat-lead-name"><span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>{{.Project}}</span>
+        <span class="chat-lead-meta">{{.Model}} · {{.StateLabel}}</span>
+      </a>
+      {{else}}
+      <p class="chat-empty">{{call .T "chat.leads.empty"}}</p>
+      {{end}}
+      <span class="chat-section">{{call .T "chat.terminal.section"}}</span>
+      {{range .Terminals}}
+      <a class="chat-lead chat-lead-readonly" href="/agents/{{.ID}}">
+        <span class="chat-lead-name"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8B8F98" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>{{.Title}}<span class="chat-sr-only">{{call $.T "chat.terminal.eye"}}</span></span>
+        <span class="chat-lead-meta">{{.Model}} · {{.Status}}</span>
+      </a>
+      {{end}}
+    </nav>
+    <div class="chat-side-foot">
+      <button id="chat-new-toggle" type="button" class="chat-btn-primary" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>
+      <form id="chat-start" class="chat-start" action="/api/leads" method="post" hidden>
+        <label class="chat-field" for="chat-start-project">{{call .T "chat.new.project"}}
+          <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+        </label>
+        <label class="chat-field" for="chat-start-model">{{call .T "chat.new.model"}}
+          <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+        </label>
+        <button type="submit" class="chat-btn-primary">{{call .T "chat.new.submit"}}</button>
+        <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
+      </form>
+    </div>
+  </aside>
+
+  <main class="chat-main" aria-labelledby="chat-h-main">
+    {{with .Selected}}
+    <header class="chat-head">
+      <h1 id="chat-h-main" class="chat-title">{{call $.T "chat.main.heading" .Project}}</h1>
+      <span class="chat-model">{{.Model}}</span>
+      <span id="chat-state" class="chat-state" data-state="{{.State}}">{{.StateLabel}}</span>
+      <span class="chat-pill">{{call $.T "chat.permission.chip"}}</span>
+      <button id="chat-stop" type="button" class="chat-btn-ghost">{{call $.T "chat.stop"}}</button>
+    </header>
+    <p id="chat-error" class="chat-error" role="alert" hidden></p>
+    <section id="chat-log" class="terminal chat-log" role="log" aria-live="polite" aria-label="{{call $.T "chat.log.label"}}"></section>
+    <div class="chat-compose-wrap">
+      <div class="chat-compose">
+        <span class="chat-prompt" aria-hidden="true">&gt;</span>
+        <label class="chat-sr-only" for="chat-input">{{call $.T "chat.compose.label"}}</label>
+        <textarea id="chat-input" class="chat-input" rows="1" maxlength="{{$.MaxLength}}" placeholder="{{call $.T "chat.compose.placeholder"}}"></textarea>
+        <button id="chat-send" type="button" class="chat-btn-send">{{call $.T "chat.compose.send"}}</button>
+      </div>
+      <div class="chat-hint">
+        <span>{{call $.T "chat.compose.hint"}}</span>
+        <span>{{call $.T "chat.compose.newline"}}</span>
+      </div>
+    </div>
+    {{else}}
+    <div class="chat-empty-main">
+      <h1 id="chat-h-main" class="chat-title">{{call .T "chat.main.empty.title"}}</h1>
+      <p>{{call .T "chat.main.empty.body"}}</p>
+    </div>
+    {{end}}
+  </main>
+
+  <aside class="chat-context" aria-labelledby="chat-h-ctx">
+    <h2 id="chat-h-ctx" class="chat-side-title">{{call .T "chat.context.title"}}</h2>
+    {{with .Selected}}
+    <dl class="chat-dl">
+      <dt>{{call $.T "chat.context.dir"}}</dt>
+      <dd class="chat-mono">{{.Dir}}</dd>
+      <dt>{{call $.T "chat.context.permissions_label"}}</dt>
+      <dd>{{call $.T "chat.context.permissions"}}</dd>
+    </dl>
+    <section class="chat-block" aria-labelledby="chat-h-subs">
+      <h3 id="chat-h-subs" class="chat-section">{{call $.T "chat.context.subagents"}}</h3>
+      {{range $.Subagents}}
+      <a class="chat-sub" href="/agents/{{.ID}}">
+        <span class="{{.ChipClass}}">{{.TeamLabel}}</span>
+        <span class="chat-sub-title">{{.Title}} · {{.Model}}</span>
+        <span class="chat-muted">{{.Status}}</span>
+      </a>
+      {{else}}
+      <p class="chat-muted">{{call $.T "chat.context.subagents_empty"}}</p>
+      {{end}}
+    </section>
+    {{end}}
+    <section class="chat-block" aria-labelledby="chat-h-audit">
+      <h3 id="chat-h-audit" class="chat-section">{{call .T "chat.context.audit"}}</h3>
+      <ol class="chat-audit">
+        {{range .Audit}}
+        <li>{{.Time}} · {{.Outcome}} · {{.Tool}}{{if .Summary}} {{.Summary}}{{end}}</li>
+        {{else}}
+        <li class="chat-muted">{{call .T "chat.context.audit_empty"}}</li>
+        {{end}}
+      </ol>
+      {{if .AuditPartial}}<p class="chat-muted">{{call .T "chat.audit.partial"}}</p>{{end}}
+      <p class="chat-muted">{{call .T "chat.context.audit_note"}}</p>
+    </section>
+  </aside>
+</div>
+{{end}}

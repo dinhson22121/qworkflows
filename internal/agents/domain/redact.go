@@ -54,10 +54,15 @@ var (
 	colonKeyPattern   = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*(["']?)`)
 )
 
-func Redact(text string) string {
+func applyTokenRules(text string) string {
 	for _, rule := range tokenRules {
 		text = rule.pattern.ReplaceAllString(text, rule.replacement)
 	}
+	return text
+}
+
+func Redact(text string) string {
+	text = applyTokenRules(text)
 	text = redactKeyedValues(text, jsonKeyPattern, quotedValueEnd)
 	text = redactKeyedValues(text, jsonRawKeyPattern, jsonRawValueEnd)
 	text = redactKeyedValues(text, equalsKeyPattern, equalsValueEnd)

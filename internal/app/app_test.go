@@ -30,7 +30,9 @@ func validConfig(t *testing.T) config.Config {
 
 func newTestHandler(t *testing.T) http.Handler {
 	t.Helper()
-	application, err := New(validConfig(t))
+	cfg := validConfig(t)
+	cfg.AuditLogPath = filepath.Join(t.TempDir(), "audit.jsonl")
+	application, err := New(cfg)
 	if err != nil {
 		t.Fatalf("New() error = %v", err)
 	}
@@ -167,12 +169,19 @@ func TestRunBackgroundStartsTasksUntilContextIsCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	application.RunBackground(ctx)
+	wait := application.RunBackground(ctx)
 
 	select {
 	case <-started:
 	case <-time.After(2 * time.Second):
 		t.Fatal("background task did not start")
+	}
+	if wait(20 * time.Millisecond) {
+		t.Fatal("wait reported done while a task is still running")
+	}
+	cancel()
+	if !wait(2 * time.Second) {
+		t.Fatal("wait did not observe the task finishing after cancel")
 	}
 }
 
@@ -244,5 +253,20 @@ func TestWorkspaceRouteRendersForAuthenticatedUserWithoutLimitsKPIs(t *testing.T
 	body := rec.Body.String()
 	if rec.Code != http.StatusOK || !strings.Contains(body, `id="agent-search"`) || strings.Contains(body, " style=") {
 		t.Fatalf("status=%d body=%.200s", rec.Code, body)
+	}
+}
+
+func TestLeadChatRoutesRequireAuthenticationAndRenderForUser(t *testing.T) {
+	handler := newTestHandler(t)
+
+	anon := httptest.NewRecorder()
+	handler.ServeHTTP(anon, httptest.NewRequest(http.MethodGet, "/api/leads", nil))
+	authed := httptest.NewRecorder()
+	handler.ServeHTTP(authed, authedRequest(t, "/api/leads"))
+	page := httptest.NewRecorder()
+	handler.ServeHTTP(page, authedRequest(t, "/chat"))
+
+	if anon.Code == http.StatusOK || authed.Code != http.StatusOK || page.Code != http.StatusOK {
+		t.Fatalf("anon=%d authed=%d page=%d", anon.Code, authed.Code, page.Code)
 	}
 }
