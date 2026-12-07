@@ -29,6 +29,10 @@ var (
 )
 
 func Describe(req ToolRequest) string {
+	return escapeHiddenChars(describeText(req))
+}
+
+func describeText(req ToolRequest) string {
 	switch req.ToolName {
 	case bashTool:
 		return stringInput(req.Input, commandInputKey)

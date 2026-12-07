@@ -77,21 +77,18 @@ func TestDeltaReleasedAtWhitespaceBoundaryKeepingHoldBack(t *testing.T) {
 	}
 }
 
-func TestUnbrokenDeltaIsReleasedOnceHoldCapIsExceeded(t *testing.T) {
+func TestUnbrokenDeltaIsReleasedWholeOnceHoldCapIsExceeded(t *testing.T) {
 	h := newHarness(t)
 	info, _ := h.startAndInit()
 	text := strings.Repeat("c", maxHoldRunes+10)
 
 	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: text})
 	h.proc.emit(ProcessEvent{Kind: ProcResult})
-	waitFor(t, "flushed deltas", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 2 })
+	waitFor(t, "forced delta", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 1 })
 
 	deltas := deltaEvents(h.replayLen(info.ID))
-	if got := len(deltas[0].Text); got != len(text)-holdBackRunes {
-		t.Fatalf("first release length = %d, want %d", got, len(text)-holdBackRunes)
-	}
-	if joined := joinedDeltaText(h.replayLen(info.ID)); joined != text {
-		t.Fatalf("joined text length = %d, want %d", len(joined), len(text))
+	if deltas[0].Text != text {
+		t.Fatalf("forced release length = %d, want whole buffer %d", len(deltas[0].Text), len(text))
 	}
 }
 

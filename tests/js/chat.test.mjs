@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const chat = require('../../internal/platform/web/assets/static/chat.js');
 
-const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, decisionLabel, previewOf, needsExpansion, canAllow, canSend } = chat;
+const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, eventLabel, decisionLabel, previewOf, needsExpansion, canAllow, canSend } = chat;
 
 function ev(seq, kind, fields = {}) {
   return { seq, kind, ...fields };
@@ -274,6 +274,18 @@ describe('labels', () => {
   test('maps a decision to its label and keeps unknown decisions raw', () => {
     assert.equal(decisionLabel(labels, 'allow'), 'Đã cho phép');
     assert.equal(decisionLabel(labels, 'other'), 'other');
+  });
+});
+
+describe('event labels', () => {
+  const labels = { 'chat.event.line_too_large': 'Lead đã dừng.' };
+
+  test('maps a known event code to its label', () => {
+    assert.equal(eventLabel(labels, 'line_too_large'), 'Lead đã dừng.');
+  });
+
+  test('keeps free text that has no label', () => {
+    assert.equal(eventLabel(labels, 'turn complete'), 'turn complete');
   });
 });
 

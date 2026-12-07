@@ -3,6 +3,8 @@ package domain
 import (
 	"slices"
 	"strings"
+
+	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
 
 const (
@@ -13,7 +15,7 @@ const (
 )
 
 func Summarize(req ToolRequest) string {
-	return Truncate(strings.Join(strings.Fields(summaryText(req)), " "), maxSummaryRunes)
+	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(summaryText(req)), " ")), maxSummaryRunes)
 }
 
 func Truncate(text string, limit int) string {
@@ -52,7 +54,7 @@ func genericSummary(req ToolRequest) string {
 func shareableKeys(input map[string]any) []string {
 	keys := make([]string, 0, len(input))
 	for key := range input {
-		if !isSensitiveKey(key) {
+		if !agentsdomain.IsSensitiveKey(key) {
 			keys = append(keys, key)
 		}
 	}

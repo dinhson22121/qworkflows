@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log"
 
+	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -22,6 +23,7 @@ const (
 	prefixDecision       = "chat.decision."
 	prefixState          = "chat.state."
 	prefixError          = "chat.error."
+	prefixEvent          = "chat.event."
 	prefixAuditOutcome   = "chat.audit.outcome."
 	prefixTerminalStatus = "chat.terminal.status."
 	keyErrorGeneric      = "chat.error.generic"
@@ -33,6 +35,7 @@ var (
 		string(domain.AuditAllow), string(domain.AuditDeny), string(domain.AuditAutoAllow),
 		string(domain.AuditAutoDeny), string(domain.AuditTimeout), string(domain.AuditCancelled), string(domain.AuditDeliveryFailed),
 	}
+	eventCodes = []string{application.CodeLineTooLarge, application.CodeLineTooLargeSkipped}
 	leadStates = []string{
 		string(domain.StateStarting), string(domain.StateIdle), string(domain.StateBusy),
 		string(domain.StateWaitingApproval), string(domain.StateStopped),
@@ -43,7 +46,8 @@ func chatLabelKeys() []string {
 	keys := []string{keyPermAria, keyPermNotice, keyPermQuestion, keyPermAllow, keyPermDeny, keyDetailShowFull, keyDetailMustExpand, keyDetailTruncated, keyDetailDenied, keyStreamClosed, keyErrorGeneric, keyErrorNetwork}
 	keys = appendPrefixed(keys, prefixDecision, decisionNames)
 	keys = appendPrefixed(keys, prefixState, leadStates)
-	return appendPrefixed(keys, prefixError, errorCodes)
+	keys = appendPrefixed(keys, prefixError, errorCodes)
+	return appendPrefixed(keys, prefixEvent, eventCodes)
 }
 
 func appendPrefixed(keys []string, prefix string, names []string) []string {

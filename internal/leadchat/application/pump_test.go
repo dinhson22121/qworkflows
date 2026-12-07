@@ -159,3 +159,19 @@ func TestEventSequenceIsMonotonicAndCapped(t *testing.T) {
 		}
 	}
 }
+
+func TestPumpMapsProcErrorAndWarningToChatEvents(t *testing.T) {
+	h := newHarness(t)
+	info, sub := h.startAndInit()
+
+	h.proc.emit(ProcessEvent{Kind: ProcWarning, Text: CodeLineTooLargeSkipped})
+	h.proc.emit(ProcessEvent{Kind: ProcError, Text: CodeLineTooLarge})
+
+	warning := nextKind(t, sub.Live, domain.EventStatus)
+	failure := nextKind(t, sub.Live, domain.EventError)
+	if warning.Text != CodeLineTooLargeSkipped || failure.Text != CodeLineTooLarge {
+		t.Fatalf("warning=%q error=%q", warning.Text, failure.Text)
+	}
+	h.proc.emit(ProcessEvent{Kind: ProcExited})
+	waitFor(t, "session stopped after error", func() bool { return h.infoOf(info.ID).State == domain.StateStopped })
+}

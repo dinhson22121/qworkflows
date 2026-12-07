@@ -44,6 +44,10 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 		s.handlePermissionRequest(sess, ev)
 	case ProcResult:
 		sess.handleTurnEnd()
+	case ProcError:
+		sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: ev.Text})
+	case ProcWarning:
+		sess.emit(domain.ChatEvent{Kind: domain.EventStatus, Text: ev.Text})
 	}
 }
 

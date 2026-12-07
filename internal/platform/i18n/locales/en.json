@@ -221,5 +221,7 @@
   "chat.error.session_stopped": "This lead has stopped.",
   "chat.error.unknown_request": "This approval request is no longer pending.",
   "chat.error.too_many_sessions": "Too many active leads.",
-  "chat.error.internal_error": "The server hit an error."
+  "chat.error.internal_error": "The server hit an error.",
+  "chat.event.line_too_large": "The lead stopped because its output contained a line over 4 MiB.",
+  "chat.event.line_too_large_skipped": "A tool result was too large to show and was skipped."
 }
