@@ -102,14 +102,16 @@ func (f fakeSubscribe) Execute(user, id string, afterSeq int64) (application.Sub
 type fakeAudit struct {
 	calls   *fakeCalls
 	entries []domain.AuditEntry
+	partial bool
 }
 
-func (f fakeAudit) Execute(user string, limit int) []domain.AuditEntry {
+func (f fakeAudit) Execute(user string, limit int) application.AuditPage {
 	f.calls.user, f.calls.limit = user, limit
-	if limit < len(f.entries) {
-		return f.entries[:limit]
+	entries := f.entries
+	if limit < len(entries) {
+		entries = entries[:limit]
 	}
-	return f.entries
+	return application.AuditPage{Entries: entries, Partial: f.partial}
 }
 
 type fakeProjects struct {

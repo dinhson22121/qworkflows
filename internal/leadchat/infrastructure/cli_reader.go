@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"io"
+	"log"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 )
@@ -17,11 +18,15 @@ func (p *cliProcess) readLoop(r io.ReadCloser) {
 	defer close(p.events)
 	defer func() { _ = r.Close() }()
 	reader := bufio.NewReader(r)
-	seenTools := make(map[string]struct{})
+	seen := make(map[string]struct{})
 	for {
 		line, tooLong, err := readCappedLine(reader)
-		if !tooLong && len(line) > 0 {
-			p.dispatch(line, seenTools)
+		if tooLong {
+			p.failOversized()
+			break
+		}
+		if len(line) > 0 {
+			p.dispatch(line, seen)
 		}
 		if err != nil {
 			break
@@ -30,14 +35,19 @@ func (p *cliProcess) readLoop(r io.ReadCloser) {
 	p.emit(application.ProcessEvent{Kind: application.ProcExited})
 }
 
-func (p *cliProcess) dispatch(line []byte, seenTools map[string]struct{}) {
-	for _, ev := range parseLine(line) {
-		p.dispatchEvent(ev, seenTools)
+func (p *cliProcess) failOversized() {
+	log.Printf("leadchat: lead stdout line exceeded %d bytes, stopping lead process", maxLineBytes)
+	go p.stopOnce.Do(p.stop)
+}
+
+func (p *cliProcess) dispatch(line []byte, seen map[string]struct{}) {
+	for _, ev := range parseLine(line, seen) {
+		p.dispatchEvent(ev, seen)
 	}
 }
 
-func (p *cliProcess) dispatchEvent(ev application.ProcessEvent, seenTools map[string]struct{}) {
-	if isDuplicateToolUse(ev, seenTools) {
+func (p *cliProcess) dispatchEvent(ev application.ProcessEvent, seen map[string]struct{}) {
+	if isDuplicateToolUse(ev, seen) {
 		return
 	}
 	if ev.Kind == application.ProcPermissionRequest {
@@ -50,11 +60,7 @@ func isDuplicateToolUse(ev application.ProcessEvent, seen map[string]struct{}) b
 	if ev.Kind != application.ProcToolUse || ev.ToolUseID == "" {
 		return false
 	}
-	if _, dup := seen[ev.ToolUseID]; dup {
-		return true
-	}
-	seen[ev.ToolUseID] = struct{}{}
-	return false
+	return markSeen(seen, ev.ToolUseID)
 }
 
 func (p *cliProcess) emit(ev application.ProcessEvent) {

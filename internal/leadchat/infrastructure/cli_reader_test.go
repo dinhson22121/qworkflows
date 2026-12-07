@@ -2,12 +2,18 @@ package infrastructure
 
 import (
 	"bufio"
+	"io"
+	"os"
+	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 )
+
+const stubPid = 1
 
 func newReaderProcess() *cliProcess {
 	return &cliProcess{
@@ -78,9 +84,8 @@ func TestReadLoopEmitsEveryToolBlockAndDedupesToolUseAcrossLines(t *testing.T) {
 	}
 }
 
-func TestReadLoopSkipsOversizedAndMalformedLinesAndEmitsExit(t *testing.T) {
-	oversized := `{"type":"noise","payload":"` + strings.Repeat("x", maxLineBytes+1) + `"}`
-	stream := "{broken\n" + oversized + "\n" + `{"type":"result","is_error":false}` + "\n"
+func TestReadLoopSkipsMalformedLinesBeforeOversizedLine(t *testing.T) {
+	stream := "{broken\n" + `{"type":"result","is_error":false}` + "\n"
 	p := newReaderProcess()
 
 	p.readLoop(nopReadCloser{strings.NewReader(stream)})
@@ -90,6 +95,41 @@ func TestReadLoopSkipsOversizedAndMalformedLinesAndEmitsExit(t *testing.T) {
 	if !equalKinds(kindsOf(events), want) {
 		t.Fatalf("kinds = %v, want %v", kindsOf(events), want)
 	}
+}
+
+func TestReadLoopStopsLeadOnOversizedLineAndEmitsExit(t *testing.T) {
+	oversized := `{"type":"noise","payload":"` + strings.Repeat("x", maxLineBytes+1) + `"}`
+	stream := oversized + "\n" + `{"type":"result","is_error":false}` + "\n"
+	killed := make(chan syscall.Signal, 4)
+	p := newStoppableReaderProcess(killed)
+
+	p.readLoop(nopReadCloser{strings.NewReader(stream)})
+
+	events := drainEvents(t, p.events)
+	if !equalKinds(kindsOf(events), []application.ProcessEventKind{application.ProcExited}) {
+		t.Fatalf("kinds = %v, want only exited", kindsOf(events))
+	}
+	select {
+	case sig := <-killed:
+		if sig != syscall.SIGTERM {
+			t.Fatalf("first signal = %v, want SIGTERM", sig)
+		}
+	case <-time.After(eventTimeout):
+		t.Fatal("process group was not signalled after oversized line")
+	}
+}
+
+func newStoppableReaderProcess(killed chan<- syscall.Signal) *cliProcess {
+	p := newReaderProcess()
+	p.cmd = &exec.Cmd{Process: &os.Process{Pid: stubPid}}
+	p.stdin = nopWriteCloser{io.Discard}
+	p.leaderExited = make(chan struct{})
+	close(p.leaderExited)
+	p.hooks = sysHooks{killGroup: func(_ int, sig syscall.Signal) error {
+		killed <- sig
+		return nil
+	}}
+	return p
 }
 
 func TestReadLoopDoesNotBlockAfterDoneWithoutConsumer(t *testing.T) {
@@ -155,6 +195,12 @@ type nopReadCloser struct {
 }
 
 func (nopReadCloser) Close() error { return nil }
+
+type nopWriteCloser struct {
+	io.Writer
+}
+
+func (nopWriteCloser) Close() error { return nil }
 
 func kindsOf(events []application.ProcessEvent) []application.ProcessEventKind {
 	kinds := make([]application.ProcessEventKind, 0, len(events))

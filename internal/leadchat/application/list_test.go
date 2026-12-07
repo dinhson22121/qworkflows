@@ -74,7 +74,7 @@ func TestListAuditClampsReturnedCount(t *testing.T) {
 				h.audit.entries = append(h.audit.entries, domain.AuditEntry{User: testUser})
 			}
 
-			got := ListAudit{Sessions: h.sessions}.Execute(testUser, tc.limit)
+			got := ListAudit{Sessions: h.sessions}.Execute(testUser, tc.limit).Entries
 
 			if len(got) != tc.want {
 				t.Fatalf("len = %d, want %d", len(got), tc.want)
@@ -89,7 +89,7 @@ func TestListAuditReturnsRecordedEntries(t *testing.T) {
 	autoAllowRead(h, "r1")
 	waitFor(t, "audit entry", func() bool { return len(h.audit.snapshot()) == 1 })
 
-	entries := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
+	entries := ListAudit{Sessions: h.sessions}.Execute(testUser, 10).Entries
 
 	if len(entries) != 1 || entries[0].User != testUser {
 		t.Fatalf("entries = %+v", entries)
@@ -100,10 +100,23 @@ func TestListAuditReadErrorReturnsEmptySlice(t *testing.T) {
 	h := newHarness(t)
 	h.audit.recentErr = errors.New("disk gone")
 
-	entries := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
+	page := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
 
-	if entries == nil || len(entries) != 0 {
-		t.Fatalf("entries = %#v, want empty non-nil", entries)
+	if page.Entries == nil || len(page.Entries) != 0 || !page.Partial {
+		t.Fatalf("page = %#v, want empty non-nil and partial", page)
+	}
+}
+
+func TestListAuditPropagatesPartialFlag(t *testing.T) {
+	for _, partial := range []bool{true, false} {
+		h := newHarness(t)
+		h.audit.partial = partial
+
+		page := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
+
+		if page.Partial != partial {
+			t.Fatalf("Partial = %v, want %v", page.Partial, partial)
+		}
 	}
 }
 

@@ -7,17 +7,22 @@ const (
 	maxAuditLimit = 200
 )
 
+type AuditPage struct {
+	Entries []domain.AuditEntry
+	Partial bool
+}
+
 type ListAudit struct {
 	Sessions *Sessions
 }
 
-func (c ListAudit) Execute(user string, limit int) []domain.AuditEntry {
+func (c ListAudit) Execute(user string, limit int) AuditPage {
 	clamped := min(max(limit, minAuditLimit), maxAuditLimit)
-	entries, err := c.Sessions.audit.RecentFor(user, clamped)
+	entries, partial, err := c.Sessions.audit.RecentFor(user, clamped)
 	if err != nil {
-		return []domain.AuditEntry{}
+		return AuditPage{Entries: []domain.AuditEntry{}, Partial: true}
 	}
-	return ownedEntries(entries, user, clamped)
+	return AuditPage{Entries: ownedEntries(entries, user, clamped), Partial: partial}
 }
 
 func ownedEntries(entries []domain.AuditEntry, user string, limit int) []domain.AuditEntry {

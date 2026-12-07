@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -95,11 +96,11 @@ func TestNoisyStdoutIsTolerated(t *testing.T) {
 }
 
 func TestAllowlistHidesNonAllowedVariablesFromChild(t *testing.T) {
-	t.Setenv("QW_SECRET", fakeSecret())
-	t.Setenv("GOOGLE_CLIENT_SECRET", fakeSecret())
-	t.Setenv("AWS_ACCESS_KEY_ID", fakeSecret())
-	t.Setenv("GITHUB_TOKEN", fakeSecret())
-	t.Setenv("ANTHROPIC_API_KEY", fakeSecret())
+	t.Setenv("QW_SECRET", fakeValue())
+	t.Setenv("GOOGLE_CLIENT_SECRET", fakeValue())
+	t.Setenv("AWS_ACCESS_KEY_ID", fakeValue())
+	t.Setenv("GITHUB_TOKEN", fakeValue())
+	t.Setenv("ANTHROPIC_API_KEY", fakeValue())
 	proc := startFake(t, newFakeLauncher())
 	nextEvent(t, proc.Events())
 
@@ -115,7 +116,7 @@ func TestStartFiltersInjectedEnvironmentThroughAllowlist(t *testing.T) {
 	launcher := &CLILauncher{
 		Bin: fakeCLIPath,
 		Env: func() []string {
-			return []string{"PATH=" + os.Getenv("PATH"), "QW_DB_TOKEN=" + fakeSecret(), "ANTHROPIC_API_KEY=" + fakeSecret(), "RANDOM=r"}
+			return []string{"PATH=" + os.Getenv("PATH"), "QW_DB_TOKEN=" + fakeValue(), "ANTHROPIC_API_KEY=" + fakeValue(), "RANDOM=r"}
 		},
 	}
 	proc := startFake(t, launcher)
@@ -196,6 +197,34 @@ func TestBuildArgsPlacesModelBetweenFixedFlags(t *testing.T) {
 	}
 	if args[0] != "-p" || args[len(args)-1] != "--strict-mcp-config" {
 		t.Fatalf("unexpected argument frame: %v", args)
+	}
+}
+
+func TestBuildArgsForHaikuIsExactCommandFrame(t *testing.T) {
+	want := []string{
+		"-p",
+		"--input-format", "stream-json",
+		"--output-format", "stream-json",
+		"--verbose",
+		"--include-partial-messages",
+		"--model", "haiku",
+		"--permission-mode", "manual",
+		"--permission-prompt-tool", "stdio",
+		"--setting-sources", "",
+		"--strict-mcp-config",
+	}
+
+	if got := buildArgs("haiku"); !reflect.DeepEqual(got, want) {
+		t.Fatalf("buildArgs(haiku) = %q, want %q", got, want)
+	}
+}
+
+func TestCheckPlatformRejectsWindowsOnly(t *testing.T) {
+	if err := checkPlatform("windows"); !errors.Is(err, application.ErrUnsupportedPlatform) {
+		t.Fatalf("windows err = %v, want ErrUnsupportedPlatform", err)
+	}
+	if err := checkPlatform("linux"); err != nil {
+		t.Fatalf("linux err = %v, want nil", err)
 	}
 }
 

@@ -4,10 +4,12 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 )
 
 const (
@@ -221,6 +223,34 @@ func TestMapUseCaseErrorFallsBackToInternal(t *testing.T) {
 	status, code := mapUseCaseError(errors.New("anything"))
 	if status != http.StatusInternalServerError || code != codeInternal {
 		t.Fatalf("got %d %s", status, code)
+	}
+}
+
+func TestUseCaseErrorsMapBusyAndUnsupportedPlatform(t *testing.T) {
+	busyStatus, busyCode := mapUseCaseError(application.ErrLeadBusy)
+	unsupportedStatus, unsupportedCode := mapUseCaseError(application.ErrUnsupportedPlatform)
+
+	if busyStatus != http.StatusConflict || busyCode != codeLeadBusy {
+		t.Errorf("busy = %d %s", busyStatus, busyCode)
+	}
+	if unsupportedStatus != http.StatusNotImplemented || unsupportedCode != codeUnsupportedPlatform {
+		t.Errorf("unsupported = %d %s", unsupportedStatus, unsupportedCode)
+	}
+}
+
+func TestEveryErrorCodeHasTranslationInBothLocales(t *testing.T) {
+	bundle, err := i18n.Load()
+	if err != nil {
+		t.Fatalf("load i18n: %v", err)
+	}
+	for _, lang := range []i18n.Lang{i18n.VI, i18n.EN} {
+		keys := bundle.Keys(lang)
+		for _, code := range errorCodes {
+			key := prefixError + code
+			if !slices.Contains(keys, key) {
+				t.Errorf("%s missing %s", lang, key)
+			}
+		}
 	}
 }
 

@@ -28,7 +28,7 @@ type pageData struct {
 	terminals  []TerminalSession
 	projects   []domain.Project
 	models     []string
-	audit      []domain.AuditEntry
+	audit      application.AuditPage
 	selectedID string
 }
 
@@ -75,6 +75,7 @@ type chatPageView struct {
 	Selected     *selectedLeadView
 	Subagents    []agentLinkView
 	Audit        []auditRowView
+	AuditPartial bool
 	Labels       string
 	MaxLength    int
 	MessagesURL  string
@@ -85,14 +86,15 @@ type chatPageView struct {
 
 func newChatPageView(page web.Page, redact func(string) string, data pageData) chatPageView {
 	view := chatPageView{
-		Page:      page,
-		Leads:     leadLinks(page, data.sessions, data.selectedID),
-		Terminals: agentLinks(page, data.terminals),
-		Projects:  projectNames(data.projects),
-		Models:    orEmpty(data.models),
-		Audit:     auditRows(page, redact, recentAuditEntries(data.audit, recentAuditRows)),
-		MaxLength: application.MaxMessageRunes,
-		Labels:    chatLabelsJSON(page),
+		Page:         page,
+		Leads:        leadLinks(page, data.sessions, data.selectedID),
+		Terminals:    agentLinks(page, data.terminals),
+		Projects:     projectNames(data.projects),
+		Models:       orEmpty(data.models),
+		Audit:        auditRows(page, redact, recentAuditEntries(data.audit.Entries, recentAuditRows)),
+		AuditPartial: data.audit.Partial,
+		MaxLength:    application.MaxMessageRunes,
+		Labels:       chatLabelsJSON(page),
 	}
 	if info, ok := findSession(data.sessions, data.selectedID); ok {
 		view.selectLead(page, info, data.terminals)

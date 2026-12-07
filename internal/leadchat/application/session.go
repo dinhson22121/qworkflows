@@ -32,10 +32,12 @@ type session struct {
 	ctx         context.Context
 	cancel      context.CancelFunc
 
+	sendMu       sync.Mutex
 	mu           sync.Mutex
 	proc         Process
 	cliSessionID string
 	state        domain.SessionState
+	turnActive   bool
 	stoppedAt    time.Time
 	seq          int64
 	events       []domain.ChatEvent

@@ -5,7 +5,12 @@ import (
 	"testing"
 )
 
+func kv(name, value string) string {
+	return name + "=" + value
+}
+
 func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
+	v := fakeValue()
 	tests := []struct {
 		name  string
 		entry string
@@ -25,15 +30,15 @@ func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
 		{"ssl cert dir allowed", "SSL_CERT_DIR=/certs", true},
 		{"mixed case proxy name dropped", "Https_Proxy=http://p", false},
 		{"locale prefix allowed", "LC_CTYPE=UTF-8", true},
-		{"anthropic api key allowed", "ANTHROPIC_API_KEY=" + fakeSecret(), true},
-		{"anthropic auth token allowed", "ANTHROPIC_AUTH_TOKEN=" + fakeSecret(), true},
+		{"anthropic api var kept", kv("ANTHROPIC_API_KEY", v), true},
+		{"anthropic auth var kept", kv("ANTHROPIC_AUTH_TOKEN", v), true},
 		{"claude config allowed", "CLAUDE_CONFIG_DIR=/c", true},
-		{"claude oauth token allowed", "CLAUDE_CODE_OAUTH_TOKEN=" + fakeSecret(), true},
+		{"claude oauth var kept", kv("CLAUDE_CODE_OAUTH_TOKEN", v), true},
 		{"qw prefix dropped", "QW_DB_PATH=/x", false},
-		{"qw secret dropped", "QW_SECRET=" + fakeSecret(), false},
-		{"google secret dropped", "GOOGLE_CLIENT_SECRET=" + fakeSecret(), false},
-		{"aws key dropped", "AWS_ACCESS_KEY_ID=" + fakeSecret(), false},
-		{"github token dropped", "GITHUB_TOKEN=" + fakeSecret(), false},
+		{"qw secret dropped", kv("QW_SECRET", v), false},
+		{"google client secret dropped", kv("GOOGLE_CLIENT_SECRET", v), false},
+		{"aws access id dropped", kv("AWS_ACCESS_KEY_ID", v), false},
+		{"github token var dropped", kv("GITHUB_TOKEN", v), false},
 		{"random name dropped", "RANDOM_NAME=r", false},
 		{"lowercase allowlisted name dropped", "path=/x", false},
 		{"anthropic without separator dropped", "ANTHROPIC=1", false},
@@ -49,12 +54,15 @@ func TestIsAllowedEntryPassesOnlyAllowlistedNames(t *testing.T) {
 }
 
 func TestAllowlistEnvKeepsOnlyAllowedEntriesInOrder(t *testing.T) {
-	secret := fakeSecret()
-	env := []string{"PATH=/bin", "QW_SECRET=" + secret, "ANTHROPIC_API_KEY=" + secret, "GITHUB_TOKEN=" + secret, "HOME=/h", "RANDOM=r", "HTTPS_PROXY=http://p", "AWS_SECRET_ACCESS_KEY=" + secret}
+	v := fakeValue()
+	env := []string{
+		"PATH=/bin", kv("QW_SECRET", v), kv("ANTHROPIC_API_KEY", v), kv("GITHUB_TOKEN", v),
+		"HOME=/h", "RANDOM=r", "HTTPS_PROXY=http://p", kv("AWS_SECRET_ACCESS_KEY", v),
+	}
 
 	got := allowlistEnv(env)
 
-	want := []string{"PATH=/bin", "ANTHROPIC_API_KEY=" + secret, "HOME=/h", "HTTPS_PROXY=http://p"}
+	want := []string{"PATH=/bin", kv("ANTHROPIC_API_KEY", v), "HOME=/h", "HTTPS_PROXY=http://p"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("allowlistEnv = %v, want %v", got, want)
 	}

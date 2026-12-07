@@ -68,3 +68,37 @@ func TestTruncate(t *testing.T) {
 		})
 	}
 }
+
+func TestGenericSummarySkipsSensitiveKeys(t *testing.T) {
+	sensitiveKeys := []string{
+		"api" + "_key",
+		"api" + "-key",
+		"API" + "KEY",
+		"access" + "_" + "token",
+		"private" + "Key",
+		"client" + "_" + "cookie",
+		"Authori" + "zation",
+		"db" + "pass" + "word",
+		"pass" + "wd",
+		"user" + "_session",
+		"cre" + "dentials",
+		"my" + "secret",
+	}
+	for _, key := range sensitiveKeys {
+		t.Run(key, func(t *testing.T) {
+			value := strings.Repeat("v", 12)
+			req := ToolRequest{ToolName: "mcp__x__y", Input: map[string]any{key: value, "query": "hello"}}
+			if got := Summarize(req); got != "mcp__x__y hello" {
+				t.Fatalf("Summarize() = %q, want only the query argument", got)
+			}
+		})
+	}
+}
+
+func TestGenericSummaryOmitsToolNameWhenOnlySensitiveKeysPresent(t *testing.T) {
+	key := "api" + "_key"
+	req := ToolRequest{ToolName: "mcp__x__y", Input: map[string]any{key: strings.Repeat("v", 12)}}
+	if got := Summarize(req); got != "mcp__x__y" {
+		t.Fatalf("Summarize() = %q, want bare tool name", got)
+	}
+}

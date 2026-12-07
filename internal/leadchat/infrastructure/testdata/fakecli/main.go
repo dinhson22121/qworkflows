@@ -17,6 +17,7 @@ const (
 	sessionID         = "00000000-0000-4000-8000-000000000001"
 	scriptEnv         = "CLAUDE_FAKECLI_SCRIPT"
 	noisyScript       = "noisy"
+	hugeLineScript    = "huge-line"
 	exitAfterInitMode = "exit-after-init"
 	spawnChildMode    = "spawn-child"
 	spawnExitMode     = "spawn-exit"
@@ -35,7 +36,8 @@ const (
 	envCommand        = "env"
 	echoPrefix        = "echo: "
 	maxStdinLineBytes = 1 << 20
-	noisePadBytes     = 4<<20 + 1
+	noisePadBytes     = 1 << 20
+	oversizePadBytes  = 4<<20 + 1
 	sleepTick         = time.Minute
 	toolWrite         = "Write"
 	toolBash          = "Bash"
@@ -47,7 +49,7 @@ const (
 	typeControlResp   = "control_response"
 )
 
-var envNames = []string{"QW_SECRET", "QW_DB_TOKEN", "GOOGLE_CLIENT_SECRET", "AWS_ACCESS_KEY_ID", "GITHUB_TOKEN", "ANTHROPIC_API_KEY"}
+var envNames = strings.Fields("QW_SECRET QW_DB_TOKEN GOOGLE_CLIENT_SECRET AWS_ACCESS_KEY_ID GITHUB_TOKEN ANTHROPIC_API_KEY")
 
 var turn int
 
@@ -75,6 +77,9 @@ func main() {
 		spawnBackgroundChild(mode)
 	}
 	emit(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID})
+	if mode == hugeLineScript {
+		emit(map[string]any{"type": "noise", "payload": strings.Repeat("a", oversizePadBytes)})
+	}
 	if exitsAfterInit(mode) {
 		return
 	}

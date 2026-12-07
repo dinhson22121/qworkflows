@@ -21,6 +21,8 @@ func (c SendMessage) Execute(user, id, text string) error {
 	if err != nil {
 		return err
 	}
+	sess.sendMu.Lock()
+	defer sess.sendMu.Unlock()
 	proc, err := beginTurn(sess, trimmed)
 	if err != nil {
 		return err
@@ -46,20 +48,28 @@ func validateMessage(text string) error {
 func beginTurn(sess *session, text string) (Process, error) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	if sess.state == domain.StateStopped {
+	switch {
+	case sess.state == domain.StateStopped:
 		return nil, ErrSessionStopped
-	}
-	if sess.proc == nil {
+	case isBusy(sess.state):
+		return nil, ErrLeadBusy
+	case sess.proc == nil:
 		return nil, ErrLeadNotReady
 	}
+	sess.turnActive = true
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventUser, Text: text})
 	updateStateLocked(sess, domain.StateBusy)
 	return sess.proc, nil
 }
 
+func isBusy(state domain.SessionState) bool {
+	return state == domain.StateBusy || state == domain.StateWaitingApproval
+}
+
 func failTurn(sess *session) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
+	sess.turnActive = false
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventError, Text: "failed to send message to lead process"})
 	updateStateLocked(sess, domain.StateIdle)
 }

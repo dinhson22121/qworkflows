@@ -80,7 +80,7 @@ func TestListAuditReturnsOnlyCallersEntries(t *testing.T) {
 		{User: otherUser, Tool: "Write"},
 	}
 
-	got := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
+	got := ListAudit{Sessions: h.sessions}.Execute(testUser, 10).Entries
 
 	if len(got) != 1 || got[0].Tool != "Read" {
 		t.Fatalf("entries = %+v", got)
@@ -95,7 +95,7 @@ func TestListAuditKeepsNewestOwnedWhenOthersDominate(t *testing.T) {
 	}
 	h.audit.entries = append(h.audit.entries, domain.AuditEntry{User: testUser, Tool: "newest"})
 
-	got := ListAudit{Sessions: h.sessions}.Execute(testUser, 1)
+	got := ListAudit{Sessions: h.sessions}.Execute(testUser, 1).Entries
 
 	if len(got) != 1 || got[0].Tool != "newest" {
 		t.Fatalf("entries = %+v, want newest owned entry", got)
@@ -109,7 +109,7 @@ func TestListAuditFindsOwnerEntriesBehindManyNewerOtherEntries(t *testing.T) {
 		h.audit.entries = append(h.audit.entries, domain.AuditEntry{User: otherUser})
 	}
 
-	got := ListAudit{Sessions: h.sessions}.Execute(testUser, 10)
+	got := ListAudit{Sessions: h.sessions}.Execute(testUser, 10).Entries
 
 	if len(got) != 2 || got[0].Tool != "second" || got[1].Tool != "first" {
 		t.Fatalf("entries = %+v, want owner entries newest first", got)

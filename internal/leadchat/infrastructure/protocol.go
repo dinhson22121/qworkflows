@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"encoding/json"
+	"strconv"
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
@@ -22,6 +23,8 @@ const (
 	blockToolUse       = "tool_use"
 	blockToolResult    = "tool_result"
 	maxToolResultRunes = 4000
+	keySeparator       = "\x00"
+	textKeyPrefix      = "text"
 )
 
 type wireLine struct {
@@ -43,6 +46,11 @@ type wireEvent struct {
 	} `json:"delta"`
 }
 
+type wireMessage struct {
+	ID      string      `json:"id"`
+	Content []wireBlock `json:"content"`
+}
+
 type wireBlock struct {
 	Type      string          `json:"type"`
 	Text      string          `json:"text"`
@@ -61,7 +69,7 @@ type wireControl struct {
 	ToolUseID string         `json:"tool_use_id"`
 }
 
-func parseLine(line []byte) []application.ProcessEvent {
+func parseLine(line []byte, seen map[string]struct{}) []application.ProcessEvent {
 	var w wireLine
 	if err := json.Unmarshal(line, &w); err != nil {
 		return nil
@@ -72,7 +80,7 @@ func parseLine(line []byte) []application.ProcessEvent {
 	case lineStreamEvent:
 		return single(parseStreamEvent(w.Event))
 	case lineAssistant, lineUser:
-		return parseMessage(w.Type, w.Message)
+		return parseMessage(w.Type, w.Message, seen)
 	case lineControl:
 		return single(parseControl(w))
 	case lineResult:
@@ -107,20 +115,40 @@ func parseStreamEvent(raw json.RawMessage) (application.ProcessEvent, bool) {
 	return application.ProcessEvent{Kind: application.ProcTextDelta, Text: ev.Delta.Text}, true
 }
 
-func parseMessage(lineType string, raw json.RawMessage) []application.ProcessEvent {
-	var msg struct {
-		Content []wireBlock `json:"content"`
-	}
+func parseMessage(lineType string, raw json.RawMessage, seen map[string]struct{}) []application.ProcessEvent {
+	var msg wireMessage
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return nil
 	}
 	events := make([]application.ProcessEvent, 0, len(msg.Content))
-	for _, block := range msg.Content {
+	for i, block := range msg.Content {
+		if isDuplicateText(lineType, msg.ID, i, block, seen) {
+			continue
+		}
 		if ev, ok := blockEvent(lineType, block); ok {
 			events = append(events, ev)
 		}
 	}
 	return events
+}
+
+func isDuplicateText(lineType, messageID string, index int, block wireBlock, seen map[string]struct{}) bool {
+	if lineType != lineAssistant || block.Type != blockText {
+		return false
+	}
+	blockID := strings.Join([]string{textKeyPrefix, messageID, strconv.Itoa(index), block.Text}, keySeparator)
+	return markSeen(seen, blockID)
+}
+
+func markSeen(seen map[string]struct{}, key string) bool {
+	if seen == nil {
+		return false
+	}
+	if _, dup := seen[key]; dup {
+		return true
+	}
+	seen[key] = struct{}{}
+	return false
 }
 
 func blockEvent(lineType string, block wireBlock) (application.ProcessEvent, bool) {

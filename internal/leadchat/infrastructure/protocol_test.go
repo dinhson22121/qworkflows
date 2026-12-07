@@ -195,7 +195,7 @@ func TestParseLineMapsProtocolLines(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			events := parseLine([]byte(tt.line))
+			events := parseLine([]byte(tt.line), nil)
 			if ok := len(events) > 0; ok != tt.wantOK {
 				t.Fatalf("ok = %v, want %v (events %+v)", ok, tt.wantOK, events)
 			}
@@ -217,7 +217,7 @@ func TestParseLineTruncatesToolResultToRunes(t *testing.T) {
 	long := strings.Repeat("é", maxToolResultRunes+10)
 	line := `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"` + long + `"}]}}`
 
-	events := parseLine([]byte(line))
+	events := parseLine([]byte(line), nil)
 
 	if len(events) != 1 {
 		t.Fatalf("events = %+v, want one tool result", events)
@@ -228,7 +228,7 @@ func TestParseLineTruncatesToolResultToRunes(t *testing.T) {
 }
 
 func TestParseLineKeepsShortToolResultIntact(t *testing.T) {
-	events := parseLine([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"short"}]}}`))
+	events := parseLine([]byte(`{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"t","content":"short"}]}}`), nil)
 
 	if len(events) != 1 || events[0].Text != "short" {
 		t.Fatalf("got %+v", events)
@@ -238,7 +238,7 @@ func TestParseLineKeepsShortToolResultIntact(t *testing.T) {
 func TestParseLineSkipsThinkingAndKeepsMappableBlocksInOrder(t *testing.T) {
 	line := `{"type":"assistant","message":{"id":"m","content":[{"type":"thinking","thinking":"x"},{"type":"text","text":"first"},{"type":"text","text":"second"}]}}`
 
-	events := parseLine([]byte(line))
+	events := parseLine([]byte(line), nil)
 
 	want := []application.ProcessEvent{
 		{Kind: application.ProcAssistantText, Text: "first"},
@@ -256,7 +256,7 @@ func TestParseLineEmitsEveryToolUseBlockInOrder(t *testing.T) {
 		`{"type":"tool_use","id":"toolu_b","name":"Bash","input":{"command":"ls"}},` +
 		`{"type":"tool_use","id":"toolu_c","name":"Read","input":{"file_path":"/c"}}]}}`
 
-	events := parseLine([]byte(line))
+	events := parseLine([]byte(line), nil)
 
 	wantIDs := []string{"", "toolu_a", "toolu_b", "toolu_c"}
 	if len(events) != len(wantIDs) {
@@ -278,7 +278,7 @@ func TestParseLineEmitsEveryToolResultBlockInOrder(t *testing.T) {
 		`{"type":"tool_result","tool_use_id":"toolu_b","content":[{"type":"text","text":"boom"}],"is_error":true},` +
 		`{"type":"tool_result","tool_use_id":"toolu_c","content":"ok"}]}}`
 
-	events := parseLine([]byte(line))
+	events := parseLine([]byte(line), nil)
 
 	want := []application.ProcessEvent{
 		{Kind: application.ProcToolResult, ToolUseID: "toolu_a", Text: "done"},
@@ -402,5 +402,42 @@ func assertJSONEquals(t *testing.T, raw []byte, want map[string]any) {
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %v, want %v", got, want)
+	}
+}
+
+func TestParseLineDedupesRepeatedAssistantTextLine(t *testing.T) {
+	line := `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"hello"}]}}`
+	seen := map[string]struct{}{}
+
+	first := parseLine([]byte(line), seen)
+	second := parseLine([]byte(line), seen)
+
+	want := []application.ProcessEvent{{Kind: application.ProcAssistantText, Text: "hello"}}
+	if !reflect.DeepEqual(first, want) {
+		t.Fatalf("first delivery = %+v, want %+v", first, want)
+	}
+	if len(second) != 0 {
+		t.Fatalf("repeated delivery = %+v, want none", second)
+	}
+}
+
+func TestParseLineKeepsDistinctTextBlocksOfSameMessage(t *testing.T) {
+	seen := map[string]struct{}{}
+	one := `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"one"}]}}`
+	two := `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"two"}]}}`
+	otherMessage := `{"type":"assistant","message":{"id":"msg_2","content":[{"type":"text","text":"one"}]}}`
+
+	var got []application.ProcessEvent
+	for _, line := range []string{one, two, otherMessage} {
+		got = append(got, parseLine([]byte(line), seen)...)
+	}
+
+	want := []application.ProcessEvent{
+		{Kind: application.ProcAssistantText, Text: "one"},
+		{Kind: application.ProcAssistantText, Text: "two"},
+		{Kind: application.ProcAssistantText, Text: "one"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("events = %+v, want %+v", got, want)
 	}
 }

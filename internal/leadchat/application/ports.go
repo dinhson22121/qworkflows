@@ -51,23 +51,25 @@ type Launcher interface {
 type AuditLog interface {
 	Append(entry domain.AuditEntry) error
 	Recent(limit int) ([]domain.AuditEntry, error)
-	RecentFor(user string, limit int) ([]domain.AuditEntry, error)
+	RecentFor(user string, limit int) ([]domain.AuditEntry, bool, error)
 }
 
 type Clock func() time.Time
 
 var (
-	ErrNotFound        = errors.New("lead session not found")
-	ErrInvalidProject  = errors.New("project is not in the allowlist")
-	ErrInvalidModel    = errors.New("model is not allowed")
-	ErrEmptyText       = errors.New("message is empty")
-	ErrTextTooLong     = errors.New("message is too long")
-	ErrSessionStopped  = errors.New("lead session is stopped")
-	ErrUnknownRequest  = errors.New("no pending permission request with that id")
-	ErrTooManySessions = errors.New("too many active lead sessions")
-	ErrUserRequired    = errors.New("user is required")
-	ErrLeadNotReady    = errors.New("lead process is not ready")
-	ErrDeliveryFailed  = errors.New("permission decision could not be delivered to lead process")
+	ErrNotFound            = errors.New("lead session not found")
+	ErrInvalidProject      = errors.New("project is not in the allowlist")
+	ErrInvalidModel        = errors.New("model is not allowed")
+	ErrEmptyText           = errors.New("message is empty")
+	ErrTextTooLong         = errors.New("message is too long")
+	ErrSessionStopped      = errors.New("lead session is stopped")
+	ErrUnknownRequest      = errors.New("no pending permission request with that id")
+	ErrTooManySessions     = errors.New("too many active lead sessions")
+	ErrUserRequired        = errors.New("user is required")
+	ErrLeadNotReady        = errors.New("lead process is not ready")
+	ErrDeliveryFailed      = errors.New("permission decision could not be delivered to lead process")
+	ErrLeadBusy            = errors.New("lead is busy with another turn")
+	ErrUnsupportedPlatform = errors.New("lead chat is not supported on this platform")
 )
 
 const (

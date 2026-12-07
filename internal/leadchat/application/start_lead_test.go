@@ -52,6 +52,20 @@ func TestStartLeadLaunchesWithProjectSpecAndRootContext(t *testing.T) {
 	}
 }
 
+func TestStartLeadUnsupportedPlatformReleasesSlot(t *testing.T) {
+	h := newHarness(t)
+	h.launcher.err = ErrUnsupportedPlatform
+
+	_, err := StartLead{Sessions: h.sessions}.Execute(context.Background(), testUser, testProject, testModel)
+
+	if !errors.Is(err, ErrUnsupportedPlatform) {
+		t.Fatalf("err = %v, want ErrUnsupportedPlatform", err)
+	}
+	if n := len(h.sessions.snapshot()); n != 0 {
+		t.Fatalf("tracked sessions = %d, want slot released", n)
+	}
+}
+
 func TestStartLeadRejectsCancelledRequestContext(t *testing.T) {
 	h := newHarness(t)
 	ctx, cancel := context.WithCancel(context.Background())

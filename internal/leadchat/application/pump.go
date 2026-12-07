@@ -73,6 +73,10 @@ func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
 func (sess *session) handleTurnEnd() {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
+	if !sess.turnActive {
+		return
+	}
+	sess.turnActive = false
 	updateStateLocked(sess, domain.StateIdle)
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: "turn complete"})
 }

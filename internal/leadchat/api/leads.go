@@ -43,8 +43,8 @@ func (h handler) startLead(w http.ResponseWriter, r *http.Request, user string) 
 
 func (h handler) auditLog(w http.ResponseWriter, r *http.Request, user string) {
 	limit := clampAuditLimit(r.URL.Query().Get(queryLimit))
-	entries := h.deps.Audit.Execute(user, limit)
-	writeJSON(w, http.StatusOK, auditResponse{Entries: auditJSON(entries, h.deps.Redact)})
+	page := h.deps.Audit.Execute(user, limit)
+	writeJSON(w, http.StatusOK, auditResponse{Entries: auditJSON(page.Entries, h.deps.Redact), Partial: page.Partial})
 }
 
 func clampAuditLimit(raw string) int {

@@ -102,6 +102,7 @@
         <li class="chat-muted">{{call .T "chat.context.audit_empty"}}</li>
         {{end}}
       </ol>
+      {{if .AuditPartial}}<p class="chat-muted">{{call .T "chat.audit.partial"}}</p>{{end}}
       <p class="chat-muted">{{call .T "chat.context.audit_note"}}</p>
     </section>
   </aside>

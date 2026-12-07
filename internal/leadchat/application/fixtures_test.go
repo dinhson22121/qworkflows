@@ -123,6 +123,7 @@ type fakeAudit struct {
 	entries     []domain.AuditEntry
 	appendErr   error
 	recentErr   error
+	partial     bool
 	recentLimit int
 }
 
@@ -143,12 +144,12 @@ func (a *fakeAudit) Recent(limit int) ([]domain.AuditEntry, error) {
 	return append([]domain.AuditEntry(nil), a.entries...), nil
 }
 
-func (a *fakeAudit) RecentFor(user string, limit int) ([]domain.AuditEntry, error) {
+func (a *fakeAudit) RecentFor(user string, limit int) ([]domain.AuditEntry, bool, error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.recentLimit = limit
 	if a.recentErr != nil {
-		return nil, a.recentErr
+		return nil, false, a.recentErr
 	}
 	var owned []domain.AuditEntry
 	for i := len(a.entries) - 1; i >= 0 && len(owned) < limit; i-- {
@@ -156,7 +157,7 @@ func (a *fakeAudit) RecentFor(user string, limit int) ([]domain.AuditEntry, erro
 			owned = append(owned, a.entries[i])
 		}
 	}
-	return owned, nil
+	return owned, a.partial, nil
 }
 
 func (a *fakeAudit) snapshot() []domain.AuditEntry {

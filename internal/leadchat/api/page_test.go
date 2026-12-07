@@ -164,6 +164,18 @@ func TestPageHasNoUntranslatedKeys(t *testing.T) {
 	}
 }
 
+func TestPageShowsPartialAuditNoticeOnlyWhenPartial(t *testing.T) {
+	const notice = "Showing part of the history"
+	for _, partial := range []bool{true, false} {
+		env := newEnv(t, func(d *Deps) { d.Audit = fakeAudit{calls: &fakeCalls{}, partial: partial} })
+		body := pageGet(t, env, "/chat", "en")
+
+		if got := strings.Contains(body, notice); got != partial {
+			t.Fatalf("partial=%v: notice rendered=%v", partial, got)
+		}
+	}
+}
+
 func TestPageListsAndAuditsOnlyCallerUser(t *testing.T) {
 	calls := &fakeCalls{}
 	env := newEnv(t, func(d *Deps) {

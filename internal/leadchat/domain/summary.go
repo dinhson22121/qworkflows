@@ -41,17 +41,23 @@ func summaryText(req ToolRequest) string {
 }
 
 func genericSummary(req ToolRequest) string {
-	keys := make([]string, 0, len(req.Input))
-	for key := range req.Input {
-		keys = append(keys, key)
-	}
-	slices.Sort(keys)
-	for _, key := range keys {
+	for _, key := range shareableKeys(req.Input) {
 		if value := stringInput(req.Input, key); value != "" {
 			return req.ToolName + " " + value
 		}
 	}
 	return req.ToolName
+}
+
+func shareableKeys(input map[string]any) []string {
+	keys := make([]string, 0, len(input))
+	for key := range input {
+		if !isSensitiveKey(key) {
+			keys = append(keys, key)
+		}
+	}
+	slices.Sort(keys)
+	return keys
 }
 
 func stringInput(input map[string]any, key string) string {

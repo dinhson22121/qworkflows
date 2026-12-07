@@ -16,12 +16,12 @@ import (
 )
 
 const (
-	eventTimeout  = 10 * time.Second
-	fakeSecretLen = 40
+	eventTimeout = 10 * time.Second
+	fakeValueLen = 40
 )
 
-func fakeSecret() string {
-	return strings.Repeat("0", fakeSecretLen)
+func fakeValue() string {
+	return strings.Repeat("0", fakeValueLen)
 }
 
 var fakeCLIPath string

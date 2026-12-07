@@ -56,6 +56,7 @@ type auditEntryJSON struct {
 
 type auditResponse struct {
 	Entries []auditEntryJSON `json:"entries"`
+	Partial bool             `json:"partial"`
 }
 
 type chatEventJSON struct {

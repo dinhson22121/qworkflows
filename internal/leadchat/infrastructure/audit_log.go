@@ -25,8 +25,10 @@ const (
 )
 
 type FileAuditLog struct {
-	mu   sync.Mutex
-	path string
+	mu            sync.Mutex
+	path          string
+	scanWindow    int64
+	afterSnapshot func()
 }
 
 var _ application.AuditLog = (*FileAuditLog)(nil)
@@ -54,7 +56,7 @@ func NewFileAuditLog(path string) (*FileAuditLog, error) {
 	if err := os.Chmod(path, auditFilePerm); err != nil {
 		return nil, err
 	}
-	return &FileAuditLog{path: path}, nil
+	return &FileAuditLog{path: path, scanWindow: auditScanWindow}, nil
 }
 
 func (l *FileAuditLog) Append(entry domain.AuditEntry) error {
@@ -80,17 +82,40 @@ func (l *FileAuditLog) Recent(limit int) ([]domain.AuditEntry, error) {
 	return decodeNewest(data, limit), nil
 }
 
-func (l *FileAuditLog) RecentFor(user string, limit int) ([]domain.AuditEntry, error) {
+func (l *FileAuditLog) RecentFor(user string, limit int) ([]domain.AuditEntry, bool, error) {
 	if limit <= 0 {
-		return []domain.AuditEntry{}, nil
+		return []domain.AuditEntry{}, false, nil
 	}
+	size, err := l.snapshotSize()
+	if err != nil {
+		return nil, false, err
+	}
+	if l.afterSnapshot != nil {
+		l.afterSnapshot()
+	}
+	data, truncated, err := readRange(l.path, size, l.scanWindow)
+	if err != nil {
+		return nil, false, err
+	}
+	entries := decodeNewestFor(data, user, limit)
+	return entries, truncated && len(entries) < limit, nil
+}
+
+func (l *FileAuditLog) snapshotSize() (int64, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	data, err := readTail(l.path, auditScanWindow)
-	if err != nil {
-		return nil, err
+	return fileSize(l.path)
+}
+
+func fileSize(path string) (int64, error) {
+	info, err := os.Stat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, nil
 	}
-	return decodeNewestFor(data, user, limit), nil
+	if err != nil {
+		return 0, err
+	}
+	return info.Size(), nil
 }
 
 func touchFile(path string) error {
@@ -102,45 +127,76 @@ func touchFile(path string) error {
 }
 
 func appendLine(path string, line []byte) (err error) {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, auditFilePerm)
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, auditFilePerm)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
-	if _, err = f.Write(append(line, lineDelimiter)); err != nil {
+	payload, err := withLeadingDelimiterIfTorn(f, append(line, lineDelimiter))
+	if err != nil {
+		return err
+	}
+	if _, err = f.Write(payload); err != nil {
 		return err
 	}
 	return f.Sync()
 }
 
-func readTail(path string, window int64) ([]byte, error) {
+func withLeadingDelimiterIfTorn(f *os.File, payload []byte) ([]byte, error) {
+	torn, err := endsWithTornLine(f)
+	if err != nil || !torn {
+		return payload, err
+	}
+	return append([]byte{lineDelimiter}, payload...), nil
+}
+
+func endsWithTornLine(f *os.File) (bool, error) {
+	info, err := f.Stat()
+	if err != nil || info.Size() == 0 {
+		return false, err
+	}
+	last := make([]byte, 1)
+	if _, err := f.ReadAt(last, info.Size()-1); err != nil {
+		return false, err
+	}
+	return last[0] != lineDelimiter, nil
+}
+
+func readRange(path string, size, window int64) ([]byte, bool, error) {
 	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
+		return nil, false, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer func() { _ = f.Close() }()
-	info, err := f.Stat()
+	offset := max(0, size-window)
+	data, err := io.ReadAll(io.NewSectionReader(f, offset, size-offset))
 	if err != nil {
-		return nil, err
-	}
-	offset := max(0, info.Size()-window)
-	if _, err := f.Seek(offset, io.SeekStart); err != nil {
-		return nil, err
-	}
-	data, err := io.ReadAll(f)
-	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	if offset == 0 {
-		return data, nil
+		return data, false, nil
 	}
-	if idx := bytes.IndexByte(data, lineDelimiter); idx >= 0 {
-		return data[idx+1:], nil
+	return dropPartialHead(data), true, nil
+}
+
+func dropPartialHead(data []byte) []byte {
+	idx := bytes.IndexByte(data, lineDelimiter)
+	if idx < 0 {
+		return nil
 	}
-	return nil, nil
+	return data[idx+1:]
+}
+
+func readTail(path string, window int64) ([]byte, error) {
+	size, err := fileSize(path)
+	if err != nil {
+		return nil, err
+	}
+	data, _, err := readRange(path, size, window)
+	return data, err
 }
 
 func decodeNewest(data []byte, limit int) []domain.AuditEntry {

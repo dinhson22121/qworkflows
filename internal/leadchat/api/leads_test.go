@@ -174,6 +174,23 @@ func TestAuditRedactsSummaryAndOmitsUser(t *testing.T) {
 	}
 }
 
+func TestAuditResponseCarriesPartialFlag(t *testing.T) {
+	for _, partial := range []bool{true, false} {
+		env := newEnv(t, func(d *Deps) {
+			d.Audit = fakeAudit{calls: &fakeCalls{}, partial: partial}
+		})
+		rec := env.get(t, "/api/leads/audit")
+
+		want := `"partial":false`
+		if partial {
+			want = `"partial":true`
+		}
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Fatalf("partial=%v: body %s lacks %s", partial, rec.Body.String(), want)
+		}
+	}
+}
+
 func TestListLeadsCalledWithCallerUser(t *testing.T) {
 	calls := &fakeCalls{}
 	env := newEnv(t, func(d *Deps) {

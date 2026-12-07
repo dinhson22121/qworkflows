@@ -87,6 +87,8 @@ func TestPumpUnapprovedToolResultIsNotAudited(t *testing.T) {
 func TestPumpResultMarksIdle(t *testing.T) {
 	h := newHarness(t)
 	info, sub := h.startAndInit()
+	mustSend(t, h, info.ID, "hi")
+	nextKind(t, sub.Live, domain.EventUser)
 	h.proc.emit(ProcessEvent{Kind: ProcResult})
 
 	nextKind(t, sub.Live, domain.EventStatus)

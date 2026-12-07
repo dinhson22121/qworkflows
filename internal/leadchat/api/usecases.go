@@ -33,7 +33,7 @@ type SubscribeUseCase interface {
 }
 
 type AuditUseCase interface {
-	Execute(user string, limit int) []domain.AuditEntry
+	Execute(user string, limit int) application.AuditPage
 }
 
 type ProjectsUseCase interface {

@@ -302,15 +302,104 @@ func TestRecentForReadsPastOtherUsersEntriesUntilLimitOrFileEnd(t *testing.T) {
 		}
 	}
 
-	got, err := log.RecentFor("alice@example.com", 10)
+	got, partial, err := log.RecentFor("alice@example.com", 10)
 
-	if err != nil || len(got) != 3 {
+	if err != nil || len(got) != 3 || partial {
 		t.Fatalf("RecentFor = %d entries, err %v; want 3", len(got), err)
 	}
-	if limited, _ := log.RecentFor("bob@example.com", 2); len(limited) != 2 {
+	if limited, _, _ := log.RecentFor("bob@example.com", 2); len(limited) != 2 {
 		t.Fatalf("limit not honoured: %d", len(limited))
 	}
-	if none, _ := log.RecentFor("alice@example.com", 0); len(none) != 0 {
+	if none, _, _ := log.RecentFor("alice@example.com", 0); len(none) != 0 {
 		t.Fatal("limit 0 must return nothing")
+	}
+}
+
+func TestRecentForFlagsWindowCutBeforeLimit(t *testing.T) {
+	const tinyWindow = 1000
+	tests := []struct {
+		name        string
+		window      int64
+		limit       int
+		wantPartial bool
+	}{
+		{"whole file scanned", auditScanWindow, 50, false},
+		{"window hit but limit reached", tinyWindow, 1, false},
+		{"window hit before limit", tinyWindow, 50, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			log, _ := newTestAuditLog(t)
+			for n := 0; n < 20; n++ {
+				if err := log.Append(entryAt(n)); err != nil {
+					t.Fatalf("Append: %v", err)
+				}
+			}
+			log.scanWindow = tt.window
+
+			_, partial, err := log.RecentFor("alice", tt.limit)
+
+			if err != nil || partial != tt.wantPartial {
+				t.Fatalf("partial = %v err=%v, want %v", partial, err, tt.wantPartial)
+			}
+		})
+	}
+}
+
+func TestRecentForDoesNotHoldAppendLockDuringScan(t *testing.T) {
+	log, _ := newTestAuditLog(t)
+	if err := log.Append(entryAt(1)); err != nil {
+		t.Fatalf("seed Append: %v", err)
+	}
+	appended := make(chan error, 1)
+	log.afterSnapshot = func() {
+		go func() { appended <- log.Append(entryAt(2)) }()
+		select {
+		case err := <-appended:
+			if err != nil {
+				t.Errorf("Append during scan: %v", err)
+			}
+		case <-time.After(eventTimeout):
+			t.Error("Append blocked while RecentFor was scanning")
+		}
+	}
+
+	if _, _, err := log.RecentFor("alice", 10); err != nil {
+		t.Fatalf("RecentFor: %v", err)
+	}
+}
+
+func TestRecentForIgnoresEntriesAppendedAfterSnapshot(t *testing.T) {
+	log, _ := newTestAuditLog(t)
+	if err := log.Append(entryAt(1)); err != nil {
+		t.Fatalf("seed Append: %v", err)
+	}
+	log.afterSnapshot = func() {
+		if err := log.Append(entryAt(2)); err != nil {
+			t.Errorf("Append after snapshot: %v", err)
+		}
+	}
+
+	got, _, err := log.RecentFor("alice", 10)
+
+	if err != nil || len(got) != 1 || got[0].RequestID != "req-1" {
+		t.Fatalf("got %+v err=%v, want only req-1", got, err)
+	}
+}
+
+func TestAppendRepairsTornTailBeforeWritingNewEntry(t *testing.T) {
+	log, path := newTestAuditLog(t)
+	if err := log.Append(entryAt(1)); err != nil {
+		t.Fatalf("Append first: %v", err)
+	}
+	appendRaw(t, path, `{"at":"2026-12-06T09:31:00Z","user":"alice","summ`)
+	if err := log.Append(entryAt(2)); err != nil {
+		t.Fatalf("Append after torn tail: %v", err)
+	}
+
+	got, err := log.Recent(10)
+
+	if err != nil || len(got) != 2 || got[0].RequestID != "req-2" || got[1].RequestID != "req-1" {
+		t.Fatalf("got %+v err=%v, want req-2 then req-1", got, err)
 	}
 }

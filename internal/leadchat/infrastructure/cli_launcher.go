@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"time"
 
@@ -17,6 +18,7 @@ const (
 	defaultExitGrace = 3 * time.Second
 	defaultTermGrace = 2 * time.Second
 	flagModel        = "--model"
+	windowsOS        = "windows"
 )
 
 var (
@@ -50,6 +52,9 @@ type CLILauncher struct {
 var _ application.Launcher = (*CLILauncher)(nil)
 
 func (l *CLILauncher) Start(ctx context.Context, spec application.StartSpec) (application.Process, error) {
+	if err := checkPlatform(runtime.GOOS); err != nil {
+		return nil, err
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -65,6 +70,13 @@ func (l *CLILauncher) Start(ctx context.Context, spec application.StartSpec) (ap
 		return nil, err
 	}
 	return proc, nil
+}
+
+func checkPlatform(goos string) error {
+	if goos == windowsOS {
+		return application.ErrUnsupportedPlatform
+	}
+	return nil
 }
 
 func (l *CLILauncher) environ() []string {

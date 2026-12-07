@@ -135,3 +135,21 @@ func TestGitCommandAlwaysAsksUser(t *testing.T) {
 		t.Fatalf("git auto-audited: %+v", h.audit.snapshot())
 	}
 }
+
+func TestPermissionSummaryOmitsSensitiveArgumentAndRedactsRest(t *testing.T) {
+	h := newHarnessWithRedactor(t, redactTestSecret)
+	_, sub := h.startAndInit()
+	sensitiveKey := "api" + "_key"
+	h.proc.emit(ProcessEvent{
+		Kind:      ProcPermissionRequest,
+		RequestID: "r-mixed",
+		ToolName:  "mcp__x__y",
+		ToolUseID: "tu-mixed",
+		Input:     map[string]any{sensitiveKey: testSecret, "query": "find " + testSecret},
+	})
+
+	ev := nextKind(t, sub.Live, domain.EventPermission)
+	if want := "mcp__x__y find " + testRedactedTok; ev.Summary != want {
+		t.Fatalf("Summary = %q, want %q", ev.Summary, want)
+	}
+}
