@@ -23,7 +23,7 @@ func TestSplitHeldBoundaries(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			release, keep := splitHeld(tc.held)
+			release, keep := splitHeld(tc.held, identityRedact)
 
 			if release != tc.wantRelease || keep != tc.wantKeep {
 				t.Fatalf("splitHeld() = (%q, %q), want (%q, %q)", release, keep, tc.wantRelease, tc.wantKeep)
@@ -31,3 +31,5 @@ func TestSplitHeldBoundaries(t *testing.T) {
 		})
 	}
 }
+
+func identityRedact(text string) string { return text }

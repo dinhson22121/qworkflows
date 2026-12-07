@@ -119,12 +119,12 @@ func TestSplitHeldPemAndForcedCases(t *testing.T) {
 		{name: "closed block with prefix released whole", held: "pre " + testPemBlock, wantRelease: "pre " + testPemBlock, wantKeep: ""},
 		{name: "END without closing fence stays held", held: testPemOpen + " x " + testPemEndTag, wantRelease: "", wantKeep: testPemOpen + " x " + testPemEndTag},
 		{name: "open block over cap released whole", held: testPemOpen + strings.Repeat("A", maxPemRunes), wantRelease: testPemOpen + strings.Repeat("A", maxPemRunes), wantKeep: ""},
-		{name: "unbroken run over cap released whole", held: strings.Repeat("c", maxHoldRunes+1), wantRelease: strings.Repeat("c", maxHoldRunes+1), wantKeep: ""},
+		{name: "unbroken run over cap keeps tail held", held: strings.Repeat("c", maxHoldRunes+1), wantRelease: strings.Repeat("c", maxHoldRunes+1-holdBackRunes), wantKeep: strings.Repeat("c", holdBackRunes)},
 		{name: "unbroken run at cap stays held", held: strings.Repeat("c", maxHoldRunes), wantRelease: "", wantKeep: strings.Repeat("c", maxHoldRunes)},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			release, keep := splitHeld(tc.held)
+			release, keep := splitHeld(tc.held, identityRedact)
 
 			if release != tc.wantRelease || keep != tc.wantKeep {
 				t.Fatalf("splitHeld() released %d runes, kept %d runes; want release %d, keep %d", len(release), len(keep), len(tc.wantRelease), len(tc.wantKeep))

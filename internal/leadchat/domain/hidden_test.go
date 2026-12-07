@@ -227,3 +227,37 @@ func TestDescribeKeepsCleanAndWhitespaceText(t *testing.T) {
 		})
 	}
 }
+
+func TestInvisibleLookalikeRunesAreAskedAndEscaped(t *testing.T) {
+	tests := []struct {
+		name string
+		r    rune
+	}{
+		{"variation selector", 0xFE0F},
+		{"variation selector first", 0xFE00},
+		{"variation selector supplement", 0xE0100},
+		{"variation selector supplement last", 0xE01EF},
+		{"line separator", 0x2028},
+		{"paragraph separator", 0x2029},
+		{"hangul choseong filler", 0x115F},
+		{"hangul jungseong filler", 0x1160},
+		{"hangul filler", 0x3164},
+		{"halfwidth hangul filler", 0xFFA0},
+		{"braille blank", 0x2800},
+		{"combining grapheme joiner", 0x034F},
+		{"mongolian vowel separator", 0x180E},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := ToolRequest{ToolName: "Bash", Input: map[string]any{"command": "ls" + string(tt.r) + "-la"}}
+			if got := Classify(req, "/p").Decision; got != DecisionAsk {
+				t.Fatalf("decision = %v, want ask", got)
+			}
+			want := escapeHiddenRune(tt.r)
+			detail := Describe(req)
+			if !strings.Contains(detail, want) || strings.ContainsRune(detail, tt.r) || !strings.HasPrefix(want, "\\u") {
+				t.Fatalf("detail = %q, want %s escaped", detail, want)
+			}
+		})
+	}
+}

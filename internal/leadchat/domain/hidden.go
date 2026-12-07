@@ -14,11 +14,23 @@ const (
 	maxBMPRune          = 0xFFFF
 )
 
+var hiddenRuneSet = map[rune]struct{}{
+	0x034F: {}, 0x115F: {}, 0x1160: {}, 0x180E: {}, 0x2800: {}, 0x3164: {}, 0xFFA0: {},
+}
+
+var hiddenRuneRanges = &unicode.RangeTable{
+	R16: []unicode.Range16{{Lo: 0xFE00, Hi: 0xFE0F, Stride: 1}},
+	R32: []unicode.Range32{{Lo: 0xE0100, Hi: 0xE01EF, Stride: 1}},
+}
+
 func isHiddenRune(r rune) bool {
 	if r == '\n' || r == '\t' {
 		return false
 	}
-	return unicode.IsControl(r) || unicode.Is(unicode.Cf, r)
+	if _, listed := hiddenRuneSet[r]; listed {
+		return true
+	}
+	return unicode.IsControl(r) || unicode.In(r, unicode.Cf, unicode.Zl, unicode.Zp, hiddenRuneRanges)
 }
 
 func hasHiddenChars(text string) bool {

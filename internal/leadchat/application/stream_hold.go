@@ -20,7 +20,7 @@ const (
 func (s *Sessions) holdDelta(sess *session, text string) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	release, keep := splitHeld(sess.held + text)
+	release, keep := splitHeld(sess.held+text, s.redacted)
 	sess.held = keep
 	s.emitDeltaLocked(sess, release)
 }
@@ -40,7 +40,7 @@ func (s *Sessions) emitDeltaLocked(sess *session, text string) {
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventAssistantDelta, Text: s.redacted(text)})
 }
 
-func splitHeld(held string) (release, keep string) {
+func splitHeld(held string, redact func(string) string) (release, keep string) {
 	if begin := strings.Index(held, pemBegin); begin >= 0 {
 		return splitPemHeld(held, begin)
 	}
@@ -52,9 +52,35 @@ func splitHeld(held string) (release, keep string) {
 		return held[:cut], held[cut:]
 	}
 	if utf8.RuneCountInString(held) > maxHoldRunes {
-		return held, ""
+		return splitForced(held, limit, redact)
 	}
 	return "", held
+}
+
+func splitForced(held string, limit int, redact func(string) string) (release, keep string) {
+	cut := limit
+	for cut > 0 && !redactsConsistently(held, cut, redact) {
+		cut = stepBack(held, cut, holdBackRunes)
+	}
+	if cut == 0 && utf8.RuneCountInString(held) > maxPemRunes {
+		return held, ""
+	}
+	return held[:cut], held[cut:]
+}
+
+func redactsConsistently(held string, cut int, redact func(string) string) bool {
+	return redact(held) == redact(held[:cut])+redact(held[cut:])
+}
+
+func stepBack(text string, from, runes int) int {
+	for range runes {
+		if from == 0 {
+			return 0
+		}
+		_, width := utf8.DecodeLastRuneInString(text[:from])
+		from -= width
+	}
+	return from
 }
 
 func splitPemHeld(held string, begin int) (release, keep string) {
@@ -82,15 +108,7 @@ func pemBlockEnd(held string, begin int) int {
 }
 
 func holdStart(text string) int {
-	start := len(text)
-	for range holdBackRunes {
-		if start == 0 {
-			return 0
-		}
-		_, width := utf8.DecodeLastRuneInString(text[:start])
-		start -= width
-	}
-	return start
+	return stepBack(text, len(text), holdBackRunes)
 }
 
 func boundaryCut(prefix string) int {

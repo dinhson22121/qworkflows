@@ -77,18 +77,49 @@ func TestDeltaReleasedAtWhitespaceBoundaryKeepingHoldBack(t *testing.T) {
 	}
 }
 
-func TestUnbrokenDeltaIsReleasedWholeOnceHoldCapIsExceeded(t *testing.T) {
+func TestUnbrokenDeltaKeepsTailHeldOnceHoldCapIsExceeded(t *testing.T) {
 	h := newHarness(t)
 	info, _ := h.startAndInit()
 	text := strings.Repeat("c", maxHoldRunes+10)
 
 	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: text})
 	h.proc.emit(ProcessEvent{Kind: ProcResult})
-	waitFor(t, "forced delta", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 1 })
+	waitFor(t, "forced and flushed deltas", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 2 })
 
 	deltas := deltaEvents(h.replayLen(info.ID))
-	if deltas[0].Text != text {
-		t.Fatalf("forced release length = %d, want whole buffer %d", len(deltas[0].Text), len(text))
+	if len(deltas[1].Text) != holdBackRunes || len(deltas[0].Text) != len(text)-holdBackRunes {
+		t.Fatalf("forced release = %d, flushed tail = %d, want %d and %d", len(deltas[0].Text), len(deltas[1].Text), len(text)-holdBackRunes, holdBackRunes)
+	}
+}
+
+func TestForcedReleaseNeverEmitsPartialSecretStraddlingTheCut(t *testing.T) {
+	secret := "tok" + "_" + strings.Repeat("Z", 40)
+	redact := func(text string) string { return strings.ReplaceAll(text, secret, "[REDACTED]") }
+	head := strings.Repeat("a", maxHoldRunes-16)
+	first := head + secret[:20]
+	release, keep := splitHeld(first+strings.Repeat("b", 60), redact)
+	if strings.Contains(redact(release), secret[:20]) {
+		t.Fatalf("release %q leaks a partial secret prefix", release[len(release)-30:])
+	}
+	if release+keep != first+strings.Repeat("b", 60) {
+		t.Fatal("release and keep do not reassemble the original text")
+	}
+}
+
+func TestSecretStartingNearCapAndCompletedByNextDeltaIsNeverEmittedRaw(t *testing.T) {
+	secret := "tok" + "_" + strings.Repeat("Z", 40)
+	redact := func(text string) string { return strings.ReplaceAll(text, secret, "[REDACTED]") }
+	head := strings.Repeat("a", maxHoldRunes-20)
+	held := head + secret[:25]
+	release, keep := splitHeld(held, redact)
+	held = keep + secret[25:] + strings.Repeat("c", 100)
+	second, rest := splitHeld(held, redact)
+	emitted := redact(release) + redact(second) + redact(rest)
+	if strings.Contains(emitted, secret[:20]) {
+		t.Fatalf("secret emitted raw")
+	}
+	if !strings.Contains(emitted, "[REDACTED]") {
+		t.Fatalf("secret was not redacted")
 	}
 }
 
