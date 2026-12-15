@@ -23,7 +23,7 @@ func buildClaudeCard(group workGroup, status BranchStatus, prices priceTable) Wo
 	return WorkCard{
 		Key:        firstNonEmpty(ticket, group.Branch, group.Project),
 		Project:    group.Project,
-		Source:     SourceClaudeCode,
+		Source:     firstNonEmpty(group.Sandbox, SourceClaudeCode),
 		Title:      firstNonEmpty(group.Branch, group.Project),
 		Branch:     group.Branch,
 		Running:    true,

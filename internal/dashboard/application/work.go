@@ -10,6 +10,7 @@ import (
 )
 
 type workGroup struct {
+	Sandbox      string
 	Project      string
 	Branch       string
 	Cwd          string
@@ -31,7 +32,7 @@ func claudeWorkCards(ctx context.Context, branches BranchInspector, prices price
 }
 
 func inspectGroup(ctx context.Context, branches BranchInspector, group workGroup, index int) BranchStatus {
-	if index >= maxInspectedCards {
+	if index >= maxInspectedCards || group.Sandbox != "" {
 		return BranchStatus{}
 	}
 	return branches.Inspect(ctx, group.Cwd, group.Branch)
@@ -53,12 +54,12 @@ func groupByKey(all []agentsapp.Summary) []workGroup {
 	groups := make([]workGroup, 0)
 	for _, agent := range all {
 		branch := effectiveBranch(agent, branchByID)
-		key := groupKey(agent.Project, branch)
+		key := groupKey(agent.Sandbox, agent.Project, branch)
 		index, seen := indexByKey[key]
 		if !seen {
 			index = len(groups)
 			indexByKey[key] = index
-			groups = append(groups, workGroup{Project: agent.Project, Branch: branch})
+			groups = append(groups, workGroup{Sandbox: agent.Sandbox, Project: agent.Project, Branch: branch})
 		}
 		groups[index].Agents = append(groups[index].Agents, agent)
 	}
@@ -83,8 +84,8 @@ func effectiveBranch(agent agentsapp.Summary, branchByID map[string]string) stri
 	return branchByID[agent.ParentID]
 }
 
-func groupKey(project, branch string) string {
-	return project + groupKeySeparator + firstNonEmpty(domain.TicketKey(branch), branch)
+func groupKey(sandbox, project, branch string) string {
+	return sandbox + groupKeySeparator + project + groupKeySeparator + firstNonEmpty(domain.TicketKey(branch), branch)
 }
 
 func summarizeGroup(group workGroup) workGroup {

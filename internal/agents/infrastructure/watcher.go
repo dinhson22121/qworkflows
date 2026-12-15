@@ -25,6 +25,7 @@ type MetaIngestor interface {
 
 type Watcher struct {
 	Root        string
+	Sandbox     string
 	Transcripts TranscriptIngestor
 	Meta        MetaIngestor
 	Tailer      *Tailer
@@ -50,6 +51,18 @@ func (w *Watcher) Run(ctx context.Context) error {
 	defer debounce.stopAll()
 	w.loop(ctx, fsw, debounce)
 	return nil
+}
+
+func (w *Watcher) RunUntilDone(ctx context.Context, restartWait time.Duration) {
+	for ctx.Err() == nil {
+		if err := w.Run(ctx); err != nil {
+			w.logf("transcript watcher stopped: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(restartWait):
+		}
+	}
 }
 
 func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *debouncer) {

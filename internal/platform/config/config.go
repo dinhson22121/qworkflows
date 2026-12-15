@@ -24,6 +24,7 @@ type Config struct {
 	Addr               string
 	BaseURL            string
 	TranscriptsDir     string
+	SandboxesDir       string
 	TeamRules          []TeamRule
 	PricePerMillion    map[string]float64
 	AllowedEmails      []string
@@ -45,6 +46,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	cfg := Config{
 		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
 		TranscriptsDir:     valueOr(getenv("QW_TRANSCRIPTS_DIR"), filepath.Join(homeDir, ".claude", "projects")),
+		SandboxesDir:       valueOr(getenv("QW_SANDBOXES_DIR"), filepath.Join(homeDir, ".qworkflows", "sandboxes")),
 		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
 		AllowedEmails:      splitLower(getenv("QW_ALLOWED_EMAILS")),

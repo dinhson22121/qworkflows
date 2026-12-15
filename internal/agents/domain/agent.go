@@ -36,6 +36,7 @@ type Agent struct {
 	ID           string
 	Kind         Kind
 	ParentID     string
+	Sandbox      string
 	ProjectDir   string
 	Project      string
 	Cwd          string
