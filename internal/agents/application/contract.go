@@ -2,7 +2,12 @@ package application
 
 import "github.com/dinhson22121/qworkflows/internal/agents/domain"
 
-type TokenUsage = domain.TokenUsage
+type (
+	TokenUsage = domain.TokenUsage
+	UsageRate  = domain.UsageRate
+)
+
+func ModelFamily(model string) string { return domain.ModelFamily(model) }
 
 const (
 	KindLead     = string(domain.KindLead)

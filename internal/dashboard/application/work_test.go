@@ -110,8 +110,8 @@ func TestWorkCardsInspectorCalledAtMostTenTimes(t *testing.T) {
 
 func TestWorkCardSegmentsAndCostFromFamilies(t *testing.T) {
 	agent := withUsage(runningAgent("M", "dev"), "opus", 1_000_000)
-	agent.TokensByFamily["sonnet"] = withUsage(runningAgent("T", "dev"), "sonnet", 1_000_000).Tokens
-	agent.Tokens = agent.Tokens.Add(agent.TokensByFamily["sonnet"])
+	agent.Usage[rateOf("sonnet")] = withUsage(runningAgent("T", "dev"), "sonnet", 1_000_000).Tokens
+	agent.Tokens = agent.Tokens.Add(agent.Usage[rateOf("sonnet")])
 
 	overview := builderWith([]agentsapp.Summary{agent}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
