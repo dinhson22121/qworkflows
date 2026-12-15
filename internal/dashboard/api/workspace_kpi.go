@@ -20,7 +20,7 @@ func workspaceKPIViews(page web.Page, ws application.Workspace) []workspaceKPIVi
 		{
 			Label: page.T(wsKeyKPIRunning),
 			Value: page.Num(int64(k.RunningAgents)),
-			Note:  page.T(wsKeyKPIRunningNote, k.Leads, k.Subagents, k.QgateRuns),
+			Note:  page.T(wsKeyKPIRunningNote, k.Leads, k.Subagents),
 		},
 		{
 			Label: page.T(wsKeyKPITokens),

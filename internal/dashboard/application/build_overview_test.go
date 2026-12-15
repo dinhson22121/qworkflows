@@ -6,19 +6,10 @@ import (
 	"testing"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
 )
 
-func TestOverviewReportsQgateDisconnected(t *testing.T) {
-	overview := builderWith(nil, nil, false, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
-
-	if overview.QgateConnected {
-		t.Errorf("QgateConnected = true, want false")
-	}
-}
-
 func TestOverviewUsesDefaultTeamsWhenNoneConfigured(t *testing.T) {
-	builder := builderWith(nil, nil, true, &fakeInspector{})
+	builder := builderWith(nil, &fakeInspector{})
 
 	if got := builder.teams(); !reflect.DeepEqual(got, defaultTeams) {
 		t.Errorf("teams() = %v, want defaults", got)
@@ -27,8 +18,7 @@ func TestOverviewUsesDefaultTeamsWhenNoneConfigured(t *testing.T) {
 
 func TestOverviewCustomTeamsLimitRoomsButNotAgentRows(t *testing.T) {
 	dev := withUsage(runningAgent("D", "dev"), "sonnet", 1)
-	item := qgateRun(3, "TM-2-x", "TM-2", "running", testNow)
-	builder := builderWith([]agentsapp.Summary{dev}, []qgatedomain.WorkItem{item}, true, &fakeInspector{})
+	builder := builderWith([]agentsapp.Summary{dev, runningAgent("Q", "qa")}, &fakeInspector{})
 	builder.Teams = []string{"dev"}
 
 	overview := builder.Execute(context.Background(), RangeLive, testNow)
@@ -42,7 +32,7 @@ func TestOverviewCustomTeamsLimitRoomsButNotAgentRows(t *testing.T) {
 }
 
 func TestOverviewRangeAndEmptyStateDefaults(t *testing.T) {
-	overview := builderWith(nil, nil, true, &fakeInspector{}).Execute(context.Background(), RangeWeek, testNow)
+	overview := builderWith(nil, &fakeInspector{}).Execute(context.Background(), RangeWeek, testNow)
 
 	if overview.Range != RangeWeek || overview.TotalCost != 0 {
 		t.Errorf("overview = %+v", overview)

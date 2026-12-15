@@ -5,15 +5,10 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 type AgentLister interface {
 	Execute(now time.Time) []agentsapp.Summary
-}
-
-type QgateReader interface {
-	Execute() qgateapp.Snapshot
 }
 
 type CIState string

@@ -19,7 +19,7 @@ func kpiViews(page web.Page, k application.KPIs) []kpiView {
 		{
 			Label: page.T(keyKPIRunning),
 			Value: page.Num(int64(k.RunningAgents)),
-			Note:  page.T(keyKPIRunningNote, k.Leads, k.Subagents, k.QgateRuns),
+			Note:  page.T(keyKPIRunningNote, k.Leads, k.Subagents),
 		},
 		{
 			Label: page.T(keyKPITeams),

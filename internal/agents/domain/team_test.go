@@ -4,7 +4,7 @@ import "testing"
 
 func TestTeamResolverResolveUsesFirstMatchingRule(t *testing.T) {
 	resolver := NewTeamResolver([]TeamRule{
-		{Pattern: "code-reviewer", Team: TeamQgate},
+		{Pattern: "code-reviewer", Team: "qa"},
 		{Pattern: "*build-resolver", Team: "dev"},
 		{Pattern: "*", Team: "catch-all"},
 	})
@@ -13,9 +13,9 @@ func TestTeamResolverResolveUsesFirstMatchingRule(t *testing.T) {
 		agentType string
 		want      string
 	}{
-		{name: "exact match", agentType: "code-reviewer", want: TeamQgate},
+		{name: "exact match", agentType: "code-reviewer", want: "qa"},
 		{name: "glob suffix match", agentType: "java-build-resolver", want: "dev"},
-		{name: "first rule wins over later wildcard", agentType: "code-reviewer", want: TeamQgate},
+		{name: "first rule wins over later wildcard", agentType: "code-reviewer", want: "qa"},
 		{name: "wildcard catches everything else", agentType: "Plan", want: "catch-all"},
 		{name: "empty agent type falls back to other", agentType: "", want: TeamOther},
 	}
@@ -34,8 +34,8 @@ func TestTeamResolverResolveFallsBackToOtherWithoutMatch(t *testing.T) {
 		rules []TeamRule
 	}{
 		{name: "no rules", rules: nil},
-		{name: "rules do not match", rules: []TeamRule{{Pattern: "tdd-guide", Team: TeamQgate}}},
-		{name: "malformed pattern never matches", rules: []TeamRule{{Pattern: "[", Team: TeamQgate}}},
+		{name: "rules do not match", rules: []TeamRule{{Pattern: "tdd-guide", Team: "qa"}}},
+		{name: "malformed pattern never matches", rules: []TeamRule{{Pattern: "[", Team: "qa"}}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

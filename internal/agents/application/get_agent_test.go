@@ -67,7 +67,7 @@ func TestGetAgentReturnsSummaryWithTeamAndTokens(t *testing.T) {
 		Lines:  [][]byte{assistantLine("m1", testModelOpus)},
 	})
 	IngestMeta{Repo: repo, Publisher: &fakePublisher{}}.Execute(
-		metaSource(), []byte(`{"agentType":"qgate-scan"}`),
+		metaSource(), []byte(`{"agentType":"qa-scan"}`),
 	)
 	uc := GetAgent{Repo: repo, Resolver: testResolver}
 
@@ -76,8 +76,8 @@ func TestGetAgentReturnsSummaryWithTeamAndTokens(t *testing.T) {
 	if !ok {
 		t.Fatal("agent not found")
 	}
-	if detail.Team != domain.TeamQgate || detail.Tokens.Total() != 15 || detail.ParentID != testSessionID {
-		t.Fatalf("detail = team %q tokens %d parent %q, want qgate 15 %q",
+	if detail.Team != "qa" || detail.Tokens.Total() != 15 || detail.ParentID != testSessionID {
+		t.Fatalf("detail = team %q tokens %d parent %q, want qa 15 %q",
 			detail.Team, detail.Tokens.Total(), detail.ParentID, testSessionID)
 	}
 }
@@ -203,7 +203,7 @@ func TestGetAgentZeroValueResolverFallsBackToOther(t *testing.T) {
 		Lines:  [][]byte{assistantLine("m1", testModelOpus)},
 	})
 	IngestMeta{Repo: repo, Publisher: &fakePublisher{}}.Execute(
-		metaSource(), []byte(`{"agentType":"qgate-scan"}`),
+		metaSource(), []byte(`{"agentType":"qa-scan"}`),
 	)
 	uc := GetAgent{Repo: repo}
 

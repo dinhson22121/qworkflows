@@ -1,23 +1,15 @@
 package application
 
-import (
-	"strings"
-
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
-)
-
 const (
 	stageCode  = "code"
 	stageCI    = "ci"
-	stageQgate = "qgate"
 	stageMerge = "merge"
 )
 
-func stagesFor(ticketKey string, status BranchStatus, items []qgateapp.WorkItem) []Stage {
+func stagesFor(status BranchStatus) []Stage {
 	return []Stage{
 		{Key: stageCode, State: codeStage(status)},
 		{Key: stageCI, State: ciStage(status.CI)},
-		{Key: stageQgate, State: qgateStage(ticketKey, items)},
 		{Key: stageMerge, State: mergeStage(status.Merged)},
 	}
 }
@@ -42,35 +34,6 @@ func ciStage(ci CIState) StageState {
 	default:
 		return StageTodo
 	}
-}
-
-func qgateStage(ticketKey string, items []qgateapp.WorkItem) StageState {
-	item, found := newestItemFor(ticketKey, items)
-	switch {
-	case !found:
-		return StageTodo
-	case item.Failed:
-		return StageFailed
-	case qgateapp.IsFinalStatus(item.Status):
-		return StageDone
-	default:
-		return StageNow
-	}
-}
-
-func newestItemFor(ticketKey string, items []qgateapp.WorkItem) (qgateapp.WorkItem, bool) {
-	var newest qgateapp.WorkItem
-	found := false
-	for _, item := range items {
-		if ticketKey == "" || !strings.EqualFold(item.Key, ticketKey) {
-			continue
-		}
-		if !found || item.CreatedAt.After(newest.CreatedAt) {
-			newest = item
-			found = true
-		}
-	}
-	return newest, found
 }
 
 func mergeStage(merged bool) StageState {

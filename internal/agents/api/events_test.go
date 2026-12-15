@@ -150,7 +150,7 @@ func TestEventsAgentFilterScopesPayloads(t *testing.T) {
 	events.live <- SequencedEvent{ID: 4, Event: application.Event{Kind: application.EventAgentChanged, AgentID: testAgentID, Summary: testSnapshot()}}
 
 	want := "id: 4\nevent: agent_changed\ndata: {\"agentId\":\"agent-1\",\"status\":\"running\"," +
-		"\"team\":\"qgate\",\"model\":\"claude-opus-4\",\"modelFamily\":\"opus\",\"tokensTotal\":1235,\"epoch\":3}"
+		"\"team\":\"qa\",\"model\":\"claude-opus-4\",\"modelFamily\":\"opus\",\"tokensTotal\":1235,\"epoch\":3}"
 	if got := readFrame(t, s.reader); got != want {
 		t.Fatalf("agent_changed frame = %q, want %q", got, want)
 	}

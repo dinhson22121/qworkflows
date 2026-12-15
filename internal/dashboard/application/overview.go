@@ -32,22 +32,20 @@ const (
 )
 
 type Overview struct {
-	Range          Range
-	QgateConnected bool
-	KPIs           KPIs
-	Rooms          []Room
-	Models         []ModelUsage
-	TotalTokens    int64
-	TotalCost      float64
-	Work           []WorkCard
-	Agents         []AgentRow
+	Range       Range
+	KPIs        KPIs
+	Rooms       []Room
+	Models      []ModelUsage
+	TotalTokens int64
+	TotalCost   float64
+	Work        []WorkCard
+	Agents      []AgentRow
 }
 
 type KPIs struct {
 	RunningAgents    int
 	Leads            int
 	Subagents        int
-	QgateRuns        int
 	StaffedTeams     int
 	TotalTeams       int
 	EmptyTeams       []string
@@ -140,7 +138,4 @@ type AgentRow struct {
 	Tokens   int64
 }
 
-const (
-	SourceClaudeCode = "claude_code"
-	SourceQgate      = "qgate"
-)
+const SourceClaudeCode = "claude_code"

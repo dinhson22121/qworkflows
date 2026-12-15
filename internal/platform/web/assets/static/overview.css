@@ -444,11 +444,6 @@
   font-weight: 600;
 }
 
-.is-warn {
-  color: #8A3B0B;
-  font-weight: 600;
-}
-
 .ov-work-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

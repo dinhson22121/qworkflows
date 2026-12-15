@@ -113,23 +113,13 @@ func TestOverviewMarksActiveRangeAndLanguage(t *testing.T) {
 	assertContains(t, body, `href="/auth/lang/en">EN</a>`)
 }
 
-func TestOverviewShowsQgateDisconnectedWarning(t *testing.T) {
-	ov := richOverview()
-	ov.QgateConnected = false
-
-	_, body := renderOverview(t, ov, "/", nil)
-
-	assertContains(t, body, "qgate: không kết nối")
-	assertContains(t, body, `class="is-warn"`)
-}
-
 func TestOverviewLinksOnlyAgentsWithIDs(t *testing.T) {
 	_, body := renderOverview(t, richOverview(), "/", nil)
 
 	assertContains(t, body, `href="/agents/agent-1"`)
 	assertContains(t, body, `href="/agents/agent-2"`)
 	if got := strings.Count(body, `href="/agents/`); got != 2 {
-		t.Fatalf("agent links = %d, want 2 (qgate card has empty ID)", got)
+		t.Fatalf("agent links = %d, want 2 (one card has an empty ID)", got)
 	}
 }
 
@@ -147,7 +137,7 @@ func TestOverviewLogoutIsPostForm(t *testing.T) {
 }
 
 func TestOverviewRendersEmptyOverview(t *testing.T) {
-	_, body := renderOverview(t, application.Overview{QgateConnected: true}, "/", nil)
+	_, body := renderOverview(t, application.Overview{}, "/", nil)
 
 	assertContains(t, body, "Tất cả đội có người")
 	assertContains(t, body, `class="ov-page"`)

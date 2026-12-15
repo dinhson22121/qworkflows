@@ -100,17 +100,6 @@ func TestRoomViewMarksEmptyRoomsAndFallsBackForUnknownTypes(t *testing.T) {
 	}
 }
 
-func TestQgateStatusReflectsConnection(t *testing.T) {
-	page := testPage(t, i18n.EN)
-
-	if text, class := qgateStatus(page, true); text != "Reading" || class != classStateOK {
-		t.Errorf("connected = %q / %q", text, class)
-	}
-	if text, class := qgateStatus(page, false); text != "qgate: not connected" || class != classStateWarn {
-		t.Errorf("disconnected = %q / %q", text, class)
-	}
-}
-
 func TestRangeOptionsMarkOnlyActiveRange(t *testing.T) {
 	page := testPage(t, i18n.EN)
 

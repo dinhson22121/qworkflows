@@ -30,9 +30,9 @@ func TestIngestMetaExecute(t *testing.T) {
 		{
 			name:      "valid meta stores type model and finished flag",
 			source:    metaSource(),
-			data:      []byte(`{"agentType":"qgate-scan","description":"scan repo","model":"claude-opus-4","finished":true}`),
+			data:      []byte(`{"agentType":"qa-scan","description":"scan repo","model":"claude-opus-4","finished":true}`),
 			wantKinds: []EventKind{EventAgentChanged},
-			wantType:  "qgate-scan",
+			wantType:  "qa-scan",
 			wantModel: "claude-opus-4",
 			wantDone:  true,
 		},

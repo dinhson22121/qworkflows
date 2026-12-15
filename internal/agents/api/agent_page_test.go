@@ -27,7 +27,7 @@ func TestAgentPageRendersForKnownAgentInLanguage(t *testing.T) {
 				`data-label-lines="%d dòng (bấm để mở)"`,
 				`href="/static/terminal.css"`,
 				`src="/static/terminal.js"`,
-				`<h1 class="agent-title">Opus · qgate-scan</h1>`,
+				`<h1 class="agent-title">Opus · qa-scan</h1>`,
 				`Được giao bởi session-1`,
 			},
 		},

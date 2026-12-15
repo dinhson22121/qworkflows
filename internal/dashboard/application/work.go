@@ -7,7 +7,6 @@ import (
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 type workGroup struct {
@@ -18,7 +17,7 @@ type workGroup struct {
 	LastActivity time.Time
 }
 
-func claudeWorkCards(ctx context.Context, branches BranchInspector, prices priceTable, all []agentsapp.Summary, items []qgateapp.WorkItem) []WorkCard {
+func claudeWorkCards(ctx context.Context, branches BranchInspector, prices priceTable, all []agentsapp.Summary) []WorkCard {
 	groups := activeGroups(all)
 	slices.SortStableFunc(groups, func(a, b workGroup) int {
 		return b.LastActivity.Compare(a.LastActivity)
@@ -26,7 +25,7 @@ func claudeWorkCards(ctx context.Context, branches BranchInspector, prices price
 	cards := make([]WorkCard, 0, len(groups))
 	for index, group := range groups {
 		status := inspectGroup(ctx, branches, group, index)
-		cards = append(cards, buildClaudeCard(group, status, items, prices))
+		cards = append(cards, buildClaudeCard(group, status, prices))
 	}
 	return cards
 }

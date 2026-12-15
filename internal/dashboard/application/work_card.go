@@ -8,7 +8,6 @@ import (
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 type cardMetrics struct {
@@ -18,7 +17,7 @@ type cardMetrics struct {
 	partial  bool
 }
 
-func buildClaudeCard(group workGroup, status BranchStatus, items []qgateapp.WorkItem, prices priceTable) WorkCard {
+func buildClaudeCard(group workGroup, status BranchStatus, prices priceTable) WorkCard {
 	ticket := domain.TicketKey(group.Branch)
 	metrics := metricsOf(group.Agents, prices)
 	return WorkCard{
@@ -28,7 +27,7 @@ func buildClaudeCard(group workGroup, status BranchStatus, items []qgateapp.Work
 		Title:      firstNonEmpty(group.Branch, group.Project),
 		Branch:     group.Branch,
 		Running:    true,
-		Stages:     stagesFor(ticket, status, items),
+		Stages:     stagesFor(status),
 		Place:      placeOf(status),
 		Path:       pathOf(status, group.Cwd),
 		PRNumber:   status.PRNumber,

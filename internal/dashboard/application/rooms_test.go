@@ -7,8 +7,6 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
 )
 
 func roomNames(rooms []Room) []string {
@@ -24,9 +22,9 @@ func TestRoomsFollowTeamOrderAndKeepEmptyRooms(t *testing.T) {
 	dev := withUsage(runningAgent("D", "dev"), "sonnet", 20)
 	agents := []agentsapp.Summary{lead, dev}
 
-	overview := builderWith(agents, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith(agents, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
-	wantNames := []string{"lead", "dev", "qa", "ba", "design", "research", "qgate"}
+	wantNames := []string{"lead", "dev", "qa", "ba", "design", "research"}
 	if got := roomNames(overview.Rooms); !reflect.DeepEqual(got, wantNames) {
 		t.Fatalf("room names = %v, want %v", got, wantNames)
 	}
@@ -47,12 +45,12 @@ func TestRoomsDropOtherWhenEmptyAndKeepItWhenPopulated(t *testing.T) {
 		agents   []agentsapp.Summary
 		wantLast string
 	}{
-		{name: "empty other is dropped", agents: nil, wantLast: "qgate"},
+		{name: "empty other is dropped", agents: nil, wantLast: "research"},
 		{name: "populated other is kept", agents: []agentsapp.Summary{runningAgent("O", "other")}, wantLast: "other"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			overview := builderWith(tt.agents, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+			overview := builderWith(tt.agents, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 			names := roomNames(overview.Rooms)
 			if names[len(names)-1] != tt.wantLast {
@@ -65,35 +63,12 @@ func TestRoomsDropOtherWhenEmptyAndKeepItWhenPopulated(t *testing.T) {
 func TestRoomsExcludeFinishedAgents(t *testing.T) {
 	done := finishedAgent(runningAgent("F", "dev"), testNow.Add(-time.Hour))
 
-	overview := builderWith([]agentsapp.Summary{done}, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith([]agentsapp.Summary{done}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 	for _, room := range overview.Rooms {
 		if room.Count != 0 {
 			t.Errorf("room %s count = %d, want 0", room.Team, room.Count)
 		}
-	}
-}
-
-func TestQgateRoomIncludesInProgressItems(t *testing.T) {
-	item := qgateRun(7, "TM-17-x", "TM-17", "running", testNow)
-	done := qgateRun(8, "TM-18-x", "TM-18", qgatedomain.StatusPassed, testNow)
-
-	overview := builderWith(nil, []qgatedomain.WorkItem{item, done}, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
-
-	room := overview.Rooms[len(overview.Rooms)-1]
-	want := AgentCard{
-		Type:    qgateType,
-		Family:  agentsdomain.FamilyOpus,
-		Task:    "Chấm TM-17",
-		Project: "thiepmoi",
-		Source:  SourceQgate,
-		Partial: true,
-	}
-	if room.Team != agentsdomain.TeamQgate || room.Count != 1 {
-		t.Fatalf("qgate room = %+v", room)
-	}
-	if !reflect.DeepEqual(room.Agents[0], want) {
-		t.Errorf("qgate card = %+v, want %+v", room.Agents[0], want)
 	}
 }
 

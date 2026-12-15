@@ -14,7 +14,7 @@ const costTolerance = 1e-9
 func TestModelUsageAggregatesFamiliesWithCostAndPercent(t *testing.T) {
 	opus := withUsage(runningAgent("O", "dev"), "opus", 2_000_000)
 	sonnet := withUsage(runningAgent("S", "dev"), "sonnet", 1_000_000)
-	overview := builderWith([]agentsapp.Summary{opus, sonnet}, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith([]agentsapp.Summary{opus, sonnet}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 	wantFamilies := []string{agentsdomain.FamilyOpus, agentsdomain.FamilySonnet, agentsdomain.FamilyHaiku}
 	if len(overview.Models) != len(wantFamilies) {
@@ -38,7 +38,7 @@ func TestModelUsageAggregatesFamiliesWithCostAndPercent(t *testing.T) {
 func TestModelUsageSkipsOtherFamilyWhenZeroAndKeepsItWhenPresent(t *testing.T) {
 	other := withUsage(runningAgent("X", "dev"), agentsdomain.FamilyOther, 500)
 
-	overview := builderWith([]agentsapp.Summary{other}, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith([]agentsapp.Summary{other}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 	last := overview.Models[len(overview.Models)-1]
 	if last.Family != agentsdomain.FamilyOther || last.Tokens != 500 || last.Cost != 0 {
@@ -47,7 +47,7 @@ func TestModelUsageSkipsOtherFamilyWhenZeroAndKeepsItWhenPresent(t *testing.T) {
 }
 
 func TestModelUsageOmitsOtherFamilyWhenAbsent(t *testing.T) {
-	overview := builderWith(nil, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith(nil, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 	if len(overview.Models) != 3 {
 		t.Errorf("models = %+v, want opus/sonnet/haiku only", overview.Models)

@@ -8,11 +8,6 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-const (
-	classStateOK   = "is-ok"
-	classStateWarn = "is-warn"
-)
-
 var supportedLanguages = []i18n.Lang{i18n.VI, i18n.EN}
 
 type overviewView struct {
@@ -23,8 +18,6 @@ type overviewView struct {
 	Rooms       []roomView
 	Models      []modelView
 	TotalTokens string
-	QgateState  string
-	QgateClass  string
 	Work        []workCardView
 	Rows        []agentRowView
 }
@@ -42,7 +35,6 @@ type languageOption struct {
 }
 
 func newOverviewView(page web.Page, ov application.Overview, rng application.Range) overviewView {
-	qgateState, qgateClass := qgateStatus(page, ov.QgateConnected)
 	return overviewView{
 		Page:        page,
 		Ranges:      rangeOptions(page, rng),
@@ -51,8 +43,6 @@ func newOverviewView(page web.Page, ov application.Overview, rng application.Ran
 		Rooms:       roomViews(page, ov.Rooms),
 		Models:      modelViews(page, ov.Models),
 		TotalTokens: page.Num(ov.TotalTokens),
-		QgateState:  qgateState,
-		QgateClass:  qgateClass,
 		Work:        workCardViews(page, ov.Work),
 		Rows:        agentRowViews(page, ov.Agents),
 	}
@@ -88,11 +78,4 @@ func languageOptions(page web.Page) []languageOption {
 		})
 	}
 	return options
-}
-
-func qgateStatus(page web.Page, connected bool) (string, string) {
-	if connected {
-		return page.T(keySourceReading), classStateOK
-	}
-	return page.T(keySourceQgateDown), classStateWarn
 }

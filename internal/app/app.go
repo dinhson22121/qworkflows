@@ -63,14 +63,13 @@ func New(cfg config.Config) (*App, error) {
 		return nil, err
 	}
 	agents := newAgentsModule(cfg, renderer, bundle)
-	qgate := newQgateModule(cfg)
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", web.HealthHandler)
 	mux.Handle("GET /static/", web.StaticHandler())
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
-	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, qgate, renderer, bundle))
-	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, qgate, renderer, bundle))
+	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle))
+	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle))
 	chat, err := newLeadchatModule(cfg, agents.list, renderer, bundle)
 	if err != nil {
 		return nil, err
@@ -79,5 +78,5 @@ func New(cfg config.Config) (*App, error) {
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler)
-	return &App{Handler: handler, background: []func(context.Context){agents.run, qgate.run, chat.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, chat.run}}, nil
 }

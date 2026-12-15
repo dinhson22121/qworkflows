@@ -8,7 +8,6 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
 )
 
 func parentWithSubagent() []agentsapp.Summary {
@@ -30,7 +29,7 @@ func parentWithSubagent() []agentsapp.Summary {
 
 func TestWorkGroupsInheritParentBranchAndIncludeFinishedSubagents(t *testing.T) {
 	inspector := &fakeInspector{statuses: map[string]BranchStatus{"TM-5-feature": {PRNumber: 12, CI: CIPassing}}}
-	overview := builderWith(parentWithSubagent(), nil, true, inspector).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith(parentWithSubagent(), inspector).Execute(context.Background(), RangeLive, testNow)
 
 	if len(overview.Work) != 2 {
 		t.Fatalf("work cards = %d, want 2 (stale group excluded)", len(overview.Work))
@@ -63,7 +62,7 @@ func TestWorkCardKeyFallsBackToBranchThenProject(t *testing.T) {
 	noBranch.Branch = ""
 	noBranch.Project = "solo"
 
-	overview := builderWith([]agentsapp.Summary{noTicket, noBranch}, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith([]agentsapp.Summary{noTicket, noBranch}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 	keys := []string{overview.Work[0].Key, overview.Work[1].Key}
 	if !reflect.DeepEqual(keys, []string{"main", "solo"}) {
@@ -80,7 +79,7 @@ func TestWorkCardWorktreePlacementAndPath(t *testing.T) {
 	agent.Cwd = "/repo/sub"
 	inspector := &fakeInspector{statuses: map[string]BranchStatus{"TM-5-x": {Worktree: true, WorktreePath: "/wt/TM-5", CI: CIUnknown}}}
 
-	overview := builderWith([]agentsapp.Summary{agent}, nil, true, inspector).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith([]agentsapp.Summary{agent}, inspector).Execute(context.Background(), RangeLive, testNow)
 
 	card := overview.Work[0]
 	if card.Place != placeWorktree || card.Path != "/wt/TM-5" {
@@ -98,7 +97,7 @@ func TestWorkCardsInspectorCalledAtMostTenTimes(t *testing.T) {
 	}
 	inspector := &fakeInspector{}
 
-	overview := builderWith(agents, nil, true, inspector).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith(agents, inspector).Execute(context.Background(), RangeLive, testNow)
 
 	if len(inspector.calls) != maxInspectedCards {
 		t.Errorf("inspector calls = %d, want %d", len(inspector.calls), maxInspectedCards)
@@ -114,7 +113,7 @@ func TestWorkCardSegmentsAndCostFromFamilies(t *testing.T) {
 	agent.TokensByFamily["sonnet"] = withUsage(runningAgent("T", "dev"), "sonnet", 1_000_000).Tokens
 	agent.Tokens = agent.Tokens.Add(agent.TokensByFamily["sonnet"])
 
-	overview := builderWith([]agentsapp.Summary{agent}, nil, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	overview := builderWith([]agentsapp.Summary{agent}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
 
 	card := overview.Work[0]
 	if len(card.Segments) != 2 || card.Segments[0].Family != "opus" || card.Segments[0].Percent != 50 {
@@ -122,20 +121,5 @@ func TestWorkCardSegmentsAndCostFromFamilies(t *testing.T) {
 	}
 	if card.Cost != 18 {
 		t.Errorf("card cost = %v, want 18", card.Cost)
-	}
-}
-
-func TestWorkCardsAfterQgateItemsAreAppended(t *testing.T) {
-	agent := withUsage(runningAgent("A", "dev"), "sonnet", 1)
-	agent.Branch = "TM-3-x"
-	item := qgateRun(4, "TM-3-x", "TM-3", "running", testNow)
-
-	overview := builderWith([]agentsapp.Summary{agent}, []qgatedomain.WorkItem{item}, true, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
-
-	if len(overview.Work) != 2 || overview.Work[0].Source != SourceClaudeCode || overview.Work[1].Source != SourceQgate {
-		t.Fatalf("work sources = %+v", overview.Work)
-	}
-	if overview.Work[0].Stages[2].State != StageNow {
-		t.Errorf("qgate stage = %q, want now", overview.Work[0].Stages[2].State)
 	}
 }
