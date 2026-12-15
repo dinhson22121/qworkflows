@@ -228,8 +228,8 @@ func TestAuthenticatedUserSeesDashboardAndSecurityHeaders(t *testing.T) {
 	if rec.Code != http.StatusOK || !strings.Contains(body, `id="live"`) || strings.Contains(body, " style=") {
 		t.Fatalf("status=%d body=%.200s", rec.Code, body)
 	}
-	if !strings.Contains(body, "qgate") || rec.Header().Get("Content-Security-Policy") == "" {
-		t.Fatalf("dashboard missing qgate section or CSP header")
+	if strings.Contains(body, "qgate") || rec.Header().Get("Content-Security-Policy") == "" {
+		t.Fatalf("dashboard mentions qgate or misses the CSP header")
 	}
 }
 

@@ -37,12 +37,10 @@ func withSelection(ws application.Workspace, selectedID string) application.Work
 
 func richWorkspace() application.Workspace {
 	return application.Workspace{
-		QgateConnected: true,
 		KPIs: application.WorkspaceKPIs{
 			RunningAgents: 8,
 			Leads:         1,
 			Subagents:     5,
-			QgateRuns:     2,
 			TokensToday:   73200,
 			TopFamily:     "opus",
 			TopPercent:    68,

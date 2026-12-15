@@ -2,17 +2,15 @@ package application
 
 import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
-func buildWorkspaceKPIs(running []agentsapp.Summary, inProgress []qgateapp.WorkItem, today []agentsapp.Summary, models []ModelUsage) WorkspaceKPIs {
+func buildWorkspaceKPIs(running []agentsapp.Summary, today []agentsapp.Summary, models []ModelUsage) WorkspaceKPIs {
 	leads, subagents := countKinds(running)
 	family, percent := dominantFamily(models)
 	return WorkspaceKPIs{
-		RunningAgents: len(running) + len(inProgress),
+		RunningAgents: len(running),
 		Leads:         leads,
 		Subagents:     subagents,
-		QgateRuns:     len(inProgress),
 		TokensToday:   sumTokens(today),
 		TopFamily:     family,
 		TopPercent:    percent,

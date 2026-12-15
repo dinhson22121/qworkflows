@@ -21,8 +21,6 @@ const (
 	keyWorkSummary     = "overview.work.summary"
 	keyStatusRunning   = "status.running"
 	keyStatusFinished  = "status.finished"
-	keySourceReading   = "source.reading"
-	keySourceQgateDown = "source.qgate.down"
 	keyTeamPrefix      = "team."
 	keyRoomTypesFormat = "room.%s.types"
 	keyStagePrefix     = "stage."

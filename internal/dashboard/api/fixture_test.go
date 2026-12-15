@@ -32,13 +32,11 @@ func (f *fakeOverview) Execute(_ context.Context, rng application.Range, now tim
 
 func richOverview() application.Overview {
 	return application.Overview{
-		Range:          application.RangeLive,
-		QgateConnected: true,
+		Range: application.RangeLive,
 		KPIs: application.KPIs{
 			RunningAgents:    8,
 			Leads:            1,
 			Subagents:        5,
-			QgateRuns:        2,
 			StaffedTeams:     5,
 			TotalTeams:       6,
 			EmptyTeams:       []string{"ba"},
@@ -56,8 +54,8 @@ func richOverview() application.Overview {
 				{ID: "agent-2", Type: "general-purpose", Family: "haiku", Task: "Sinh code", Duration: 18 * time.Minute, Tokens: 4200},
 			}},
 			{Team: "ba", Count: 0},
-			{Team: "qgate", Count: 1, Agents: []application.AgentCard{
-				{ID: "", Type: "test agent", Family: "sonnet", Task: "Chạy test", Source: "qgate", Duration: 4 * time.Minute, Tokens: 5400},
+			{Team: "qa", Count: 1, Agents: []application.AgentCard{
+				{ID: "", Type: "test agent", Family: "sonnet", Task: "Chạy test", Source: "claude_code", Duration: 4 * time.Minute, Tokens: 5400},
 			}},
 		},
 		Models: []application.ModelUsage{
@@ -73,8 +71,7 @@ func richOverview() application.Overview {
 				Stages: []application.Stage{
 					{Key: "code", State: application.StageDone},
 					{Key: "ci", State: application.StageDone},
-					{Key: "qgate", State: application.StageNow},
-					{Key: "merge", State: application.StageTodo},
+					{Key: "merge", State: application.StageNow},
 				},
 				Place: "git-worktree · đang dùng · PR #9", Path: "~/wt/TM-17",
 				Tokens: 50900, Cost: 1.72, AgentCount: 4, Duration: 2*time.Hour + 14*time.Minute, Partial: true,
@@ -88,13 +85,13 @@ func richOverview() application.Overview {
 				},
 			},
 			{
-				Key: "qgate #61", Project: "thiepmoi", Source: "qgate", Title: "Chấm TM-17",
+				Key: "TM-18", Project: "thiepmoi", Source: "claude_code", Title: "TM-18-x",
 				Stages: []application.Stage{
-					{Key: "prepare", State: application.StageDone},
-					{Key: "test", State: application.StageFailed},
-					{Key: "review", State: application.StageSkipped},
+					{Key: "code", State: application.StageDone},
+					{Key: "ci", State: application.StageFailed},
+					{Key: "merge", State: application.StageSkipped},
 				},
-				Place: "thư mục mount · chỉ đọc", Path: "qgate:/repos/thiepmoi", Branch: "TM-17",
+				Place: "directory", Path: "~/thiepmoi", Branch: "TM-18-x",
 				Tokens: 11800, Cost: 0.32, AgentCount: 2, Duration: 4 * time.Minute,
 				Segments: []application.Segment{{Family: "sonnet", Tokens: 11800, Percent: 100, Cost: 0.32}},
 			},

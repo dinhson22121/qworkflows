@@ -2,18 +2,16 @@ package application
 
 import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
-func buildKPIs(overview Overview, running []agentsapp.Summary, inProgress []qgateapp.WorkItem) KPIs {
+func buildKPIs(overview Overview, running []agentsapp.Summary) KPIs {
 	leads, subagents := countKinds(running)
 	staffed, total, empty := teamCoverage(overview.Rooms)
 	family, percent := dominantFamily(overview.Models)
 	return KPIs{
-		RunningAgents:    len(running) + len(inProgress),
+		RunningAgents:    len(running),
 		Leads:            leads,
 		Subagents:        subagents,
-		QgateRuns:        len(inProgress),
 		StaffedTeams:     staffed,
 		TotalTeams:       total,
 		EmptyTeams:       empty,

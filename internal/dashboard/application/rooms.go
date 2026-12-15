@@ -2,16 +2,12 @@ package application
 
 import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
-func buildRooms(teams []string, running []agentsapp.Summary, inProgress []qgateapp.WorkItem) []Room {
+func buildRooms(teams []string, running []agentsapp.Summary) []Room {
 	rooms := make([]Room, 0, len(teams))
 	for _, team := range teams {
 		cards := roomCards(team, running)
-		if team == agentsapp.TeamQgate {
-			cards = append(cards, qgateAgentCards(inProgress)...)
-		}
 		if team == agentsapp.TeamOther && len(cards) == 0 {
 			continue
 		}

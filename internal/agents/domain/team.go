@@ -8,7 +8,6 @@ import (
 const (
 	TeamLead  = "lead"
 	TeamOther = "other"
-	TeamQgate = "qgate"
 )
 
 type TeamRule struct {

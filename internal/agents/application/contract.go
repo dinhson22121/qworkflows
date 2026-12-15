@@ -13,14 +13,9 @@ const (
 
 	TeamLead  = domain.TeamLead
 	TeamOther = domain.TeamOther
-	TeamQgate = domain.TeamQgate
 
 	FamilyOpus   = domain.FamilyOpus
 	FamilySonnet = domain.FamilySonnet
 	FamilyHaiku  = domain.FamilyHaiku
 	FamilyOther  = domain.FamilyOther
 )
-
-func ModelFamily(model string) string {
-	return domain.ModelFamily(model)
-}

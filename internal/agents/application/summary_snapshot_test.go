@@ -42,15 +42,15 @@ func TestIngestMetaAttachesSummarySnapshot(t *testing.T) {
 	publisher := &fakePublisher{}
 	uc := IngestMeta{Repo: newFakeRepo(), Publisher: publisher, Resolver: testResolver, Now: snapshotClock}
 
-	if err := uc.Execute(metaSource(), []byte(`{"agentType":"qgate-scan"}`)); err != nil {
+	if err := uc.Execute(metaSource(), []byte(`{"agentType":"qa-scan"}`)); err != nil {
 		t.Fatalf("execute: %v", err)
 	}
 
 	if len(publisher.events) != 1 || publisher.events[0].Summary == nil {
 		t.Fatalf("events = %+v, want one agent_changed with summary", publisher.events)
 	}
-	if got := publisher.events[0].Summary.AgentType; got != "qgate-scan" {
-		t.Fatalf("summary agent type = %q, want qgate-scan", got)
+	if got := publisher.events[0].Summary.AgentType; got != "qa-scan" {
+		t.Fatalf("summary agent type = %q, want qa-scan", got)
 	}
 }
 

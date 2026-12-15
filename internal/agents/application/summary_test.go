@@ -9,16 +9,16 @@ import (
 )
 
 const (
-	testTeamQgateRule = "qgate-*"
-	testModelOpus     = "claude-opus-4"
-	testModelHaiku    = "claude-haiku-4"
-	testModelOther    = "gpt-like-model"
+	testTeamRule   = "qa-*"
+	testModelOpus  = "claude-opus-4"
+	testModelHaiku = "claude-haiku-4"
+	testModelOther = "gpt-like-model"
 )
 
 var (
 	testFirstSeen    = time.Date(2026, 1, 1, 11, 0, 0, 0, time.UTC)
 	testLastActivity = time.Date(2026, 1, 1, 11, 30, 0, 0, time.UTC)
-	testResolver     = domain.NewTeamResolver([]domain.TeamRule{{Pattern: testTeamQgateRule, Team: domain.TeamQgate}})
+	testResolver     = domain.NewTeamResolver([]domain.TeamRule{{Pattern: testTeamRule, Team: "qa"}})
 )
 
 func usageEntry(messageID, model string, input, output int64, at time.Time) domain.Entry {
@@ -46,7 +46,7 @@ func leadWithUsage() *domain.Agent {
 
 func subagentWithoutUsage() *domain.Agent {
 	agent := domain.NewSubagent(testAgentID, testSessionID, testProjectDir)
-	agent.ApplyMeta(domain.SubagentMeta{AgentType: "qgate-scan", Description: "scan", Finished: true})
+	agent.ApplyMeta(domain.SubagentMeta{AgentType: "qa-scan", Description: "scan", Finished: true})
 	return agent
 }
 
@@ -94,10 +94,10 @@ func TestSummarize(t *testing.T) {
 				ParentID:       testSessionID,
 				Kind:           string(domain.KindSubagent),
 				Project:        "app",
-				AgentType:      "qgate-scan",
+				AgentType:      "qa-scan",
 				Description:    "scan",
 				ModelFamily:    domain.FamilyOther,
-				Team:           domain.TeamQgate,
+				Team:           "qa",
 				Status:         string(domain.StatusFinished),
 				TokensByFamily: map[string]domain.TokenUsage{},
 				TodayByFamily:  map[string]domain.TokenUsage{},

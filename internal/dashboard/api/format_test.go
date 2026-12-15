@@ -95,7 +95,7 @@ func TestTeamAndSourceLabelsFallBackToRawValue(t *testing.T) {
 	if got := sourceLabel(page, "claude_code"); got != "Claude Code" {
 		t.Errorf("sourceLabel = %q", got)
 	}
-	if got := sourceLabel(page, "qgate run 61"); got != "qgate run 61" {
+	if got := sourceLabel(page, "sandbox 61"); got != "sandbox 61" {
 		t.Errorf("sourceLabel fallback = %q", got)
 	}
 }
@@ -115,8 +115,8 @@ func TestStageClassAndPrefixes(t *testing.T) {
 		}
 	}
 	page := testPage(t, i18n.VI)
-	views := stageViews(page, []application.Stage{{Key: "code", State: application.StageDone}, {Key: "test", State: application.StageFailed}, {Key: "merge", State: application.StageTodo}})
-	if views[0].Label != "✓ Code" || views[1].Label != "✗ Test S1–S8" || views[2].Label != "Merge" {
+	views := stageViews(page, []application.Stage{{Key: "code", State: application.StageDone}, {Key: "ci", State: application.StageFailed}, {Key: "merge", State: application.StageTodo}})
+	if views[0].Label != "✓ Code" || views[1].Label != "✗ CI" || views[2].Label != "Merge" {
 		t.Errorf("stage labels = %+v", views)
 	}
 }

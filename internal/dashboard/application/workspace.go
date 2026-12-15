@@ -3,23 +3,21 @@ package application
 import "time"
 
 type Workspace struct {
-	QgateConnected bool
-	KPIs           WorkspaceKPIs
-	Limits         *Limits
-	Agents         []WorkspaceAgent
-	Graph          Graph
-	Feed           []FeedEntry
-	Models         []ModelUsage
-	TotalTokens    int64
-	TotalCost      float64
-	SelectedID     string
+	KPIs        WorkspaceKPIs
+	Limits      *Limits
+	Agents      []WorkspaceAgent
+	Graph       Graph
+	Feed        []FeedEntry
+	Models      []ModelUsage
+	TotalTokens int64
+	TotalCost   float64
+	SelectedID  string
 }
 
 type WorkspaceKPIs struct {
 	RunningAgents int
 	Leads         int
 	Subagents     int
-	QgateRuns     int
 	TokensToday   int64
 	TopFamily     string
 	TopPercent    int

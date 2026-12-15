@@ -28,7 +28,7 @@ func TestRangeTotalsCoverLiveTodayAndWeekBoundaries(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.rng), func(t *testing.T) {
-			overview := builderWith(agents, nil, true, &fakeInspector{}).Execute(context.Background(), tt.rng, testNow)
+			overview := builderWith(agents, &fakeInspector{}).Execute(context.Background(), tt.rng, testNow)
 
 			if overview.TotalTokens != tt.want {
 				t.Errorf("TotalTokens = %d, want %d", overview.TotalTokens, tt.want)
