@@ -7,7 +7,7 @@ import (
 )
 
 var keyFragments = []string{
-	"token", "secret", "password", "passwd", "apikey", "accesskey", "privatekey",
+	"token", "secret", "password", "passphrase", "passwd", "apikey", "accesskey", "privatekey",
 	"credential", "session", "cookie", "authorization",
 }
 
@@ -58,5 +58,5 @@ func keySegments(key string) []string {
 }
 
 func isKeySeparator(r rune) bool {
-	return strings.ContainsRune("_-.[]", r)
+	return unicode.IsDigit(r) || strings.ContainsRune("_-.[]", r)
 }
