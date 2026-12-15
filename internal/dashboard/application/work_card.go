@@ -7,9 +7,8 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
+	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 type cardMetrics struct {
@@ -19,7 +18,7 @@ type cardMetrics struct {
 	partial  bool
 }
 
-func buildClaudeCard(group workGroup, status BranchStatus, items []qgatedomain.WorkItem, prices priceTable) WorkCard {
+func buildClaudeCard(group workGroup, status BranchStatus, items []qgateapp.WorkItem, prices priceTable) WorkCard {
 	ticket := domain.TicketKey(group.Branch)
 	metrics := metricsOf(group.Agents, prices)
 	return WorkCard{
@@ -95,7 +94,7 @@ func roleOf(agent agentsapp.Summary, prices priceTable) Role {
 }
 
 func compareRoles(a, b Role) int {
-	leadA, leadB := a.Team == agentsdomain.TeamLead, b.Team == agentsdomain.TeamLead
+	leadA, leadB := a.Team == agentsapp.TeamLead, b.Team == agentsapp.TeamLead
 	if leadA != leadB {
 		if leadA {
 			return -1

@@ -5,7 +5,7 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
+	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 type BuildOverview struct {
@@ -44,7 +44,7 @@ func (b BuildOverview) teams() []string {
 	return b.Teams
 }
 
-func buildAgentRows(running []agentsapp.Summary, inProgress []qgatedomain.WorkItem) []AgentRow {
+func buildAgentRows(running []agentsapp.Summary, inProgress []qgateapp.WorkItem) []AgentRow {
 	rows := make([]AgentRow, 0, len(running))
 	for _, agent := range running {
 		rows = append(rows, agentRow(agent))

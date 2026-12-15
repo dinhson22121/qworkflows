@@ -6,9 +6,8 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
+	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 type workGroup struct {
@@ -19,7 +18,7 @@ type workGroup struct {
 	LastActivity time.Time
 }
 
-func claudeWorkCards(ctx context.Context, branches BranchInspector, prices priceTable, all []agentsapp.Summary, items []qgatedomain.WorkItem) []WorkCard {
+func claudeWorkCards(ctx context.Context, branches BranchInspector, prices priceTable, all []agentsapp.Summary, items []qgateapp.WorkItem) []WorkCard {
 	groups := activeGroups(all)
 	slices.SortStableFunc(groups, func(a, b workGroup) int {
 		return b.LastActivity.Compare(a.LastActivity)
@@ -97,7 +96,7 @@ func summarizeGroup(group workGroup) workGroup {
 
 func representativeCwd(agents []agentsapp.Summary) string {
 	for _, agent := range agents {
-		if agent.Kind == string(agentsdomain.KindLead) {
+		if agent.Kind == agentsapp.KindLead {
 			return agent.Cwd
 		}
 	}

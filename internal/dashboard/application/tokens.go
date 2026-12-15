@@ -2,15 +2,14 @@ package application
 
 import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 var familyOrder = []string{
-	agentsdomain.FamilyOpus,
-	agentsdomain.FamilySonnet,
-	agentsdomain.FamilyHaiku,
-	agentsdomain.FamilyOther,
+	agentsapp.FamilyOpus,
+	agentsapp.FamilySonnet,
+	agentsapp.FamilyHaiku,
+	agentsapp.FamilyOther,
 }
 
 type priceTable map[string]float64
@@ -57,7 +56,7 @@ func buildModels(agents []agentsapp.Summary, prices priceTable) ([]ModelUsage, i
 	var totalCost float64
 	for _, family := range familyOrder {
 		tokens := totals[family]
-		if family == agentsdomain.FamilyOther && tokens == 0 {
+		if family == agentsapp.FamilyOther && tokens == 0 {
 			continue
 		}
 		cost := prices.cost(family, tokens)

@@ -2,11 +2,10 @@ package application
 
 import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
+	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
-func buildKPIs(overview Overview, running []agentsapp.Summary, inProgress []qgatedomain.WorkItem) KPIs {
+func buildKPIs(overview Overview, running []agentsapp.Summary, inProgress []qgateapp.WorkItem) KPIs {
 	leads, subagents := countKinds(running)
 	staffed, total, empty := teamCoverage(overview.Rooms)
 	family, percent := dominantFamily(overview.Models)
@@ -29,9 +28,9 @@ func buildKPIs(overview Overview, running []agentsapp.Summary, inProgress []qgat
 func countKinds(agents []agentsapp.Summary) (leads, subagents int) {
 	for _, agent := range agents {
 		switch agent.Kind {
-		case string(agentsdomain.KindLead):
+		case agentsapp.KindLead:
 			leads++
-		case string(agentsdomain.KindSubagent):
+		case agentsapp.KindSubagent:
 			subagents++
 		}
 	}
@@ -41,7 +40,7 @@ func countKinds(agents []agentsapp.Summary) (leads, subagents int) {
 func teamCoverage(rooms []Room) (staffed, total int, empty []string) {
 	empty = []string{}
 	for _, room := range rooms {
-		if room.Team == agentsdomain.TeamOther {
+		if room.Team == agentsapp.TeamOther {
 			continue
 		}
 		total++

@@ -4,7 +4,6 @@ import (
 	"slices"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
 
 func selectAgent(running []agentsapp.Summary, selectedID string) agentsapp.Summary {
@@ -38,13 +37,13 @@ func workspaceAgents(running []agentsapp.Summary, selectedID string) []Workspace
 }
 
 func isLead(agent agentsapp.Summary) bool {
-	return agent.Kind == string(agentsdomain.KindLead)
+	return agent.Kind == agentsapp.KindLead
 }
 
 func isSubagent(agent agentsapp.Summary) bool {
-	return agent.Kind == string(agentsdomain.KindSubagent)
+	return agent.Kind == agentsapp.KindSubagent
 }
 
 func isFinished(agent agentsapp.Summary) bool {
-	return agent.Status == string(agentsdomain.StatusFinished)
+	return agent.Status == agentsapp.StatusFinished
 }
