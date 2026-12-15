@@ -47,7 +47,7 @@ func TestFromEnvAppliesDefaultsWhenOptionalVariablesAreUnset(t *testing.T) {
 	if cfg.TranscriptsDir != "/home/dev/.claude/projects" {
 		t.Errorf("TranscriptsDir = %q, want default under home", cfg.TranscriptsDir)
 	}
-	if cfg.QgateURL != "http://127.0.0.1:8080" {
+	if cfg.QgateURL != "http://127.0.0.1:3690" {
 		t.Errorf("QgateURL = %q, want default", cfg.QgateURL)
 	}
 	if cfg.ClaudeBin != "claude" {

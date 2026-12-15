@@ -13,7 +13,7 @@ import (
 
 const (
 	defaultAddr            = "127.0.0.1:8090"
-	defaultQgateURL        = "http://127.0.0.1:8080"
+	defaultQgateURL        = "http://127.0.0.1:3690"
 	defaultTeamMap         = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
 	defaultPrices          = "opus=38,sonnet=15,haiku=8"
 	defaultRevocationsFile = "data/session-revocations.jsonl"

@@ -79,7 +79,7 @@
   "overview.table.tokens": "Token",
   "source.title": "Nguồn dữ liệu",
   "source.claude": "Claude Code · ~/.claude/projects",
-  "source.qgate": "qgate · localhost:8080",
+  "source.qgate": "qgate · localhost:3690",
   "source.reading": "Đang đọc",
   "source.qgate.down": "qgate: không kết nối",
   "source.readonly": "Chỉ đọc. Không gửi lệnh, không dừng agent.",

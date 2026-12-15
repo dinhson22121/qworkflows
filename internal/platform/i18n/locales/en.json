@@ -79,7 +79,7 @@
   "overview.table.tokens": "Tokens",
   "source.title": "Data sources",
   "source.claude": "Claude Code · ~/.claude/projects",
-  "source.qgate": "qgate · localhost:8080",
+  "source.qgate": "qgate · localhost:3690",
   "source.reading": "Reading",
   "source.qgate.down": "qgate: not connected",
   "source.readonly": "Read-only. No commands sent, no agents stopped.",
