@@ -298,31 +298,6 @@ func TestRedactIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestIsSensitiveKeyMatchesSegmentsOnly(t *testing.T) {
-	tests := []struct {
-		key  string
-		want bool
-	}{
-		{key: "pass", want: true},
-		{key: "DB_PASS", want: true},
-		{key: "dbPass", want: true},
-		{key: "db-pw", want: true},
-		{key: "passage", want: false},
-		{key: "compass", want: false},
-		{key: "bypass", want: false},
-		{key: "author", want: false},
-		{key: "authority", want: false},
-		{key: "OAUTH_CLIENT", want: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.key, func(t *testing.T) {
-			if got := isSensitiveKey(tt.key); got != tt.want {
-				t.Fatalf("isSensitiveKey(%q) = %v, want %v", tt.key, got, tt.want)
-			}
-		})
-	}
-}
-
 func TestRedactJSONKeysWithNonStringValues(t *testing.T) {
 	cases := []redactCase{
 		{name: "number", input: `{"password": 12345, "n": 1}`, want: `{"password": ` + RedactedMarker + `, "n": 1}`},
@@ -338,33 +313,6 @@ func TestRedactJSONKeysWithNonStringValues(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := Redact(tt.input); got != tt.want {
 				t.Fatalf("Redact(%q) = %q, want %q", tt.input, got, tt.want)
-			}
-		})
-	}
-}
-
-func TestIsSensitiveKeyExportedVocabulary(t *testing.T) {
-	dot := "."
-	tests := []struct {
-		name string
-		key  string
-		want bool
-	}{
-		{name: "auth segment", key: "auth", want: true},
-		{name: "pwd segment", key: "pwd", want: true},
-		{name: "pass segment", key: "pass", want: true},
-		{name: "key segment", key: "key", want: true},
-		{name: "bearer segment", key: "bearer", want: true},
-		{name: "dotted api key", key: "api" + dot + "key", want: true},
-		{name: "upper snake api key", key: "API" + "_" + "KEY", want: true},
-		{name: "keyring is not a key segment", key: "key" + "ring", want: false},
-		{name: "monkey is not a key segment", key: "mon" + "key", want: false},
-		{name: "plain name", key: "name", want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := IsSensitiveKey(tt.key); got != tt.want {
-				t.Fatalf("IsSensitiveKey(%q) = %v, want %v", tt.key, got, tt.want)
 			}
 		})
 	}

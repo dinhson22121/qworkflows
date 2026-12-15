@@ -2,11 +2,10 @@ package application
 
 import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
 
 func isRunning(agent agentsapp.Summary) bool {
-	return agent.Status == string(agentsdomain.StatusRunning)
+	return agent.Status == agentsapp.StatusRunning
 }
 
 func filterAgents(agents []agentsapp.Summary, keep func(agentsapp.Summary) bool) []agentsapp.Summary {
@@ -20,7 +19,7 @@ func filterAgents(agents []agentsapp.Summary, keep func(agentsapp.Summary) bool)
 }
 
 func agentType(agent agentsapp.Summary) string {
-	if agent.Kind == string(agentsdomain.KindLead) {
+	if agent.Kind == agentsapp.KindLead {
 		return leadType
 	}
 	return agent.AgentType

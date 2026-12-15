@@ -2,9 +2,9 @@ package domain
 
 import (
 	"regexp"
-	"slices"
 	"strings"
-	"unicode"
+
+	"github.com/dinhson22121/qworkflows/internal/shared/sensitive"
 )
 
 const RedactedMarker = "[REDACTED]"
@@ -15,16 +15,7 @@ const (
 	escapeChar       = '\\'
 )
 
-var sensitiveFragments = []string{
-	"token", "secret", "password", "passwd", "apikey", "accesskey", "privatekey",
-	"credential", "session", "cookie", "authorization",
-}
-
-var sensitiveSegments = []string{"auth", "oauth", "pass", "pwd", "pw", "key", "bearer"}
-
 var authorizationSchemes = []string{"basic", "digest", "bearer", "negotiate", "ntlm", "token", "oauth", "hawk"}
-
-var keySeparators = strings.NewReplacer("_", "", "-", "")
 
 type rule struct {
 	pattern     *regexp.Regexp
@@ -76,11 +67,11 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 	last := 0
 	for _, m := range keyed.FindAllStringSubmatchIndex(text, -1) {
 		key := text[m[2]:m[3]]
-		if m[0] < last || !isSensitiveKey(key) {
+		if m[0] < last || !sensitive.IsKey(key) {
 			continue
 		}
 		start := m[1]
-		if isAuthorizationKey(key) {
+		if sensitive.IsAuthorizationKey(key) {
 			start = skipAuthorizationScheme(text, start)
 		}
 		end := valueEnd(text, start, quoteOf(text, m))
@@ -158,56 +149,6 @@ func hasSchemePrefix(rest, scheme string) bool {
 		return false
 	}
 	return rest[len(scheme)] == ' ' || rest[len(scheme)] == '\t'
-}
-
-func isAuthorizationKey(key string) bool {
-	return strings.Contains(keySeparators.Replace(strings.ToLower(key)), "authorization")
-}
-
-func IsSensitiveKey(name string) bool {
-	return isSensitiveKey(name)
-}
-
-func isSensitiveKey(key string) bool {
-	normalized := keySeparators.Replace(strings.ToLower(key))
-	if slices.ContainsFunc(sensitiveFragments, func(fragment string) bool {
-		return strings.Contains(normalized, fragment)
-	}) {
-		return true
-	}
-	return slices.ContainsFunc(keySegments(key), func(segment string) bool {
-		return slices.Contains(sensitiveSegments, segment)
-	})
-}
-
-func keySegments(key string) []string {
-	var segments []string
-	var word strings.Builder
-	flush := func() {
-		if word.Len() > 0 {
-			segments = append(segments, word.String())
-			word.Reset()
-		}
-	}
-	var prev rune
-	for _, r := range key {
-		switch {
-		case isKeySeparator(r):
-			flush()
-		case unicode.IsUpper(r) && unicode.IsLower(prev):
-			flush()
-			word.WriteRune(unicode.ToLower(r))
-		default:
-			word.WriteRune(unicode.ToLower(r))
-		}
-		prev = r
-	}
-	flush()
-	return segments
-}
-
-func isKeySeparator(r rune) bool {
-	return strings.ContainsRune("_-.[]", r)
 }
 
 func jsonRawValueEnd(text string, start int, _ byte) int {

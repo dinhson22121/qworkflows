@@ -8,8 +8,6 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
 
-const runningStatus = string(domain.StatusRunning)
-
 type ListAgents struct {
 	Repo     AgentRepository
 	Resolver domain.TeamResolver
@@ -26,7 +24,7 @@ func (uc ListAgents) Execute(now time.Time) []Summary {
 }
 
 func compareSummaries(a, b Summary) int {
-	runningA, runningB := a.Status == runningStatus, b.Status == runningStatus
+	runningA, runningB := a.Status == StatusRunning, b.Status == StatusRunning
 	if runningA != runningB {
 		return boolOrder(runningA)
 	}

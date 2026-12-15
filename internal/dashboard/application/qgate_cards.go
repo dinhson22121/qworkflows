@@ -1,32 +1,32 @@
 package application
 
 import (
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 var stepKeys = map[string]string{
-	qgatedomain.StepPrepare: "prepare",
-	qgatedomain.StepTest:    "test",
-	qgatedomain.StepReview:  "review",
-	qgatedomain.StepGate:    "gate",
+	qgateapp.StepPrepare: "prepare",
+	qgateapp.StepTest:    "test",
+	qgateapp.StepReview:  "review",
+	qgateapp.StepGate:    "gate",
 }
 
-func inProgressItems(items []qgatedomain.WorkItem) []qgatedomain.WorkItem {
-	inProgress := make([]qgatedomain.WorkItem, 0)
+func inProgressItems(items []qgateapp.WorkItem) []qgateapp.WorkItem {
+	inProgress := make([]qgateapp.WorkItem, 0)
 	for _, item := range items {
-		if !qgatedomain.IsFinalStatus(item.Status) {
+		if !qgateapp.IsFinalStatus(item.Status) {
 			inProgress = append(inProgress, item)
 		}
 	}
 	return inProgress
 }
 
-func qgateFamily(item qgatedomain.WorkItem) string {
-	return agentsdomain.ModelFamily(item.Model)
+func qgateFamily(item qgateapp.WorkItem) string {
+	return agentsapp.ModelFamily(item.Model)
 }
 
-func qgateAgentCards(items []qgatedomain.WorkItem) []AgentCard {
+func qgateAgentCards(items []qgateapp.WorkItem) []AgentCard {
 	cards := make([]AgentCard, 0, len(items))
 	for _, item := range items {
 		cards = append(cards, AgentCard{
@@ -41,12 +41,12 @@ func qgateAgentCards(items []qgatedomain.WorkItem) []AgentCard {
 	return cards
 }
 
-func qgateAgentRows(items []qgatedomain.WorkItem) []AgentRow {
+func qgateAgentRows(items []qgateapp.WorkItem) []AgentRow {
 	rows := make([]AgentRow, 0, len(items))
 	for _, item := range items {
 		rows = append(rows, AgentRow{
 			Type:    qgateType,
-			Team:    agentsdomain.TeamQgate,
+			Team:    agentsapp.TeamQgate,
 			Family:  qgateFamily(item),
 			Model:   item.Model,
 			Task:    item.Title,
@@ -57,7 +57,7 @@ func qgateAgentRows(items []qgatedomain.WorkItem) []AgentRow {
 	return rows
 }
 
-func qgateWorkCards(items []qgatedomain.WorkItem) []WorkCard {
+func qgateWorkCards(items []qgateapp.WorkItem) []WorkCard {
 	cards := make([]WorkCard, 0, len(items))
 	for _, item := range items {
 		cards = append(cards, WorkCard{
@@ -77,7 +77,7 @@ func qgateWorkCards(items []qgatedomain.WorkItem) []WorkCard {
 	return cards
 }
 
-func qgateStages(steps []qgatedomain.Step) []Stage {
+func qgateStages(steps []qgateapp.Step) []Stage {
 	stages := make([]Stage, 0, len(steps))
 	for _, step := range steps {
 		key, known := stepKeys[step.Name]

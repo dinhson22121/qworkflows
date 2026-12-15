@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
+	"github.com/dinhson22121/qworkflows/internal/shared/sensitive"
 )
 
 const (
@@ -54,7 +54,7 @@ func genericSummary(req ToolRequest) string {
 func shareableKeys(input map[string]any) []string {
 	keys := make([]string, 0, len(input))
 	for key := range input {
-		if !agentsdomain.IsSensitiveKey(key) {
+		if !sensitive.IsKey(key) {
 			keys = append(keys, key)
 		}
 	}

@@ -3,7 +3,7 @@ package application
 import (
 	"strings"
 
-	qgatedomain "github.com/dinhson22121/qworkflows/internal/qgateruns/domain"
+	qgateapp "github.com/dinhson22121/qworkflows/internal/qgateruns/application"
 )
 
 const (
@@ -13,7 +13,7 @@ const (
 	stageMerge = "merge"
 )
 
-func stagesFor(ticketKey string, status BranchStatus, items []qgatedomain.WorkItem) []Stage {
+func stagesFor(ticketKey string, status BranchStatus, items []qgateapp.WorkItem) []Stage {
 	return []Stage{
 		{Key: stageCode, State: codeStage(status)},
 		{Key: stageCI, State: ciStage(status.CI)},
@@ -44,22 +44,22 @@ func ciStage(ci CIState) StageState {
 	}
 }
 
-func qgateStage(ticketKey string, items []qgatedomain.WorkItem) StageState {
+func qgateStage(ticketKey string, items []qgateapp.WorkItem) StageState {
 	item, found := newestItemFor(ticketKey, items)
 	switch {
 	case !found:
 		return StageTodo
 	case item.Failed:
 		return StageFailed
-	case qgatedomain.IsFinalStatus(item.Status):
+	case qgateapp.IsFinalStatus(item.Status):
 		return StageDone
 	default:
 		return StageNow
 	}
 }
 
-func newestItemFor(ticketKey string, items []qgatedomain.WorkItem) (qgatedomain.WorkItem, bool) {
-	var newest qgatedomain.WorkItem
+func newestItemFor(ticketKey string, items []qgateapp.WorkItem) (qgateapp.WorkItem, bool) {
+	var newest qgateapp.WorkItem
 	found := false
 	for _, item := range items {
 		if ticketKey == "" || !strings.EqualFold(item.Key, ticketKey) {
