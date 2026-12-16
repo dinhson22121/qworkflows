@@ -5,6 +5,7 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 type AgentLister interface {
@@ -34,5 +35,10 @@ type BranchInspector interface {
 }
 
 type LimitsReader interface {
-	Read() (Limits, bool)
+	Load() (domain.UsageLimits, error)
+}
+
+type LimitsStore interface {
+	LimitsReader
+	Save(limits domain.UsageLimits) error
 }

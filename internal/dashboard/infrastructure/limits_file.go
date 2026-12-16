@@ -1,0 +1,90 @@
+package infrastructure
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
+)
+
+const (
+	limitsDirMode   = 0o700
+	maxLimitsBytes  = 64 << 10
+	limitsTempNames = ".limits-*.json"
+)
+
+var _ application.LimitsStore = LimitsFile{}
+
+type LimitsFile struct {
+	Path string
+}
+
+type limitsDocument struct {
+	FiveHour *limitWindowDocument `json:"five_hour,omitempty"`
+	SevenDay *limitWindowDocument `json:"seven_day,omitempty"`
+}
+
+type limitWindowDocument struct {
+	UsedPercent float64   `json:"used_percent"`
+	ResetsAt    time.Time `json:"resets_at"`
+}
+
+func (f LimitsFile) Load() (domain.UsageLimits, error) {
+	file, err := os.Open(f.Path)
+	if err != nil {
+		return domain.UsageLimits{}, fmt.Errorf("open limits file: %w", err)
+	}
+	defer file.Close()
+	var document limitsDocument
+	if err := json.NewDecoder(io.LimitReader(file, maxLimitsBytes)).Decode(&document); err != nil {
+		return domain.UsageLimits{}, fmt.Errorf("read limits file: %w", err)
+	}
+	return domain.UsageLimits{FiveHour: document.FiveHour.toDomain(), SevenDay: document.SevenDay.toDomain()}, nil
+}
+
+// Save renames a finished temp file, because several sessions write while the dashboard reads.
+func (f LimitsFile) Save(limits domain.UsageLimits) error {
+	data, err := json.Marshal(limitsDocument{FiveHour: windowDocument(limits.FiveHour), SevenDay: windowDocument(limits.SevenDay)})
+	if err != nil {
+		return fmt.Errorf("encode limits: %w", err)
+	}
+	dir := filepath.Dir(f.Path)
+	if err := os.MkdirAll(dir, limitsDirMode); err != nil {
+		return fmt.Errorf("create limits folder: %w", err)
+	}
+	temp, err := os.CreateTemp(dir, limitsTempNames)
+	if err != nil {
+		return fmt.Errorf("create limits file: %w", err)
+	}
+	defer os.Remove(temp.Name())
+	_, writeErr := temp.Write(data)
+	if closeErr := temp.Close(); writeErr == nil {
+		writeErr = closeErr
+	}
+	if writeErr != nil {
+		return fmt.Errorf("write limits file: %w", writeErr)
+	}
+	if err := os.Rename(temp.Name(), f.Path); err != nil {
+		return fmt.Errorf("replace limits file: %w", err)
+	}
+	return nil
+}
+
+func (d *limitWindowDocument) toDomain() *domain.LimitWindow {
+	if d == nil {
+		return nil
+	}
+	return &domain.LimitWindow{UsedPercent: d.UsedPercent, ResetsAt: d.ResetsAt}
+}
+
+func windowDocument(window *domain.LimitWindow) *limitWindowDocument {
+	if window == nil {
+		return nil
+	}
+	return &limitWindowDocument{UsedPercent: window.UsedPercent, ResetsAt: window.ResetsAt}
+}

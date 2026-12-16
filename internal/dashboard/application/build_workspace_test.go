@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"math"
 	"reflect"
 	"testing"
@@ -8,6 +9,7 @@ import (
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 func buildWorkspaceWith(agents []agentsapp.Summary, limits LimitsReader) BuildWorkspace {
@@ -66,26 +68,25 @@ func TestWorkspaceModelsAndCostFromTodayUsage(t *testing.T) {
 	}
 }
 
-func TestWorkspaceLimitsOnlyWhenReaderReturnsValue(t *testing.T) {
-	value := Limits{FiveHourPercent: 40, FiveHourResets: time.Hour, SevenDayPercent: 15, SevenDayResets: testNow}
+func TestWorkspaceShowsOnlyCurrentLimits(t *testing.T) {
+	five := &domain.LimitWindow{UsedPercent: 39.6, ResetsAt: testNow.Add(time.Hour)}
+	passed := &domain.LimitWindow{UsedPercent: 90, ResetsAt: testNow.Add(-time.Second)}
+	shown := &LimitUsage{Percent: 40, ResetsAt: five.ResetsAt, ResetsIn: time.Hour}
 	tests := []struct {
-		name    string
-		limits  LimitsReader
-		wantNil bool
+		name   string
+		limits LimitsReader
+		want   Limits
 	}{
-		{"nil reader hides limits", nil, true},
-		{"reader without value hides limits", fakeLimits{limits: value, ok: false}, true},
-		{"reader with value exposes limits", fakeLimits{limits: value, ok: true}, false},
+		{"no reader", nil, Limits{}},
+		{"unreadable file", fakeLimits{limits: domain.UsageLimits{FiveHour: five}, err: errors.New("invalid")}, Limits{}},
+		{"reset window is hidden", fakeLimits{limits: domain.UsageLimits{FiveHour: five, SevenDay: passed}}, Limits{FiveHour: shown}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			workspace := buildWorkspaceWith(nil, tt.limits).Execute("", testNow)
+			got := buildWorkspaceWith(nil, tt.limits).Execute("", testNow).Limits
 
-			if (workspace.Limits == nil) != tt.wantNil {
-				t.Fatalf("Limits = %+v, wantNil = %v", workspace.Limits, tt.wantNil)
-			}
-			if workspace.Limits != nil && *workspace.Limits != value {
-				t.Errorf("Limits = %+v, want %+v", *workspace.Limits, value)
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("Limits = %+v, want %+v", got, tt.want)
 			}
 		})
 	}

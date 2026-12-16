@@ -47,6 +47,9 @@ func TestFromEnvAppliesDefaultsWhenOptionalVariablesAreUnset(t *testing.T) {
 	if cfg.TranscriptsDir != "/home/dev/.claude/projects" {
 		t.Errorf("TranscriptsDir = %q, want default under home", cfg.TranscriptsDir)
 	}
+	if cfg.LimitsFile != "/home/dev/.qworkflows/limits.json" {
+		t.Errorf("LimitsFile = %q, want default under home", cfg.LimitsFile)
+	}
 	if cfg.ClaudeBin != "claude" {
 		t.Errorf("ClaudeBin = %q, want claude", cfg.ClaudeBin)
 	}

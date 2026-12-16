@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"os"
 	"os/signal"
@@ -17,9 +18,16 @@ const (
 	shutdownTimeout       = 10 * time.Second
 	backgroundStopTimeout = 15 * time.Second
 	dotEnvPath            = ".env"
+	statusLineCommand     = "statusline"
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == statusLineCommand {
+		if err := runStatusLine(); err != nil {
+			fmt.Fprintln(os.Stderr, "qworkflows statusline:", err)
+		}
+		return
+	}
 	if err := run(); err != nil {
 		log.Fatal(err)
 	}
@@ -44,6 +52,15 @@ func run() error {
 		log.Printf("background tasks did not stop within %s", backgroundStopTimeout)
 	}
 	return serveErr
+}
+
+// runStatusLine does not read .env, because Claude Code starts it in the folder of the session.
+func runStatusLine() error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	return app.RunStatusLine(os.Stdin, os.Stdout, config.LimitsFile(os.Getenv, home))
 }
 
 func loadConfig() (config.Config, error) {

@@ -69,11 +69,9 @@ func richWorkspace() application.Workspace {
 		},
 		TotalTokens: 73200,
 		TotalCost:   2.17,
-		Limits: &application.Limits{
-			FiveHourPercent: 64,
-			FiveHourResets:  100 * time.Minute,
-			SevenDayPercent: 38,
-			SevenDayResets:  testNow,
+		Limits: application.Limits{
+			FiveHour: &application.LimitUsage{Percent: 64, ResetsIn: 100 * time.Minute},
+			SevenDay: &application.LimitUsage{Percent: 38, ResetsAt: testNow},
 		},
 	}
 }
