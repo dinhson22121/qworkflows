@@ -5,15 +5,21 @@ import (
 	"time"
 )
 
-const detachedHead = "HEAD"
+const (
+	detachedHead   = "HEAD"
+	syntheticModel = "<synthetic>"
+)
 
 func (a *Agent) ApplyMeta(meta SubagentMeta) {
 	a.AgentType = meta.AgentType
 	a.Description = meta.Description
 	a.Finished = meta.Finished
-	if meta.Model != "" {
+	if meta.Model == "" {
+		return
+	}
+	a.metaModel = meta.Model
+	if !a.modelObserved {
 		a.Model = meta.Model
-		a.modelFromMeta = true
 	}
 }
 
@@ -44,8 +50,9 @@ func (a *Agent) observeContext(entry Entry) {
 	if entry.GitBranch != "" {
 		a.Branch = knownBranch(entry.GitBranch)
 	}
-	if entry.Model != "" && !a.modelFromMeta {
+	if entry.Model != "" && entry.Model != syntheticModel {
 		a.Model = entry.Model
+		a.modelObserved = true
 	}
 }
 
@@ -71,14 +78,15 @@ func (a *Agent) applyUsage(entry Entry) {
 	}
 	a.hasUsage = true
 	usage := *entry.Usage
+	record := messageUsage{Model: entry.Model, Usage: usage, Fast: entry.Fast, At: entry.Timestamp}
 	if entry.MessageID == "" {
 		a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)
-		a.unkeyedUsage = append(a.unkeyedUsage, messageUsage{Model: entry.Model, Usage: usage, At: entry.Timestamp})
+		a.unkeyedUsage = append(a.unkeyedUsage, record)
 		return
 	}
 	if prev, seen := a.usageByMessage[entry.MessageID]; seen {
 		a.Tokens[prev.Model] = a.Tokens[prev.Model].Sub(prev.Usage)
 	}
 	a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)
-	a.usageByMessage[entry.MessageID] = messageUsage{Model: entry.Model, Usage: usage, At: entry.Timestamp}
+	a.usageByMessage[entry.MessageID] = record
 }

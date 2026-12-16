@@ -7,6 +7,7 @@ import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 )
 
+// Sandbox paths belong to the container, so git never runs for them.
 func withCurrentBranches(ctx context.Context, branches BranchInspector, all []agentsapp.Summary) []agentsapp.Summary {
 	resolved := slices.Clone(all)
 	indexByID := make(map[string]int, len(all))
@@ -15,7 +16,7 @@ func withCurrentBranches(ctx context.Context, branches BranchInspector, all []ag
 	}
 	byCwd := make(map[string]string)
 	for index, agent := range all {
-		if !isRunning(agent) || agent.Branch != "" {
+		if !isRunning(agent) || agent.Branch != "" || agent.Sandbox != "" {
 			continue
 		}
 		owner := index

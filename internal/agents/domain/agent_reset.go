@@ -12,7 +12,6 @@ func (a *Agent) ResetTranscript() {
 	a.hasUsage = false
 	a.FirstSeen = time.Time{}
 	a.LastActivity = time.Time{}
-	if !a.modelFromMeta {
-		a.Model = ""
-	}
+	a.Model = a.metaModel
+	a.modelObserved = false
 }

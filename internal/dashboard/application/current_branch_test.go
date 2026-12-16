@@ -92,6 +92,18 @@ func TestFinishedAgentsAreNotLookedUp(t *testing.T) {
 	}
 }
 
+func TestSandboxAgentsAreNotLookedUpAndKeepTheirOwnCards(t *testing.T) {
+	one, two := branchless("one", "/w/app"), branchless("two", "/w/app")
+	one.Sandbox, two.Sandbox = "box", "box"
+	inspector := &fakeInspector{current: map[string]string{"/w/app": "main"}}
+
+	cards := workOf([]agentsapp.Summary{one, two}, inspector)
+
+	if len(cards) != 2 || cards[0].Source != "box" || len(inspector.lookups) != 0 {
+		t.Errorf("cards = %+v, lookups = %v", cards, inspector.lookups)
+	}
+}
+
 func TestBranchLookupsAreCappedAndLeaveTheInputAlone(t *testing.T) {
 	agents := make([]agentsapp.Summary, 0, maxBranchLookups+3)
 	current := map[string]string{}

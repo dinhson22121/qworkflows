@@ -10,6 +10,7 @@ import (
 )
 
 type workGroup struct {
+	Sandbox      string
 	Project      string
 	Branch       string
 	Cwd          string
@@ -17,7 +18,7 @@ type workGroup struct {
 	LastActivity time.Time
 }
 
-func claudeWorkCards(ctx context.Context, branches BranchInspector, prices priceTable, all []agentsapp.Summary) []WorkCard {
+func claudeWorkCards(ctx context.Context, branches BranchInspector, prices domain.PriceList, all []agentsapp.Summary) []WorkCard {
 	groups := activeGroups(all)
 	slices.SortStableFunc(groups, func(a, b workGroup) int {
 		return b.LastActivity.Compare(a.LastActivity)
@@ -31,7 +32,7 @@ func claudeWorkCards(ctx context.Context, branches BranchInspector, prices price
 }
 
 func inspectGroup(ctx context.Context, branches BranchInspector, group workGroup, index int) BranchStatus {
-	if index >= maxInspectedCards {
+	if index >= maxInspectedCards || group.Sandbox != "" {
 		return BranchStatus{}
 	}
 	return branches.Inspect(ctx, group.Cwd, group.Branch)
@@ -58,7 +59,7 @@ func groupByKey(all []agentsapp.Summary) []workGroup {
 		if !seen {
 			index = len(groups)
 			indexByKey[key] = index
-			groups = append(groups, workGroup{Project: owner.Project, Branch: owner.Branch})
+			groups = append(groups, workGroup{Sandbox: owner.Sandbox, Project: owner.Project, Branch: owner.Branch})
 		}
 		groups[index].Agents = append(groups[index].Agents, agent)
 	}
@@ -87,7 +88,7 @@ func groupKey(owner agentsapp.Summary) string {
 	if owner.Branch == "" {
 		return sessionKeyPrefix + firstNonEmpty(owner.ParentID, owner.ID)
 	}
-	return owner.Project + groupKeySeparator + firstNonEmpty(domain.TicketKey(owner.Branch), owner.Branch)
+	return owner.Sandbox + groupKeySeparator + owner.Project + groupKeySeparator + firstNonEmpty(domain.TicketKey(owner.Branch), owner.Branch)
 }
 
 func summarizeGroup(group workGroup) workGroup {

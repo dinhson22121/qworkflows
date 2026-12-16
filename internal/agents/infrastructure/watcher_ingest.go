@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -28,7 +29,7 @@ func (w *Watcher) ingestTree(dir string) {
 
 func (w *Watcher) skipStale(paths []string) {
 	for _, path := range paths {
-		source, ok := domain.ClassifySource(w.Root, path)
+		source, ok := w.classify(path)
 		if !ok || source.Kind == domain.SourceSubagentMeta {
 			continue
 		}
@@ -48,15 +49,27 @@ func (w *Watcher) ingest(paths []string) {
 }
 
 func (w *Watcher) ingestRank(path string) int {
-	if source, ok := domain.ClassifySource(w.Root, path); ok && source.Kind == domain.SourceSubagentMeta {
+	if source, ok := w.classify(path); ok && source.Kind == domain.SourceSubagentMeta {
 		return metaRank
 	}
 	return transcriptRank
 }
 
-func (w *Watcher) handle(path string) {
+func (w *Watcher) classify(path string) (domain.Source, bool) {
 	source, ok := domain.ClassifySource(w.Root, path)
+	if ok && w.Sandbox != "" {
+		source = source.InSandbox(w.Sandbox)
+	}
+	return source, ok
+}
+
+func (w *Watcher) handle(path string) {
+	source, ok := w.classify(path)
 	if !ok {
+		return
+	}
+	if w.Sandbox != "" && !isContainedFile(w.Root, path) {
+		w.logf("skip %s: not a regular file inside the sandbox folder", path)
 		return
 	}
 	if source.Kind == domain.SourceSubagentMeta {
@@ -105,4 +118,21 @@ func readMeta(path string) ([]byte, error) {
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+func isContainedFile(root, path string) bool {
+	resolvedRoot, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(root, path)
+	if err != nil {
+		return false
+	}
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil || resolved != filepath.Join(resolvedRoot, rel) {
+		return false
+	}
+	info, err := os.Stat(resolved)
+	return err == nil && info.Mode().IsRegular()
 }

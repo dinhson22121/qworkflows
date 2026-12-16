@@ -47,14 +47,17 @@ func TestFromEnvAppliesDefaultsWhenOptionalVariablesAreUnset(t *testing.T) {
 	if cfg.TranscriptsDir != "/home/dev/.claude/projects" {
 		t.Errorf("TranscriptsDir = %q, want default under home", cfg.TranscriptsDir)
 	}
+	if cfg.SandboxesDir != "/home/dev/.qworkflows/sandboxes" {
+		t.Errorf("SandboxesDir = %q, want default under home", cfg.SandboxesDir)
+	}
 	if cfg.ClaudeBin != "claude" {
 		t.Errorf("ClaudeBin = %q, want claude", cfg.ClaudeBin)
 	}
 	if len(cfg.TeamRules) != 10 {
 		t.Errorf("len(TeamRules) = %d, want 10 default rules", len(cfg.TeamRules))
 	}
-	if cfg.PricePerMillion["opus"] != 38 || cfg.PricePerMillion["haiku"] != 8 {
-		t.Errorf("PricePerMillion = %v, want default prices", cfg.PricePerMillion)
+	if len(cfg.PriceOverrides) != 0 {
+		t.Errorf("PriceOverrides = %v, want none by default", cfg.PriceOverrides)
 	}
 	if !slices.Equal(cfg.AllowedEmails, []string{"dev@example.com"}) {
 		t.Errorf("AllowedEmails = %v, want lowercased list", cfg.AllowedEmails)
@@ -293,19 +296,21 @@ func TestParseTeamRulesParsesPairs(t *testing.T) {
 	}
 }
 
-func TestParsePricesNormalisesFamilyNames(t *testing.T) {
+func TestParsePricesReadsRatesPerModel(t *testing.T) {
 	tests := []struct {
 		name    string
 		raw     string
-		want    map[string]float64
+		want    map[string]TokenPrice
 		wantErr bool
 	}{
-		{name: "empty input yields empty map", raw: "", want: map[string]float64{}},
-		{name: "families are lowercased and values parsed", raw: "Opus=38, sonnet = 15.5", want: map[string]float64{"opus": 38, "sonnet": 15.5}},
-		{name: "zero price is allowed", raw: "haiku=0", want: map[string]float64{"haiku": 0}},
+		{name: "empty input yields empty map", raw: "", want: map[string]TokenPrice{}},
+		{name: "models are lowercased and rates parsed", raw: "Claude-Opus-5-5=4/20/0.2, my-model = 1 / 2 / 0.5", want: map[string]TokenPrice{"claude-opus-5-5": {Input: 4, Output: 20, CacheRead: 0.2}, "my-model": {Input: 1, Output: 2, CacheRead: 0.5}}},
+		{name: "zero price is allowed", raw: "haiku=0/0/0", want: map[string]TokenPrice{"haiku": {}}},
 		{name: "entry without equals", raw: "opus", wantErr: true},
-		{name: "non numeric value", raw: "opus=cheap", wantErr: true},
-		{name: "negative value", raw: "opus=-1", wantErr: true},
+		{name: "non numeric value", raw: "opus=cheap/1/1", wantErr: true},
+		{name: "negative value", raw: "opus=-1/1/1", wantErr: true},
+		{name: "flat price is rejected", raw: "opus=38", wantErr: true},
+		{name: "missing model", raw: "=1/1/1", wantErr: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -323,9 +328,9 @@ func TestParsePricesNormalisesFamilyNames(t *testing.T) {
 			if len(got) != len(tt.want) {
 				t.Fatalf("ParsePrices() = %v, want %v", got, tt.want)
 			}
-			for family, price := range tt.want {
-				if got[family] != price {
-					t.Errorf("price[%q] = %v, want %v", family, got[family], price)
+			for model, price := range tt.want {
+				if got[model] != price {
+					t.Errorf("price[%q] = %v, want %v", model, got[model], price)
 				}
 			}
 		})
@@ -368,7 +373,7 @@ func TestFromEnvRequiresSessionSecretOfAtLeast32Bytes(t *testing.T) {
 }
 
 func TestParsePricesRejectsNonFiniteValues(t *testing.T) {
-	for _, raw := range []string{"opus=NaN", "opus=Inf", "opus=-Inf", "opus=-1"} {
+	for _, raw := range []string{"opus=NaN/1/1", "opus=1/Inf/1", "opus=1/1/-Inf"} {
 		if _, err := ParsePrices(raw); err == nil {
 			t.Errorf("ParsePrices(%q) error = nil, want error", raw)
 		}
