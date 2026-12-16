@@ -36,9 +36,19 @@ func linesToStrings(lines [][]byte) []string {
 	return out
 }
 
+func readTail(t *testing.T, tailer *Tailer, path string) ([][]byte, bool, error) {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	return tailer.Read(path, file)
+}
+
 func mustRead(t *testing.T, tailer *Tailer, path string) ([]string, bool) {
 	t.Helper()
-	lines, reset, err := tailer.Read(path)
+	lines, reset, err := readTail(t, tailer, path)
 	if err != nil {
 		t.Fatalf("Read(%s) error = %v", path, err)
 	}
@@ -252,21 +262,11 @@ func TestTailerTrimsCarriageReturnAndSkipsEmptyLines(t *testing.T) {
 	assertLines(t, lines, []string{"x", "y"})
 }
 
-func TestTailerReturnsErrNotExistForMissingFile(t *testing.T) {
-	tailer := NewTailer()
-
-	_, _, err := tailer.Read(filepath.Join(t.TempDir(), "missing.jsonl"))
-
-	if !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("Read() error = %v, want os.ErrNotExist", err)
-	}
-}
-
 func TestTailerReportsReadFailure(t *testing.T) {
 	dir := t.TempDir()
 	tailer := NewTailer()
 
-	_, _, err := tailer.Read(dir)
+	_, _, err := readTail(t, tailer, dir)
 
 	if err == nil {
 		t.Fatal("Read() on a directory must fail")
