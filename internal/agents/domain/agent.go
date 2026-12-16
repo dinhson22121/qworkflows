@@ -29,6 +29,7 @@ const (
 type messageUsage struct {
 	Model string
 	Usage TokenUsage
+	Fast  bool
 	At    time.Time
 }
 
@@ -55,7 +56,8 @@ type Agent struct {
 	unkeyedUsage   []messageUsage
 	seenBlocks     map[string]struct{}
 	hasUsage       bool
-	modelFromMeta  bool
+	metaModel      string
+	modelObserved  bool
 	projectFromCwd bool
 	nextSeq        int64
 }

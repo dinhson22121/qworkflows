@@ -37,12 +37,12 @@ func TestIngestMetaExecute(t *testing.T) {
 			wantDone:  true,
 		},
 		{
-			name:      "effort model takes precedence over model",
+			name:      "model takes precedence over effort model",
 			source:    metaSource(),
 			data:      []byte(`{"agentType":"explore","model":"claude-haiku-4","pickedEffortModel":"claude-sonnet-4"}`),
 			wantKinds: []EventKind{EventAgentChanged},
 			wantType:  "explore",
-			wantModel: "claude-sonnet-4",
+			wantModel: "claude-haiku-4",
 		},
 		{
 			name:    "malformed meta returns wrapped error and publishes nothing",

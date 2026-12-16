@@ -26,5 +26,6 @@ type Entry struct {
 	GitBranch string
 	Timestamp time.Time
 	Usage     *TokenUsage
+	Fast      bool
 	Blocks    []Block
 }

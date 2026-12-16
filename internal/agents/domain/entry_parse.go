@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+const speedFast = "fast"
+
 type rawLine struct {
 	Type      string      `json:"type"`
 	Timestamp string      `json:"timestamp"`
@@ -21,10 +23,16 @@ type rawMessage struct {
 }
 
 type rawUsage struct {
-	InputTokens         int64 `json:"input_tokens"`
-	OutputTokens        int64 `json:"output_tokens"`
-	CacheReadTokens     int64 `json:"cache_read_input_tokens"`
-	CacheCreationTokens int64 `json:"cache_creation_input_tokens"`
+	InputTokens         int64            `json:"input_tokens"`
+	OutputTokens        int64            `json:"output_tokens"`
+	CacheReadTokens     int64            `json:"cache_read_input_tokens"`
+	CacheCreationTokens int64            `json:"cache_creation_input_tokens"`
+	CacheCreation       rawCacheCreation `json:"cache_creation"`
+	Speed               string           `json:"speed"`
+}
+
+type rawCacheCreation struct {
+	OneHourTokens int64 `json:"ephemeral_1h_input_tokens"`
 }
 
 func ParseEntry(line []byte) (Entry, bool) {
@@ -45,6 +53,7 @@ func ParseEntry(line []byte) (Entry, bool) {
 		entry.MessageID = raw.Message.ID
 		entry.Model = raw.Message.Model
 		entry.Usage = toTokenUsage(raw.Message.Usage)
+		entry.Fast = raw.Message.Usage != nil && raw.Message.Usage.Speed == speedFast
 		entry.Blocks = parseContent(raw.Message.Content)
 	}
 	return entry, true
@@ -63,10 +72,11 @@ func toTokenUsage(raw *rawUsage) *TokenUsage {
 		return nil
 	}
 	usage := TokenUsage{
-		Input:         raw.InputTokens,
-		Output:        raw.OutputTokens,
-		CacheRead:     raw.CacheReadTokens,
-		CacheCreation: raw.CacheCreationTokens,
+		Input:           raw.InputTokens,
+		Output:          raw.OutputTokens,
+		CacheRead:       raw.CacheReadTokens,
+		CacheCreation:   raw.CacheCreationTokens,
+		CacheCreation1h: raw.CacheCreation.OneHourTokens,
 	}
 	return &usage
 }

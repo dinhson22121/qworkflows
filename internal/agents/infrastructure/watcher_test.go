@@ -247,6 +247,34 @@ func TestWatcherRunReturnsErrorWhenRootCannotBeWatched(t *testing.T) {
 	}
 }
 
+func TestWatcherRunReturnsAndForgetsWhenRootIsRemoved(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "root")
+	path := filepath.Join(root, testProject, "session-1.jsonl")
+	writeFixture(t, path, lineOne+"\n")
+	watcher, rec := newTestWatcher(t, root)
+	done := make(chan error, 1)
+	go func() { done <- watcher.Run(t.Context()) }()
+	waitFor(t, "first content", func() bool { return hasTranscriptLine(rec.snapshot(), lineOne) })
+
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run() error = %v", err)
+		}
+	case <-time.After(pollDeadline):
+		t.Fatal("Run() kept watching a removed root")
+	}
+	writeFixture(t, path, lineTwo+"\n")
+	lines, reset, err := watcher.Tailer.Read(path)
+	if err != nil || len(lines) != 1 || !reset {
+		t.Errorf("Read() = %q, %v, %v; want the new line after a reset", lines, reset, err)
+	}
+}
+
 func TestWatcherRunStopsWhenContextCancelled(t *testing.T) {
 	watcher, _ := newTestWatcher(t, t.TempDir())
 	ctx, cancel := context.WithCancel(context.Background())

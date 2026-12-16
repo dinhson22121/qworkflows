@@ -15,6 +15,13 @@ import (
 
 const defaultDebounce = 50 * time.Millisecond
 
+type loopEnd int
+
+const (
+	stopped loopEnd = iota
+	rootRemoved
+)
+
 type TranscriptIngestor interface {
 	Execute(input application.IngestInput)
 }
@@ -49,7 +56,9 @@ func (w *Watcher) Run(ctx context.Context) error {
 
 	debounce := newDebouncer(ctx, w.debounceDelay())
 	defer debounce.stopAll()
-	w.loop(ctx, fsw, debounce)
+	if w.loop(ctx, fsw, debounce) == rootRemoved {
+		w.Tailer.ForgetAll()
+	}
 	return nil
 }
 
@@ -65,19 +74,22 @@ func (w *Watcher) RunUntilDone(ctx context.Context, restartWait time.Duration) {
 	}
 }
 
-func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *debouncer) {
+func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *debouncer) loopEnd {
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return stopped
 		case event, ok := <-fsw.Events:
 			if !ok {
-				return
+				return stopped
+			}
+			if w.isRootGone(event) {
+				return rootRemoved
 			}
 			w.onEvent(fsw, event, debounce)
 		case err, ok := <-fsw.Errors:
 			if !ok {
-				return
+				return stopped
 			}
 			w.onError(fsw, err)
 		case f := <-debounce.ready:
@@ -86,6 +98,11 @@ func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *deb
 			}
 		}
 	}
+}
+
+// A removed root loses its watches, even when a new folder with the same inode replaces it.
+func (w *Watcher) isRootGone(event fsnotify.Event) bool {
+	return (event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename)) && filepath.Clean(event.Name) == filepath.Clean(w.Root)
 }
 
 func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce *debouncer) {

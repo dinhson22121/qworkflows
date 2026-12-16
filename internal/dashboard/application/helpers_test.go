@@ -5,11 +5,16 @@ import (
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
+	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 var testNow = time.Date(2026, time.December, 6, 12, 0, 0, 0, time.UTC)
 
-var testPrices = map[string]float64{"opus": 15, "sonnet": 3, "haiku": 1}
+var testPrices = dashboarddomain.PriceList{
+	"claude-opus":   {Standard: dashboarddomain.Price{Input: 15}},
+	"claude-sonnet": {Standard: dashboarddomain.Price{Input: 3}},
+	"claude-haiku":  {Standard: dashboarddomain.Price{Input: 1}},
+}
 
 func runningAgent(id, team string) agentsapp.Summary {
 	return agentsapp.Summary{
@@ -43,16 +48,24 @@ func finishedAgent(agent agentsapp.Summary, activity time.Time) agentsapp.Summar
 func withUsage(agent agentsapp.Summary, family string, input int64) agentsapp.Summary {
 	usage := agentsdomain.TokenUsage{Input: input}
 	agent.Tokens = usage
-	agent.TokensByFamily = map[string]agentsdomain.TokenUsage{family: usage}
-	agent.TodayByFamily = map[string]agentsdomain.TokenUsage{family: usage}
+	agent.Usage = usageOf(family, input)
+	agent.UsageToday = usageOf(family, input)
 	agent.ModelFamily = family
 	return agent
 }
 
+func usageOf(family string, input int64) map[agentsdomain.UsageRate]agentsdomain.TokenUsage {
+	return map[agentsdomain.UsageRate]agentsdomain.TokenUsage{rateOf(family): {Input: input}}
+}
+
+func rateOf(family string) agentsdomain.UsageRate {
+	return agentsdomain.UsageRate{Model: "claude-" + family}
+}
+
 func builderWith(agents []agentsapp.Summary, inspector BranchInspector) BuildOverview {
 	return BuildOverview{
-		Agents:          fakeAgents{agents: agents},
-		Branches:        inspector,
-		PricePerMillion: testPrices,
+		Agents:   fakeAgents{agents: agents},
+		Branches: inspector,
+		Prices:   testPrices,
 	}
 }

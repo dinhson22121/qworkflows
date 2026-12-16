@@ -61,6 +61,7 @@ func (s *SandboxWatchers) sync(ctx context.Context) {
 	for name, current := range s.running {
 		if folder, ok := folders[name]; !ok || !os.SameFile(folder, current.folder) {
 			current.stop()
+			s.watchers[name].Tailer.ForgetAll()
 			delete(s.running, name)
 		}
 	}

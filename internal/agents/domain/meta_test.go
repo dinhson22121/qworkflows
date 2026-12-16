@@ -9,14 +9,19 @@ func TestParseMetaReadsSubagentFields(t *testing.T) {
 		want SubagentMeta
 	}{
 		{
-			name: "all fields with effort model preferred",
+			name: "model wins over the effort model",
 			data: `{"agentType":"code-reviewer","description":"review diff","model":"claude-sonnet-4","pickedEffortModel":"claude-opus-5-5","finished":true}`,
-			want: SubagentMeta{AgentType: "code-reviewer", Description: "review diff", Model: "claude-opus-5-5", Finished: true},
+			want: SubagentMeta{AgentType: "code-reviewer", Description: "review diff", Model: "claude-sonnet-4", Finished: true},
 		},
 		{
-			name: "empty effort model falls back to model",
+			name: "model without effort model",
 			data: `{"agentType":"Explore","model":"claude-haiku-5-5","pickedEffortModel":""}`,
 			want: SubagentMeta{AgentType: "Explore", Model: "claude-haiku-5-5"},
+		},
+		{
+			name: "effort model is used when model is missing",
+			data: `{"agentType":"Explore","pickedEffortModel":"claude-opus-5-5"}`,
+			want: SubagentMeta{AgentType: "Explore", Model: "claude-opus-5-5"},
 		},
 		{
 			name: "missing optional fields are zero",
