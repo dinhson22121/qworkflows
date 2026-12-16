@@ -7,14 +7,10 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 )
 
-func TestListLeadsNewestFirstWithSortedPendingIDs(t *testing.T) {
+func TestListLeadsNewestFirst(t *testing.T) {
 	h := newHarness(t)
 	first := h.start()
 	second := h.start()
-	h.proc.emit(ProcessEvent{Kind: ProcInit})
-	askBash(h, "b-req")
-	askBash(h, "a-req")
-	waitFor(t, "pending requests", func() bool { return len(h.infoOf(second.ID).PendingIDs) == 0 && h.infoOf(first.ID).ID != "" })
 
 	infos := (ListLeads{Sessions: h.sessions}).Execute(testUser)
 

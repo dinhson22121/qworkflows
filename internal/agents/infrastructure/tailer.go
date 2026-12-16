@@ -24,13 +24,7 @@ func NewTailer() *Tailer {
 	}
 }
 
-func (t *Tailer) Read(path string) ([][]byte, bool, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, false, fmt.Errorf("open transcript: %w", err)
-	}
-	defer file.Close()
-
+func (t *Tailer) Read(path string, file *os.File) ([][]byte, bool, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return nil, false, fmt.Errorf("stat transcript: %w", err)

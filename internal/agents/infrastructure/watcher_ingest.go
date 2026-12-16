@@ -5,8 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
-	"path/filepath"
 	"slices"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -68,19 +68,30 @@ func (w *Watcher) handle(path string) {
 	if !ok {
 		return
 	}
-	if w.Sandbox != "" && !isContainedFile(w.Root, path) {
-		w.logf("skip %s: not a regular file inside the sandbox folder", path)
+	file, err := w.open(path)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			w.logf("skip %s: %v", path, err)
+		}
 		return
 	}
+	defer file.Close()
 	if source.Kind == domain.SourceSubagentMeta {
-		w.ingestMeta(source, path)
+		w.ingestMeta(source, path, file)
 		return
 	}
-	w.ingestTranscript(source, path)
+	w.ingestTranscript(source, path, file)
 }
 
-func (w *Watcher) ingestMeta(source domain.Source, path string) {
-	data, err := readMeta(path)
+func (w *Watcher) open(path string) (*os.File, error) {
+	if w.Sandbox == "" {
+		return os.Open(path)
+	}
+	return openInside(w.Root, path)
+}
+
+func (w *Watcher) ingestMeta(source domain.Source, path string, file *os.File) {
+	data, err := readMeta(file)
 	if err != nil {
 		w.logf("skip meta file %s: %v", path, err)
 		return
@@ -90,21 +101,15 @@ func (w *Watcher) ingestMeta(source domain.Source, path string) {
 	}
 }
 
-func (w *Watcher) ingestTranscript(source domain.Source, path string) {
-	lines, reset, err := w.Tailer.Read(path)
+func (w *Watcher) ingestTranscript(source domain.Source, path string, file *os.File) {
+	lines, reset, err := w.Tailer.Read(path, file)
 	if err != nil || (len(lines) == 0 && !reset) {
 		return
 	}
 	w.Transcripts.Execute(application.IngestInput{Source: source, Lines: lines, Reset: reset})
 }
 
-func readMeta(path string) ([]byte, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("open meta file: %w", err)
-	}
-	defer file.Close()
-
+func readMeta(file *os.File) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(file, maxMetaBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read meta file: %w", err)
@@ -118,21 +123,4 @@ func readMeta(path string) ([]byte, error) {
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
-}
-
-func isContainedFile(root, path string) bool {
-	resolvedRoot, err := filepath.EvalSymlinks(root)
-	if err != nil {
-		return false
-	}
-	rel, err := filepath.Rel(root, path)
-	if err != nil {
-		return false
-	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil || resolved != filepath.Join(resolvedRoot, rel) {
-		return false
-	}
-	info, err := os.Stat(resolved)
-	return err == nil && info.Mode().IsRegular()
 }
