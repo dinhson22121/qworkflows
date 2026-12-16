@@ -5,7 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sync"
+	"strings"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -24,15 +24,8 @@ var _ application.BranchInspector = (*GitInspector)(nil)
 type GitInspector struct {
 	runner      CommandRunner
 	ghAvailable func() bool
-	ttl         time.Duration
-	clock       func() time.Time
-	mu          sync.Mutex
-	cache       map[string]cachedStatus
-}
-
-type cachedStatus struct {
-	status    application.BranchStatus
-	expiresAt time.Time
+	statuses    *ttlCache[application.BranchStatus]
+	branches    *ttlCache[string]
 }
 
 func NewGitInspector(runner CommandRunner, ghAvailable func() bool, ttl time.Duration, clock func() time.Time) *GitInspector {
@@ -48,9 +41,8 @@ func NewGitInspector(runner CommandRunner, ghAvailable func() bool, ttl time.Dur
 	return &GitInspector{
 		runner:      runner,
 		ghAvailable: ghAvailable,
-		ttl:         ttl,
-		clock:       clock,
-		cache:       make(map[string]cachedStatus),
+		statuses:    newTTLCache[application.BranchStatus](ttl, clock),
+		branches:    newTTLCache[string](ttl, clock),
 	}
 }
 
@@ -64,12 +56,32 @@ func (g *GitInspector) Inspect(ctx context.Context, cwd, branch string) applicat
 		return unknownStatus()
 	}
 	key := cwd + cacheKeySeparator + branch
-	if status, ok := g.cached(key); ok {
+	if status, ok := g.statuses.get(key); ok {
 		return status
 	}
 	status := g.inspect(ctx, cwd, branch)
-	g.store(key, status)
+	g.statuses.put(key, status)
 	return status
+}
+
+func (g *GitInspector) CurrentBranch(ctx context.Context, cwd string) string {
+	if !isAbsoluteDir(cwd) {
+		return ""
+	}
+	if branch, ok := g.branches.get(cwd); ok {
+		return branch
+	}
+	branch := g.readCurrentBranch(ctx, cwd)
+	g.branches.put(cwd, branch)
+	return branch
+}
+
+func (g *GitInspector) readCurrentBranch(ctx context.Context, cwd string) string {
+	out, err := g.runner.Run(ctx, cwd, gitCommand, gitCurrentBranchArgs...)
+	if err != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(out))
 }
 
 func (g *GitInspector) inspect(ctx context.Context, cwd, branch string) application.BranchStatus {
@@ -110,28 +122,6 @@ func (g *GitInspector) readPullRequest(ctx context.Context, cwd, branch string, 
 	status.Merged = pr.State == stateMerged
 	status.CI = ciFromChecks(pr.StatusCheckRollup)
 	return status
-}
-
-func (g *GitInspector) cached(key string) (application.BranchStatus, bool) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	entry, ok := g.cache[key]
-	if !ok || !g.clock().Before(entry.expiresAt) {
-		return application.BranchStatus{}, false
-	}
-	return entry.status, true
-}
-
-func (g *GitInspector) store(key string, status application.BranchStatus) {
-	g.mu.Lock()
-	defer g.mu.Unlock()
-	now := g.clock()
-	for existing, entry := range g.cache {
-		if !now.Before(entry.expiresAt) {
-			delete(g.cache, existing)
-		}
-	}
-	g.cache[key] = cachedStatus{status: status, expiresAt: now.Add(g.ttl)}
 }
 
 func unknownStatus() application.BranchStatus {
