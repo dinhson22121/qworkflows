@@ -73,3 +73,20 @@ func TestIsAuthorizationKey(t *testing.T) {
 		})
 	}
 }
+
+func TestIsKeyMatchesPassphrasesAndNumberedKeys(t *testing.T) {
+	sensitiveKeys := []string{
+		"passphrase", "PASSPHRASE", "ssh_passphrase", "pass-phrase",
+		"key1", "pass2", "API_KEY_2", "apiKey3", "pwd01", "auth0", "oauth2", "secret_key2",
+	}
+	for _, key := range sensitiveKeys {
+		if !IsKey(key) {
+			t.Errorf("IsKey(%q) = false, want true", key)
+		}
+	}
+	for _, key := range []string{"passage1", "monkey2", "keyring3", "author4", "compass5", "line1", "sha256"} {
+		if IsKey(key) {
+			t.Errorf("IsKey(%q) = true, want false", key)
+		}
+	}
+}
