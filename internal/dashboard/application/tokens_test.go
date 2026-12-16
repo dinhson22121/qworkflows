@@ -79,6 +79,19 @@ func TestAgentCostPricesEachTokenType(t *testing.T) {
 	}
 }
 
+func TestAgentCostIgnoresInconsistentCacheWrites(t *testing.T) {
+	agent := runningAgent("M", "dev")
+	agent.Usage = map[agentsdomain.UsageRate]agentsdomain.TokenUsage{
+		{Model: "claude-opus-5-5"}: {CacheCreation1h: 1_000_000},
+	}
+
+	got := agentCost(agent, dashboarddomain.APIListPrices())
+
+	if want := 8.0; math.Abs(got-want) > costTolerance {
+		t.Errorf("agentCost() = %v, want %v", got, want)
+	}
+}
+
 func TestModelUsageCountsAgentOncePerFamily(t *testing.T) {
 	agent := withUsage(runningAgent("M", "dev"), "opus", 100)
 	agent.Usage[agentsdomain.UsageRate{Model: "claude-opus", Fast: true}] = agentsdomain.TokenUsage{Input: 50}

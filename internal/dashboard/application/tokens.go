@@ -17,7 +17,7 @@ func usageCost(rate agentsapp.UsageRate, usage agentsapp.TokenUsage, prices doma
 		Input:        usage.Input,
 		Output:       usage.Output,
 		CacheRead:    usage.CacheRead,
-		CacheWrite5m: usage.CacheCreation - usage.CacheCreation1h,
+		CacheWrite5m: max(usage.CacheCreation-usage.CacheCreation1h, 0),
 		CacheWrite1h: usage.CacheCreation1h,
 	}
 	return prices.Find(rate.Model).CostUSD(tokens, rate.LongPrompt, rate.Fast)
