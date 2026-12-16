@@ -269,7 +269,7 @@ func TestWatcherRunReturnsAndForgetsWhenRootIsRemoved(t *testing.T) {
 		t.Fatal("Run() kept watching a removed root")
 	}
 	writeFixture(t, path, lineTwo+"\n")
-	lines, reset, err := watcher.Tailer.Read(path)
+	lines, reset, err := readTail(t, watcher.Tailer, path)
 	if err != nil || len(lines) != 1 || !reset {
 		t.Errorf("Read() = %q, %v, %v; want the new line after a reset", lines, reset, err)
 	}
