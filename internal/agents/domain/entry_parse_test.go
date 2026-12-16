@@ -97,6 +97,11 @@ func TestParseEntryUsageIsNilWithoutUsageObject(t *testing.T) {
 			line:      `{"type":"assistant","message":{"id":"m","usage":{"input_tokens":1,"output_tokens":2,"cache_read_input_tokens":3,"cache_creation_input_tokens":4}}}`,
 			wantUsage: &TokenUsage{Input: 1, Output: 2, CacheRead: 3, CacheCreation: 4},
 		},
+		{
+			name:      "one hour cache writes are kept apart",
+			line:      `{"type":"assistant","message":{"id":"m","usage":{"cache_creation_input_tokens":10,"cache_creation":{"ephemeral_5m_input_tokens":4,"ephemeral_1h_input_tokens":6}}}}`,
+			wantUsage: &TokenUsage{CacheCreation: 10, CacheCreation1h: 6},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -145,5 +150,15 @@ func TestParseEntryMissingContentYieldsNoBlocks(t *testing.T) {
 
 	if len(entry.Blocks) != 0 {
 		t.Fatalf("Blocks = %+v, want none", entry.Blocks)
+	}
+}
+
+func TestParseEntryReadsFastModeFromSpeed(t *testing.T) {
+	for speed, want := range map[string]bool{"fast": true, "standard": false, "": false} {
+		entry, ok := ParseEntry([]byte(`{"type":"assistant","message":{"id":"m","usage":{"speed":"` + speed + `"}}}`))
+
+		if !ok || entry.Fast != want {
+			t.Errorf("speed %q: Fast = %v, ok = %v; want %v", speed, entry.Fast, ok, want)
+		}
 	}
 }

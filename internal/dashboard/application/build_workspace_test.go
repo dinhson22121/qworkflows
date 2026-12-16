@@ -14,9 +14,9 @@ import (
 
 func buildWorkspaceWith(agents []agentsapp.Summary, limits LimitsReader) BuildWorkspace {
 	return BuildWorkspace{
-		Agents:          fakeAgents{agents: agents},
-		Limits:          limits,
-		PricePerMillion: testPrices,
+		Agents: fakeAgents{agents: agents},
+		Limits: limits,
+		Prices: testPrices,
 	}
 }
 
@@ -35,9 +35,9 @@ func TestWorkspaceKPIsCountOnlyRunningAgents(t *testing.T) {
 
 func TestWorkspaceTokensTodayCountsOnlyUsageAfterMidnightForAgentSpanningDays(t *testing.T) {
 	spanning := withUsage(demoLead("lead-alice", agentsdomain.StatusRunning, testNow), agentsdomain.FamilySonnet, 1000)
-	spanning.TodayByFamily = map[string]agentsdomain.TokenUsage{agentsdomain.FamilySonnet: {Input: 10}}
+	spanning.UsageToday = usageOf(agentsdomain.FamilySonnet, 10)
 	idle := withUsage(demoLead("lead-old", agentsdomain.StatusFinished, testNow), agentsdomain.FamilySonnet, 500)
-	idle.TodayByFamily = nil
+	idle.UsageToday = nil
 
 	workspace := buildWorkspaceWith([]agentsapp.Summary{spanning, idle}, nil).Execute("", testNow)
 

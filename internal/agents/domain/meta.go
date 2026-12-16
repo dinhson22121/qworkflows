@@ -28,14 +28,14 @@ func ParseMeta(data []byte) (SubagentMeta, error) {
 	return SubagentMeta{
 		AgentType:   raw.AgentType,
 		Description: raw.Description,
-		Model:       effortOrModel(raw),
+		Model:       launchModel(raw),
 		Finished:    raw.Finished,
 	}, nil
 }
 
-func effortOrModel(raw rawMeta) string {
-	if raw.PickedEffortModel != "" {
-		return raw.PickedEffortModel
+func launchModel(raw rawMeta) string {
+	if raw.Model != "" {
+		return raw.Model
 	}
-	return raw.Model
+	return raw.PickedEffortModel
 }

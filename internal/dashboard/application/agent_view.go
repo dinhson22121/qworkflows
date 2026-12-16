@@ -25,6 +25,10 @@ func agentType(agent agentsapp.Summary) string {
 	return agent.AgentType
 }
 
+func sourceOf(agent agentsapp.Summary) string {
+	return firstNonEmpty(agent.Sandbox, SourceClaudeCode)
+}
+
 func agentTask(agent agentsapp.Summary) string {
 	return firstNonEmpty(agent.Description, agent.Branch, agent.Project)
 }
@@ -36,7 +40,7 @@ func agentCard(agent agentsapp.Summary) AgentCard {
 		Family:   agent.ModelFamily,
 		Task:     agentTask(agent),
 		Project:  agent.Project,
-		Source:   SourceClaudeCode,
+		Source:   sourceOf(agent),
 		Duration: agent.Duration,
 		Tokens:   agent.Tokens.Total(),
 		Partial:  agent.Partial,
@@ -52,7 +56,7 @@ func agentRow(agent agentsapp.Summary) AgentRow {
 		Model:    agent.Model,
 		Task:     agentTask(agent),
 		Project:  agent.Project,
-		Source:   SourceClaudeCode,
+		Source:   sourceOf(agent),
 		Duration: agent.Duration,
 		Tokens:   agent.Tokens.Total(),
 	}

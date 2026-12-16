@@ -36,7 +36,7 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 	uc.Repo.Mutate(id,
 		func() *domain.Agent {
 			created = true
-			return transcriptAgent(in.Source)
+			return domain.NewAgent(in.Source)
 		},
 		func(agent *domain.Agent) {
 			batch = applyInput(agent, in)
@@ -58,13 +58,6 @@ func transcriptAgentID(source domain.Source) string {
 		return source.SessionID
 	}
 	return source.AgentID
-}
-
-func transcriptAgent(source domain.Source) *domain.Agent {
-	if source.Kind == domain.SourceMain {
-		return domain.NewLead(source.SessionID, source.ProjectDir)
-	}
-	return domain.NewSubagent(source.AgentID, source.SessionID, source.ProjectDir)
 }
 
 func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {

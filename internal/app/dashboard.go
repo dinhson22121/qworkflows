@@ -7,6 +7,7 @@ import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
 	dashboardapp "github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 	dashboardinfra "github.com/dinhson22121/qworkflows/internal/dashboard/infrastructure"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
@@ -18,11 +19,19 @@ const ghBinary = "gh"
 func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.Deps {
 	inspector := dashboardinfra.NewGitInspector(dashboardinfra.ExecRunner{}, ghAvailable, 0, nil)
 	overview := dashboardapp.BuildOverview{
-		Agents:          agents,
-		Branches:        inspector,
-		PricePerMillion: cfg.PricePerMillion,
+		Agents:   agents,
+		Branches: inspector,
+		Prices:   pricesFrom(cfg),
 	}
 	return dashboardapi.Deps{Overview: overview, Renderer: renderer, Bundle: bundle, Now: time.Now}
+}
+
+func pricesFrom(cfg config.Config) dashboarddomain.PriceList {
+	overrides := make(map[string]dashboarddomain.Price, len(cfg.PriceOverrides))
+	for model, price := range cfg.PriceOverrides {
+		overrides[model] = dashboarddomain.Price(price)
+	}
+	return dashboarddomain.APIListPrices().With(overrides)
 }
 
 func ghAvailable() bool {
@@ -32,9 +41,9 @@ func ghAvailable() bool {
 
 func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.WorkspaceDeps {
 	workspace := dashboardapp.BuildWorkspace{
-		Agents:          agents,
-		Limits:          dashboardinfra.LimitsFile{Path: cfg.LimitsFile},
-		PricePerMillion: cfg.PricePerMillion,
+		Agents: agents,
+		Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile},
+		Prices: pricesFrom(cfg),
 	}
 	return dashboardapi.WorkspaceDeps{Workspace: workspace, Renderer: renderer, Bundle: bundle, Now: time.Now}
 }

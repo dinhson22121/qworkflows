@@ -12,70 +12,80 @@ var familyOrder = []string{
 	agentsapp.FamilyOther,
 }
 
-type priceTable map[string]float64
-
-func (p priceTable) cost(family string, tokens int64) float64 {
-	return domain.CostUSD(tokens, p[family])
+func usageCost(rate agentsapp.UsageRate, usage agentsapp.TokenUsage, prices domain.PriceList) float64 {
+	tokens := domain.BillableTokens{
+		Input:        usage.Input,
+		Output:       usage.Output,
+		CacheRead:    usage.CacheRead,
+		CacheWrite5m: max(usage.CacheCreation-usage.CacheCreation1h, 0),
+		CacheWrite1h: usage.CacheCreation1h,
+	}
+	return prices.Find(rate.Model).CostUSD(tokens, rate.LongPrompt, rate.Fast)
 }
 
-func agentCost(agent agentsapp.Summary, prices priceTable) float64 {
+func agentCost(agent agentsapp.Summary, prices domain.PriceList) float64 {
 	var cost float64
-	for _, family := range familyOrder {
-		cost += prices.cost(family, agent.TokensByFamily[family].Total())
+	for rate, usage := range agent.Usage {
+		cost += usageCost(rate, usage, prices)
 	}
 	return cost
 }
 
-func tokensPerFamily(agents []agentsapp.Summary) map[string]int64 {
-	totals := make(map[string]int64, len(familyOrder))
+type familyTotals struct {
+	tokens int64
+	cost   float64
+	agents int
+}
+
+func totalsPerFamily(agents []agentsapp.Summary, prices domain.PriceList) map[string]familyTotals {
+	totals := make(map[string]familyTotals, len(familyOrder))
 	for _, agent := range agents {
-		for family, usage := range agent.TokensByFamily {
-			totals[family] += usage.Total()
+		for family, own := range agentTotals(agent, prices) {
+			total := totals[family]
+			total.tokens += own.tokens
+			total.cost += own.cost
+			if own.tokens > 0 {
+				total.agents++
+			}
+			totals[family] = total
 		}
 	}
 	return totals
 }
 
-func agentsPerFamily(agents []agentsapp.Summary) map[string]int {
-	counts := make(map[string]int, len(familyOrder))
-	for _, agent := range agents {
-		for family, usage := range agent.TokensByFamily {
-			if usage.Total() > 0 {
-				counts[family]++
-			}
-		}
+func agentTotals(agent agentsapp.Summary, prices domain.PriceList) map[string]familyTotals {
+	totals := make(map[string]familyTotals, len(familyOrder))
+	for rate, usage := range agent.Usage {
+		family := agentsapp.ModelFamily(rate.Model)
+		total := totals[family]
+		total.tokens += usage.Total()
+		total.cost += usageCost(rate, usage, prices)
+		totals[family] = total
 	}
-	return counts
+	return totals
 }
 
-func buildModels(agents []agentsapp.Summary, prices priceTable) ([]ModelUsage, int64, float64) {
-	totals := tokensPerFamily(agents)
-	counts := agentsPerFamily(agents)
-	total := sumFamilies(totals)
-	models := make([]ModelUsage, 0, len(familyOrder))
+func buildModels(agents []agentsapp.Summary, prices domain.PriceList) ([]ModelUsage, int64, float64) {
+	totals := totalsPerFamily(agents, prices)
+	var totalTokens int64
 	var totalCost float64
+	for _, total := range totals {
+		totalTokens += total.tokens
+		totalCost += total.cost
+	}
+	models := make([]ModelUsage, 0, len(familyOrder))
 	for _, family := range familyOrder {
-		tokens := totals[family]
-		if family == agentsapp.FamilyOther && tokens == 0 {
+		total := totals[family]
+		if family == agentsapp.FamilyOther && total.tokens == 0 {
 			continue
 		}
-		cost := prices.cost(family, tokens)
 		models = append(models, ModelUsage{
 			Family:  family,
-			Tokens:  tokens,
-			Agents:  counts[family],
-			Percent: domain.Percent(tokens, total),
-			Cost:    cost,
+			Tokens:  total.tokens,
+			Agents:  total.agents,
+			Percent: domain.Percent(total.tokens, totalTokens),
+			Cost:    total.cost,
 		})
-		totalCost += cost
 	}
-	return models, total, totalCost
-}
-
-func sumFamilies(totals map[string]int64) int64 {
-	var total int64
-	for _, family := range familyOrder {
-		total += totals[family]
-	}
-	return total
+	return models, totalTokens, totalCost
 }

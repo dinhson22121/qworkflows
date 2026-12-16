@@ -14,9 +14,9 @@ import (
 const (
 	defaultAddr            = "127.0.0.1:8090"
 	defaultTeamMap         = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
-	defaultPrices          = "opus=38,sonnet=15,haiku=8"
 	defaultRevocationsFile = "data/session-revocations.jsonl"
 	teamOther              = "other"
+	priceRateCount         = 3
 	minSessionSecretBytes  = 32
 )
 
@@ -24,8 +24,9 @@ type Config struct {
 	Addr               string
 	BaseURL            string
 	TranscriptsDir     string
+	SandboxesDir       string
 	TeamRules          []TeamRule
-	PricePerMillion    map[string]float64
+	PriceOverrides     map[string]TokenPrice
 	AllowedEmails      []string
 	GoogleClientID     string
 	GoogleClientSecret string
@@ -37,6 +38,12 @@ type Config struct {
 	LimitsFile         string
 }
 
+type TokenPrice struct {
+	Input     float64
+	Output    float64
+	CacheRead float64
+}
+
 type TeamRule struct {
 	Pattern string
 	Team    string
@@ -46,6 +53,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	cfg := Config{
 		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
 		TranscriptsDir:     valueOr(getenv("QW_TRANSCRIPTS_DIR"), filepath.Join(homeDir, ".claude", "projects")),
+		SandboxesDir:       valueOr(getenv("QW_SANDBOXES_DIR"), filepath.Join(homeDir, ".qworkflows", "sandboxes")),
 		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
 		AllowedEmails:      splitLower(getenv("QW_ALLOWED_EMAILS")),
@@ -61,11 +69,11 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.TeamRules = rules
-	prices, err := ParsePrices(valueOr(getenv("QW_PRICES"), defaultPrices))
+	prices, err := ParsePrices(getenv("QW_PRICES"))
 	if err != nil {
 		return Config{}, err
 	}
-	cfg.PricePerMillion = prices
+	cfg.PriceOverrides = prices
 	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
@@ -150,22 +158,40 @@ func ParseTeamRules(raw string) ([]TeamRule, error) {
 	return rules, nil
 }
 
-func ParsePrices(raw string) (map[string]float64, error) {
-	prices := map[string]float64{}
+func ParsePrices(raw string) (map[string]TokenPrice, error) {
+	prices := map[string]TokenPrice{}
 	for _, pair := range splitList(raw) {
-		family, value, ok := strings.Cut(pair, "=")
-		price, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-		if !ok || err != nil || price < 0 || math.IsNaN(price) || math.IsInf(price, 0) {
-			return nil, fmt.Errorf("invalid QW_PRICES entry %q", pair)
+		model, value, ok := strings.Cut(pair, "=")
+		model = strings.ToLower(strings.TrimSpace(model))
+		price, err := parseTokenPrice(value)
+		if !ok || model == "" || err != nil {
+			return nil, fmt.Errorf("invalid QW_PRICES entry %q: want model=input/output/cacheRead", pair)
 		}
-		prices[strings.ToLower(strings.TrimSpace(family))] = price
+		prices[model] = price
 	}
 	return prices, nil
+}
+
+func parseTokenPrice(raw string) (TokenPrice, error) {
+	parts := strings.Split(raw, "/")
+	if len(parts) != priceRateCount {
+		return TokenPrice{}, errInvalidPrice
+	}
+	var rates [priceRateCount]float64
+	for i, part := range parts {
+		rate, err := strconv.ParseFloat(strings.TrimSpace(part), 64)
+		if err != nil || rate < 0 || math.IsNaN(rate) || math.IsInf(rate, 0) {
+			return TokenPrice{}, errInvalidPrice
+		}
+		rates[i] = rate
+	}
+	return TokenPrice{Input: rates[0], Output: rates[1], CacheRead: rates[2]}, nil
 }
 
 func DefaultTeam() string { return teamOther }
 
 var (
+	errInvalidPrice     = errors.New("invalid token price")
 	errInvalidBaseURL   = errors.New("QW_BASE_URL must be an absolute http or https URL with a host and without path")
 	errInsecureBaseURL  = errors.New("QW_BASE_URL must use https unless the host is loopback (localhost, 127.0.0.1, ::1)")
 	errWildcardBind     = errors.New("QW_ADDR binds all interfaces: set QW_BASE_URL explicitly")
