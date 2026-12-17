@@ -83,8 +83,17 @@ func TestHygieneRejectsInvalidLeadID(t *testing.T) {
 
 func TestHygieneRejectsInvalidRequestID(t *testing.T) {
 	env := newEnv(t, nil)
-	rec := env.postJSON(t, "/api/leads/"+testLeadID+"/permissions/bad_id", jsonAllowBody)
+	rec := env.postJSON(t, "/api/leads/"+testLeadID+"/permissions/bad.id", jsonAllowBody)
 	assertStatus(t, rec, http.StatusBadRequest, codeInvalidID)
+}
+
+func TestHygieneAcceptsRequestIDWithUnderscore(t *testing.T) {
+	env := newEnv(t, nil)
+	rec := env.postJSON(t, "/api/leads/"+testLeadID+"/permissions/req_123", jsonAllowBody)
+	assertStatus(t, rec, http.StatusNoContent, "")
+	if env.calls.requestID != "req_123" {
+		t.Fatalf("forwarded %+v", env.calls)
+	}
 }
 
 func TestHygieneRejectsEmptyUser(t *testing.T) {

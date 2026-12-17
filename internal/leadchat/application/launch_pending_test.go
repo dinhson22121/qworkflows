@@ -47,7 +47,7 @@ func TestRespondDuringLaunchReturnsLeadNotReady(t *testing.T) {
 		t.Fatalf("lookup: %v", err)
 	}
 
-	if err := h.sessions.respond(sess, "r1", true, ""); !errors.Is(err, ErrLeadNotReady) {
+	if err := h.sessions.respond(sess, &permissionRequest{id: "r1"}, true, ""); !errors.Is(err, ErrLeadNotReady) {
 		t.Fatalf("respond err = %v, want ErrLeadNotReady", err)
 	}
 	release()

@@ -45,9 +45,11 @@ type session struct {
 	stoppedAt        time.Time
 	seq              int64
 	held             string
+	openPem          string
 	forcedAttemptLen int
 	events           []domain.ChatEvent
 	pending          map[string]*permissionRequest
+	seenRequests     map[string]struct{}
 	approvals        map[string]domain.AuditEntry
 	subs             map[*subscriber]struct{}
 }
@@ -55,19 +57,20 @@ type session struct {
 func newSession(root context.Context, id, owner string, project domain.Project, model string, clock Clock) *session {
 	ctx, cancel := context.WithCancel(root)
 	return &session{
-		id:          id,
-		owner:       owner,
-		projectName: project.Name,
-		dir:         project.Dir,
-		model:       model,
-		startedAt:   clock(),
-		clock:       clock,
-		ctx:         ctx,
-		cancel:      cancel,
-		state:       domain.StateStarting,
-		pending:     map[string]*permissionRequest{},
-		approvals:   map[string]domain.AuditEntry{},
-		subs:        map[*subscriber]struct{}{},
+		id:           id,
+		owner:        owner,
+		projectName:  project.Name,
+		dir:          project.Dir,
+		model:        model,
+		startedAt:    clock(),
+		clock:        clock,
+		ctx:          ctx,
+		cancel:       cancel,
+		state:        domain.StateStarting,
+		pending:      map[string]*permissionRequest{},
+		seenRequests: map[string]struct{}{},
+		approvals:    map[string]domain.AuditEntry{},
+		subs:         map[*subscriber]struct{}{},
 	}
 }
 
@@ -155,6 +158,16 @@ func (sess *session) claimAllLocked() []*permissionRequest {
 		sess.redactSettledDetailLocked(id)
 	}
 	return claimed
+}
+
+func (sess *session) markRequestSeen(id string) bool {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if _, dup := sess.seenRequests[id]; dup {
+		return true
+	}
+	sess.seenRequests[id] = struct{}{}
+	return false
 }
 
 func (sess *session) claimPending(id string) (*permissionRequest, bool) {

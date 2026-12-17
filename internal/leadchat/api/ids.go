@@ -8,7 +8,7 @@ import (
 
 const (
 	leadIDPattern    = `^[A-Za-z0-9]{1,64}$`
-	requestIDPattern = `^[A-Za-z0-9-]{1,64}$`
+	requestIDPattern = `^[A-Za-z0-9_-]{1,64}$`
 	agentIDPattern   = `^[A-Za-z0-9._-]{1,128}$`
 
 	pathParamID        = "id"

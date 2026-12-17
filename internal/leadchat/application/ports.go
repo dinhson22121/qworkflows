@@ -46,7 +46,7 @@ type StartSpec struct {
 
 type Process interface {
 	Send(text string) error
-	Respond(requestID string, allow bool, message string) error
+	Respond(requestID string, allow bool, message string, input map[string]any) error
 	Events() <-chan ProcessEvent
 	Close() error
 }

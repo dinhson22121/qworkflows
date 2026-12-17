@@ -68,9 +68,6 @@ func (p *cliProcess) dispatchEvent(ev application.ProcessEvent, seen map[string]
 	if isDuplicateToolUse(ev, seen) {
 		return
 	}
-	if ev.Kind == application.ProcPermissionRequest {
-		p.remember(ev.RequestID, ev.Input)
-	}
 	p.emit(ev)
 }
 
