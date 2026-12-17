@@ -124,6 +124,26 @@ func TestWorkCardSegmentsAndCostFromFamilies(t *testing.T) {
 	}
 }
 
+func TestSandboxCardsDoNotUseTheInspectionBudget(t *testing.T) {
+	agents := make([]agentsapp.Summary, 0, 2*maxInspectedCards)
+	for index := range 2 * maxInspectedCards {
+		agent := leadAgent(fmt.Sprintf("a%d", index))
+		agent.Branch = fmt.Sprintf("TM-%d", index+1)
+		agent.LastActivity = testNow.Add(-time.Duration(index) * time.Second)
+		if index < maxInspectedCards {
+			agent.Sandbox = "box"
+		}
+		agents = append(agents, agent)
+	}
+	inspector := &fakeInspector{}
+
+	builderWith(agents, inspector).Execute(context.Background(), RangeLive, testNow)
+
+	if len(inspector.calls) != maxInspectedCards {
+		t.Errorf("inspector calls = %d, want %d host cards", len(inspector.calls), maxInspectedCards)
+	}
+}
+
 func TestSandboxWorkHasItsOwnCardAndIsNotInspected(t *testing.T) {
 	host := leadAgent("host")
 	host.Branch = "feat/QES-1-demo"
