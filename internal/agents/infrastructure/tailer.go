@@ -24,13 +24,7 @@ func NewTailer() *Tailer {
 	}
 }
 
-func (t *Tailer) Read(path string) ([][]byte, bool, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, false, fmt.Errorf("open transcript: %w", err)
-	}
-	defer file.Close()
-
+func (t *Tailer) Read(path string, file *os.File) ([][]byte, bool, error) {
 	info, err := file.Stat()
 	if err != nil {
 		return nil, false, fmt.Errorf("stat transcript: %w", err)
@@ -71,6 +65,16 @@ func (t *Tailer) Forget(path string) {
 	}
 	delete(t.states, path)
 	t.forgotten[path] = struct{}{}
+}
+
+func (t *Tailer) ForgetAll() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	for path := range t.states {
+		t.forgotten[path] = struct{}{}
+	}
+	clear(t.states)
 }
 
 func (t *Tailer) startOffset(path string, info os.FileInfo) (int64, bool) {

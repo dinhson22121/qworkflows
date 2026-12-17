@@ -96,6 +96,25 @@ func TestWatcherReingestsRotatedFileFromStart(t *testing.T) {
 	}
 }
 
+func TestWatcherRereadsAFileRecreatedBeforeItsRenameEventArrives(t *testing.T) {
+	path := filepath.Join(t.TempDir(), testSession+".jsonl")
+	writeFixture(t, path, "after\n")
+	watcher, _ := newTestWatcher(t, filepath.Dir(path))
+	debounce := newDebouncer(context.Background(), time.Hour)
+	defer debounce.stopAll()
+
+	watcher.onEvent(nil, fsnotify.Event{Name: path, Op: fsnotify.Create}, debounce)
+	watcher.onEvent(nil, fsnotify.Event{Name: path, Op: fsnotify.Rename}, debounce)
+
+	if _, pending := debounce.timers[path]; !pending {
+		t.Fatal("recreated file is not read again")
+	}
+	watcher.onEvent(nil, fsnotify.Event{Name: path + ".gone", Op: fsnotify.Remove}, debounce)
+	if _, pending := debounce.timers[path+".gone"]; pending {
+		t.Error("removed file is read again")
+	}
+}
+
 func TestWatcherSkipsFilesOlderThanMaxAge(t *testing.T) {
 	root := t.TempDir()
 	base := time.Now()
@@ -244,6 +263,34 @@ func TestWatcherRunReturnsErrorWhenRootCannotBeWatched(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("Run() error = nil, want error for missing root")
+	}
+}
+
+func TestWatcherRunReturnsAndForgetsWhenRootIsRemoved(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "root")
+	path := filepath.Join(root, testProject, "session-1.jsonl")
+	writeFixture(t, path, lineOne+"\n")
+	watcher, rec := newTestWatcher(t, root)
+	done := make(chan error, 1)
+	go func() { done <- watcher.Run(t.Context()) }()
+	waitFor(t, "first content", func() bool { return hasTranscriptLine(rec.snapshot(), lineOne) })
+
+	if err := os.RemoveAll(root); err != nil {
+		t.Fatal(err)
+	}
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run() error = %v", err)
+		}
+	case <-time.After(pollDeadline):
+		t.Fatal("Run() kept watching a removed root")
+	}
+	writeFixture(t, path, lineTwo+"\n")
+	lines, reset, err := readTail(t, watcher.Tailer, path)
+	if err != nil || len(lines) != 1 || !reset {
+		t.Errorf("Read() = %q, %v, %v; want the new line after a reset", lines, reset, err)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"slices"
 
@@ -28,7 +29,7 @@ func (w *Watcher) ingestTree(dir string) {
 
 func (w *Watcher) skipStale(paths []string) {
 	for _, path := range paths {
-		source, ok := domain.ClassifySource(w.Root, path)
+		source, ok := w.classify(path)
 		if !ok || source.Kind == domain.SourceSubagentMeta {
 			continue
 		}
@@ -48,26 +49,49 @@ func (w *Watcher) ingest(paths []string) {
 }
 
 func (w *Watcher) ingestRank(path string) int {
-	if source, ok := domain.ClassifySource(w.Root, path); ok && source.Kind == domain.SourceSubagentMeta {
+	if source, ok := w.classify(path); ok && source.Kind == domain.SourceSubagentMeta {
 		return metaRank
 	}
 	return transcriptRank
 }
 
-func (w *Watcher) handle(path string) {
+func (w *Watcher) classify(path string) (domain.Source, bool) {
 	source, ok := domain.ClassifySource(w.Root, path)
+	if ok && w.Sandbox != "" {
+		source = source.InSandbox(w.Sandbox)
+	}
+	return source, ok
+}
+
+func (w *Watcher) handle(path string) {
+	source, ok := w.classify(path)
 	if !ok {
 		return
 	}
-	if source.Kind == domain.SourceSubagentMeta {
-		w.ingestMeta(source, path)
+	file, err := w.open(path)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			w.logf("skip %s: %v", path, err)
+		}
 		return
 	}
-	w.ingestTranscript(source, path)
+	defer file.Close()
+	if source.Kind == domain.SourceSubagentMeta {
+		w.ingestMeta(source, path, file)
+		return
+	}
+	w.ingestTranscript(source, path, file)
 }
 
-func (w *Watcher) ingestMeta(source domain.Source, path string) {
-	data, err := readMeta(path)
+func (w *Watcher) open(path string) (*os.File, error) {
+	if w.Sandbox == "" {
+		return os.Open(path)
+	}
+	return openInside(w.Root, path)
+}
+
+func (w *Watcher) ingestMeta(source domain.Source, path string, file *os.File) {
+	data, err := readMeta(file)
 	if err != nil {
 		w.logf("skip meta file %s: %v", path, err)
 		return
@@ -77,21 +101,15 @@ func (w *Watcher) ingestMeta(source domain.Source, path string) {
 	}
 }
 
-func (w *Watcher) ingestTranscript(source domain.Source, path string) {
-	lines, reset, err := w.Tailer.Read(path)
+func (w *Watcher) ingestTranscript(source domain.Source, path string, file *os.File) {
+	lines, reset, err := w.Tailer.Read(path, file)
 	if err != nil || (len(lines) == 0 && !reset) {
 		return
 	}
 	w.Transcripts.Execute(application.IngestInput{Source: source, Lines: lines, Reset: reset})
 }
 
-func readMeta(path string) ([]byte, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("open meta file: %w", err)
-	}
-	defer file.Close()
-
+func readMeta(file *os.File) ([]byte, error) {
 	data, err := io.ReadAll(io.LimitReader(file, maxMetaBytes+1))
 	if err != nil {
 		return nil, fmt.Errorf("read meta file: %w", err)

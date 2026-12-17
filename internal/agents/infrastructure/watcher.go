@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -14,6 +15,13 @@ import (
 )
 
 const defaultDebounce = 50 * time.Millisecond
+
+type loopEnd int
+
+const (
+	stopped loopEnd = iota
+	rootRemoved
+)
 
 type TranscriptIngestor interface {
 	Execute(input application.IngestInput)
@@ -25,6 +33,7 @@ type MetaIngestor interface {
 
 type Watcher struct {
 	Root        string
+	Sandbox     string
 	Transcripts TranscriptIngestor
 	Meta        MetaIngestor
 	Tailer      *Tailer
@@ -48,23 +57,40 @@ func (w *Watcher) Run(ctx context.Context) error {
 
 	debounce := newDebouncer(ctx, w.debounceDelay())
 	defer debounce.stopAll()
-	w.loop(ctx, fsw, debounce)
+	if w.loop(ctx, fsw, debounce) == rootRemoved {
+		w.Tailer.ForgetAll()
+	}
 	return nil
 }
 
-func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *debouncer) {
+func (w *Watcher) RunUntilDone(ctx context.Context, restartWait time.Duration) {
+	for ctx.Err() == nil {
+		if err := w.Run(ctx); err != nil {
+			w.logf("transcript watcher stopped: %v", err)
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(restartWait):
+		}
+	}
+}
+
+func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *debouncer) loopEnd {
 	for {
 		select {
 		case <-ctx.Done():
-			return
+			return stopped
 		case event, ok := <-fsw.Events:
 			if !ok {
-				return
+				return stopped
+			}
+			if w.isRootGone(event) {
+				return rootRemoved
 			}
 			w.onEvent(fsw, event, debounce)
 		case err, ok := <-fsw.Errors:
 			if !ok {
-				return
+				return stopped
 			}
 			w.onError(fsw, err)
 		case f := <-debounce.ready:
@@ -75,11 +101,19 @@ func (w *Watcher) loop(ctx context.Context, fsw *fsnotify.Watcher, debounce *deb
 	}
 }
 
+// A removed root loses its watches, even when a new folder with the same inode replaces it.
+func (w *Watcher) isRootGone(event fsnotify.Event) bool {
+	return (event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename)) && filepath.Clean(event.Name) == filepath.Clean(w.Root)
+}
+
 func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce *debouncer) {
 	path := filepath.Clean(event.Name)
 	if event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename) {
 		debounce.cancel(path)
 		w.Tailer.Forget(path)
+		if isRegularFile(path) {
+			debounce.schedule(path)
+		}
 		return
 	}
 	if !event.Has(fsnotify.Create) && !event.Has(fsnotify.Write) {
@@ -90,6 +124,12 @@ func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce 
 		return
 	}
 	debounce.schedule(path)
+}
+
+// The create event of a rotated file can arrive before the rename of the old one.
+func isRegularFile(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func (w *Watcher) onError(fsw *fsnotify.Watcher, err error) {

@@ -25,7 +25,7 @@ func (uc IngestMeta) Execute(source domain.Source, data []byte) error {
 	var summary Summary
 	uc.Repo.Mutate(source.AgentID,
 		func() *domain.Agent {
-			return domain.NewSubagent(source.AgentID, source.SessionID, source.ProjectDir)
+			return domain.NewAgent(source)
 		},
 		func(agent *domain.Agent) {
 			agent.ApplyMeta(meta)

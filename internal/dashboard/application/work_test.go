@@ -123,3 +123,43 @@ func TestWorkCardSegmentsAndCostFromFamilies(t *testing.T) {
 		t.Errorf("card cost = %v, want 18", card.Cost)
 	}
 }
+
+func TestSandboxCardsDoNotUseTheInspectionBudget(t *testing.T) {
+	agents := make([]agentsapp.Summary, 0, 2*maxInspectedCards)
+	for index := range 2 * maxInspectedCards {
+		agent := leadAgent(fmt.Sprintf("a%d", index))
+		agent.Branch = fmt.Sprintf("TM-%d", index+1)
+		agent.LastActivity = testNow.Add(-time.Duration(index) * time.Second)
+		if index < maxInspectedCards {
+			agent.Sandbox = "box"
+		}
+		agents = append(agents, agent)
+	}
+	inspector := &fakeInspector{}
+
+	builderWith(agents, inspector).Execute(context.Background(), RangeLive, testNow)
+
+	if len(inspector.calls) != maxInspectedCards {
+		t.Errorf("inspector calls = %d, want %d host cards", len(inspector.calls), maxInspectedCards)
+	}
+}
+
+func TestSandboxWorkHasItsOwnCardAndIsNotInspected(t *testing.T) {
+	host := leadAgent("host")
+	host.Branch = "feat/QES-1-demo"
+	boxed := leadAgent("boxed")
+	boxed.Branch, boxed.Sandbox = host.Branch, "box-1"
+	inspector := &fakeInspector{}
+
+	overview := builderWith([]agentsapp.Summary{host, boxed}, inspector).Execute(context.Background(), RangeLive, testNow)
+
+	if len(overview.Work) != 2 || len(inspector.calls) != 1 {
+		t.Fatalf("cards = %d, inspector calls = %v; want 2 cards and only the host inspected", len(overview.Work), inspector.calls)
+	}
+	if overview.Work[0].Source != SourceClaudeCode || overview.Work[1].Source != "box-1" {
+		t.Errorf("sources = %q, %q", overview.Work[0].Source, overview.Work[1].Source)
+	}
+	if overview.Agents[0].Source != SourceClaudeCode || overview.Agents[1].Source != "box-1" {
+		t.Errorf("agent sources = %q, %q", overview.Agents[0].Source, overview.Agents[1].Source)
+	}
+}

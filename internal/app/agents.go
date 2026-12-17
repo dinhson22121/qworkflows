@@ -14,6 +14,7 @@ import (
 )
 
 const (
+	hostSource         = ""
 	brokerHistory      = 2000
 	brokerBuffer       = 128
 	transcriptsMaxAge  = 7 * 24 * time.Hour
@@ -21,9 +22,10 @@ const (
 )
 
 type agentsModule struct {
-	apiDeps agentsapi.Deps
-	list    agentsapp.ListAgents
-	watcher *agentsinfra.Watcher
+	apiDeps   agentsapi.Deps
+	list      agentsapp.ListAgents
+	watcher   *agentsinfra.Watcher
+	sandboxes *agentsinfra.SandboxWatchers
 }
 
 func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bundle) agentsModule {
@@ -32,29 +34,26 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	resolver := agentsdomain.NewTeamResolver(teamRules(cfg))
 	list := agentsapp.ListAgents{Repo: repo, Resolver: resolver}
 	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver}
-	return agentsModule{
-		list:    list,
-		apiDeps: agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
-		watcher: &agentsinfra.Watcher{
-			Root:        cfg.TranscriptsDir,
+	newWatcher := func(sandbox, root string) *agentsinfra.Watcher {
+		return &agentsinfra.Watcher{
+			Root:        root,
+			Sandbox:     sandbox,
 			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now},
 			Meta:        agentsapp.IngestMeta{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now},
 			Tailer:      agentsinfra.NewTailer(),
 			MaxAge:      transcriptsMaxAge,
-		},
+		}
+	}
+	return agentsModule{
+		list:      list,
+		apiDeps:   agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
+		watcher:   newWatcher(hostSource, cfg.TranscriptsDir),
+		sandboxes: &agentsinfra.SandboxWatchers{Dir: cfg.SandboxesDir, NewWatcher: newWatcher},
 	}
 }
 
 func (m agentsModule) run(ctx context.Context) {
-	for ctx.Err() == nil {
-		if err := m.watcher.Run(ctx); err != nil {
-			logf("transcript watcher stopped: %v", err)
-		}
-		select {
-		case <-ctx.Done():
-		case <-time.After(watcherRestartWait):
-		}
-	}
+	m.watcher.RunUntilDone(ctx, watcherRestartWait)
 }
 
 func teamRules(cfg config.Config) []agentsdomain.TeamRule {

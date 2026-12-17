@@ -18,6 +18,7 @@ type Source struct {
 	ProjectDir string
 	SessionID  string
 	AgentID    string
+	Sandbox    string
 }
 
 const (
