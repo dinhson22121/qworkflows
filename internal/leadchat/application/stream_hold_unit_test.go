@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestSplitHeldBoundaries(t *testing.T) {
@@ -65,5 +66,22 @@ func TestForcedReleaseKeepsHoldBackTailInsteadOfReleasingWholeBuffer(t *testing.
 	release, keep, failedAt, openPem := splitHeldFrom(held, identityRedact, 5000)
 	if release != held[:len(held)-holdBackRunes] || keep != held[len(held)-holdBackRunes:] || failedAt != 0 || openPem != "" {
 		t.Fatalf("forced release = %d bytes, keep %d, failedAt %d, openPem %q", len(release), len(keep), failedAt, openPem)
+	}
+}
+
+func TestForcedReleaseBoundsHeldBufferPastHardCap(t *testing.T) {
+	redact := func(text string) string { return runPattern.ReplaceAllString(text, "[R]") }
+	held := "tok" + "en=" + strings.Repeat("A", maxPemRunes+1)
+
+	release, keep, failedAt, _ := splitHeldFrom(held, redact, 0)
+
+	if release == "" || release+keep != held {
+		t.Fatalf("release %d bytes, keep %d bytes of %d", len(release), len(keep), len(held))
+	}
+	if n := utf8.RuneCountInString(keep); n > holdBackRunes {
+		t.Fatalf("kept %d runes past the hard cap, want at most %d", n, holdBackRunes)
+	}
+	if failedAt != 0 {
+		t.Fatalf("failedAt = %d, want 0 after a forced cut", failedAt)
 	}
 }

@@ -33,10 +33,6 @@ func (s *Sessions) holdDelta(sess *session, text string) {
 	s.emitDeltaLocked(sess, release)
 }
 
-// reanchorPemLocked restores the saved "-----BEGIN …-----" header when new text
-// continues an unclosed PEM block that was force-released at maxPemRunes, so
-// the redactor still recognises the continuation as block content. Sticky state
-// is dropped when the redactor no longer treats the continuation as PEM data.
 func (s *Sessions) reanchorPemLocked(sess *session, text string) string {
 	combined := sess.held + text
 	if sess.openPem == "" || strings.Contains(combined, pemBegin) {
@@ -72,9 +68,6 @@ func splitHeld(held string, redact func(string) string) (release, keep string) {
 	return release, keep
 }
 
-// splitHeldFrom returns openPem set to the block's "-----BEGIN …-----" header
-// when an unclosed block was force-released at maxPemRunes, so callers can
-// re-anchor later continuation chunks to the same block.
 func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (release, keep string, failedAt int, openPem string) {
 	if begin := strings.Index(held, pemBegin); begin >= 0 {
 		release, keep, openPem = splitPemHeld(held, begin)
@@ -93,10 +86,6 @@ func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (re
 	return "", held, 0, ""
 }
 
-// splitForced never releases text wholesale: it always keeps a hold-back tail
-// so a secret straddling the flush boundary is only released once the redactor
-// sees it whole. When no consistent cut exists it holds everything and retries
-// after the buffer grows, rather than risk emitting a partial secret.
 func splitForced(held string, limit, runes, lastAttempt int, redact func(string) string) (string, string, int, string) {
 	if lastAttempt > 0 && runes < lastAttempt+maxHoldRunes {
 		return "", held, lastAttempt, ""
@@ -106,6 +95,10 @@ func splitForced(held string, limit, runes, lastAttempt int, redact func(string)
 		cut = stepBack(held, cut, holdBackRunes)
 	}
 	if cut == 0 || !redactsConsistently(held, cut, redact) {
+		// Bounded memory wins past the cap; the release is still redacted on emit.
+		if runes > maxPemRunes {
+			return held[:limit], held[limit:], 0, ""
+		}
 		return "", held, runes, ""
 	}
 	return held[:cut], held[cut:], 0, ""
