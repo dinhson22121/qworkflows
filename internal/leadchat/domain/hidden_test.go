@@ -54,6 +54,8 @@ func TestContainsHiddenCharsScansNestedValues(t *testing.T) {
 		{name: "number", value: 42, want: false},
 		{name: "nested map", value: map[string]any{"a": map[string]any{"b": hiddenZWSP}}, want: true},
 		{name: "list item", value: []any{"ok", hiddenESC}, want: true},
+		{name: "map key with bidi override", value: map[string]any{"fi" + hiddenRLO + "le": "x"}, want: true},
+		{name: "map key with zero width", value: map[string]any{"command" + hiddenZWSP: "ls"}, want: true},
 		{name: "clean nested", value: map[string]any{"a": []any{"x", 1, true}}, want: false},
 		{name: "nil", value: nil, want: false},
 	}
@@ -104,6 +106,7 @@ func TestClassifyNeverAllowsHiddenCharInput(t *testing.T) {
 		{name: "grep pattern with hidden rune", req: ToolRequest{ToolName: "Grep", Input: map[string]any{"pattern": "pack" + hiddenBOM, "path": "main.go"}}, decision: DecisionAsk},
 		{name: "write to .git stays deny", req: ToolRequest{ToolName: "Write", Input: map[string]any{"file_path": ".git/config" + hiddenZWSP, "content": "x"}}, decision: DecisionDeny},
 		{name: "nested mcp input stays ask", req: ToolRequest{ToolName: "mcp__x__y", Input: map[string]any{"q": map[string]any{"v": hiddenESC}}}, decision: DecisionAsk},
+		{name: "hidden rune in map key stays ask", req: ToolRequest{ToolName: "Read", Input: map[string]any{"file_path": "main.go", "fi" + hiddenRLO + "le": "x"}}, decision: DecisionAsk},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

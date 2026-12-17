@@ -21,10 +21,29 @@ const (
 func (s *Sessions) holdDelta(sess *session, text string) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	release, keep, failedAt := splitHeldFrom(sess.held+text, s.redacted, sess.forcedAttemptLen)
+	release, keep, failedAt, openPem := splitHeldFrom(s.reanchorPemLocked(sess, text), s.redacted, sess.forcedAttemptLen)
 	sess.held = keep
 	sess.forcedAttemptLen = failedAt
+	switch {
+	case openPem != "":
+		sess.openPem = openPem
+	case !strings.Contains(keep, pemBegin):
+		sess.openPem = ""
+	}
 	s.emitDeltaLocked(sess, release)
+}
+
+func (s *Sessions) reanchorPemLocked(sess *session, text string) string {
+	combined := sess.held + text
+	if sess.openPem == "" || strings.Contains(combined, pemBegin) {
+		return combined
+	}
+	anchored := sess.openPem + combined
+	if s.redacted(anchored) == anchored {
+		sess.openPem = ""
+		return combined
+	}
+	return anchored
 }
 
 func (s *Sessions) flushHeld(sess *session) {
@@ -33,6 +52,7 @@ func (s *Sessions) flushHeld(sess *session) {
 	release := sess.held
 	sess.held = ""
 	sess.forcedAttemptLen = 0
+	sess.openPem = ""
 	s.emitDeltaLocked(sess, release)
 }
 
@@ -44,53 +64,63 @@ func (s *Sessions) emitDeltaLocked(sess *session, text string) {
 }
 
 func splitHeld(held string, redact func(string) string) (release, keep string) {
-	release, keep, _ = splitHeldFrom(held, redact, 0)
+	release, keep, _, _ = splitHeldFrom(held, redact, 0)
 	return release, keep
 }
 
-func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (release, keep string, failedAt int) {
+func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (release, keep string, failedAt int, openPem string) {
 	if begin := strings.Index(held, pemBegin); begin >= 0 {
-		release, keep = splitPemHeld(held, begin)
-		return release, keep, 0
+		release, keep, openPem = splitPemHeld(held, begin)
+		return release, keep, 0, openPem
 	}
 	limit := holdStart(held)
 	if limit == 0 {
-		return "", held, 0
+		return "", held, 0, ""
 	}
 	if cut := consistentBoundaryCut(held, limit, redact); cut > 0 {
-		return held[:cut], held[cut:], 0
+		return held[:cut], held[cut:], 0, ""
 	}
 	if runes := utf8.RuneCountInString(held); runes > maxHoldRunes {
 		return splitForced(held, limit, runes, lastAttempt, redact)
 	}
-	return "", held, 0
+	return "", held, 0, ""
 }
 
-func splitForced(held string, limit, runes, lastAttempt int, redact func(string) string) (release, keep string, failedAt int) {
-	if runes > maxPemRunes {
-		return held, "", 0
-	}
+func splitForced(held string, limit, runes, lastAttempt int, redact func(string) string) (string, string, int, string) {
 	if lastAttempt > 0 && runes < lastAttempt+maxHoldRunes {
-		return "", held, lastAttempt
+		return "", held, lastAttempt, ""
 	}
 	cut := limit
 	for step := 0; step < maxBackoffSteps && cut > 0 && !redactsConsistently(held, cut, redact); step++ {
 		cut = stepBack(held, cut, holdBackRunes)
 	}
 	if cut == 0 || !redactsConsistently(held, cut, redact) {
-		return "", held, runes
+		// Bounded memory wins past the cap; the release is still redacted on emit.
+		if runes > maxPemRunes {
+			return held[:limit], held[limit:], 0, ""
+		}
+		return "", held, runes, ""
 	}
-	return held[:cut], held[cut:], 0
+	return held[:cut], held[cut:], 0, ""
 }
 
-func splitPemHeld(held string, begin int) (release, keep string) {
+func splitPemHeld(held string, begin int) (release, keep, openPem string) {
 	if end := pemBlockEnd(held, begin); end >= 0 {
-		return held[:end], held[end:]
+		return held[:end], held[end:], ""
 	}
 	if utf8.RuneCountInString(held[begin:]) > maxPemRunes {
-		return held, ""
+		return held, "", pemHeader(held, begin)
 	}
-	return held[:begin], held[begin:]
+	return held[:begin], held[begin:], ""
+}
+
+func pemHeader(held string, begin int) string {
+	after := begin + len(pemBegin)
+	idx := strings.Index(held[after:], pemFence)
+	if idx < 0 {
+		return ""
+	}
+	return held[begin : after+idx+len(pemFence)]
 }
 
 func pemBlockEnd(held string, begin int) int {

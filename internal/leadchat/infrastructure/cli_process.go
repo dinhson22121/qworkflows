@@ -36,8 +36,6 @@ type cliProcess struct {
 	grace        graceConfig
 	hooks        sysHooks
 	writeMu      sync.Mutex
-	stateMu      sync.Mutex
-	pending      map[string]map[string]any
 	stopOnce     sync.Once
 	groupOnce    sync.Once
 }
@@ -67,7 +65,6 @@ func startCLIProcess(cmd *exec.Cmd, grace graceConfig, hooks sysHooks) (*cliProc
 		leaderExited: make(chan struct{}),
 		grace:        grace,
 		hooks:        hooks,
-		pending:      make(map[string]map[string]any),
 	}
 	go p.waitLoop()
 	go p.readLoop(stdoutR)
@@ -88,11 +85,7 @@ func (p *cliProcess) Send(text string) error {
 	return p.writeLine(line)
 }
 
-func (p *cliProcess) Respond(requestID string, allow bool, message string) error {
-	input, ok := p.takePending(requestID)
-	if !ok {
-		return application.ErrUnknownRequest
-	}
+func (p *cliProcess) Respond(requestID string, allow bool, message string, input map[string]any) error {
 	line, err := encodeResponse(requestID, allow, message, input)
 	if err != nil {
 		return err
@@ -127,22 +120,6 @@ func (p *cliProcess) isStopped() bool {
 	default:
 		return false
 	}
-}
-
-func (p *cliProcess) remember(requestID string, input map[string]any) {
-	p.stateMu.Lock()
-	defer p.stateMu.Unlock()
-	p.pending[requestID] = input
-}
-
-func (p *cliProcess) takePending(requestID string) (map[string]any, bool) {
-	p.stateMu.Lock()
-	defer p.stateMu.Unlock()
-	input, ok := p.pending[requestID]
-	if ok {
-		delete(p.pending, requestID)
-	}
-	return input, ok
 }
 
 func (p *cliProcess) stop() {

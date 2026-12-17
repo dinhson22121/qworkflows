@@ -2,6 +2,7 @@ package application
 
 import (
 	"errors"
+	"maps"
 	"testing"
 	"time"
 
@@ -238,6 +239,29 @@ func TestPermissionDuplicateRequestIDRejected(t *testing.T) {
 	}
 	if got := h.proc.responded(); len(got) != 1 || got[0] != (fakeResponse{"r1", false, reasonDuplicateID}) {
 		t.Fatalf("responses = %+v", got)
+	}
+}
+
+func TestPermissionDuplicateRequestIDNeverApprovesOverwrittenInput(t *testing.T) {
+	h := newHarness(t)
+	_, sub := h.startAndInit()
+
+	autoAllowRead(h, "r1")
+	askBash(h, "r1")
+
+	waitFor(t, "auto-allow audit", func() bool { return len(h.audit.snapshot()) == 1 })
+	resp := h.proc.responded()
+	if len(resp) != 2 || resp[0] != (fakeResponse{"r1", true, ""}) || resp[1] != (fakeResponse{"r1", false, reasonDuplicateID}) {
+		t.Fatalf("responses = %+v", resp)
+	}
+	if got := h.proc.respondedInput(0); !maps.Equal(got, map[string]any{"file_path": "main.go"}) {
+		t.Fatalf("allow response carried input %v, want the benign Read input", got)
+	}
+	if ev := nextKind(t, sub.Live, domain.EventError); ev.Text != reasonDuplicateID {
+		t.Fatalf("error = %+v", ev)
+	}
+	if n := len(h.proc.responded()); n != 2 {
+		t.Fatalf("responses after duplicate = %d, want 2", n)
 	}
 }
 

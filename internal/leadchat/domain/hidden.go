@@ -42,8 +42,8 @@ func containsHiddenChars(value any) bool {
 	case string:
 		return hasHiddenChars(typed)
 	case map[string]any:
-		for _, item := range typed {
-			if containsHiddenChars(item) {
+		for key, item := range typed {
+			if hasHiddenChars(key) || containsHiddenChars(item) {
 				return true
 			}
 		}

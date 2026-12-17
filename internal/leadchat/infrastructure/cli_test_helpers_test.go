@@ -134,7 +134,7 @@ func runTurn(t *testing.T, proc application.Process, text string, allow bool) []
 		out = append(out, ev)
 		switch ev.Kind {
 		case application.ProcPermissionRequest:
-			if err := proc.Respond(ev.RequestID, allow, policyDenyMessage); err != nil {
+			if err := proc.Respond(ev.RequestID, allow, policyDenyMessage, ev.Input); err != nil {
 				t.Fatalf("Respond: %v", err)
 			}
 		case application.ProcResult:

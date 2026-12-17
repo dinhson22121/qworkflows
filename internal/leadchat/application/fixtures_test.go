@@ -31,6 +31,7 @@ type fakeProcess struct {
 	closeOnce  sync.Once
 	sent       []string
 	responses  []fakeResponse
+	inputs     []map[string]any
 	sendErr    error
 	respondErr error
 	closeErr   error
@@ -54,10 +55,11 @@ func (p *fakeProcess) Send(text string) error {
 	return p.sendErr
 }
 
-func (p *fakeProcess) Respond(requestID string, allow bool, message string) error {
+func (p *fakeProcess) Respond(requestID string, allow bool, message string, input map[string]any) error {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	p.responses = append(p.responses, fakeResponse{requestID, allow, message})
+	p.inputs = append(p.inputs, input)
 	return p.respondErr
 }
 
@@ -87,6 +89,12 @@ func (p *fakeProcess) responded() []fakeResponse {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	return append([]fakeResponse(nil), p.responses...)
+}
+
+func (p *fakeProcess) respondedInput(i int) map[string]any {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.inputs[i]
 }
 
 func (p *fakeProcess) sentTexts() []string {

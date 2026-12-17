@@ -106,6 +106,58 @@ func TestForcedReleaseRedactsWholeRunBeforeEmitting(t *testing.T) {
 	}
 }
 
+func TestSplitHeldReportsOpenPemHeaderOnForcedFlush(t *testing.T) {
+	held := testPemOpen + strings.Repeat("A", maxPemRunes)
+	release, keep, failedAt, openPem := splitHeldFrom(held, identityRedact, 0)
+	if release != held || keep != "" || failedAt != 0 || openPem != testPemOpen {
+		t.Fatalf("got release %d runes, keep %d, failedAt %d, openPem %q", len(release), len(keep), failedAt, openPem)
+	}
+}
+
+func TestUnclosedPemBlockContinuationAfterForcedFlushIsNeverEmittedRaw(t *testing.T) {
+	h := newHarnessWithRedactor(t, redactTestSecrets)
+	info, _ := h.startAndInit()
+	body := strings.Repeat("B", maxPemRunes)
+	continuation := strings.Repeat("C", 100) + "\n" + testPemClose
+
+	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: testPemOpen + "\n" + body})
+	waitFor(t, "forced pem flush", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 1 })
+
+	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: continuation})
+	h.proc.emit(ProcessEvent{Kind: ProcResult})
+	waitFor(t, "continuation flushed", func() bool {
+		return joinedDeltaText(h.replayLen(info.ID)) == maskedText+maskedText
+	})
+
+	for _, ev := range deltaEvents(h.replayLen(info.ID)) {
+		if strings.Contains(ev.Text, "BBB") || strings.Contains(ev.Text, "CCC") || strings.Contains(ev.Text, testPemOpen) {
+			t.Fatalf("raw pem content emitted in delta %q", ev.Text)
+		}
+	}
+}
+
+func TestSecretStraddlingForcedFlushBoundaryIsNeverEmittedRaw(t *testing.T) {
+	h := newHarnessWithRedactor(t, redactTestSecrets)
+	info, _ := h.startAndInit()
+	first := strings.Repeat("a", maxPemRunes) + probeValue[:15]
+
+	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: first})
+	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: probeValue[15:] + " tail"})
+	h.proc.emit(ProcessEvent{Kind: ProcResult})
+	waitFor(t, "boundary deltas flushed", func() bool {
+		return strings.Contains(joinedDeltaText(h.replayLen(info.ID)), "tail")
+	})
+
+	for _, ev := range deltaEvents(h.replayLen(info.ID)) {
+		if strings.Contains(ev.Text, probeValue[:15]) {
+			t.Fatalf("raw secret prefix emitted in delta %q", ev.Text[len(ev.Text)-40:])
+		}
+	}
+	if !strings.Contains(joinedDeltaText(h.replayLen(info.ID)), maskedText) {
+		t.Fatal("straddling secret was never redacted")
+	}
+}
+
 func TestSplitHeldPemAndForcedCases(t *testing.T) {
 	tests := []struct {
 		name        string

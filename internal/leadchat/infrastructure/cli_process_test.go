@@ -16,20 +16,6 @@ const (
 	goroutinePoll   = 20 * time.Millisecond
 )
 
-func TestRespondRejectsUnknownAndAlreadyAnsweredRequests(t *testing.T) {
-	proc := startFake(t, newFakeLauncher())
-	nextEvent(t, proc.Events())
-	events := runTurn(t, proc, "bash ls", true)
-	requestID := findKind(events, application.ProcPermissionRequest).RequestID
-
-	if err := proc.Respond("no-such-request", true, ""); !errors.Is(err, application.ErrUnknownRequest) {
-		t.Fatalf("unknown request err = %v", err)
-	}
-	if err := proc.Respond(requestID, true, ""); !errors.Is(err, application.ErrUnknownRequest) {
-		t.Fatalf("already answered err = %v", err)
-	}
-}
-
 func TestSendAfterCloseReturnsSessionStopped(t *testing.T) {
 	proc := startFake(t, newFakeLauncher())
 	nextEvent(t, proc.Events())
@@ -40,7 +26,7 @@ func TestSendAfterCloseReturnsSessionStopped(t *testing.T) {
 	if err := proc.Send("late"); !errors.Is(err, application.ErrSessionStopped) {
 		t.Fatalf("Send after close err = %v", err)
 	}
-	if err := proc.Respond("x", false, "no"); !errors.Is(err, application.ErrUnknownRequest) {
+	if err := proc.Respond("x", false, "no", nil); !errors.Is(err, application.ErrSessionStopped) {
 		t.Fatalf("Respond after close err = %v", err)
 	}
 }

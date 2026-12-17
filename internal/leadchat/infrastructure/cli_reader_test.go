@@ -17,10 +17,9 @@ const stubPid = 1
 
 func newReaderProcess() *cliProcess {
 	return &cliProcess{
-		events:  make(chan application.ProcessEvent, eventBufferSize),
-		done:    make(chan struct{}),
-		exited:  make(chan struct{}),
-		pending: make(map[string]map[string]any),
+		events: make(chan application.ProcessEvent, eventBufferSize),
+		done:   make(chan struct{}),
+		exited: make(chan struct{}),
 	}
 }
 
@@ -41,7 +40,7 @@ func drainEvents(t *testing.T, ch <-chan application.ProcessEvent) []application
 	}
 }
 
-func TestReadLoopDedupesToolUseAndRemembersPermissionInput(t *testing.T) {
+func TestReadLoopDedupesToolUseAndEmitsPermissionInput(t *testing.T) {
 	toolUse := `{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"Write","input":{"file_path":"/a"}}]}}`
 	permission := `{"type":"control_request","request_id":"req-1","request":{"subtype":"can_use_tool","tool_name":"Write","input":{"file_path":"/a"},"tool_use_id":"toolu_1"}}`
 	stream := toolUse + "\n" + toolUse + "\n" + permission + "\n"
@@ -55,8 +54,8 @@ func TestReadLoopDedupesToolUseAndRemembersPermissionInput(t *testing.T) {
 	if !equalKinds(kinds, want) {
 		t.Fatalf("kinds = %v, want %v", kinds, want)
 	}
-	if p.pending["req-1"]["file_path"] != "/a" {
-		t.Fatalf("pending input not remembered: %v", p.pending)
+	if events[1].Input["file_path"] != "/a" {
+		t.Fatalf("permission input not carried on event: %v", events[1].Input)
 	}
 }
 
