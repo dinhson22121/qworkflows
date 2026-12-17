@@ -1,12 +1,14 @@
 package infrastructure
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
 	"time"
 
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
@@ -33,17 +35,21 @@ func TestLimitsFileRoundTripLeavesOnlyOnePrivateFile(t *testing.T) {
 	}
 }
 
-func TestLimitsFileReportsMissingAndInvalidFiles(t *testing.T) {
+func TestLimitsFileTellsMissingCorruptAndUnreadableFilesApart(t *testing.T) {
 	dir := t.TempDir()
 	invalid := filepath.Join(dir, "invalid.json")
 	if err := os.WriteFile(invalid, []byte("{bad"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
-	for _, path := range []string{filepath.Join(dir, "missing.json"), invalid} {
-		if _, err := (LimitsFile{Path: path}).Load(); err == nil {
-			t.Errorf("Load(%s) error = nil", filepath.Base(path))
-		}
+	if got, err := (LimitsFile{Path: filepath.Join(dir, "missing.json")}).Load(); err != nil || !got.IsEmpty() {
+		t.Errorf("missing file: %+v, %v", got, err)
+	}
+	if _, err := (LimitsFile{Path: invalid}).Load(); !errors.Is(err, application.ErrCorruptLimits) {
+		t.Errorf("invalid file error = %v", err)
+	}
+	if _, err := (LimitsFile{Path: dir}).Load(); err == nil || errors.Is(err, application.ErrCorruptLimits) {
+		t.Errorf("folder error = %v, want a read error", err)
 	}
 }
 

@@ -2,8 +2,10 @@ package infrastructure
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -36,13 +38,20 @@ type limitWindowDocument struct {
 
 func (f LimitsFile) Load() (domain.UsageLimits, error) {
 	file, err := os.Open(f.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return domain.UsageLimits{}, nil
+	}
 	if err != nil {
 		return domain.UsageLimits{}, fmt.Errorf("open limits file: %w", err)
 	}
 	defer file.Close()
-	var document limitsDocument
-	if err := json.NewDecoder(io.LimitReader(file, maxLimitsBytes)).Decode(&document); err != nil {
+	data, err := io.ReadAll(io.LimitReader(file, maxLimitsBytes))
+	if err != nil {
 		return domain.UsageLimits{}, fmt.Errorf("read limits file: %w", err)
+	}
+	var document limitsDocument
+	if err := json.Unmarshal(data, &document); err != nil {
+		return domain.UsageLimits{}, fmt.Errorf("%w: %w", application.ErrCorruptLimits, err)
 	}
 	return domain.UsageLimits{FiveHour: document.FiveHour.toDomain(), SevenDay: document.SevenDay.toDomain()}, nil
 }

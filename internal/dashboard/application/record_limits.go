@@ -1,6 +1,7 @@
 package application
 
 import (
+	"errors"
 	"fmt"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
@@ -15,8 +16,10 @@ func (uc RecordLimits) Execute(reported domain.UsageLimits) error {
 		return nil
 	}
 	saved, err := uc.Store.Load()
-	if err != nil {
+	if errors.Is(err, ErrCorruptLimits) {
 		saved = domain.UsageLimits{}
+	} else if err != nil {
+		return fmt.Errorf("load usage limits: %w", err)
 	}
 	if err := uc.Store.Save(saved.UpdatedWith(reported)); err != nil {
 		return fmt.Errorf("save usage limits: %w", err)

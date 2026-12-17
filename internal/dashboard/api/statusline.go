@@ -15,6 +15,8 @@ const (
 	maxStatusLineBytes  = 1 << 20
 	statusLineFallback  = "Claude"
 	statusLineSeparator = " · "
+	maxUsedPercent      = 100
+	maxResetSeconds     = 1 << 40
 )
 
 type LimitsRecorder interface {
@@ -53,7 +55,10 @@ func RunStatusLine(in io.Reader, out io.Writer, recorder LimitsRecorder) error {
 }
 
 func (w *statusLineWindow) toDomain() *domain.LimitWindow {
-	if w == nil || w.UsedPercentage == nil || w.ResetsAt == nil || *w.UsedPercentage < 0 || *w.ResetsAt <= 0 {
+	if w == nil || w.UsedPercentage == nil || w.ResetsAt == nil {
+		return nil
+	}
+	if *w.UsedPercentage < 0 || *w.UsedPercentage > maxUsedPercent || *w.ResetsAt <= 0 || *w.ResetsAt > maxResetSeconds {
 		return nil
 	}
 	return &domain.LimitWindow{UsedPercent: *w.UsedPercentage, ResetsAt: time.Unix(int64(*w.ResetsAt), 0).UTC()}

@@ -42,6 +42,7 @@ func TestStatusLineIgnoresMissingAndBrokenWindows(t *testing.T) {
 		`{"rate_limits":null}`,
 		`{"rate_limits":{"five_hour":{"used_percentage":null,"resets_at":1800000000},"seven_day":{"used_percentage":-1,"resets_at":1800000000}}}`,
 		`{"rate_limits":{"five_hour":{"used_percentage":5},"seven_day":{"used_percentage":5,"resets_at":0}}}`,
+		`{"rate_limits":{"five_hour":{"used_percentage":101,"resets_at":1800000000},"seven_day":{"used_percentage":5,"resets_at":1e300}}}`,
 	} {
 		recorder, out := &fakeRecorder{}, &bytes.Buffer{}
 

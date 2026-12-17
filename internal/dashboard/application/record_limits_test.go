@@ -44,9 +44,19 @@ func TestRecordLimitsWritesNothingWithoutNumbers(t *testing.T) {
 	}
 }
 
-func TestRecordLimitsReplacesAnUnreadableFileAndReportsSaveErrors(t *testing.T) {
+func TestRecordLimitsKeepsAFileItCannotRead(t *testing.T) {
+	store := &memoryLimits{loadErr: errors.New("permission denied")}
+
+	err := (RecordLimits{Store: store}).Execute(domain.UsageLimits{FiveHour: &domain.LimitWindow{}})
+
+	if err == nil || store.saves != 0 {
+		t.Errorf("error = %v, saves = %d", err, store.saves)
+	}
+}
+
+func TestRecordLimitsReplacesACorruptFileAndReportsSaveErrors(t *testing.T) {
 	failure := errors.New("disk full")
-	store := &memoryLimits{loadErr: errors.New("invalid"), saveErr: failure}
+	store := &memoryLimits{loadErr: ErrCorruptLimits, saveErr: failure}
 
 	err := (RecordLimits{Store: store}).Execute(domain.UsageLimits{FiveHour: &domain.LimitWindow{}})
 

@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -37,6 +38,9 @@ type BranchInspector interface {
 type LimitsReader interface {
 	Load() (domain.UsageLimits, error)
 }
+
+// ErrCorruptLimits marks saved limits that can be replaced, unlike a failed read.
+var ErrCorruptLimits = errors.New("saved usage limits are corrupt")
 
 type LimitsStore interface {
 	LimitsReader
