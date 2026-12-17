@@ -24,18 +24,16 @@ func claudeWorkCards(ctx context.Context, branches BranchInspector, prices domai
 		return b.LastActivity.Compare(a.LastActivity)
 	})
 	cards := make([]WorkCard, 0, len(groups))
-	for index, group := range groups {
-		status := inspectGroup(ctx, branches, group, index)
+	inspected := 0
+	for _, group := range groups {
+		var status BranchStatus
+		if group.Sandbox == "" && inspected < maxInspectedCards {
+			inspected++
+			status = branches.Inspect(ctx, group.Cwd, group.Branch)
+		}
 		cards = append(cards, buildClaudeCard(group, status, prices))
 	}
 	return cards
-}
-
-func inspectGroup(ctx context.Context, branches BranchInspector, group workGroup, index int) BranchStatus {
-	if index >= maxInspectedCards || group.Sandbox != "" {
-		return BranchStatus{}
-	}
-	return branches.Inspect(ctx, group.Cwd, group.Branch)
 }
 
 func activeGroups(all []agentsapp.Summary) []workGroup {
