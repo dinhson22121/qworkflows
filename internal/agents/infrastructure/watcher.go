@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -110,6 +111,9 @@ func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce 
 	if event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename) {
 		debounce.cancel(path)
 		w.Tailer.Forget(path)
+		if isRegularFile(path) {
+			debounce.schedule(path)
+		}
 		return
 	}
 	if !event.Has(fsnotify.Create) && !event.Has(fsnotify.Write) {
@@ -120,6 +124,12 @@ func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce 
 		return
 	}
 	debounce.schedule(path)
+}
+
+// The create event of a rotated file can arrive before the rename of the old one.
+func isRegularFile(path string) bool {
+	info, err := os.Lstat(path)
+	return err == nil && info.Mode().IsRegular()
 }
 
 func (w *Watcher) onError(fsw *fsnotify.Watcher, err error) {
