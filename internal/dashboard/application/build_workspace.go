@@ -1,6 +1,7 @@
 package application
 
 import (
+	"math"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
@@ -20,7 +21,7 @@ func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 	selected := selectAgent(running, selectedID)
 	return Workspace{
 		KPIs:        buildWorkspaceKPIs(running, today, models),
-		Limits:      b.limits(),
+		Limits:      b.limits(now),
 		Agents:      workspaceAgents(running, selected.ID),
 		Graph:       buildGraph(all, running, selected, now),
 		Feed:        buildFeed(all, now),
@@ -31,13 +32,25 @@ func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 	}
 }
 
-func (b BuildWorkspace) limits() *Limits {
+func (b BuildWorkspace) limits(now time.Time) Limits {
 	if b.Limits == nil {
+		return Limits{}
+	}
+	saved, err := b.Limits.Load()
+	if err != nil {
+		return Limits{}
+	}
+	current := saved.Current(now)
+	return Limits{FiveHour: limitUsage(current.FiveHour, now), SevenDay: limitUsage(current.SevenDay, now)}
+}
+
+func limitUsage(window *domain.LimitWindow, now time.Time) *LimitUsage {
+	if window == nil {
 		return nil
 	}
-	limits, ok := b.Limits.Read()
-	if !ok {
-		return nil
+	return &LimitUsage{
+		Percent:  int(math.Round(window.UsedPercent)),
+		ResetsAt: window.ResetsAt,
+		ResetsIn: window.ResetsAt.Sub(now),
 	}
-	return &limits
 }

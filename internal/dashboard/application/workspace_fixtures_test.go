@@ -5,15 +5,16 @@ import (
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 type fakeLimits struct {
-	limits Limits
-	ok     bool
+	limits domain.UsageLimits
+	err    error
 }
 
-func (f fakeLimits) Read() (Limits, bool) {
-	return f.limits, f.ok
+func (f fakeLimits) Load() (domain.UsageLimits, error) {
+	return f.limits, f.err
 }
 
 func demoLead(id string, status agentsdomain.Status, last time.Time) agentsapp.Summary {

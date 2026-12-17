@@ -4,7 +4,7 @@ import "time"
 
 type Workspace struct {
 	KPIs        WorkspaceKPIs
-	Limits      *Limits
+	Limits      Limits
 	Agents      []WorkspaceAgent
 	Graph       Graph
 	Feed        []FeedEntry
@@ -24,10 +24,14 @@ type WorkspaceKPIs struct {
 }
 
 type Limits struct {
-	FiveHourPercent int
-	FiveHourResets  time.Duration
-	SevenDayPercent int
-	SevenDayResets  time.Time
+	FiveHour *LimitUsage
+	SevenDay *LimitUsage
+}
+
+type LimitUsage struct {
+	Percent  int
+	ResetsAt time.Time
+	ResetsIn time.Duration
 }
 
 type WorkspaceAgent struct {

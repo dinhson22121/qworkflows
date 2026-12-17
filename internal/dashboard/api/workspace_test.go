@@ -44,11 +44,11 @@ func TestWorkspaceRendersOKWithRichData(t *testing.T) {
 
 func TestWorkspaceLimitKPIsRenderOnlyWhenSet(t *testing.T) {
 	withoutLimits := richWorkspace()
-	withoutLimits.Limits = nil
+	withoutLimits.Limits = application.Limits{}
 
 	hidden := getWorkspace(t, &fakeWorkspace{ws: withoutLimits}, "/workspace")
 	if strings.Contains(hidden, "Hạn mức 5 giờ") || strings.Contains(hidden, "Hạn mức 7 ngày") {
-		t.Error("limit KPIs rendered although Limits is nil")
+		t.Error("limit KPIs rendered without limits")
 	}
 
 	shown := getWorkspace(t, &fakeWorkspace{ws: richWorkspace()}, "/workspace")
@@ -56,6 +56,17 @@ func TestWorkspaceLimitKPIsRenderOnlyWhenSet(t *testing.T) {
 		if !strings.Contains(shown, want) {
 			t.Errorf("limit output missing %q", want)
 		}
+	}
+}
+
+func TestWorkspaceShowsOneLimitWithoutTheOther(t *testing.T) {
+	onlyFive := richWorkspace()
+	onlyFive.Limits.SevenDay = nil
+
+	body := getWorkspace(t, &fakeWorkspace{ws: onlyFive}, "/workspace")
+
+	if !strings.Contains(body, "Hạn mức 5 giờ") || strings.Contains(body, "Hạn mức 7 ngày") {
+		t.Error("want only the 5-hour limit")
 	}
 }
 

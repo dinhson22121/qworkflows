@@ -39,22 +39,17 @@ func topFamilyNote(page web.Page, k application.WorkspaceKPIs) string {
 	return page.T(wsKeyKPITokensNote, familyLabel(k.TopFamily), k.TopPercent)
 }
 
-func limitKPIViews(page web.Page, limits *application.Limits) []workspaceKPIView {
-	if limits == nil {
-		return nil
+func limitKPIViews(page web.Page, limits application.Limits) []workspaceKPIView {
+	var kpis []workspaceKPIView
+	if limit := limits.FiveHour; limit != nil {
+		kpis = append(kpis, limitKPIView(page.T(wsKeyLimit5), page.T(wsKeyReset5, page.Dur(limit.ResetsIn)), limit.Percent))
 	}
-	return []workspaceKPIView{
-		{
-			Label: page.T(wsKeyLimit5),
-			Value: fmt.Sprintf("%d%%", limits.FiveHourPercent),
-			Note:  page.T(wsKeyReset5, page.Dur(limits.FiveHourResets)),
-			Bar:   fillClass(limits.FiveHourPercent),
-		},
-		{
-			Label: page.T(wsKeyLimit7),
-			Value: fmt.Sprintf("%d%%", limits.SevenDayPercent),
-			Note:  page.T(wsKeyReset7, page.DateTime(limits.SevenDayResets)),
-			Bar:   fillClass(limits.SevenDayPercent),
-		},
+	if limit := limits.SevenDay; limit != nil {
+		kpis = append(kpis, limitKPIView(page.T(wsKeyLimit7), page.T(wsKeyReset7, page.DateTime(limit.ResetsAt)), limit.Percent))
 	}
+	return kpis
+}
+
+func limitKPIView(label, note string, percent int) workspaceKPIView {
+	return workspaceKPIView{Label: label, Value: fmt.Sprintf("%d%%", percent), Note: note, Bar: fillClass(percent)}
 }

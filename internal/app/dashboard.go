@@ -42,6 +42,7 @@ func ghAvailable() bool {
 func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.WorkspaceDeps {
 	workspace := dashboardapp.BuildWorkspace{
 		Agents: agents,
+		Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile},
 		Prices: pricesFrom(cfg),
 	}
 	return dashboardapi.WorkspaceDeps{Workspace: workspace, Renderer: renderer, Bundle: bundle, Now: time.Now}

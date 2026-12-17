@@ -35,6 +35,7 @@ type Config struct {
 	LeadProjects       []string
 	ClaudeBin          string
 	AuditLogPath       string
+	LimitsFile         string
 }
 
 type TokenPrice struct {
@@ -61,6 +62,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		LeadProjects:       splitList(getenv("QW_LEAD_PROJECTS")),
 		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
 		AuditLogPath:       valueOr(getenv("QW_AUDIT_LOG"), filepath.Join("data", "leadchat-audit.jsonl")),
+		LimitsFile:         LimitsFile(getenv, homeDir),
 	}
 	rules, err := ParseTeamRules(valueOr(getenv("QW_TEAM_MAP"), defaultTeamMap))
 	if err != nil {
@@ -93,6 +95,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	}
 	cfg.BaseURL = baseURL
 	return cfg, cfg.Validate()
+}
+
+func LimitsFile(getenv func(string) string, homeDir string) string {
+	return valueOr(getenv("QW_LIMITS_FILE"), filepath.Join(homeDir, ".qworkflows", "limits.json"))
 }
 
 func (c Config) Validate() error {
