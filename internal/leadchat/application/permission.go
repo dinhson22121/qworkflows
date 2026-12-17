@@ -22,6 +22,7 @@ type permissionRequest struct {
 	summary         string
 	detail          string
 	detailTruncated bool
+	input           map[string]any
 	resolved        chan struct{}
 }
 
@@ -35,12 +36,17 @@ type decision struct {
 }
 
 func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
+	if sess.markRequestSeen(ev.RequestID) {
+		s.respondDuplicate(sess, &permissionRequest{id: ev.RequestID})
+		return
+	}
 	req := toolRequest(ev)
 	pending := permissionRequest{
 		id:        ev.RequestID,
 		toolName:  ev.ToolName,
 		toolUseID: ev.ToolUseID,
 		summary:   s.redacted(domain.Summarize(req)),
+		input:     ev.Input,
 		resolved:  make(chan struct{}),
 	}
 	verdict := domain.Classify(req, sess.dir)
@@ -78,11 +84,6 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		sess.mu.Unlock()
 		return
 	}
-	if _, dup := sess.pending[req.id]; dup {
-		sess.mu.Unlock()
-		s.respondDuplicate(sess, req)
-		return
-	}
 	sess.pending[req.id] = req
 	sess.emitLocked(domain.ChatEvent{
 		Kind:            domain.EventPermission,
@@ -99,7 +100,7 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 }
 
 func (s *Sessions) respondDuplicate(sess *session, req *permissionRequest) {
-	_ = s.respond(sess, req.id, false, reasonDuplicateID)
+	_ = s.respond(sess, req, false, reasonDuplicateID)
 	sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: reasonDuplicateID})
 }
 
@@ -146,7 +147,7 @@ func (s *Sessions) settle(sess *session, req *permissionRequest, d decision) err
 	if d.allow && req.toolUseID != "" {
 		sess.rememberApproval(req.toolUseID, entry)
 	}
-	if err := s.respond(sess, req.id, d.allow, d.message); err != nil {
+	if err := s.respond(sess, req, d.allow, d.message); err != nil {
 		sess.takeApproval(req.toolUseID)
 		entry.Outcome = domain.AuditDeliveryFailed
 		s.appendAudit(sess, entry)
@@ -157,12 +158,12 @@ func (s *Sessions) settle(sess *session, req *permissionRequest, d decision) err
 	return nil
 }
 
-func (s *Sessions) respond(sess *session, requestID string, allow bool, message string) error {
+func (s *Sessions) respond(sess *session, req *permissionRequest, allow bool, message string) error {
 	proc := sess.process()
 	if proc == nil {
 		return ErrLeadNotReady
 	}
-	return proc.Respond(requestID, allow, message)
+	return proc.Respond(req.id, allow, message, req.input)
 }
 
 func (s *Sessions) entry(sess *session, req *permissionRequest, user string, outcome domain.AuditOutcome, by string) domain.AuditEntry {

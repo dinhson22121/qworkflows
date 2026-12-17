@@ -49,7 +49,7 @@ func TestForcedReleaseRetriesOnlyAfterBufferGrowsAndBoundsRedactorCalls(t *testi
 	failedAt := 0
 	for range 100 {
 		var release string
-		release, held, failedAt = splitHeldFrom(held+delta, redact, failedAt)
+		release, held, failedAt, _ = splitHeldFrom(held+delta, redact, failedAt)
 		if release != "" {
 			t.Fatalf("released %d bytes of an unbroken run with no consistent cut", len(release))
 		}
@@ -60,10 +60,10 @@ func TestForcedReleaseRetriesOnlyAfterBufferGrowsAndBoundsRedactorCalls(t *testi
 	}
 }
 
-func TestForcedReleaseAtHardCapReleasesWholeBuffer(t *testing.T) {
+func TestForcedReleaseKeepsHoldBackTailInsteadOfReleasingWholeBuffer(t *testing.T) {
 	held := strings.Repeat("A", maxPemRunes+1)
-	release, keep, failedAt := splitHeldFrom(held, identityRedact, 5000)
-	if release != held || keep != "" || failedAt != 0 {
-		t.Fatalf("hard cap release = %d bytes, keep %d, failedAt %d", len(release), len(keep), failedAt)
+	release, keep, failedAt, openPem := splitHeldFrom(held, identityRedact, 5000)
+	if release != held[:len(held)-holdBackRunes] || keep != held[len(held)-holdBackRunes:] || failedAt != 0 || openPem != "" {
+		t.Fatalf("forced release = %d bytes, keep %d, failedAt %d, openPem %q", len(release), len(keep), failedAt, openPem)
 	}
 }

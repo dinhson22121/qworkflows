@@ -21,6 +21,7 @@ const (
 	parentSegment        = ".."
 	homePrefix           = "~"
 	grepTool             = "Grep"
+	globTool             = "Glob"
 	reasonUnscopedSearch = "search is not limited to a single file and may read secrets"
 	reasonAmbiguousPaths = "ambiguous path inputs"
 	reasonPathMissing    = "target path missing"
@@ -28,7 +29,7 @@ const (
 )
 
 var (
-	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "Task", "Agent", "ToolSearch", "AskUserQuestion")
+	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch", "AskUserQuestion")
 	writeTools        = toSet("Write", "Edit", "MultiEdit", "NotebookEdit")
 	externalTools     = toSet("WebFetch", "WebSearch")
 	searchPatternKeys = []string{"pattern", "glob"}
@@ -82,7 +83,7 @@ func classifyReadTool(tool string, input map[string]any, projectDir string) Verd
 	}
 	for _, key := range searchPatternKeys {
 		if pattern, ok := input[key].(string); ok {
-			if reason := patternReason(key, pattern); reason != "" {
+			if reason := patternReason(tool, key, pattern); reason != "" {
 				return ask(reason)
 			}
 		}
@@ -144,13 +145,13 @@ func readPathReason(path, projectDir string) string {
 	}
 }
 
-func patternReason(key, pattern string) string {
+func patternReason(tool, key, pattern string) string {
 	switch {
 	case isEscapingPattern(pattern):
 		return reasonReadOutside
 	case hasSegment(pattern, gitDirName):
 		return reasonReadGit
-	case key == globPatternKey && isSecretPath(pattern):
+	case (tool == globTool || key == globPatternKey) && isSecretPath(pattern):
 		return reasonSecretRead
 	default:
 		return ""
