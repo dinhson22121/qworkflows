@@ -46,6 +46,16 @@ func TestCostUSDUsesTheRateOfEachTokenType(t *testing.T) {
 	}
 }
 
+func TestEmptyPriceListAcceptsOverrides(t *testing.T) {
+	var empty domain.PriceList
+
+	got := empty.With(map[string]domain.Price{"my-model": {Input: 7}})
+
+	if got.Find("my-model").Standard.Input != 7 {
+		t.Errorf("Find() = %+v", got.Find("my-model"))
+	}
+}
+
 func TestPriceListWithOverridesLeavesTheListUnchanged(t *testing.T) {
 	list := domain.APIListPrices()
 

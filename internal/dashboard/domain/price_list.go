@@ -43,7 +43,8 @@ func APIListPrices() PriceList {
 }
 
 func (l PriceList) With(overrides map[string]Price) PriceList {
-	merged := maps.Clone(l)
+	merged := make(PriceList, len(l)+len(overrides))
+	maps.Copy(merged, l)
 	for model, price := range overrides {
 		merged[canonicalModel(model)] = ModelPrice{Standard: price}
 	}
