@@ -5,7 +5,10 @@ import (
 	"time"
 )
 
-const syntheticModel = "<synthetic>"
+const (
+	detachedHead   = "HEAD"
+	syntheticModel = "<synthetic>"
+)
 
 func (a *Agent) ApplyMeta(meta SubagentMeta) {
 	a.AgentType = meta.AgentType
@@ -45,12 +48,20 @@ func (a *Agent) observeContext(entry Entry) {
 		a.adoptProjectFromCwd(entry.Cwd)
 	}
 	if entry.GitBranch != "" {
-		a.Branch = entry.GitBranch
+		a.Branch = knownBranch(entry.GitBranch)
 	}
 	if entry.Model != "" && entry.Model != syntheticModel {
 		a.Model = entry.Model
 		a.modelObserved = true
 	}
+}
+
+// Claude Code writes "HEAD" outside a git repository and on a detached checkout.
+func knownBranch(name string) string {
+	if name == detachedHead {
+		return ""
+	}
+	return name
 }
 
 func (a *Agent) adoptProjectFromCwd(cwd string) {

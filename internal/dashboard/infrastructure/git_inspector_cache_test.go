@@ -54,18 +54,18 @@ func TestInspectExpiredEntriesArePruned(t *testing.T) {
 	clock.now = clock.now.Add(testTTL)
 	inspector.Inspect(context.Background(), t.TempDir(), "TM-2-b")
 
-	if len(inspector.cache) != 1 {
-		t.Errorf("cache size = %d, want 1 after expiry prune", len(inspector.cache))
+	if len(inspector.statuses.entries) != 1 {
+		t.Errorf("cache size = %d, want 1 after expiry prune", len(inspector.statuses.entries))
 	}
 }
 
 func TestNewGitInspectorAppliesDefaults(t *testing.T) {
 	inspector := NewGitInspector(&fakeRunner{}, nil, 0, nil)
 
-	if inspector.ttl != defaultStatusTTL {
-		t.Errorf("ttl = %v, want %v", inspector.ttl, defaultStatusTTL)
+	if inspector.statuses.ttl != defaultStatusTTL {
+		t.Errorf("ttl = %v, want %v", inspector.statuses.ttl, defaultStatusTTL)
 	}
-	if inspector.clock == nil || inspector.ghAvailable == nil {
+	if inspector.statuses.clock == nil || inspector.ghAvailable == nil {
 		t.Fatal("defaults not applied")
 	}
 	_ = inspector.ghAvailable()

@@ -17,7 +17,14 @@ func (f fakeAgents) Execute(time.Time) []agentsapp.Summary {
 
 type fakeInspector struct {
 	statuses map[string]BranchStatus
+	current  map[string]string
 	calls    []string
+	lookups  []string
+}
+
+func (f *fakeInspector) CurrentBranch(_ context.Context, cwd string) string {
+	f.lookups = append(f.lookups, cwd)
+	return f.current[cwd]
 }
 
 func (f *fakeInspector) Inspect(_ context.Context, cwd, branch string) BranchStatus {

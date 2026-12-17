@@ -16,7 +16,7 @@ type BuildOverview struct {
 }
 
 func (b BuildOverview) Execute(ctx context.Context, rng Range, now time.Time) Overview {
-	all := b.Agents.Execute(now)
+	all := withCurrentBranches(ctx, b.Branches, b.Agents.Execute(now))
 	running := filterAgents(all, isRunning)
 	models, totalTokens, totalCost := buildModels(agentsInRange(all, running, rng, now), b.Prices)
 	overview := Overview{

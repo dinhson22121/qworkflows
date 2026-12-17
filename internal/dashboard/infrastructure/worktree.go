@@ -9,7 +9,10 @@ import (
 
 const revParseLineCount = 3
 
-var gitRevParseArgs = []string{"rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel"}
+var (
+	gitRevParseArgs      = []string{"rev-parse", "--git-dir", "--git-common-dir", "--show-toplevel"}
+	gitCurrentBranchArgs = []string{"symbolic-ref", "--quiet", "--short", "HEAD"}
+)
 
 type worktreeInfo struct {
 	linked   bool

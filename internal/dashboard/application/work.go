@@ -47,17 +47,17 @@ func activeGroups(all []agentsapp.Summary) []workGroup {
 }
 
 func groupByKey(all []agentsapp.Summary) []workGroup {
-	branchByID := branchesByID(all)
+	agentByID := agentsByID(all)
 	indexByKey := make(map[string]int)
 	groups := make([]workGroup, 0)
 	for _, agent := range all {
-		branch := effectiveBranch(agent, branchByID)
-		key := groupKey(agent.Sandbox, agent.Project, branch)
+		owner := workOwner(agent, agentByID)
+		key := groupKey(owner)
 		index, seen := indexByKey[key]
 		if !seen {
 			index = len(groups)
 			indexByKey[key] = index
-			groups = append(groups, workGroup{Sandbox: agent.Sandbox, Project: agent.Project, Branch: branch})
+			groups = append(groups, workGroup{Sandbox: owner.Sandbox, Project: owner.Project, Branch: owner.Branch})
 		}
 		groups[index].Agents = append(groups[index].Agents, agent)
 	}
@@ -67,23 +67,26 @@ func groupByKey(all []agentsapp.Summary) []workGroup {
 	return groups
 }
 
-func branchesByID(all []agentsapp.Summary) map[string]string {
-	branches := make(map[string]string, len(all))
+func agentsByID(all []agentsapp.Summary) map[string]agentsapp.Summary {
+	byID := make(map[string]agentsapp.Summary, len(all))
 	for _, agent := range all {
-		branches[agent.ID] = agent.Branch
+		byID[agent.ID] = agent
 	}
-	return branches
+	return byID
 }
 
-func effectiveBranch(agent agentsapp.Summary, branchByID map[string]string) string {
-	if agent.Branch != "" {
-		return agent.Branch
+func workOwner(agent agentsapp.Summary, agentByID map[string]agentsapp.Summary) agentsapp.Summary {
+	if lead, ok := agentByID[agent.ParentID]; ok && agent.Branch == "" {
+		return lead
 	}
-	return branchByID[agent.ParentID]
+	return agent
 }
 
-func groupKey(sandbox, project, branch string) string {
-	return sandbox + groupKeySeparator + project + groupKeySeparator + firstNonEmpty(domain.TicketKey(branch), branch)
+func groupKey(owner agentsapp.Summary) string {
+	if owner.Branch == "" {
+		return sessionKeyPrefix + firstNonEmpty(owner.ParentID, owner.ID)
+	}
+	return owner.Sandbox + groupKeySeparator + owner.Project + groupKeySeparator + firstNonEmpty(domain.TicketKey(owner.Branch), owner.Branch)
 }
 
 func summarizeGroup(group workGroup) workGroup {
