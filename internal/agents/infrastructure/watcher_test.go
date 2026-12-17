@@ -96,6 +96,25 @@ func TestWatcherReingestsRotatedFileFromStart(t *testing.T) {
 	}
 }
 
+func TestWatcherRereadsAFileRecreatedBeforeItsRenameEventArrives(t *testing.T) {
+	path := filepath.Join(t.TempDir(), testSession+".jsonl")
+	writeFixture(t, path, "after\n")
+	watcher, _ := newTestWatcher(t, filepath.Dir(path))
+	debounce := newDebouncer(context.Background(), time.Hour)
+	defer debounce.stopAll()
+
+	watcher.onEvent(nil, fsnotify.Event{Name: path, Op: fsnotify.Create}, debounce)
+	watcher.onEvent(nil, fsnotify.Event{Name: path, Op: fsnotify.Rename}, debounce)
+
+	if _, pending := debounce.timers[path]; !pending {
+		t.Fatal("recreated file is not read again")
+	}
+	watcher.onEvent(nil, fsnotify.Event{Name: path + ".gone", Op: fsnotify.Remove}, debounce)
+	if _, pending := debounce.timers[path+".gone"]; pending {
+		t.Error("removed file is read again")
+	}
+}
+
 func TestWatcherSkipsFilesOlderThanMaxAge(t *testing.T) {
 	root := t.TempDir()
 	base := time.Now()
