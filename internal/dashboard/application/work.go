@@ -17,7 +17,7 @@ type workGroup struct {
 	LastActivity time.Time
 }
 
-func claudeWorkCards(ctx context.Context, branches BranchInspector, prices priceTable, all []agentsapp.Summary) []WorkCard {
+func claudeWorkCards(ctx context.Context, branches BranchInspector, prices domain.PriceList, all []agentsapp.Summary) []WorkCard {
 	groups := activeGroups(all)
 	slices.SortStableFunc(groups, func(a, b workGroup) int {
 		return b.LastActivity.Compare(a.LastActivity)

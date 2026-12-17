@@ -17,7 +17,7 @@ type cardMetrics struct {
 	partial  bool
 }
 
-func buildClaudeCard(group workGroup, status BranchStatus, prices priceTable) WorkCard {
+func buildClaudeCard(group workGroup, status BranchStatus, prices domain.PriceList) WorkCard {
 	ticket := domain.TicketKey(group.Branch)
 	metrics := metricsOf(group.Agents, prices)
 	return WorkCard{
@@ -41,7 +41,7 @@ func buildClaudeCard(group workGroup, status BranchStatus, prices priceTable) Wo
 	}
 }
 
-func metricsOf(agents []agentsapp.Summary, prices priceTable) cardMetrics {
+func metricsOf(agents []agentsapp.Summary, prices domain.PriceList) cardMetrics {
 	var metrics cardMetrics
 	for _, agent := range agents {
 		metrics.tokens += agent.Tokens.Total()
@@ -52,25 +52,25 @@ func metricsOf(agents []agentsapp.Summary, prices priceTable) cardMetrics {
 	return metrics
 }
 
-func segmentsOf(agents []agentsapp.Summary, cardTokens int64, prices priceTable) []Segment {
-	totals := tokensPerFamily(agents)
+func segmentsOf(agents []agentsapp.Summary, cardTokens int64, prices domain.PriceList) []Segment {
+	totals := totalsPerFamily(agents, prices)
 	segments := make([]Segment, 0, len(familyOrder))
 	for _, family := range familyOrder {
-		tokens := totals[family]
-		if tokens == 0 {
+		total := totals[family]
+		if total.tokens == 0 {
 			continue
 		}
 		segments = append(segments, Segment{
 			Family:  family,
-			Tokens:  tokens,
-			Percent: domain.Percent(tokens, cardTokens),
-			Cost:    prices.cost(family, tokens),
+			Tokens:  total.tokens,
+			Percent: domain.Percent(total.tokens, cardTokens),
+			Cost:    total.cost,
 		})
 	}
 	return segments
 }
 
-func rolesOf(agents []agentsapp.Summary, prices priceTable) []Role {
+func rolesOf(agents []agentsapp.Summary, prices domain.PriceList) []Role {
 	roles := make([]Role, 0, len(agents))
 	for _, agent := range agents {
 		roles = append(roles, roleOf(agent, prices))
@@ -79,7 +79,7 @@ func rolesOf(agents []agentsapp.Summary, prices priceTable) []Role {
 	return roles
 }
 
-func roleOf(agent agentsapp.Summary, prices priceTable) Role {
+func roleOf(agent agentsapp.Summary, prices domain.PriceList) Role {
 	return Role{
 		Team:      agent.Team,
 		Family:    agent.ModelFamily,

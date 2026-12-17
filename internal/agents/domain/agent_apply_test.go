@@ -46,7 +46,9 @@ func TestModelPrecedenceBetweenMetaAndAssistantEntries(t *testing.T) {
 	}{
 		{name: "last assistant model wins without meta", model: []string{"claude-sonnet-4", "claude-opus-5-5"}, want: "claude-opus-5-5"},
 		{name: "empty entry model is ignored", model: []string{"claude-sonnet-4", ""}, want: "claude-sonnet-4"},
-		{name: "meta model beats later entries", meta: &SubagentMeta{Model: "claude-opus-5-5"}, model: []string{"claude-haiku-5-5"}, want: "claude-opus-5-5"},
+		{name: "meta model is used before the first entry", meta: &SubagentMeta{Model: "opus"}, want: "opus"},
+		{name: "transcript model beats the meta model", meta: &SubagentMeta{Model: "claude-opus-5-5"}, model: []string{"claude-haiku-5-5"}, want: "claude-haiku-5-5"},
+		{name: "synthetic entries do not name a model", model: []string{"claude-sonnet-5-5", "<synthetic>"}, want: "claude-sonnet-5-5"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -192,5 +194,16 @@ func TestEntryWithoutUsageLeavesTokensUntouched(t *testing.T) {
 
 	if len(lead.Tokens) != 0 || !lead.IsPartial() {
 		t.Fatalf("tokens=%+v partial=%v, want untouched", lead.Tokens, lead.IsPartial())
+	}
+}
+
+func TestApplyMetaAfterEntriesKeepsTranscriptModel(t *testing.T) {
+	sub := NewSubagent("agent-1", "s", "-p")
+	sub.ApplyEntry(Entry{Role: RoleAssistant, Model: "claude-sonnet-5-5"})
+
+	sub.ApplyMeta(SubagentMeta{Model: "claude-opus-5-5"})
+
+	if sub.Model != "claude-sonnet-5-5" {
+		t.Fatalf("Model = %q, want the transcript model", sub.Model)
 	}
 }
