@@ -5,12 +5,20 @@
   const ENABLED_KEY = 'qw_alerts_enabled';
   const SEEN_KEY = 'qw_alerts_seen';
   const SEEN_TTL_MS = 10 * 60 * 1000;
+  const LEADS_URL = '/api/leads';
+  const BADGE_ID = 'qw-chat-badge';
+  const BUTTON_ID = 'qw-alerts-btn';
+  const LABEL_ID = 'qw-alerts-label';
+  const STATE_WAITING_APPROVAL = 'waiting_approval';
+  const STATUS_RUNNING = 'running';
+  const STATUS_FINISHED = 'finished';
+  const PERMISSION_GRANTED = 'granted';
 
   function countWaitingApprovals(leads) {
     if (!Array.isArray(leads)) return 0;
     let total = 0;
     for (const lead of leads) {
-      if (!lead || lead.state !== 'waiting_approval') continue;
+      if (!lead || lead.state !== STATE_WAITING_APPROVAL) continue;
       const pending = Array.isArray(lead.pendingIds) ? lead.pendingIds.length : 0;
       total += pending > 0 ? pending : 1;
     }
@@ -30,7 +38,7 @@
     const map = new Map();
     if (!Array.isArray(leads)) return map;
     for (const lead of leads) {
-      if (!lead || !lead.id || lead.state !== 'waiting_approval') continue;
+      if (!lead || !lead.id || lead.state !== STATE_WAITING_APPROVAL) continue;
       const pending = Array.isArray(lead.pendingIds) && lead.pendingIds.length > 0
         ? lead.pendingIds
         : ['waiting'];
@@ -70,7 +78,7 @@
     const terminals = terminalStatusMap(terminal);
     const running = new Map();
     for (const [id, info] of terminals.entries()) {
-      if (info.status === 'running') running.set(id, info);
+      if (info.status === STATUS_RUNNING) running.set(id, info);
     }
     const next = {
       approvals: new Set(approvals.keys()),
@@ -87,7 +95,7 @@
     }
     for (const [id, before] of prev.running.entries()) {
       const nowItem = terminals.get(id);
-      if (nowItem && nowItem.status === 'finished') {
+      if (nowItem && nowItem.status === STATUS_FINISHED) {
         events.push({
           key: 'finished:' + id,
           kind: 'finished',
@@ -109,13 +117,13 @@
 
   function shouldPoll(hidden, enabled, permission) {
     if (!hidden) return true;
-    return Boolean(enabled) && permission === 'granted';
+    return Boolean(enabled) && permission === PERMISSION_GRANTED;
   }
 
   function buttonState(enabled, supported, permission) {
     if (!supported) return 'unsupported';
     if (permission === 'denied') return 'denied';
-    if (enabled && permission === 'granted') return 'on';
+    if (enabled && permission === PERMISSION_GRANTED) return 'on';
     return 'off';
   }
 
@@ -171,9 +179,9 @@
 
   function createController(env) {
     const { win, doc, fetchFn, storage, NotificationCtor, nowFn } = env;
-    const badge = doc.getElementById('qw-chat-badge');
-    const btn = doc.getElementById('qw-alerts-btn');
-    const label = doc.getElementById('qw-alerts-label') || btn;
+    const badge = doc.getElementById(BADGE_ID);
+    const btn = doc.getElementById(BUTTON_ID);
+    const label = doc.getElementById(LABEL_ID) || btn;
     const baseTitle = stripTitleCount(doc.title);
     const supported = typeof NotificationCtor === 'function';
     let enabled = readEnabled(storage);
@@ -189,10 +197,10 @@
       if (!btn) return;
       const state = buttonState(enabled, supported, permission());
       const map = {
-        on: btn.dataset.labelOn || 'Alerts on',
-        off: btn.dataset.labelOff || 'Alerts off',
-        denied: btn.dataset.labelDenied || 'Alerts blocked',
-        unsupported: btn.dataset.labelUnsupported || 'Alerts unavailable',
+        on: btn.dataset.labelOn,
+        off: btn.dataset.labelOff,
+        denied: btn.dataset.labelDenied,
+        unsupported: btn.dataset.labelUnsupported,
       };
       label.textContent = map[state];
       btn.title = map[state];
@@ -213,11 +221,11 @@
     }
 
     function notify(ev) {
-      if (!supported || !enabled || permission() !== 'granted') return;
+      if (!btn || !supported || !enabled || permission() !== PERMISSION_GRANTED) return;
       if (!claimDedupKey(storage, ev.key, nowFn())) return;
       const title = ev.kind === 'approval'
-        ? (btn && btn.dataset.titleApproval) || 'Approval needed'
-        : (btn && btn.dataset.titleFinished) || 'Agent finished';
+        ? btn.dataset.titleApproval
+        : btn.dataset.titleFinished;
       const note = new NotificationCtor(title, {
         body: formatNotificationBody(ev),
         tag: ev.key,
@@ -233,7 +241,7 @@
       if (!shouldPoll(Boolean(doc.hidden), enabled, permission())) return;
       inFlight = true;
       try {
-        const res = await fetchFn('/api/leads', { headers: { Accept: 'application/json' } });
+        const res = await fetchFn(LEADS_URL, { headers: { Accept: 'application/json' } });
         if (!res || !res.ok) return;
         const payload = await res.json();
         renderCount(countWaitingApprovals(payload.leads));
@@ -254,7 +262,7 @@
         renderButton();
         return;
       }
-      if (enabled && permission() === 'granted') {
+      if (enabled && permission() === PERMISSION_GRANTED) {
         enabled = false;
         writeEnabled(storage, false);
         renderButton();
@@ -264,7 +272,7 @@
       if (perm === 'default' && typeof NotificationCtor.requestPermission === 'function') {
         perm = await NotificationCtor.requestPermission();
       }
-      if (perm === 'granted') {
+      if (perm === PERMISSION_GRANTED) {
         enabled = true;
         writeEnabled(storage, true);
       } else {
@@ -309,9 +317,11 @@
     createController,
   };
 
-  globalThis.QWAlerts = exported;
+  if (typeof module !== 'undefined' && module.exports) {
+    module.exports = exported;
+  }
 
-  if (typeof document !== 'undefined' && typeof window !== 'undefined' && document.getElementById('qw-alerts-btn')) {
+  if (typeof document !== 'undefined' && typeof window !== 'undefined' && document.getElementById(BUTTON_ID)) {
     const ctrl = createController({
       win: window,
       doc: document,

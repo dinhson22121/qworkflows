@@ -381,11 +381,20 @@ describe('terminal epoch and ordering on history sync', () => {
 });
 
 describe('terminal history note', () => {
-  for (const historyUnavailable of [true, false]) {
-    test(`note is ${historyUnavailable ? 'shown' : 'hidden'} when historyUnavailable is ${historyUnavailable}`, async () => {
-      const ui = harness({ agent: { epoch: 1 }, messages: [], historyUnavailable });
-      await flush();
-      assert.equal(ui.elements['agent-history-note'].hidden, !historyUnavailable);
-    });
-  }
+  test('is shown for an unreadable history and hidden once messages load again', async () => {
+    const ui = harness({ agent: { epoch: 1 }, messages: [], historyUnavailable: true });
+    const note = ui.elements['agent-history-note'];
+    await flush();
+    assert.equal(note.hidden, false);
+
+    ui.state.history = { agent: { epoch: 1 }, messages: [], historyUnavailable: false };
+    FakeEventSource.instances.at(-1).dispatch('open');
+    await flush();
+    assert.equal(note.hidden, false);
+
+    ui.state.history = { agent: { epoch: 1 }, messages: [{ seq: 1, role: 'user', text: 'hi' }], historyUnavailable: false };
+    FakeEventSource.instances.at(-1).dispatch('open');
+    await flush();
+    assert.equal(note.hidden, true);
+  });
 });

@@ -131,3 +131,19 @@ func TestWorkspaceExcludesFinishedAgentOlderThanSevenDays(t *testing.T) {
 			len(ws.Agents), len(ws.Feed), ws.TotalTokens, ws.SelectedID)
 	}
 }
+
+func TestWorkspaceLeavesOutAgentsOlderThanItsRange(t *testing.T) {
+	old := withUsage(demoLead("lead-old", agentsdomain.StatusFinished, testNow.Add(-10*24*time.Hour)), agentsdomain.FamilyOpus, 500)
+	old.FirstSeen = old.LastActivity.Add(-time.Minute)
+	live := withUsage(demoLead("lead-live", agentsdomain.StatusRunning, testNow), agentsdomain.FamilyOpus, 10)
+
+	ws := buildWorkspaceWith([]agentsapp.Summary{live, old}, nil).Execute("", testNow)
+	if len(ws.Agents) != 1 || ws.TotalTokens != 10 {
+		t.Errorf("agents=%d tokens=%d, want only the live lead", len(ws.Agents), ws.TotalTokens)
+	}
+
+	onlyOld := buildWorkspaceWith([]agentsapp.Summary{old}, nil).Execute("lead-old", testNow)
+	if onlyOld.SelectedID != "" || len(onlyOld.Feed) != 0 || onlyOld.TotalTokens != 0 {
+		t.Errorf("old lead still shown: %+v", onlyOld)
+	}
+}

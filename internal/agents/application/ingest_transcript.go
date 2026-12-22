@@ -83,15 +83,8 @@ func (uc IngestTranscript) shouldCompact(agent *domain.Agent) bool {
 	if uc.CompactAfter <= 0 || agent.TranscriptPath == "" || agent.LastActivity.IsZero() {
 		return false
 	}
-	now := nowOf(uc.Now)
+	now := uc.Now()
 	return agent.Status(now) == domain.StatusFinished && now.Sub(agent.LastActivity) > uc.CompactAfter
-}
-
-func nowOf(fn func() time.Time) time.Time {
-	if fn != nil {
-		return fn()
-	}
-	return time.Now()
 }
 
 func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {

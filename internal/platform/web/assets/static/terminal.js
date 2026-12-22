@@ -342,10 +342,11 @@
     if (typeof body?.agent?.epoch === 'number') {
       epoch = body.agent.epoch;
     }
-    if (body?.historyUnavailable === true) {
-      setHistoryNote(true);
-    }
     const messages = Array.isArray(body?.messages) ? body.messages : [];
+    const unavailable = body?.historyUnavailable === true;
+    if (unavailable || messages.length > 0) {
+      setHistoryNote(unavailable);
+    }
     let queued = false;
     for (const raw of messages) {
       const message = toMessage(raw);

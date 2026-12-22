@@ -53,6 +53,9 @@ func (uc GetAgent) history(agent *domain.Agent, query MessageQuery) ([]domain.Me
 	if !agent.MessagesCompacted || upToDate {
 		return agent.Messages, true
 	}
+	if uc.Loader == nil {
+		return agent.Messages, false
+	}
 	loaded, err := uc.Loader.LoadMessages(agent.Sandbox, agent.TranscriptPath)
 	if err != nil {
 		return agent.Messages, false

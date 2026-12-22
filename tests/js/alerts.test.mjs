@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import '../../internal/platform/web/assets/static/alerts.js';
+import alerts from '../../internal/platform/web/assets/static/alerts.js';
 
 const {
   countWaitingApprovals,
@@ -11,7 +11,7 @@ const {
   buttonState,
   claimDedupKey,
   createController,
-} = globalThis.QWAlerts;
+} = alerts;
 
 function makeStorage() {
   const data = new Map();
