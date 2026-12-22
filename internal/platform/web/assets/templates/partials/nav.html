@@ -8,10 +8,12 @@
     <nav class="qw-nav-links" aria-label="{{call .T "nav.main"}}">
       <a class="qw-nav-link{{if eq .ActiveNav "overview"}} is-active{{end}}" href="/"{{if eq .ActiveNav "overview"}} aria-current="page"{{end}}>{{call .T "nav.overview"}}</a>
       <a class="qw-nav-link{{if eq .ActiveNav "workspace"}} is-active{{end}}" href="/workspace"{{if eq .ActiveNav "workspace"}} aria-current="page"{{end}}>{{call .T "nav.workspace"}}</a>
-      <a class="qw-nav-link{{if eq .ActiveNav "chat"}} is-active{{end}}" href="/chat"{{if eq .ActiveNav "chat"}} aria-current="page"{{end}}>{{call .T "nav.chat"}}</a>
+      <a class="qw-nav-link{{if eq .ActiveNav "chat"}} is-active{{end}}" href="/chat"{{if eq .ActiveNav "chat"}} aria-current="page"{{end}}>{{call .T "nav.chat"}}<span class="qw-nav-badge" id="qw-chat-badge" hidden></span></a>
       <a class="qw-nav-link{{if eq .ActiveNav "history"}} is-active{{end}}" href="/history"{{if eq .ActiveNav "history"}} aria-current="page"{{end}}>{{call .T "nav.history"}}</a>
+      <a class="qw-nav-link{{if eq .ActiveNav "usage"}} is-active{{end}}" href="/usage"{{if eq .ActiveNav "usage"}} aria-current="page"{{end}}>{{call .T "nav.usage"}}</a>
     </nav>
     <div class="qw-nav-controls">
+      <button type="button" class="qw-nav-btn qw-alerts-btn" id="qw-alerts-btn" aria-pressed="false" data-label-on="{{call .T "alerts.on"}}" data-label-off="{{call .T "alerts.off"}}" data-label-denied="{{call .T "alerts.denied"}}" data-label-unsupported="{{call .T "alerts.unsupported"}}" data-title-approval="{{call .T "alerts.approval_title"}}" data-title-finished="{{call .T "alerts.finished_title"}}"><svg class="qw-alerts-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="qw-alerts-label" id="qw-alerts-label">{{call .T "alerts.off"}}</span></button>
       <nav class="qw-seg" aria-label="{{call .T "lang.label"}}">
         {{range .NavLanguages}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
       </nav>

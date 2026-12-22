@@ -15,6 +15,9 @@ const (
 	defaultAddr            = "127.0.0.1:8090"
 	defaultTeamMap         = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
 	defaultRevocationsFile = "data/session-revocations.jsonl"
+	DefaultHistoryDays     = 30
+	minHistoryDays         = 1
+	maxHistoryDays         = 365
 	teamOther              = "other"
 	priceRateCount         = 3
 	minSessionSecretBytes  = 32
@@ -36,6 +39,7 @@ type Config struct {
 	ClaudeBin          string
 	AuditLogPath       string
 	LimitsFile         string
+	HistoryDays        int
 }
 
 type TokenPrice struct {
@@ -74,6 +78,11 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.PriceOverrides = prices
+	historyDays, err := ParseHistoryDays(getenv("QW_HISTORY_DAYS"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.HistoryDays = historyDays
 	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
@@ -189,6 +198,18 @@ func parseTokenPrice(raw string) (TokenPrice, error) {
 }
 
 func DefaultTeam() string { return teamOther }
+
+func ParseHistoryDays(raw string) (int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" {
+		return DefaultHistoryDays, nil
+	}
+	days, err := strconv.Atoi(trimmed)
+	if err != nil || days < minHistoryDays || days > maxHistoryDays {
+		return 0, fmt.Errorf("QW_HISTORY_DAYS must be an integer between %d and %d", minHistoryDays, maxHistoryDays)
+	}
+	return days, nil
+}
 
 var (
 	errInvalidPrice     = errors.New("invalid token price")

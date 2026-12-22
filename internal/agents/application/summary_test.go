@@ -87,6 +87,12 @@ func TestSummarize(t *testing.T) {
 					{Model: testModelOpus}:  {Input: 10, Output: 5},
 					{Model: testModelHaiku}: {Input: 3, Output: 2},
 				},
+				UsageByDay: map[string]map[domain.UsageRate]domain.TokenUsage{
+					"2026-01-01": {
+						{Model: testModelOpus}:  {Input: 10, Output: 5},
+						{Model: testModelHaiku}: {Input: 3, Output: 2},
+					},
+				},
 			},
 		},
 		{
@@ -106,6 +112,7 @@ func TestSummarize(t *testing.T) {
 				Usage:       map[domain.UsageRate]domain.TokenUsage{},
 				UsageToday:  map[domain.UsageRate]domain.TokenUsage{},
 				UsageWeek:   map[domain.UsageRate]domain.TokenUsage{},
+				UsageByDay:  map[string]map[domain.UsageRate]domain.TokenUsage{},
 				Partial:     true,
 			},
 		},
@@ -127,6 +134,7 @@ func TestSummarize(t *testing.T) {
 				Usage:        map[domain.UsageRate]domain.TokenUsage{{Model: testModelOther}: {Input: 4, Output: 1}},
 				UsageToday:   map[domain.UsageRate]domain.TokenUsage{{Model: testModelOther}: {Input: 4, Output: 1}},
 				UsageWeek:    map[domain.UsageRate]domain.TokenUsage{{Model: testModelOther}: {Input: 4, Output: 1}},
+				UsageByDay:   map[string]map[domain.UsageRate]domain.TokenUsage{"2026-01-01": {{Model: testModelOther}: {Input: 4, Output: 1}}},
 			},
 		},
 	}

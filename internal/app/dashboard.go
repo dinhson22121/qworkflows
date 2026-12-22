@@ -55,3 +55,16 @@ func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *we
 	}
 	return dashboardapi.HistoryDeps{History: history, Renderer: renderer, Bundle: bundle, Now: time.Now}
 }
+
+func newUsageDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.UsageDeps {
+	days := cfg.HistoryDays
+	if days <= 0 {
+		days = config.DefaultHistoryDays
+	}
+	usage := dashboardapp.BuildUsage{
+		Agents:      agents,
+		Prices:      pricesFrom(cfg),
+		HistoryDays: days,
+	}
+	return dashboardapi.UsageDeps{Usage: usage, Renderer: renderer, Bundle: bundle, Now: time.Now}
+}

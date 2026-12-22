@@ -12,6 +12,7 @@ qworkflows reads the transcripts that Claude Code already writes. It sends them 
 | Workspace | Running agents with a team graph, recent activity and a live conversation |
 | Chat | Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
+| Usage | Daily tokens and estimated cost by model, project and agent |
 
 Costs are estimates at the API list price. On a claude.ai plan you do not pay these amounts.
 
@@ -47,6 +48,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_LEAD_PROJECTS` | Folders where Chat may start a lead, separated by commas | none |
 | `QW_CLAUDE_BIN` | Path of the `claude` command | `claude` |
 | `QW_TRANSCRIPTS_DIR` | Claude Code transcripts | `~/.claude/projects` |
+| `QW_HISTORY_DAYS` | Days of transcript history to load (`1`–`365`) | `30` |
 | `QW_SANDBOXES_DIR` | See [Sandboxes](#sandboxes) | `~/.qworkflows/sandboxes` |
 | `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |
 | `QW_TEAM_MAP` | Team of each agent type, for example `code-reviewer=qa,*build-resolver=dev` | built in |

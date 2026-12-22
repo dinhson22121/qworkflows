@@ -3,6 +3,7 @@ package application
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
@@ -186,5 +187,51 @@ func TestIngestTranscriptPublishesEventPayloads(t *testing.T) {
 	msgEvent := publisher.events[1]
 	if msgEvent.AgentID != testAgentID || msgEvent.Message == nil || msgEvent.Message.Text != "payload" {
 		t.Fatalf("message event = %+v, want payload message for %q", msgEvent, testAgentID)
+	}
+}
+
+func TestIngestTranscriptCompactsMessagesForOldFinishedAgent(t *testing.T) {
+	repo := newFakeRepo()
+	publisher := &fakePublisher{}
+	now := time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)
+	uc := IngestTranscript{
+		Repo:         repo,
+		Publisher:    publisher,
+		Now:          func() time.Time { return now },
+		CompactAfter: 7 * 24 * time.Hour,
+	}
+
+	oldLine := []byte(`{"type":"user","timestamp":"2026-04-01T10:00:00Z","message":{"role":"user","content":"old"}}`)
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/old.jsonl", Lines: [][]byte{oldLine}})
+
+	agent, ok := repo.Get(testSessionID)
+	if !ok {
+		t.Fatal("agent not stored")
+	}
+	if !agent.MessagesCompacted || len(agent.Messages) != 0 || agent.TranscriptPath != "/tmp/old.jsonl" {
+		t.Fatalf("expected compacted messages with path retained, got compacted=%v len=%d path=%q",
+			agent.MessagesCompacted, len(agent.Messages), agent.TranscriptPath)
+	}
+}
+
+func TestIngestTranscriptKeepsReadingTheFileWhenACompactedAgentResumes(t *testing.T) {
+	repo := newFakeRepo()
+	now := time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)
+	uc := IngestTranscript{Repo: repo, Publisher: &fakePublisher{}, Now: func() time.Time { return now }, CompactAfter: 7 * 24 * time.Hour}
+	oldLine := []byte(`{"type":"user","timestamp":"2026-04-01T10:00:00Z","message":{"role":"user","content":"old"}}`)
+	newLine := []byte(`{"type":"user","timestamp":"2026-04-20T11:59:00Z","message":{"role":"user","content":"back"}}`)
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/old.jsonl", Lines: [][]byte{oldLine}})
+
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/old.jsonl", Lines: [][]byte{newLine}})
+
+	resumed, _ := repo.Get(testSessionID)
+	if !resumed.MessagesCompacted || len(resumed.Messages) != 1 || resumed.Messages[0].Seq != 2 {
+		t.Fatalf("resumed: compacted=%v messages=%+v, want compacted with message 2", resumed.MessagesCompacted, resumed.Messages)
+	}
+
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/old.jsonl", Lines: [][]byte{newLine}, Reset: true})
+
+	if rewritten, _ := repo.Get(testSessionID); rewritten.MessagesCompacted {
+		t.Fatal("a rewritten transcript is fully in memory again")
 	}
 }

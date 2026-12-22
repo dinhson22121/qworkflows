@@ -1,8 +1,8 @@
 package infrastructure
 
 import (
+	"fmt"
 	"io"
-	"log"
 	"os"
 	"os/exec"
 	"sync"
@@ -18,8 +18,9 @@ type graceConfig struct {
 }
 
 type sysHooks struct {
-	awaitExit func(pid int) error
-	killGroup func(pgid int, sig syscall.Signal) error
+	awaitExit   func(pid int) error
+	killGroup   func(pgid int, sig syscall.Signal) error
+	beforeReady func(*cliProcess)
 }
 
 var defaultSysHooks = sysHooks{
@@ -69,8 +70,12 @@ func startCLIProcess(cmd *exec.Cmd, grace graceConfig, hooks sysHooks) (*cliProc
 	}
 	go p.waitLoop()
 	go p.readLoop(stdoutR)
+	if hooks.beforeReady != nil {
+		hooks.beforeReady(p)
+	}
 	if err := p.requestReady(); err != nil {
-		log.Printf("leadchat: initialize lead process: %v", err)
+		_ = p.Close()
+		return nil, fmt.Errorf("initialize lead process: %w", err)
 	}
 	return p, nil
 }

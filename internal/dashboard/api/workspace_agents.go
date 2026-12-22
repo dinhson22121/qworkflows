@@ -21,16 +21,17 @@ type workspaceAgentView struct {
 func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent) []workspaceAgentView {
 	views := make([]workspaceAgentView, 0, len(agents))
 	for _, agent := range agents {
+		family := modelFamilyLabel(page, agent.Model, agent.Family)
 		views = append(views, workspaceAgentView{
 			Href:        agentSelectHref(agent.ID),
 			Team:        teamLabel(page, agent.Team),
 			Type:        agent.Type,
-			Family:      modelFamilyLabel(page, agent.Model, agent.Family),
+			Family:      family,
 			Task:        agent.Task,
 			Tokens:      page.Compact(agent.Tokens),
 			TokensTitle: page.Num(agent.Tokens),
 			ChipClass:   chipClass(agent.Family),
-			Search:      joinNonEmpty(" ", agent.Team, agent.Type, agent.Task, agent.Family, agent.ID),
+			Search:      joinNonEmpty(" ", agent.Team, agent.Type, agent.Task, agent.Family, agent.Model, family, agent.ID),
 			Selected:    agent.Selected,
 		})
 	}

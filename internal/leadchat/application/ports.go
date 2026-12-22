@@ -27,6 +27,8 @@ const (
 const (
 	CodeLineTooLarge        = "line_too_large"
 	CodeLineTooLargeSkipped = "line_too_large_skipped"
+	StatusReady             = "ready"
+	StatusTurnComplete      = "turn_complete"
 )
 
 type ProcessEvent struct {

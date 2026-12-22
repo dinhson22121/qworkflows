@@ -117,6 +117,7 @@ function harness(initialHistory) {
       dataset: { labelRunning: 'Running', labelFinished: 'Finished' },
     }),
     'agent-connection': Object.assign(createNode('span'), { hidden: true }),
+    'agent-history-note': Object.assign(createNode('p'), { hidden: true }),
   };
   const state = { history: initialHistory ?? { agent: { epoch: 1 }, messages: [] }, respond: null };
   const document = {
@@ -376,5 +377,24 @@ describe('terminal epoch and ordering on history sync', () => {
     assert.equal(order[0].includes('first queued row'), true);
     assert.equal(order[1].includes('second queued row'), true);
     assert.equal(order[2].includes('catch up row'), true);
+  });
+});
+
+describe('terminal history note', () => {
+  test('is shown for an unreadable history and hidden once messages load again', async () => {
+    const ui = harness({ agent: { epoch: 1 }, messages: [], historyUnavailable: true });
+    const note = ui.elements['agent-history-note'];
+    await flush();
+    assert.equal(note.hidden, false);
+
+    ui.state.history = { agent: { epoch: 1 }, messages: [], historyUnavailable: false };
+    FakeEventSource.instances.at(-1).dispatch('open');
+    await flush();
+    assert.equal(note.hidden, false);
+
+    ui.state.history = { agent: { epoch: 1 }, messages: [{ seq: 1, role: 'user', text: 'hi' }], historyUnavailable: false };
+    FakeEventSource.instances.at(-1).dispatch('open');
+    await flush();
+    assert.equal(note.hidden, true);
   });
 });

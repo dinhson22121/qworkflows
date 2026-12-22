@@ -5,6 +5,7 @@ import "time"
 func (a *Agent) ResetTranscript() {
 	a.Epoch++
 	a.Messages = nil
+	a.MessagesCompacted = false
 	a.Tokens = map[string]TokenUsage{}
 	a.usageByMessage = map[string]messageUsage{}
 	a.unkeyedUsage = nil

@@ -81,5 +81,11 @@ func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, s
 
 func (p Page) WithNav(active string) Page {
 	p.ActiveNav = active
+	for _, script := range p.Scripts {
+		if script == "alerts.js" {
+			return p
+		}
+	}
+	p.Scripts = append(append([]string(nil), p.Scripts...), "alerts.js")
 	return p
 }

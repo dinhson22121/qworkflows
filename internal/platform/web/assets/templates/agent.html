@@ -19,6 +19,7 @@
       {{if .ParentID}}<a class="agent-chip" href="/agents/{{.ParentID}}">{{call .T "agent.delegated_by"}} {{.ParentID}}</a>{{end}}
     </div>
   </header>
+  <p id="agent-history-note" class="agent-history-note" role="status" hidden>{{call .T "agent.history_unavailable"}}</p>
   <section id="terminal" class="terminal" role="log" aria-live="polite" data-agent-id="{{.ID}}" data-messages-url="/api/agents/{{.ID}}/messages" data-stream-url="/api/events?agent={{.ID}}" data-label-lines="{{call .T "terminal.lines"}}" data-label-running="{{call .T "terminal.running"}}" data-label-result-error="{{call .T "terminal.error"}}" data-label-reconnecting="{{call .T "terminal.reconnecting"}}"></section>
   <footer class="agent-footer">{{call .T "agent.readonly"}}</footer>
 </main>

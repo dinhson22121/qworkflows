@@ -8,15 +8,17 @@ import (
 
 type IngestInput struct {
 	Source domain.Source
+	Path   string
 	Lines  [][]byte
 	Reset  bool
 }
 
 type IngestTranscript struct {
-	Repo      AgentRepository
-	Publisher EventPublisher
-	Resolver  domain.TeamResolver
-	Now       func() time.Time
+	Repo         AgentRepository
+	Publisher    EventPublisher
+	Resolver     domain.TeamResolver
+	Now          func() time.Time
+	CompactAfter time.Duration
 }
 
 type appliedBatch struct {
@@ -41,6 +43,10 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 		func(agent *domain.Agent) {
 			batch = applyInput(agent, in)
 			changed = created || in.Reset || batch.parsed > 0
+			if uc.shouldCompact(agent) {
+				agent.CompactMessages()
+				batch.messages = nil
+			}
 			if changed {
 				summary = snapshotOf(agent, uc.Resolver, uc.Now)
 			}
@@ -61,6 +67,9 @@ func transcriptAgentID(source domain.Source) string {
 }
 
 func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {
+	if in.Path != "" {
+		agent.TranscriptPath = in.Path
+	}
 	before := agent.TotalTokens()
 	if in.Reset {
 		agent.ResetTranscript()
@@ -68,6 +77,14 @@ func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {
 	batch := applyLines(agent, in.Lines)
 	batch.tokensChanged = agent.TotalTokens() != before
 	return batch
+}
+
+func (uc IngestTranscript) shouldCompact(agent *domain.Agent) bool {
+	if uc.CompactAfter <= 0 || agent.TranscriptPath == "" || agent.LastActivity.IsZero() {
+		return false
+	}
+	now := uc.Now()
+	return agent.Status(now) == domain.StatusFinished && now.Sub(agent.LastActivity) > uc.CompactAfter
 }
 
 func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {

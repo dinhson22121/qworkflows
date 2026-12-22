@@ -40,3 +40,25 @@ func TestOpenInsideReadsOnlyRegularFilesOfTheSandbox(t *testing.T) {
 		t.Errorf("missing file error = %v", err)
 	}
 }
+
+func TestFileTranscriptLoaderNeverLeavesTheSandbox(t *testing.T) {
+	line := `{"type":"user","timestamp":"2026-04-01T10:00:00Z","message":{"role":"user","content":"hello"}}` + "\n"
+	outside := filepath.Join(t.TempDir(), "host.jsonl")
+	writeFixture(t, outside, line)
+	loader := FileTranscriptLoader{SandboxesDir: t.TempDir()}
+	root := filepath.Join(loader.SandboxesDir, "box")
+	inside, link := filepath.Join(root, "ok.jsonl"), filepath.Join(root, "link.jsonl")
+	writeFixture(t, inside, line)
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal(err)
+	}
+
+	if msgs, err := loader.LoadMessages("box", inside); err != nil || len(msgs) != 1 {
+		t.Errorf("inside: %d messages, %v", len(msgs), err)
+	}
+	for _, path := range []string{link, outside} {
+		if msgs, err := loader.LoadMessages("box", path); err == nil {
+			t.Errorf("LoadMessages(%q) = %d messages, want an error", path, len(msgs))
+		}
+	}
+}

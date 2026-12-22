@@ -27,6 +27,10 @@ type AgentRepository interface {
 	List() []*domain.Agent
 }
 
+type TranscriptLoader interface {
+	LoadMessages(sandbox, path string) ([]domain.Message, error)
+}
+
 type SequencedEvent struct {
 	ID int64
 	Event

@@ -15,21 +15,31 @@ type BuildOverview struct {
 	Teams    []string
 }
 
+const recentMaxAge = 7 * 24 * time.Hour
+
 func (b BuildOverview) Execute(ctx context.Context, rng Range, now time.Time) Overview {
 	all := withCurrentBranches(ctx, b.Branches, b.Agents.Execute(now))
+	recent := filterRecent(all, now)
 	running := filterAgents(all, isRunning)
-	models, totalTokens, totalCost := buildModels(agentsInRange(all, running, rng, now), b.Prices)
+	models, totalTokens, totalCost := buildModels(agentsInRange(recent, running, rng, now), b.Prices)
 	overview := Overview{
 		Range:       rng,
 		Rooms:       buildRooms(b.teams(), running),
 		Models:      models,
 		TotalTokens: totalTokens,
 		TotalCost:   totalCost,
-		Work:        claudeWorkCards(ctx, b.Branches, b.Prices, all),
+		Work:        claudeWorkCards(ctx, b.Branches, b.Prices, recent),
 		Agents:      buildAgentRows(running),
 	}
 	overview.KPIs = buildKPIs(overview, running)
 	return overview
+}
+
+func filterRecent(all []agentsapp.Summary, now time.Time) []agentsapp.Summary {
+	cutoff := now.Add(-recentMaxAge)
+	return filterAgents(all, func(agent agentsapp.Summary) bool {
+		return isRunning(agent) || !agent.LastActivity.Before(cutoff)
+	})
 }
 
 func (b BuildOverview) teams() []string {

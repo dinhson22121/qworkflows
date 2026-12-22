@@ -428,6 +428,7 @@ describe('B11 live sidebar state and context refresh', () => {
 
   test('shouldRefreshContext triggers on permission decision and turn completion', () => {
     assert.equal(chat.shouldRefreshContext({ kind: 'permission_decided' }, 'waiting_approval'), true);
+    assert.equal(chat.shouldRefreshContext({ kind: 'status', text: 'turn_complete' }, 'busy'), true);
     assert.equal(chat.shouldRefreshContext({ kind: 'status', text: 'turn complete' }, 'busy'), true);
     assert.equal(chat.shouldRefreshContext({ kind: 'assistant', state: 'idle' }, 'busy'), true);
     assert.equal(chat.shouldRefreshContext({ kind: 'assistant_delta', state: 'busy' }, 'busy'), false);
@@ -445,9 +446,10 @@ describe('B11 live sidebar state and context refresh', () => {
     assert.deepEqual(replaced, ['audit-1', 'sub-1']);
   });
 
-  test('eventLabel translates ready and turn complete and preserves unknown text', () => {
-    const labels = { 'chat.event.ready': 'Sẵn sàng', 'chat.event.turn complete': 'Hoàn tất lượt' };
+  test('eventLabel translates ready, turn_complete, legacy turn complete, and preserves unknown text', () => {
+    const labels = { 'chat.event.ready': 'Sẵn sàng', 'chat.event.turn_complete': 'Hoàn tất lượt' };
     assert.equal(chat.eventLabel(labels, 'ready'), 'Sẵn sàng');
+    assert.equal(chat.eventLabel(labels, 'turn_complete'), 'Hoàn tất lượt');
     assert.equal(chat.eventLabel(labels, 'turn complete'), 'Hoàn tất lượt');
     assert.equal(chat.eventLabel(labels, 'custom note'), 'custom note');
   });

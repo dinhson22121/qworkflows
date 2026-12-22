@@ -235,8 +235,24 @@
     return labels[ERROR_PREFIX + code] ?? labels[KEY_ERROR_GENERIC] ?? '';
   }
 
+  const EVENT_KIND_PERMISSION_DECIDED = 'permission_decided';
+  const EVENT_KIND_STATUS = 'status';
+  const STATE_BUSY = 'busy';
+  const STATUS_READY = 'ready';
+  const STATUS_TURN_COMPLETE = 'turn_complete';
+  const LEGACY_STATUS_TURN_COMPLETE = 'turn complete';
+  const CONTEXT_REGION_ID = 'chat-context';
+
+  function normalizeStatusCode(text) {
+    if (text === LEGACY_STATUS_TURN_COMPLETE) {
+      return STATUS_TURN_COMPLETE;
+    }
+    return text;
+  }
+
   function eventLabel(labels, text) {
-    return labels[EVENT_LABEL_PREFIX + text] ?? text;
+    const code = normalizeStatusCode(text);
+    return labels[EVENT_LABEL_PREFIX + code] ?? text;
   }
 
   function decisionLabel(labels, decision) {
@@ -259,18 +275,18 @@
     if (!event) {
       return false;
     }
-    if (event.kind === 'permission_decided') {
+    if (event.kind === EVENT_KIND_PERMISSION_DECIDED) {
       return true;
     }
-    if (event.kind === 'status' && (event.text === 'turn complete' || event.text === 'turn_complete')) {
+    if (event.kind === EVENT_KIND_STATUS && normalizeStatusCode(event.text) === STATUS_TURN_COMPLETE) {
       return true;
     }
-    return previousLeadState === 'busy' && event.state === STATE_IDLE;
+    return previousLeadState === STATE_BUSY && event.state === STATE_IDLE;
   }
 
   function replaceContext(currentDoc, nextDoc) {
-    const current = currentDoc.getElementById('chat-context');
-    const next = nextDoc.getElementById('chat-context');
+    const current = currentDoc.getElementById(CONTEXT_REGION_ID);
+    const next = nextDoc.getElementById(CONTEXT_REGION_ID);
     if (!current || !next) {
       return false;
     }

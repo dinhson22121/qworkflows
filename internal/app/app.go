@@ -77,6 +77,7 @@ func New(cfg config.Config) (*App, error) {
 	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
+	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	chat, err := newLeadchatModule(cfg, agents.list, renderer, bundle)
 	if err != nil {
 		return nil, err

@@ -44,6 +44,9 @@ func (a *Agent) alreadySeen(entry Entry, block Block) bool {
 		return false
 	}
 	key := blockKey(entry.MessageID, block)
+	if a.seenBlocks == nil {
+		a.seenBlocks = map[string]struct{}{}
+	}
 	if _, seen := a.seenBlocks[key]; seen {
 		return true
 	}

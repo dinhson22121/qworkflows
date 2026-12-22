@@ -12,6 +12,8 @@ func ModelFamily(model string) string { return domain.ModelFamily(model) }
 func Redact(text string) string { return domain.Redact(text) }
 
 const (
+	LocalDayLayout = domain.LocalDayLayout
+
 	KindLead     = string(domain.KindLead)
 	KindSubagent = string(domain.KindSubagent)
 

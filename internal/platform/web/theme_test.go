@@ -11,21 +11,24 @@ import (
 
 func TestParseThemeAcceptsKnownModesAndRejectsUnknown(t *testing.T) {
 	cases := []struct {
+		name string
 		raw  string
 		want Theme
 		ok   bool
 	}{
-		{"system", ThemeSystem, true},
-		{"LIGHT", ThemeLight, true},
-		{" dark ", ThemeDark, true},
-		{"sepia", "", false},
-		{"", "", false},
+		{"system", "system", ThemeSystem, true},
+		{"uppercase light", "LIGHT", ThemeLight, true},
+		{"trimmed dark", " dark ", ThemeDark, true},
+		{"unknown sepia", "sepia", "", false},
+		{"empty", "", "", false},
 	}
 	for _, tc := range cases {
-		got, ok := ParseTheme(tc.raw)
-		if got != tc.want || ok != tc.ok {
-			t.Errorf("ParseTheme(%q) = (%q, %v), want (%q, %v)", tc.raw, got, ok, tc.want, tc.ok)
-		}
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := ParseTheme(tc.raw)
+			if got != tc.want || ok != tc.ok {
+				t.Errorf("ParseTheme(%q) = (%q, %v), want (%q, %v)", tc.raw, got, ok, tc.want, tc.ok)
+			}
+		})
 	}
 }
 

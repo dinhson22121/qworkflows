@@ -1,0 +1,178 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import alerts from '../../internal/platform/web/assets/static/alerts.js';
+
+const {
+  countWaitingApprovals,
+  formatTabTitle,
+  diffAlerts,
+  formatNotificationBody,
+  shouldPoll,
+  buttonState,
+  claimDedupKey,
+  createController,
+} = alerts;
+
+function makeStorage() {
+  const data = new Map();
+  return {
+    getItem(k) { return data.has(k) ? data.get(k) : null; },
+    setItem(k, v) { data.set(k, String(v)); },
+  };
+}
+
+describe('countWaitingApprovals and formatTabTitle', () => {
+  it('counts waiting leads and pending request ids', () => {
+    const leads = [
+      { id: 'l1', state: 'idle', pendingIds: [] },
+      { id: 'l2', state: 'waiting_approval', pendingIds: ['r1', 'r2'] },
+      { id: 'l3', state: 'waiting_approval', pendingIds: [] },
+    ];
+    assert.equal(countWaitingApprovals(leads), 3);
+  });
+
+  it('prefixes tab title without stacking counts', () => {
+    assert.equal(formatTabTitle('qworkflows — overview', 2), '(2) qworkflows — overview');
+    assert.equal(formatTabTitle('(2) qworkflows — overview', 1), '(1) qworkflows — overview');
+    assert.equal(formatTabTitle('(1) qworkflows — overview', 0), 'qworkflows — overview');
+  });
+});
+
+describe('diffAlerts', () => {
+  it('emits nothing on initial load and fires on new approval or agent finish', () => {
+    const initial = {
+      leads: [{ id: 'l1', project: 'alpha', state: 'waiting_approval', pendingIds: ['old-req'] }],
+      terminal: [{ id: 'a1', project: 'beta', type: 'tdd-guide', status: 'running' }],
+    };
+    const first = diffAlerts(null, initial);
+    assert.deepEqual(first.events, []);
+
+    const second = diffAlerts(first.next, {
+      leads: [
+        { id: 'l1', project: 'alpha', state: 'waiting_approval', pendingIds: ['old-req', 'new-req'] },
+      ],
+      terminal: [
+        { id: 'a1', project: 'beta', type: 'tdd-guide', status: 'finished' },
+      ],
+    });
+    assert.equal(second.events.length, 2);
+    assert.equal(second.events[0].kind, 'approval');
+    assert.equal(second.events[0].href, '/chat?lead=l1');
+    assert.equal(formatNotificationBody(second.events[0]), 'alpha · lead');
+    assert.equal(second.events[1].kind, 'finished');
+    assert.equal(second.events[1].href, '/agents/a1');
+    assert.equal(formatNotificationBody(second.events[1]), 'beta · tdd-guide');
+  });
+});
+
+describe('shouldPoll and buttonState', () => {
+  it('pauses when hidden unless alerts are enabled and granted', () => {
+    assert.equal(shouldPoll(false, false, 'default'), true);
+    assert.equal(shouldPoll(true, false, 'granted'), false);
+    assert.equal(shouldPoll(true, true, 'denied'), false);
+    assert.equal(shouldPoll(true, true, 'granted'), true);
+  });
+
+  it('reports denied and unsupported states cleanly', () => {
+    assert.equal(buttonState(false, false, 'default'), 'unsupported');
+    assert.equal(buttonState(true, true, 'denied'), 'denied');
+    assert.equal(buttonState(true, true, 'granted'), 'on');
+    assert.equal(buttonState(false, true, 'granted'), 'off');
+  });
+});
+
+describe('claimDedupKey', () => {
+  it('prevents duplicate notifications across tabs sharing localStorage', () => {
+    const storage = makeStorage();
+    assert.equal(claimDedupKey(storage, 'approval:l1:r1', 1000), true);
+    assert.equal(claimDedupKey(storage, 'approval:l1:r1', 2000), false);
+    assert.equal(claimDedupKey(storage, 'approval:l1:r1', 1000 + 11 * 60 * 1000), true);
+  });
+});
+
+describe('createController', () => {
+  it('requests permission only on click and updates badge, title, and notifications', async () => {
+    let permissionRequested = 0;
+    const notifications = [];
+    function FakeNotification(title, opts) {
+      this.title = title;
+      this.opts = opts;
+      this.onclick = null;
+      notifications.push(this);
+    }
+    FakeNotification.permission = 'default';
+    FakeNotification.requestPermission = async () => {
+      permissionRequested++;
+      FakeNotification.permission = 'granted';
+      return 'granted';
+    };
+
+    const listeners = {};
+    const badge = { textContent: '', hidden: true };
+    const btn = {
+      dataset: {
+        labelOn: 'Alerts on',
+        labelOff: 'Alerts off',
+        labelDenied: 'Alerts blocked',
+        labelUnsupported: 'Alerts unavailable',
+        titleApproval: 'Approval needed',
+        titleFinished: 'Agent finished',
+      },
+      textContent: '',
+      disabled: false,
+      attrs: {},
+      setAttribute(k, v) { this.attrs[k] = v; },
+      addEventListener(ev, fn) { listeners[ev] = fn; },
+    };
+    const doc = {
+      title: 'qworkflows — overview',
+      hidden: false,
+      getElementById(id) {
+        if (id === 'qw-chat-badge') return badge;
+        if (id === 'qw-alerts-btn') return btn;
+        return null;
+      },
+      addEventListener() {},
+    };
+    const win = {
+      location: { href: '/' },
+      focus() {},
+      addEventListener() {},
+      setInterval() { return 1; },
+      clearInterval() {},
+    };
+    const storage = makeStorage();
+    const responses = [
+      { leads: [], terminal: [{ id: 'a1', project: 'demo', type: 'qa', status: 'running' }] },
+      { leads: [{ id: 'l1', project: 'demo', state: 'waiting_approval', pendingIds: ['r1'] }], terminal: [{ id: 'a1', project: 'demo', type: 'qa', status: 'finished' }] },
+    ];
+    let idx = 0;
+    const ctrl = createController({
+      win,
+      doc,
+      storage,
+      NotificationCtor: FakeNotification,
+      nowFn: () => 5000,
+      fetchFn: async () => ({ ok: true, json: async () => responses[idx++] }),
+    });
+
+    ctrl.renderButton();
+    assert.equal(permissionRequested, 0);
+    await ctrl.poll();
+    assert.equal(notifications.length, 0);
+
+    await ctrl.toggle();
+    assert.equal(permissionRequested, 1);
+    assert.equal(btn.attrs['aria-pressed'], 'true');
+
+    await ctrl.poll();
+    assert.equal(badge.textContent, '1');
+    assert.equal(badge.hidden, false);
+    assert.equal(doc.title, '(1) qworkflows — overview');
+    assert.equal(notifications.length, 2);
+    assert.equal(notifications[0].title, 'Approval needed');
+    assert.equal(notifications[0].opts.body, 'demo · lead');
+    notifications[0].onclick();
+    assert.equal(win.location.href, '/chat?lead=l1');
+  });
+});
