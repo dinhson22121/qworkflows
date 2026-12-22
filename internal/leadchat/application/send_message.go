@@ -57,8 +57,8 @@ func beginTurn(sess *session, text string) (Process, error) {
 		return nil, ErrLeadBusy
 	}
 	sess.turnActive = true
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventUser, Text: text})
 	updateStateLocked(sess, domain.StateBusy)
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventUser, Text: text})
 	return sess.proc, nil
 }
 
@@ -70,6 +70,6 @@ func failTurn(sess *session) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	sess.turnActive = false
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventError, Text: "failed to send message to lead process"})
 	updateStateLocked(sess, domain.StateIdle)
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventError, Text: "failed to send message to lead process"})
 }

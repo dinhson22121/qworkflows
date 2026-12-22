@@ -16,12 +16,14 @@ func TestAgentPageRendersForKnownAgentInLanguage(t *testing.T) {
 		contains []string
 	}{
 		{
-			name:   "vietnamese uses dot thousands separator",
+			name:   "vietnamese uses compact tokens with exact title and family avatar",
 			accept: "vi",
 			contains: []string{
 				`>Đang chạy</span>`,
 				`data-label-running="Đang chạy"`,
-				`1.235 token`,
+				`class="agent-avatar fam-opus"`,
+				`title="1.235"`,
+				`1,2K token`,
 				`Chỉ xem · không gửi được tin cho agent`,
 				`data-stream-url="/api/events?agent=agent-1"`,
 				`data-label-lines="%d dòng (bấm để mở)"`,
@@ -32,11 +34,12 @@ func TestAgentPageRendersForKnownAgentInLanguage(t *testing.T) {
 			},
 		},
 		{
-			name:   "english uses comma thousands separator",
+			name:   "english uses compact tokens with exact title",
 			accept: "en",
 			contains: []string{
 				`>Running</span>`,
-				`1,235 tokens`,
+				`title="1,235"`,
+				`1.2K tokens`,
 				`View only · you cannot message this agent`,
 				`data-label-lines="%d lines (click to open)"`,
 				`Delegated by session-1`,

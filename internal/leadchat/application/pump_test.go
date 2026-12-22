@@ -23,6 +23,19 @@ func TestPumpInitSetsCLISessionAndIdle(t *testing.T) {
 	}
 }
 
+func TestPumpReadyAcceptsAMessageBeforeTheCLISessionStarts(t *testing.T) {
+	h := newHarness(t)
+	info := h.start()
+	sub := h.subscribe(info.ID, 0)
+
+	h.proc.emit(ProcessEvent{Kind: ProcReady})
+
+	if status := nextKind(t, sub.Live, domain.EventStatus); status.Text != "ready" {
+		t.Fatalf("status = %q", status.Text)
+	}
+	sendTurn(t, h, info.ID)
+}
+
 func TestPumpForwardsTextAndToolEventsRedacted(t *testing.T) {
 	h := newHarnessWithRedactor(t, func(s string) string { return strings.ReplaceAll(s, "hunter2", "***") })
 	_, sub := h.startAndInit()

@@ -8,10 +8,11 @@ import (
 )
 
 type workspaceKPIView struct {
-	Label string
-	Value string
-	Note  string
-	Bar   string
+	Label      string
+	Value      string
+	ValueTitle string
+	Note       string
+	Bar        string
 }
 
 func workspaceKPIViews(page web.Page, ws application.Workspace) []workspaceKPIView {
@@ -20,13 +21,14 @@ func workspaceKPIViews(page web.Page, ws application.Workspace) []workspaceKPIVi
 		{
 			Label: page.T(wsKeyKPIRunning),
 			Value: page.Num(int64(k.RunningAgents)),
-			Note:  page.T(wsKeyKPIRunningNote, k.Leads, k.Subagents),
+			Note:  page.T(wsKeyKPIRunningNote, page.Count(k.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(k.Subagents, keyCountSubOne, keyCountSubOther)),
 		},
 		{
-			Label: page.T(wsKeyKPITokens),
-			Value: page.Num(k.TokensToday),
-			Note:  topFamilyNote(page, k),
-			Bar:   fillClass(k.TopPercent),
+			Label:      page.T(wsKeyKPITokens),
+			Value:      page.Compact(k.TokensToday),
+			ValueTitle: page.Num(k.TokensToday),
+			Note:       topFamilyNote(page, k),
+			Bar:        fillClass(k.TopPercent),
 		},
 	}
 	return append(kpis, limitKPIViews(page, ws.Limits)...)

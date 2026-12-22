@@ -77,3 +77,17 @@ func TestBuildFeedLimitedToMaxEntries(t *testing.T) {
 		t.Errorf("newest entry at %v, want %v", feed[0].At, testNow)
 	}
 }
+
+func TestBuildFeedFallsBackToProjectWhenNoDescriptionTypeOrBranch(t *testing.T) {
+	lead := demoLead("lead-proj", agentsdomain.StatusRunning, testNow)
+	lead.Description = ""
+	lead.AgentType = ""
+	lead.Branch = ""
+	lead.Project = "linhtinh"
+
+	feed := buildFeed([]agentsapp.Summary{lead}, testNow)
+
+	if len(feed) != 1 || feed[0].Text != "linhtinh" {
+		t.Fatalf("feed = %+v, want project fallback 'linhtinh'", feed)
+	}
+}

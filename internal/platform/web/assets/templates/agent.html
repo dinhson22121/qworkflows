@@ -1,9 +1,10 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/terminal.css">
+{{template "nav" .}}
 <main class="agent-page">
   <header class="agent-header">
     <div class="agent-header-row">
-      <span class="agent-avatar" aria-hidden="true">{{.Avatar}}</span>
+      <span class="agent-avatar {{.FamilyClass}}" aria-hidden="true">{{.Avatar}}</span>
       <div class="agent-heading">
         <h1 class="agent-title">{{.Heading}}</h1>
         <p class="agent-subtitle">{{.Subtitle}}</p>
@@ -13,7 +14,7 @@
     <div class="agent-chips">
       <span id="agent-status" class="agent-chip{{if eq .Status "running"}} is-running{{end}}" data-label-running="{{.LabelRunning}}" data-label-finished="{{.LabelFinished}}">{{.StatusLabel}}</span>
       <span id="agent-connection" class="agent-chip" hidden></span>
-      <span class="agent-chip">{{.TokenLabel}}</span>
+      <span class="agent-chip" title="{{.TokenTitle}}">{{.TokenLabel}}</span>
       <span class="agent-chip">{{.DurationLabel}}</span>
       {{if .ParentID}}<a class="agent-chip" href="/agents/{{.ParentID}}">{{call .T "agent.delegated_by"}} {{.ParentID}}</a>{{end}}
     </div>

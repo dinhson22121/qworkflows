@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"io"
+	"log"
 	"os"
 	"os/exec"
 	"sync"
@@ -68,6 +69,9 @@ func startCLIProcess(cmd *exec.Cmd, grace graceConfig, hooks sysHooks) (*cliProc
 	}
 	go p.waitLoop()
 	go p.readLoop(stdoutR)
+	if err := p.requestReady(); err != nil {
+		log.Printf("leadchat: initialize lead process: %v", err)
+	}
 	return p, nil
 }
 
@@ -75,6 +79,14 @@ func closeAll(closers ...io.Closer) {
 	for _, c := range closers {
 		_ = c.Close()
 	}
+}
+
+func (p *cliProcess) requestReady() error {
+	line, err := encodeInitialize()
+	if err != nil {
+		return err
+	}
+	return p.writeLine(line)
 }
 
 func (p *cliProcess) Send(text string) error {

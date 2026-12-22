@@ -9,6 +9,8 @@ type (
 
 func ModelFamily(model string) string { return domain.ModelFamily(model) }
 
+func Redact(text string) string { return domain.Redact(text) }
+
 const (
 	KindLead     = string(domain.KindLead)
 	KindSubagent = string(domain.KindSubagent)
@@ -22,5 +24,7 @@ const (
 	FamilyOpus   = domain.FamilyOpus
 	FamilySonnet = domain.FamilySonnet
 	FamilyHaiku  = domain.FamilyHaiku
+	FamilyFable  = domain.FamilyFable
+	FamilyMythos = domain.FamilyMythos
 	FamilyOther  = domain.FamilyOther
 )

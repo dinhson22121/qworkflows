@@ -53,7 +53,7 @@ func TestProcessExitEmitsProcExitedThenCloses(t *testing.T) {
 	t.Setenv("CLAUDE_FAKECLI_SCRIPT", "exit-after-init")
 	proc := startFake(t, newFakeLauncher())
 
-	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcInit {
+	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcReady {
 		t.Fatalf("first event = %+v", ev)
 	}
 	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcExited {

@@ -71,6 +71,7 @@ type chatEventJSON struct {
 	DetailTruncated bool   `json:"detailTruncated"`
 	Decision        string `json:"decision"`
 	IsError         bool   `json:"isError"`
+	State           string `json:"state"`
 }
 
 func newSessionJSON(info application.SessionInfo) sessionJSON {

@@ -16,12 +16,14 @@ const fakeSessionID = "00000000-0000-4000-8000-000000000001"
 
 func TestEchoFlowStreamsTextAndResult(t *testing.T) {
 	proc := startFake(t, newFakeLauncher())
-	init := nextEvent(t, proc.Events())
-	if init.Kind != application.ProcInit || init.SessionID != fakeSessionID {
-		t.Fatalf("init = %+v", init)
+	if ready := nextEvent(t, proc.Events()); ready.Kind != application.ProcReady {
+		t.Fatalf("the lead must be ready before it gets a message, got %+v", ready)
 	}
 
 	events := runTurn(t, proc, "hello alice", true)
+	if init := events[0]; init.Kind != application.ProcInit || init.SessionID != fakeSessionID {
+		t.Fatalf("init = %+v", init)
+	}
 
 	var deltas strings.Builder
 	var assistant string

@@ -32,9 +32,10 @@ func TestInitDuringActiveTurnDoesNotClobberBusy(t *testing.T) {
 
 	h.proc.emit(ProcessEvent{Kind: ProcInit, SessionID: "cli-2"})
 
-	waitFor(t, "second ready status", func() bool {
-		return countEvents(h.replayLen(info.ID), domain.EventStatus, "ready") == 2
-	})
+	waitFor(t, "second session id", func() bool { return h.infoOf(info.ID).CLISessionID == "cli-2" })
+	if got := countEvents(h.replayLen(info.ID), domain.EventStatus, "ready"); got != 1 {
+		t.Fatalf("ready statuses = %d, want 1", got)
+	}
 	if got := h.infoOf(info.ID).State; got != domain.StateBusy {
 		t.Fatalf("state = %s, want busy", got)
 	}

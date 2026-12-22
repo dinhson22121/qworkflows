@@ -286,7 +286,8 @@ func appendRaw(t *testing.T, path, content string) {
 }
 
 func TestRecentForReadsPastOtherUsersEntriesUntilLimitOrFileEnd(t *testing.T) {
-	log, err := NewFileAuditLog(filepath.Join(t.TempDir(), "audit.jsonl"))
+	path := filepath.Join(t.TempDir(), "audit.jsonl")
+	log, err := NewFileAuditLog(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -296,11 +297,11 @@ func TestRecentForReadsPastOtherUsersEntriesUntilLimitOrFileEnd(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	for i := 0; i < 3000; i++ {
-		if err := log.Append(domain.AuditEntry{At: now, User: "bob@example.com", RequestID: "theirs"}); err != nil {
-			t.Fatal(err)
-		}
+	theirs, err := json.Marshal(toRecord(domain.AuditEntry{At: now, User: "bob@example.com", RequestID: "theirs"}))
+	if err != nil {
+		t.Fatal(err)
 	}
+	appendRaw(t, path, strings.Repeat(string(theirs)+"\n", 3000))
 
 	got, partial, err := log.RecentFor("alice@example.com", 10)
 

@@ -38,6 +38,7 @@ func agentCard(agent agentsapp.Summary) AgentCard {
 		ID:       agent.ID,
 		Type:     agentType(agent),
 		Family:   agent.ModelFamily,
+		Model:    agent.Model,
 		Task:     agentTask(agent),
 		Project:  agent.Project,
 		Source:   sourceOf(agent),

@@ -17,7 +17,7 @@ func TestLoginPageRendersEnglishWhenLanguageCookieIsEnglish(t *testing.T) {
 		t.Fatalf("status = %d, want 200", rec.Code)
 	}
 	body := rec.Body.String()
-	for _, want := range []string{`<html lang="en">`, "Sign in with Google", `href="/auth/google"`, `href="/static/login.css"`} {
+	for _, want := range []string{`<html lang="en" data-theme="system">`, "Sign in with Google", `href="/auth/google"`, `href="/static/login.css"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("body missing %q", want)
 		}
@@ -30,7 +30,7 @@ func TestLoginPageRendersVietnameseByDefault(t *testing.T) {
 	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/login"))
 
 	body := rec.Body.String()
-	if !strings.Contains(body, `<html lang="vi">`) || !strings.Contains(body, "Đăng nhập bằng Google") {
+	if !strings.Contains(body, `<html lang="vi" data-theme="system">`) || !strings.Contains(body, "Đăng nhập bằng Google") {
 		t.Fatalf("expected vietnamese login page, got body without vi strings")
 	}
 }
@@ -49,6 +49,33 @@ func TestLoginPageShowsDeniedCardWithoutEmailWhenQueryRequestsIt(t *testing.T) {
 	}
 	if strings.Contains(body, "Sign in with Google") {
 		t.Fatal("denied card must not offer the google button")
+	}
+}
+
+func TestThemeSwitchStoresValidThemeAndIgnoresUnknown(t *testing.T) {
+	fx := newFixture(t, false)
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/auth/theme/dark"))
+	if rec.Code != http.StatusSeeOther {
+		t.Fatalf("status = %d, want 303", rec.Code)
+	}
+	var found bool
+	for _, c := range rec.Result().Cookies() {
+		if c.Name == "qw_theme" && c.Value == "dark" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatal("expected qw_theme=dark cookie")
+	}
+
+	bad := fx.serve(fx.root, newRequest(http.MethodGet, "/auth/theme/neon"))
+	if bad.Code != http.StatusSeeOther {
+		t.Fatalf("bad status = %d, want 303", bad.Code)
+	}
+	for _, c := range bad.Result().Cookies() {
+		if c.Name == "qw_theme" {
+			t.Fatalf("unexpected theme cookie for unknown value: %q", c.Value)
+		}
 	}
 }
 

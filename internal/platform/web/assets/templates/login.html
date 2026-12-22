@@ -4,9 +4,14 @@
   <header class="login-header">
     <div class="login-brand">
       <h1 class="login-title">qworkflows</h1>
-      <nav class="lang-switch" aria-label="{{call .T "lang.label"}}">
-        {{range .Langs}}<a class="lang-option{{if .Active}} is-active{{end}}" href="/auth/lang/{{.Code}}"{{if .Active}} aria-current="true"{{end}}>{{.Code}}</a>{{end}}
-      </nav>
+      <div class="login-switches">
+        <nav class="lang-switch" aria-label="{{call .T "lang.label"}}">
+          {{range .Langs}}<a class="lang-option{{if .Active}} is-active{{end}}" href="/auth/lang/{{.Code}}"{{if .Active}} aria-current="true"{{end}}>{{.Code}}</a>{{end}}
+        </nav>
+        <nav class="lang-switch" aria-label="{{call .T "theme.label"}}">
+          {{range .NavThemes}}<a class="lang-option{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+        </nav>
+      </div>
     </div>
     <p class="login-intro">{{call .T "login.intro"}}</p>
   </header>

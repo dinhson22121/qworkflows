@@ -85,6 +85,7 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		return
 	}
 	sess.pending[req.id] = req
+	updateStateLocked(sess, domain.StateBusy)
 	sess.emitLocked(domain.ChatEvent{
 		Kind:            domain.EventPermission,
 		RequestID:       req.id,
@@ -94,7 +95,6 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		Detail:          req.detail,
 		DetailTruncated: req.detailTruncated,
 	})
-	updateStateLocked(sess, domain.StateBusy)
 	sess.mu.Unlock()
 	go s.awaitDecision(sess, req)
 }

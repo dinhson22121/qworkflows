@@ -17,17 +17,17 @@
 .agent-page {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: calc(100dvh - var(--nav-h));
   box-sizing: border-box;
   font-family: Inter, system-ui, sans-serif;
-  color: #1c1c1a;
-  background: #ffffff;
-  border-left: 1px solid #d4d4ce;
+  color: var(--ink);
+  background: var(--surface);
+  border-left: 1px solid var(--border-subtle);
 }
 
 .agent-header {
   padding: 16px 18px;
-  border-bottom: 1px solid #e2e2dc;
+  border-bottom: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -43,13 +43,44 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: #9ed9cf;
-  border: 2px solid #3a3a35;
+  background: var(--fam-other);
+  color: var(--ink);
+  border: 2px solid var(--border-strong);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 600;
   flex: none;
+}
+
+.agent-avatar.fam-opus {
+  background: var(--fam-opus);
+  color: var(--fam-opus-ink);
+}
+
+.agent-avatar.fam-sonnet {
+  background: var(--fam-sonnet);
+  color: var(--fam-sonnet-ink);
+}
+
+.agent-avatar.fam-haiku {
+  background: var(--fam-haiku);
+  color: var(--fam-haiku-ink);
+}
+
+.agent-avatar.fam-fable {
+  background: var(--fam-fable);
+  color: var(--fam-fable-ink);
+}
+
+.agent-avatar.fam-mythos {
+  background: var(--fam-mythos);
+  color: var(--fam-mythos-ink);
+}
+
+.agent-avatar.fam-other {
+  background: var(--fam-other);
+  color: var(--fam-other-ink);
 }
 
 .agent-heading {
@@ -68,7 +99,7 @@
 
 .agent-subtitle {
   font-size: 13px;
-  color: #5b5b55;
+  color: var(--ink-muted);
 }
 
 .agent-chips {
@@ -79,14 +110,14 @@
 }
 
 .agent-chip {
-  background: #f0f0eb;
+  background: var(--surface-2);
   border-radius: 999px;
   padding: 3px 10px;
 }
 
 .agent-chip.is-running {
-  background: #fce9d9;
-  color: #8a3b0b;
+  background: var(--warn-bg);
+  color: var(--warn-strong);
   font-weight: 600;
 }
 
@@ -97,15 +128,15 @@
   align-items: center;
   justify-content: center;
   border-radius: 10px;
-  color: #1c1c1a;
+  color: var(--ink);
 }
 
 .agent-close:hover {
-  background: #f0f0eb;
+  background: var(--surface-2);
 }
 
 .agent-close:focus-visible {
-  outline: 2px solid #312e81;
+  outline: 2px solid var(--fam-opus);
   outline-offset: 2px;
 }
 
@@ -117,8 +148,8 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: #0b0c0e;
-  color: #e6e7ea;
+  background: var(--term-bg);
+  color: var(--term-ink);
   font-family: ui-monospace, Menlo, monospace;
   font-size: 12.5px;
   line-height: 1.6;
@@ -130,18 +161,18 @@
 }
 
 .tm-user {
-  background: #15161a;
+  background: var(--term-surface-2);
   padding: 6px 10px;
   border-radius: 4px;
 }
 
 .tm-user .tm-mark {
-  color: #8b8f98;
+  color: var(--term-muted);
 }
 
 .tm-mark {
   flex: none;
-  color: #e6e7ea;
+  color: var(--term-ink);
 }
 
 .tm-text,
@@ -163,7 +194,7 @@
 }
 
 .tm-tool-head .tm-mark {
-  color: #4cc38a;
+  color: var(--term-ok);
 }
 
 .tm-call strong {
@@ -179,7 +210,7 @@
 
 .tm-branch {
   flex: none;
-  color: #8b8f98;
+  color: var(--term-muted);
 }
 
 .tm-result-content {
@@ -194,24 +225,24 @@
   padding: 2px 0;
   background: transparent;
   border: 0;
-  color: #8b8f98;
+  color: var(--term-muted);
   font: inherit;
   text-align: left;
   cursor: pointer;
 }
 
 .tm-toggle:hover {
-  color: #e6e7ea;
+  color: var(--term-ink);
 }
 
 .tm-toggle:focus-visible {
-  outline: 1px solid #e6e7ea;
+  outline: 1px solid var(--term-ink);
   outline-offset: 2px;
 }
 
 .tm-result-body {
   margin: 0;
-  color: #b4b7be;
+  color: var(--term-ink);
   font: inherit;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -225,13 +256,13 @@
   display: inline-block;
   width: 1ch;
   height: 1.2em;
-  background: #e6e7ea;
+  background: var(--term-ink);
   animation: qwblink 1s steps(1) infinite;
 }
 
 .qw-run {
   margin-left: 1ch;
-  color: #f0c08a;
+  color: var(--term-warn);
   animation: qwpulse 1.2s ease-in-out infinite;
 }
 
@@ -248,7 +279,7 @@
 
 .agent-footer {
   padding: 10px 18px;
-  border-top: 1px solid #e2e2dc;
+  border-top: 1px solid var(--border);
   font-size: 12px;
-  color: #5b5b55;
+  color: var(--ink-muted);
 }

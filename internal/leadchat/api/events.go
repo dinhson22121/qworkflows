@@ -106,6 +106,7 @@ func (h handler) chatFrame(ev domain.ChatEvent) (string, error) {
 		DetailTruncated: ev.DetailTruncated,
 		Decision:        ev.Decision,
 		IsError:         ev.IsError,
+		State:           string(ev.State),
 	}
 	return eventFrame(strconv.FormatInt(ev.Seq, 10), eventNameChat, payload)
 }

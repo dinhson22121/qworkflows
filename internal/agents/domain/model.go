@@ -6,10 +6,12 @@ const (
 	FamilyOpus   = "opus"
 	FamilySonnet = "sonnet"
 	FamilyHaiku  = "haiku"
+	FamilyFable  = "fable"
+	FamilyMythos = "mythos"
 	FamilyOther  = "other"
 )
 
-var knownFamilies = []string{FamilyOpus, FamilySonnet, FamilyHaiku}
+var knownFamilies = []string{FamilyOpus, FamilySonnet, FamilyHaiku, FamilyFable, FamilyMythos}
 
 func ModelFamily(model string) string {
 	lowered := strings.ToLower(model)

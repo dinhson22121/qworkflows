@@ -2,6 +2,7 @@ package api
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
@@ -9,18 +10,23 @@ import (
 )
 
 const (
-	recentAuditRows = 10
-	prefixTeam      = "team."
-	chipOpus        = "chip-opus"
-	chipSonnet      = "chip-sonnet"
-	chipHaiku       = "chip-haiku"
-	chipOther       = "chip-other"
-	dotIdle         = "is-idle"
-	dotBusy         = "is-busy"
-	dotWaiting      = "is-waiting"
-	dotStopped      = "is-stopped"
-	dotStarting     = "is-starting"
-	dotUnknown      = "is-unknown"
+	recentAuditRows      = 10
+	recentAuditFetch     = recentAuditRows * 3
+	maxRecentTerminals   = 5
+	terminalStatusActive = "running"
+	prefixTeam           = "team."
+	chipOpus             = "chip-opus"
+	chipSonnet           = "chip-sonnet"
+	chipHaiku            = "chip-haiku"
+	chipFable            = "chip-fable"
+	chipMythos           = "chip-mythos"
+	chipOther            = "chip-other"
+	dotIdle              = "is-idle"
+	dotBusy              = "is-busy"
+	dotWaiting           = "is-waiting"
+	dotStopped           = "is-stopped"
+	dotStarting          = "is-starting"
+	dotUnknown           = "is-unknown"
 )
 
 type pageData struct {
@@ -66,12 +72,17 @@ type auditRowView struct {
 	Summary string
 }
 
+type modelOption struct {
+	Value string
+	Label string
+}
+
 type chatPageView struct {
 	web.Page
 	Leads        []leadLinkView
 	Terminals    []agentLinkView
 	Projects     []string
-	Models       []string
+	Models       []modelOption
 	Selected     *selectedLeadView
 	Subagents    []agentLinkView
 	Audit        []auditRowView
@@ -90,8 +101,8 @@ func newChatPageView(page web.Page, redact func(string) string, data pageData) c
 		Leads:        leadLinks(page, data.sessions, data.selectedID),
 		Terminals:    agentLinks(page, data.terminals),
 		Projects:     projectNames(data.projects),
-		Models:       orEmpty(data.models),
-		Audit:        auditRows(page, redact, recentAuditEntries(data.audit.Entries, recentAuditRows)),
+		Models:       modelOptions(data.models),
+		Audit:        auditRows(page, redact, recentAuditEntries(dedupeAuditByRequest(data.audit.Entries), recentAuditRows)),
 		AuditPartial: data.audit.Partial,
 		MaxLength:    application.MaxMessageRunes,
 		Labels:       chatLabelsJSON(page),
@@ -107,7 +118,7 @@ func (v *chatPageView) selectLead(page web.Page, info application.SessionInfo, t
 	v.Selected = &selectedLeadView{
 		ID:         info.ID,
 		Project:    info.Project,
-		Model:      info.Model,
+		Model:      modelOrStarting(page, info.Model),
 		Dir:        info.Dir,
 		State:      string(info.State),
 		StateLabel: labelOr(page.T, prefixState, string(info.State)),
@@ -137,7 +148,7 @@ func leadLinks(page web.Page, sessions []application.SessionInfo, selectedID str
 		out = append(out, leadLinkView{
 			ID:         s.ID,
 			Project:    s.Project,
-			Model:      s.Model,
+			Model:      modelOrStarting(page, s.Model),
 			StateClass: stateDotClass(string(s.State)),
 			StateLabel: labelOr(page.T, prefixState, string(s.State)),
 			Selected:   s.ID == selectedID,
@@ -147,24 +158,47 @@ func leadLinks(page web.Page, sessions []application.SessionInfo, selectedID str
 }
 
 func agentLinks(page web.Page, sessions []TerminalSession) []agentLinkView {
-	out := make([]agentLinkView, 0, len(sessions))
+	var running []agentLinkView
+	var recent []agentLinkView
 	for _, s := range sessions {
-		if validAgentID(s.ID) {
-			out = append(out, agentLink(page, s, s.Project))
+		if !validAgentID(s.ID) {
+			continue
+		}
+		link := agentLink(page, s, s.Project)
+		if s.Status == terminalStatusActive {
+			running = append(running, link)
+		} else if len(recent) < maxRecentTerminals {
+			recent = append(recent, link)
 		}
 	}
-	return out
+	return append(running, recent...)
 }
 
 func agentLink(page web.Page, s TerminalSession, title string) agentLinkView {
 	return agentLinkView{
 		ID:        s.ID,
 		Title:     title,
-		Model:     s.Model,
+		Model:     modelOrStarting(page, s.Model),
 		Status:    labelOr(page.T, prefixTerminalStatus, s.Status),
 		TeamLabel: teamLabel(page, s.Team),
 		ChipClass: "chat-chip " + chipClass(s.Model),
 	}
+}
+
+func modelOrStarting(page web.Page, model string) string {
+	if label := capitalizeModel(model); label != "" {
+		return label
+	}
+	return page.T(prefixState + string(domain.StateStarting))
+}
+
+func capitalizeModel(model string) string {
+	runes := []rune(strings.TrimSpace(model))
+	if len(runes) == 0 {
+		return ""
+	}
+	runes[0] = unicode.ToUpper(runes[0])
+	return string(runes)
 }
 
 func subagentLinks(page web.Page, sessions []TerminalSession, cliSessionID string) []agentLinkView {
@@ -186,6 +220,35 @@ func projectNames(projects []domain.Project) []string {
 		names = append(names, p.Name)
 	}
 	return names
+}
+
+func modelOptions(models []string) []modelOption {
+	options := make([]modelOption, 0, len(models))
+	for _, m := range models {
+		options = append(options, modelOption{Value: m, Label: capitalizeModel(m)})
+	}
+	return options
+}
+
+type auditRequestKey struct {
+	sessionID string
+	requestID string
+}
+
+func dedupeAuditByRequest(entries []domain.AuditEntry) []domain.AuditEntry {
+	seen := make(map[auditRequestKey]struct{}, len(entries))
+	out := make([]domain.AuditEntry, 0, len(entries))
+	for _, e := range entries {
+		if e.RequestID != "" {
+			key := auditRequestKey{sessionID: e.SessionID, requestID: e.RequestID}
+			if _, ok := seen[key]; ok {
+				continue
+			}
+			seen[key] = struct{}{}
+		}
+		out = append(out, e)
+	}
+	return out
 }
 
 func auditRows(page web.Page, redact func(string) string, entries []domain.AuditEntry) []auditRowView {
@@ -222,6 +285,10 @@ func chipClass(model string) string {
 		return chipSonnet
 	case strings.Contains(lower, "haiku"):
 		return chipHaiku
+	case strings.Contains(lower, "fable"):
+		return chipFable
+	case strings.Contains(lower, "mythos"):
+		return chipMythos
 	}
 	return chipOther
 }

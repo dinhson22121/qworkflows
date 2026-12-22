@@ -9,7 +9,13 @@ var familyOrder = []string{
 	agentsapp.FamilyOpus,
 	agentsapp.FamilySonnet,
 	agentsapp.FamilyHaiku,
+	agentsapp.FamilyFable,
+	agentsapp.FamilyMythos,
 	agentsapp.FamilyOther,
+}
+
+func isOptionalFamily(family string) bool {
+	return family == agentsapp.FamilyFable || family == agentsapp.FamilyMythos || family == agentsapp.FamilyOther
 }
 
 func usageCost(rate agentsapp.UsageRate, usage agentsapp.TokenUsage, prices domain.PriceList) float64 {
@@ -76,7 +82,7 @@ func buildModels(agents []agentsapp.Summary, prices domain.PriceList) ([]ModelUs
 	models := make([]ModelUsage, 0, len(familyOrder))
 	for _, family := range familyOrder {
 		total := totals[family]
-		if family == agentsapp.FamilyOther && total.tokens == 0 {
+		if isOptionalFamily(family) && total.tokens == 0 {
 			continue
 		}
 		models = append(models, ModelUsage{

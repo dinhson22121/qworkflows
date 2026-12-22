@@ -22,6 +22,7 @@ func (sess *session) emitLocked(ev domain.ChatEvent) {
 	sess.seq++
 	ev.Seq = sess.seq
 	ev.At = sess.clock()
+	ev.State = sess.state
 	sess.events = appendCapped(sess.events, ev)
 	for sub := range sess.subs {
 		select {

@@ -27,8 +27,11 @@ type Summary struct {
 	Tokens       domain.TokenUsage
 	Usage        map[domain.UsageRate]domain.TokenUsage
 	UsageToday   map[domain.UsageRate]domain.TokenUsage
+	UsageWeek    map[domain.UsageRate]domain.TokenUsage
 	Partial      bool
 }
+
+const weekWindow = 7 * 24 * time.Hour
 
 func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Summary {
 	return Summary{
@@ -52,6 +55,7 @@ func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Sum
 		Tokens:       a.TotalTokens(),
 		Usage:        a.UsageByRate(),
 		UsageToday:   a.UsageByRateSince(startOfDay(now)),
+		UsageWeek:    a.UsageByRateSince(now.Add(-weekWindow)),
 		Partial:      a.IsPartial(),
 	}
 }

@@ -30,6 +30,19 @@ func TestParseLineMapsProtocolLines(t *testing.T) {
 			},
 		},
 		{
+			name:     "answer to initialize means ready",
+			line:     `{"type":"control_response","response":{"subtype":"success","request_id":"qworkflows-initialize"}}`,
+			wantOK:   true,
+			wantKind: application.ProcReady,
+		},
+		{
+			name:     "failed initialize is an error",
+			line:     `{"type":"control_response","response":{"subtype":"error","request_id":"qworkflows-initialize","error":"no"}}`,
+			wantOK:   true,
+			wantKind: application.ProcError,
+		},
+		{name: "other control response is ignored", line: `{"type":"control_response","response":{"subtype":"success","request_id":"x"}}`, wantOK: false},
+		{
 			name:   "system status is ignored",
 			line:   `{"type":"system","subtype":"status"}`,
 			wantOK: false,

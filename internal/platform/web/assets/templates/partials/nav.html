@@ -1,0 +1,27 @@
+{{define "nav"}}
+<header class="qw-nav-bar">
+  <div class="qw-nav-inner">
+    <a class="qw-brand" href="/">
+      <span class="qw-logo" aria-hidden="true">q</span>
+      <span class="qw-brand-name">{{call .T "app.name"}}</span>
+    </a>
+    <nav class="qw-nav-links" aria-label="{{call .T "nav.main"}}">
+      <a class="qw-nav-link{{if eq .ActiveNav "overview"}} is-active{{end}}" href="/"{{if eq .ActiveNav "overview"}} aria-current="page"{{end}}>{{call .T "nav.overview"}}</a>
+      <a class="qw-nav-link{{if eq .ActiveNav "workspace"}} is-active{{end}}" href="/workspace"{{if eq .ActiveNav "workspace"}} aria-current="page"{{end}}>{{call .T "nav.workspace"}}</a>
+      <a class="qw-nav-link{{if eq .ActiveNav "chat"}} is-active{{end}}" href="/chat"{{if eq .ActiveNav "chat"}} aria-current="page"{{end}}>{{call .T "nav.chat"}}</a>
+      <a class="qw-nav-link{{if eq .ActiveNav "history"}} is-active{{end}}" href="/history"{{if eq .ActiveNav "history"}} aria-current="page"{{end}}>{{call .T "nav.history"}}</a>
+    </nav>
+    <div class="qw-nav-controls">
+      <nav class="qw-seg" aria-label="{{call .T "lang.label"}}">
+        {{range .NavLanguages}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
+      <nav class="qw-seg" aria-label="{{call .T "theme.label"}}">
+        {{range .NavThemes}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
+      <form class="qw-logout" method="post" action="/auth/logout">
+        <button type="submit" class="qw-nav-btn">{{call .T "nav.logout"}}</button>
+      </form>
+    </div>
+  </div>
+</header>
+{{end}}

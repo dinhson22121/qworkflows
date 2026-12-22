@@ -83,6 +83,10 @@ func TestSummarize(t *testing.T) {
 					{Model: testModelOpus}:  {Input: 10, Output: 5},
 					{Model: testModelHaiku}: {Input: 3, Output: 2},
 				},
+				UsageWeek: map[domain.UsageRate]domain.TokenUsage{
+					{Model: testModelOpus}:  {Input: 10, Output: 5},
+					{Model: testModelHaiku}: {Input: 3, Output: 2},
+				},
 			},
 		},
 		{
@@ -101,6 +105,7 @@ func TestSummarize(t *testing.T) {
 				Status:      string(domain.StatusFinished),
 				Usage:       map[domain.UsageRate]domain.TokenUsage{},
 				UsageToday:  map[domain.UsageRate]domain.TokenUsage{},
+				UsageWeek:   map[domain.UsageRate]domain.TokenUsage{},
 				Partial:     true,
 			},
 		},
@@ -121,6 +126,7 @@ func TestSummarize(t *testing.T) {
 				Tokens:       domain.TokenUsage{Input: 4, Output: 1},
 				Usage:        map[domain.UsageRate]domain.TokenUsage{{Model: testModelOther}: {Input: 4, Output: 1}},
 				UsageToday:   map[domain.UsageRate]domain.TokenUsage{{Model: testModelOther}: {Input: 4, Output: 1}},
+				UsageWeek:    map[domain.UsageRate]domain.TokenUsage{{Model: testModelOther}: {Input: 4, Output: 1}},
 			},
 		},
 	}

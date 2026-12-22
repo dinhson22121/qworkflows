@@ -51,7 +51,7 @@ func startWithBackgroundChild(t *testing.T, launcher *CLILauncher, script string
 	t.Setenv(scriptVar, script)
 	t.Setenv(pidFileVar, pidFile)
 	proc := startFake(t, launcher)
-	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcInit {
+	if ev := nextEvent(t, proc.Events()); ev.Kind != application.ProcReady {
 		t.Fatalf("first event = %+v", ev)
 	}
 	return proc, readChildPID(t, pidFile)

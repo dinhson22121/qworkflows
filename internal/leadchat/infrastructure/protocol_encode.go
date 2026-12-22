@@ -3,14 +3,15 @@ package infrastructure
 import "encoding/json"
 
 const (
-	roleUser        = "user"
-	typeControlResp = "control_response"
-	subtypeSuccess  = "success"
-	keyBehavior     = "behavior"
-	keyUpdatedInput = "updatedInput"
-	keyMessage      = "message"
-	behaviorAllow   = "allow"
-	behaviorDeny    = "deny"
+	initializeRequestID = "qworkflows-initialize"
+	subtypeInitialize   = "initialize"
+	roleUser            = "user"
+	subtypeSuccess      = "success"
+	keyBehavior         = "behavior"
+	keyUpdatedInput     = "updatedInput"
+	keyMessage          = "message"
+	behaviorAllow       = "allow"
+	behaviorDeny        = "deny"
 )
 
 type userEnvelope struct {
@@ -32,6 +33,14 @@ type controlResponse struct {
 	Subtype   string         `json:"subtype"`
 	RequestID string         `json:"request_id"`
 	Response  map[string]any `json:"response"`
+}
+
+func encodeInitialize() ([]byte, error) {
+	return json.Marshal(map[string]any{
+		"type":       lineControl,
+		"request_id": initializeRequestID,
+		"request":    map[string]string{"subtype": subtypeInitialize},
+	})
 }
 
 func encodeUserMessage(text string) ([]byte, error) {
@@ -67,7 +76,7 @@ func encodeDeny(requestID string, message string) ([]byte, error) {
 
 func encodeControlResponse(requestID string, payload map[string]any) ([]byte, error) {
 	return json.Marshal(controlResponseEnvelope{
-		Type: typeControlResp,
+		Type: lineControlResp,
 		Response: controlResponse{
 			Subtype:   subtypeSuccess,
 			RequestID: requestID,

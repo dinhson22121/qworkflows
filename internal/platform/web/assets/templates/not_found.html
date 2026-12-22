@@ -1,0 +1,11 @@
+{{define "content"}}
+{{template "nav" .}}
+<main class="qw-error-page">
+  <section class="qw-error-card">
+    <p class="qw-error-code">404</p>
+    <h1 class="qw-error-title">{{call .T "error.not_found.heading"}}</h1>
+    <p class="qw-error-body">{{call .T "error.not_found.body"}}</p>
+    <a class="qw-error-home" href="/">{{call .T "error.not_found.home"}}</a>
+  </section>
+</main>
+{{end}}

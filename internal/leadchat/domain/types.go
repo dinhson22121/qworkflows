@@ -47,6 +47,7 @@ type ChatEvent struct {
 	DetailTruncated bool
 	Decision        string
 	IsError         bool
+	State           SessionState
 	At              time.Time
 }
 

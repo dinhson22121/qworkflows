@@ -9,6 +9,7 @@ import (
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
@@ -29,6 +30,13 @@ func (h *handler) logout(w http.ResponseWriter, r *http.Request) {
 func (h *handler) setLanguage(w http.ResponseWriter, r *http.Request) {
 	if lang, ok := i18n.Parse(r.PathValue("code")); ok {
 		h.cookies.setLanguage(w, lang)
+	}
+	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
+}
+
+func (h *handler) setTheme(w http.ResponseWriter, r *http.Request) {
+	if theme, ok := web.ParseTheme(r.PathValue("mode")); ok {
+		h.cookies.setTheme(w, theme)
 	}
 	http.Redirect(w, r, returnPath(r), http.StatusSeeOther)
 }

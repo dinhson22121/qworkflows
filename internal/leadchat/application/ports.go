@@ -11,6 +11,7 @@ import (
 type ProcessEventKind string
 
 const (
+	ProcReady             ProcessEventKind = "ready"
 	ProcInit              ProcessEventKind = "init"
 	ProcTextDelta         ProcessEventKind = "text_delta"
 	ProcAssistantText     ProcessEventKind = "assistant_text"

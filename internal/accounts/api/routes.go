@@ -31,6 +31,7 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("GET /auth/google/callback", h.googleCallback)
 	mux.HandleFunc("POST /auth/logout", h.logout)
 	mux.HandleFunc("GET /auth/lang/{code}", h.setLanguage)
+	mux.HandleFunc("GET /auth/theme/{mode}", h.setTheme)
 }
 
 func noStore(w http.ResponseWriter) {

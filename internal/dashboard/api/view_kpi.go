@@ -9,17 +9,18 @@ import (
 )
 
 type kpiView struct {
-	Label string
-	Value string
-	Note  string
+	Label      string
+	Value      string
+	ValueTitle string
+	Note       string
 }
 
-func kpiViews(page web.Page, k application.KPIs) []kpiView {
+func kpiViews(page web.Page, k application.KPIs, rng application.Range) []kpiView {
 	return []kpiView{
 		{
 			Label: page.T(keyKPIRunning),
 			Value: page.Num(int64(k.RunningAgents)),
-			Note:  page.T(keyKPIRunningNote, k.Leads, k.Subagents),
+			Note:  page.T(keyKPIRunningNote, page.Count(k.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(k.Subagents, keyCountSubOne, keyCountSubOther)),
 		},
 		{
 			Label: page.T(keyKPITeams),
@@ -27,15 +28,27 @@ func kpiViews(page web.Page, k application.KPIs) []kpiView {
 			Note:  teamsNote(page, k.EmptyTeams),
 		},
 		{
-			Label: page.T(keyKPITokens),
-			Value: page.Num(k.Tokens),
-			Note:  page.T(keyKPITokensTop, familyLabel(k.TopFamily), k.TopFamilyPercent),
+			Label:      page.T(kpiTokensKey(rng)),
+			Value:      page.Compact(k.Tokens),
+			ValueTitle: page.Num(k.Tokens),
+			Note:       page.T(keyKPITokensTop, familyLabel(k.TopFamily), k.TopFamilyPercent),
 		},
 		{
 			Label: page.T(keyKPISessions),
 			Value: page.Num(int64(k.Sessions)),
-			Note:  page.T(keyKPISessionsNote, k.Projects),
+			Note:  page.Count(k.Projects, keyCountProjOne, keyCountProjOther),
 		},
+	}
+}
+
+func kpiTokensKey(rng application.Range) string {
+	switch rng {
+	case application.RangeToday:
+		return keyKPITokensToday
+	case application.RangeWeek:
+		return keyKPITokensWeek
+	default:
+		return keyKPITokens
 	}
 }
 

@@ -3,35 +3,52 @@ package application
 import (
 	"context"
 	"testing"
-	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
-	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
-func TestRangeTotalsCoverLiveTodayAndWeekBoundaries(t *testing.T) {
-	midnight := domain.StartOfDay(testNow)
-	agents := []agentsapp.Summary{
-		withUsage(runningAgent("A", "dev"), "sonnet", 1000),
-		withUsage(finishedAgent(runningAgent("B", "dev"), midnight), "sonnet", 20000),
-		withUsage(finishedAgent(runningAgent("C", "dev"), midnight.Add(-time.Nanosecond)), "sonnet", 300000),
-		withUsage(finishedAgent(runningAgent("D", "dev"), testNow.Add(-weekWindow)), "sonnet", 4000000),
-		withUsage(finishedAgent(runningAgent("E", "dev"), testNow.Add(-weekWindow-time.Nanosecond)), "sonnet", 50000000),
-	}
+func TestRangeTotalsUseWindowedUsageForTodayAndWeek(t *testing.T) {
+	rate := agentsapp.UsageRate{Model: "claude-sonnet-4-6"}
+	longAgent := runningAgent("long", "dev")
+	longAgent.Tokens = agentsapp.TokenUsage{Input: 100000}
+	longAgent.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{rate: {Input: 100000}}
+	longAgent.UsageToday = map[agentsapp.UsageRate]agentsapp.TokenUsage{rate: {Input: 1500}}
+	longAgent.UsageWeek = map[agentsapp.UsageRate]agentsapp.TokenUsage{rate: {Input: 25000}}
+
+	idleInWindow := finishedAgent(runningAgent("idle", "dev"), testNow)
+	idleInWindow.Tokens = agentsapp.TokenUsage{Input: 50000}
+	idleInWindow.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{rate: {Input: 50000}}
+
+	weekOnly := finishedAgent(runningAgent("week-only", "dev"), testNow)
+	weekOnly.Tokens = agentsapp.TokenUsage{Input: 9000}
+	weekOnly.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{rate: {Input: 9000}}
+	weekOnly.UsageWeek = map[agentsapp.UsageRate]agentsapp.TokenUsage{rate: {Input: 4000}}
+
+	agents := []agentsapp.Summary{longAgent, idleInWindow, weekOnly}
 	tests := []struct {
-		rng  Range
-		want int64
+		rng        Range
+		wantTokens int64
+		wantAgents int
 	}{
-		{rng: RangeLive, want: 1000},
-		{rng: RangeToday, want: 21000},
-		{rng: RangeWeek, want: 4321000},
+		{rng: RangeLive, wantTokens: 100000, wantAgents: 1},
+		{rng: RangeToday, wantTokens: 1500, wantAgents: 1},
+		{rng: RangeWeek, wantTokens: 29000, wantAgents: 2},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.rng), func(t *testing.T) {
 			overview := builderWith(agents, &fakeInspector{}).Execute(context.Background(), tt.rng, testNow)
 
-			if overview.TotalTokens != tt.want {
-				t.Errorf("TotalTokens = %d, want %d", overview.TotalTokens, tt.want)
+			if overview.TotalTokens != tt.wantTokens {
+				t.Errorf("TotalTokens = %d, want %d", overview.TotalTokens, tt.wantTokens)
+			}
+			var sonnetAgents int
+			for _, m := range overview.Models {
+				if m.Family == agentsapp.FamilySonnet {
+					sonnetAgents = m.Agents
+				}
+			}
+			if sonnetAgents != tt.wantAgents {
+				t.Errorf("sonnet Agents = %d, want %d", sonnetAgents, tt.wantAgents)
 			}
 			if overview.Range != tt.rng {
 				t.Errorf("Range = %q, want %q", overview.Range, tt.rng)

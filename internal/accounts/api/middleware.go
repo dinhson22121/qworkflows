@@ -20,10 +20,13 @@ var publicRoutePatterns = []string{
 	"GET /login",
 	"GET /health",
 	"GET /static/",
+	"GET /favicon.svg",
+	"GET /favicon.ico",
 	"GET /auth/google",
 	"GET /auth/google/callback",
 	"POST /auth/logout",
 	"GET /auth/lang/{code}",
+	"GET /auth/theme/{mode}",
 }
 
 type sessionContextKey struct{}

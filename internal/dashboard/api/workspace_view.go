@@ -1,22 +1,26 @@
 package api
 
 import (
+	"time"
+
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 type workspaceView struct {
 	web.Page
-	Languages   []languageOption
-	KPIs        []workspaceKPIView
-	Running     int
-	Agents      []workspaceAgentView
-	Graph       workspaceGraphView
-	Feed        []feedView
-	Models      []workspaceModelView
-	TotalTokens string
-	TotalCost   string
-	Terminal    workspaceTerminalView
+	Languages        []languageOption
+	KPIs             []workspaceKPIView
+	Running          int
+	Agents           []workspaceAgentView
+	Graph            workspaceGraphView
+	Legend           []legendItem
+	Feed             []feedView
+	Models           []workspaceModelView
+	TotalTokens      string
+	TotalTokensTitle string
+	TotalCost        string
+	Terminal         workspaceTerminalView
 }
 
 type workspaceTerminalView struct {
@@ -31,20 +35,33 @@ type workspaceTerminalView struct {
 	LabelResultError string
 }
 
-func newWorkspaceView(page web.Page, ws application.Workspace) workspaceView {
+func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time) workspaceView {
 	return workspaceView{
-		Page:        page,
-		Languages:   languageOptions(page),
-		KPIs:        workspaceKPIViews(page, ws),
-		Running:     ws.KPIs.RunningAgents,
-		Agents:      workspaceAgentViews(page, ws.Agents),
-		Graph:       workspaceGraphViews(page, ws.Graph),
-		Feed:        feedViews(page, ws.Feed),
-		Models:      workspaceModelViews(page, ws.Models),
-		TotalTokens: page.Num(ws.TotalTokens),
-		TotalCost:   page.Money(ws.TotalCost),
-		Terminal:    workspaceTerminalFor(page, ws),
+		Page:             page,
+		Languages:        languageOptions(page),
+		KPIs:             workspaceKPIViews(page, ws),
+		Running:          ws.KPIs.RunningAgents,
+		Agents:           workspaceAgentViews(page, ws.Agents),
+		Graph:            workspaceGraphViews(page, ws.Graph),
+		Legend:           workspaceLegend(ws.Models),
+		Feed:             feedViews(page, ws.Feed, now),
+		Models:           workspaceModelViews(page, ws.Models),
+		TotalTokens:      page.Compact(ws.TotalTokens),
+		TotalTokensTitle: page.Num(ws.TotalTokens),
+		TotalCost:        page.Money(ws.TotalCost),
+		Terminal:         workspaceTerminalFor(page, ws),
 	}
+}
+
+func workspaceLegend(models []application.ModelUsage) []legendItem {
+	items := make([]legendItem, 0, len(models))
+	for _, m := range models {
+		items = append(items, legendItem{
+			DotClass: "ws-dot " + backgroundClass(m.Family),
+			Label:    familyLabel(m.Family),
+		})
+	}
+	return items
 }
 
 func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerminalView {
@@ -63,7 +80,7 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 	}
 	if agent, ok := findWorkspaceAgent(ws.Agents, ws.SelectedID); ok {
 		terminal.Title = page.T(wsKeyChatTitle, teamLabel(page, agent.Team), agent.Type)
-		terminal.Family = familyLabel(agent.Family)
+		terminal.Family = modelFamilyLabel(page, agent.Model, agent.Family)
 	}
 	return terminal
 }

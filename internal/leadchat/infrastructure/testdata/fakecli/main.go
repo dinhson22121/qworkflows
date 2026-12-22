@@ -76,17 +76,36 @@ func main() {
 	if isBackgroundMode(mode) {
 		spawnBackgroundChild(mode)
 	}
-	emit(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID})
+	lines := readLines()
+	if !answerInitialize(<-lines) {
+		return
+	}
 	if mode == hugeLineScript {
 		emit(map[string]any{"type": "noise", "payload": strings.Repeat("a", oversizePadBytes)})
 	}
 	if exitsAfterInit(mode) {
 		return
 	}
-	lines := readLines()
 	for line := range lines {
 		handleLine(line, lines)
 	}
+}
+
+func answerInitialize(line string) bool {
+	var request struct {
+		Type      string `json:"type"`
+		RequestID string `json:"request_id"`
+		Request   struct {
+			Subtype string `json:"subtype"`
+		} `json:"request"`
+	}
+	if json.Unmarshal([]byte(line), &request) != nil || request.Type != "control_request" || request.Request.Subtype != "initialize" {
+		return false
+	}
+	emit(map[string]any{"type": typeControlResp, "response": map[string]any{
+		"subtype": "success", "request_id": request.RequestID, "response": map[string]any{},
+	}})
+	return true
 }
 
 func isBackgroundMode(mode string) bool {
@@ -149,6 +168,7 @@ func handleLine(line string, lines <-chan string) {
 	if json.Unmarshal([]byte(line), &msg) != nil || msg.Type != typeUser {
 		return
 	}
+	emit(map[string]any{"type": "system", "subtype": "init", "session_id": sessionID})
 	text := msg.Message.Content
 	if os.Getenv(scriptEnv) == noisyScript {
 		emitNoise()
