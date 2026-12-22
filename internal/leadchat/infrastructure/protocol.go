@@ -15,6 +15,7 @@ const (
 	lineUser           = "user"
 	lineControl        = "control_request"
 	lineResult         = "result"
+	lineControlResp    = "control_response"
 	subtypeInit        = "init"
 	subtypeCanUseTool  = "can_use_tool"
 	eventBlockDelta    = "content_block_delta"
@@ -36,6 +37,7 @@ type wireLine struct {
 	Event     json.RawMessage `json:"event"`
 	Message   json.RawMessage `json:"message"`
 	Request   json.RawMessage `json:"request"`
+	Response  json.RawMessage `json:"response"`
 }
 
 type wireEvent struct {
@@ -83,6 +85,8 @@ func parseLine(line []byte, seen map[string]struct{}) []application.ProcessEvent
 		return parseMessage(w.Type, w.Message, seen)
 	case lineControl:
 		return single(parseControl(w))
+	case lineControlResp:
+		return single(parseControlResponse(w.Response))
 	case lineResult:
 		return []application.ProcessEvent{{Kind: application.ProcResult, IsError: w.IsError}}
 	default:
@@ -189,6 +193,21 @@ func parseControl(w wireLine) (application.ProcessEvent, bool) {
 		ToolUseID: req.ToolUseID,
 		Input:     req.Input,
 	}, true
+}
+
+func parseControlResponse(raw json.RawMessage) (application.ProcessEvent, bool) {
+	var resp struct {
+		Subtype   string `json:"subtype"`
+		RequestID string `json:"request_id"`
+		Error     string `json:"error"`
+	}
+	if err := json.Unmarshal(raw, &resp); err != nil || resp.RequestID != initializeRequestID {
+		return application.ProcessEvent{}, false
+	}
+	if resp.Subtype != subtypeSuccess {
+		return application.ProcessEvent{Kind: application.ProcError, Text: resp.Error}, true
+	}
+	return application.ProcessEvent{Kind: application.ProcReady}, true
 }
 
 func flattenToolContent(raw json.RawMessage) string {

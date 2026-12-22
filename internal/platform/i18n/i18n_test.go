@@ -94,6 +94,46 @@ func TestNumberUsesLocaleSeparators(t *testing.T) {
 	}
 }
 
+func TestCompactFormatsLargeNumbersByLocaleWithout1000K(t *testing.T) {
+	b := mustLoad(t)
+	cases := []struct {
+		lang Lang
+		n    int64
+		want string
+	}{
+		{EN, 0, "0"},
+		{EN, 999, "999"},
+		{VI, 999, "999"},
+		{EN, 12300, "12.3K"},
+		{VI, 12300, "12,3K"},
+		{EN, 999950, "1.0M"},
+		{VI, 999950, "1,0M"},
+		{EN, 326219118, "326.2M"},
+		{VI, 326219118, "326,2M"},
+		{EN, 1200000000, "1.2B"},
+		{VI, 1200000000, "1,2B"},
+		{EN, -1500, "-1.5K"},
+	}
+	for _, c := range cases {
+		if got := b.Compact(c.lang, c.n); got != c.want {
+			t.Errorf("Compact(%s,%d)=%q want %q", c.lang, c.n, got, c.want)
+		}
+	}
+}
+
+func TestCountUsesSingularAndPlural(t *testing.T) {
+	b := mustLoad(t)
+	if got := b.Count(EN, 1, "count.agent.one", "count.agent.other"); got != "1 agent" {
+		t.Errorf("Count(EN, 1) = %q", got)
+	}
+	if got := b.Count(EN, 2, "count.agent.one", "count.agent.other"); got != "2 agents" {
+		t.Errorf("Count(EN, 2) = %q", got)
+	}
+	if got := b.Count(VI, 1, "count.agent.one", "count.agent.other"); got != "1 agent" {
+		t.Errorf("Count(VI, 1) = %q", got)
+	}
+}
+
 func TestDurationIsTranslated(t *testing.T) {
 	b := mustLoad(t)
 	cases := []struct {

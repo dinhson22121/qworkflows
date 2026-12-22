@@ -35,7 +35,7 @@ var (
 		string(domain.AuditAllow), string(domain.AuditDeny), string(domain.AuditAutoAllow),
 		string(domain.AuditAutoDeny), string(domain.AuditTimeout), string(domain.AuditCancelled), string(domain.AuditDeliveryFailed),
 	}
-	eventCodes = []string{application.CodeLineTooLarge, application.CodeLineTooLargeSkipped}
+	eventCodes = []string{application.CodeLineTooLarge, application.CodeLineTooLargeSkipped, "ready", "turn complete", "turn_complete"}
 	leadStates = []string{
 		string(domain.StateStarting), string(domain.StateIdle), string(domain.StateBusy),
 		string(domain.StateWaitingApproval), string(domain.StateStopped),

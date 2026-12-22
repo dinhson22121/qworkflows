@@ -7,27 +7,33 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
-	famOpus         = "fam-opus"
-	famSonnet       = "fam-sonnet"
-	famHaiku        = "fam-haiku"
-	famOther        = "fam-other"
-	unknownGlyph    = "?"
-	minPercent      = 0
-	maxPercent      = 100
-	agentPathPrefix = "/agents/"
-	listSeparator   = ", "
-	dotSeparator    = " · "
-	atSeparator     = " @ "
+	famOpus          = "fam-opus"
+	famSonnet        = "fam-sonnet"
+	famHaiku         = "fam-haiku"
+	famFable         = "fam-fable"
+	famMythos        = "fam-mythos"
+	famOther         = "fam-other"
+	unknownGlyph     = "?"
+	minPercent       = 0
+	maxPercent       = 100
+	agentPathPrefix  = "/agents/"
+	listSeparator    = ", "
+	dotSeparator     = " · "
+	atSeparator      = " @ "
+	keyModelStarting = "model.starting"
 )
 
 var familyClasses = map[string]string{
 	"opus":   famOpus,
 	"sonnet": famSonnet,
 	"haiku":  famHaiku,
+	"fable":  famFable,
+	"mythos": famMythos,
 }
 
 func familyClass(family string) string {
@@ -44,6 +50,18 @@ func familyLabel(family string) string {
 	}
 	runes[0] = unicode.ToUpper(runes[0])
 	return string(runes)
+}
+
+func modelFamilyLabel(page web.Page, model, family string) string {
+	if strings.TrimSpace(model) == "" && isUnsetFamily(family) {
+		return page.T(keyModelStarting)
+	}
+	return firstNonEmpty(familyLabel(family), model)
+}
+
+func isUnsetFamily(family string) bool {
+	trimmed := strings.ToLower(strings.TrimSpace(family))
+	return trimmed == "" || trimmed == agentsapp.FamilyOther
 }
 
 func initialOf(family string) string {

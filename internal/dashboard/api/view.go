@@ -10,16 +10,24 @@ import (
 
 var supportedLanguages = []i18n.Lang{i18n.VI, i18n.EN}
 
+type legendItem struct {
+	DotClass string
+	Label    string
+}
+
 type overviewView struct {
 	web.Page
-	Ranges      []rangeOption
-	Languages   []languageOption
-	KPIs        []kpiView
-	Rooms       []roomView
-	Models      []modelView
-	TotalTokens string
-	Work        []workCardView
-	Rows        []agentRowView
+	Ranges           []rangeOption
+	Languages        []languageOption
+	KPIs             []kpiView
+	Legend           []legendItem
+	Rooms            []roomView
+	ModelsSub        string
+	Models           []modelView
+	TotalTokens      string
+	TotalTokensTitle string
+	Work             []workCardView
+	Rows             []agentRowView
 }
 
 type rangeOption struct {
@@ -36,16 +44,41 @@ type languageOption struct {
 
 func newOverviewView(page web.Page, ov application.Overview, rng application.Range) overviewView {
 	return overviewView{
-		Page:        page,
-		Ranges:      rangeOptions(page, rng),
-		Languages:   languageOptions(page),
-		KPIs:        kpiViews(page, ov.KPIs),
-		Rooms:       roomViews(page, ov.Rooms),
-		Models:      modelViews(page, ov.Models),
-		TotalTokens: page.Num(ov.TotalTokens),
-		Work:        workCardViews(page, ov.Work),
-		Rows:        agentRowViews(page, ov.Agents),
+		Page:             page,
+		Ranges:           rangeOptions(page, rng),
+		Languages:        languageOptions(page),
+		KPIs:             kpiViews(page, ov.KPIs, rng),
+		Legend:           overviewLegend(ov.Models),
+		Rooms:            roomViews(page, ov.Rooms),
+		ModelsSub:        page.T(modelsSubKey(rng)),
+		Models:           modelViews(page, ov.Models),
+		TotalTokens:      page.Compact(ov.TotalTokens),
+		TotalTokensTitle: page.Num(ov.TotalTokens),
+		Work:             workCardViews(page, ov.Work),
+		Rows:             agentRowViews(page, ov.Agents),
 	}
+}
+
+func modelsSubKey(rng application.Range) string {
+	switch rng {
+	case application.RangeToday:
+		return keyModelsSubToday
+	case application.RangeWeek:
+		return keyModelsSubWeek
+	default:
+		return keyModelsSub
+	}
+}
+
+func overviewLegend(models []application.ModelUsage) []legendItem {
+	items := make([]legendItem, 0, len(models))
+	for _, m := range models {
+		items = append(items, legendItem{
+			DotClass: "ov-dot " + familyClass(m.Family),
+			Label:    familyLabel(m.Family),
+		})
+	}
+	return items
 }
 
 func rangeOptions(page web.Page, active application.Range) []rangeOption {

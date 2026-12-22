@@ -1,0 +1,102 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/overview.css">
+{{template "nav" .}}
+<div class="ov-page">
+  <header class="ov-header">
+    <div class="ov-brand">
+      <h1 class="ov-title">{{call .T "history.heading"}}</h1>
+      <p class="ov-subtitle">{{call .T "history.subtitle"}}</p>
+    </div>
+  </header>
+
+  <section class="ov-panel" aria-label="{{call .T "history.filters.label"}}">
+    <form class="hist-filters" method="get" action="/history">
+      <label class="hist-field">
+        <span class="ov-muted ov-small">{{call .T "history.filter.q"}}</span>
+        <input class="hist-input" type="search" name="q" value="{{.Query}}" maxlength="100" placeholder="{{call .T "history.filter.q_placeholder"}}">
+      </label>
+      <label class="hist-field">
+        <span class="ov-muted ov-small">{{call .T "history.col.status"}}</span>
+        <select class="hist-select" name="status">
+          {{range .Statuses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <label class="hist-field">
+        <span class="ov-muted ov-small">{{call .T "history.col.team"}}</span>
+        <select class="hist-select" name="team">
+          {{range .Teams}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <label class="hist-field">
+        <span class="ov-muted ov-small">{{call .T "history.col.project"}}</span>
+        <select class="hist-select" name="project">
+          {{range .Projects}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        </select>
+      </label>
+      <div class="hist-actions">
+        <button type="submit" class="qw-nav-btn">{{call .T "history.filter.apply"}}</button>
+        {{if .HasFilters}}<a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>{{end}}
+      </div>
+    </form>
+  </section>
+
+  <section class="ov-panel" aria-labelledby="hist-table-h">
+    <div class="ov-section-head">
+      <h2 id="hist-table-h" class="ov-panel-title">{{call .T "history.heading"}}</h2>
+      <span class="ov-muted ov-small">{{call .T "history.count" .TotalMatched .TotalKnown}}</span>
+    </div>
+    {{if .Rows}}
+    <div class="table-scroll">
+      <table class="ov-table hist-table">
+        <thead>
+          <tr>
+            <th scope="col">{{call .T "history.col.agent"}}</th>
+            <th scope="col">{{call .T "history.col.team"}}</th>
+            <th scope="col">{{call .T "history.col.model"}}</th>
+            <th scope="col">{{call .T "history.col.task"}}</th>
+            <th scope="col">{{call .T "history.col.project"}}</th>
+            <th scope="col" class="hist-col-hide">{{call .T "history.col.source"}}</th>
+            <th scope="col">{{call .T "history.col.status"}}</th>
+            <th scope="col">{{call .T "history.col.last_activity"}}</th>
+            <th scope="col" class="ov-num hist-col-hide">{{call .T "history.col.duration"}}</th>
+            <th scope="col" class="ov-num">{{call .T "history.col.tokens"}}</th>
+            <th scope="col" class="ov-num">{{call .T "history.col.cost"}}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {{range .Rows}}
+          <tr>
+            <td class="ov-strong hist-cell-agent">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
+            <td class="hist-cell-team">{{.Team}}</td>
+            <td class="hist-cell-model">{{.Model}}</td>
+            <td class="hist-cell-task">{{.Task}}</td>
+            <td class="hist-cell-project">{{.Project}}</td>
+            <td class="hist-col-hide">{{.Source}}</td>
+            <td class="hist-cell-status"><span class="{{.StatusClass}}">{{.Status}}</span></td>
+            <td class="hist-cell-activity">{{.LastActivity}}</td>
+            <td class="ov-num hist-col-hide">{{.Duration}}</td>
+            <td class="ov-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
+            <td class="ov-num hist-cell-cost">{{.Cost}}</td>
+          </tr>
+          {{end}}
+        </tbody>
+      </table>
+    </div>
+    {{if gt .TotalPages 1}}
+    <nav class="hist-pager" aria-label="{{call .T "history.pager.label"}}">
+      {{if .PrevHref}}<a class="qw-nav-btn hist-page-link" href="{{.PrevHref}}">{{call .T "history.pager.prev"}}</a>{{end}}
+      <span class="ov-muted ov-small">{{call .T "history.pager.page" .PageNum .TotalPages}}</span>
+      {{if .NextHref}}<a class="qw-nav-btn hist-page-link" href="{{.NextHref}}">{{call .T "history.pager.next"}}</a>{{end}}
+    </nav>
+    {{end}}
+    {{else if eq .TotalKnown 0}}
+    <p class="hist-empty">{{call .T "history.empty.none"}}</p>
+    {{else}}
+    <div class="hist-empty">
+      <p>{{call .T "history.empty.no_match"}}</p>
+      <a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>
+    </div>
+    {{end}}
+  </section>
+</div>
+{{end}}

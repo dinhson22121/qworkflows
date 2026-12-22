@@ -66,6 +66,7 @@ type AgentCard struct {
 	ID       string
 	Type     string
 	Family   string
+	Model    string
 	Task     string
 	Project  string
 	Source   string

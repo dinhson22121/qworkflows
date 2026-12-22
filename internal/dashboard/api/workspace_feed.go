@@ -1,6 +1,8 @@
 package api
 
 import (
+	"time"
+
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -12,21 +14,31 @@ type feedView struct {
 }
 
 type workspaceModelView struct {
-	Name  string
-	Total string
-	Bar   string
+	Name       string
+	Total      string
+	TotalTitle string
+	Bar        string
 }
 
-func feedViews(page web.Page, entries []application.FeedEntry) []feedView {
+func feedViews(page web.Page, entries []application.FeedEntry, now time.Time) []feedView {
 	views := make([]feedView, 0, len(entries))
 	for _, entry := range entries {
 		views = append(views, feedView{
-			Time: page.Clock(entry.At),
+			Time: feedTime(page, entry.At, now),
 			Team: teamLabel(page, entry.Team),
 			Text: feedText(page, entry),
 		})
 	}
 	return views
+}
+
+func feedTime(page web.Page, at, now time.Time) string {
+	y1, m1, d1 := at.Local().Date()
+	y2, m2, d2 := now.Local().Date()
+	if y1 == y2 && m1 == m2 && d1 == d2 {
+		return page.Clock(at)
+	}
+	return page.DateTime(at)
 }
 
 func feedText(page web.Page, entry application.FeedEntry) string {
@@ -40,9 +52,10 @@ func workspaceModelViews(page web.Page, models []application.ModelUsage) []works
 	views := make([]workspaceModelView, 0, len(models))
 	for _, model := range models {
 		views = append(views, workspaceModelView{
-			Name:  familyLabel(model.Family),
-			Total: page.Num(model.Tokens),
-			Bar:   joinNonEmpty(" ", fillBase, backgroundClass(model.Family), pctClass(model.Percent)),
+			Name:       familyLabel(model.Family),
+			Total:      page.Compact(model.Tokens),
+			TotalTitle: page.Num(model.Tokens),
+			Bar:        joinNonEmpty(" ", fillBase, backgroundClass(model.Family), pctClass(model.Percent)),
 		})
 	}
 	return views

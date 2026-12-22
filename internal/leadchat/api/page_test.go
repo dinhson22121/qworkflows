@@ -62,6 +62,46 @@ func TestPageRendersInVietnameseAndEnglish(t *testing.T) {
 	}
 }
 
+func TestPageShowsProjectConfigHintWhenNoProjectsConfigured(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Projects = fakeProjects{projects: nil, models: []string{"opus"}}
+	})
+	body := pageGet(t, env, "/chat", "en")
+	if !strings.Contains(body, "QW_LEAD_PROJECTS") {
+		t.Fatalf("expected QW_LEAD_PROJECTS guidance when no projects configured")
+	}
+	if strings.Contains(body, `id="chat-start-project"`) {
+		t.Fatalf("should not render empty project select")
+	}
+}
+
+func TestPageTerminalListShowsRunningFirstThenAtMostFiveRecentAndHistoryLink(t *testing.T) {
+	sessions := []TerminalSession{
+		{ID: "fin-1", Project: "p1", Model: "opus", Status: "finished"},
+		{ID: "fin-2", Project: "p2", Model: "opus", Status: "finished"},
+		{ID: "fin-3", Project: "p3", Model: "opus", Status: "finished"},
+		{ID: "fin-4", Project: "p4", Model: "opus", Status: "finished"},
+		{ID: "fin-5", Project: "p5", Model: "opus", Status: "finished"},
+		{ID: "fin-6", Project: "p6", Model: "opus", Status: "finished"},
+		{ID: "run-1", Project: "live", Model: "sonnet", Status: "running"},
+	}
+	env := newEnv(t, func(d *Deps) {
+		d.Terminal = fakeTerminal{sessions: sessions}
+	})
+	body := pageGet(t, env, "/chat", "en")
+	runPos := strings.Index(body, `href="/agents/run-1"`)
+	fin1Pos := strings.Index(body, `href="/agents/fin-1"`)
+	if runPos < 0 || fin1Pos < 0 || runPos > fin1Pos {
+		t.Fatalf("running session must appear before finished sessions")
+	}
+	if strings.Contains(body, `href="/agents/fin-6"`) {
+		t.Fatalf("finished sessions should be capped at 5")
+	}
+	if !strings.Contains(body, `href="/history"`) || !strings.Contains(body, "Sonnet · Running") {
+		t.Fatalf("expected history link and capitalized model name")
+	}
+}
+
 func TestPageEscapesXSSPayloadsInProjectSummaryAndAudit(t *testing.T) {
 	env := xssEnv(t)
 	body := pageGet(t, env, "/chat?lead="+testLeadID, "vi")
@@ -136,8 +176,8 @@ func TestPageAuditShowsNewestTenOnly(t *testing.T) {
 	calls := &fakeCalls{}
 	env := newEnv(t, func(d *Deps) { d.Audit = fakeAudit{calls: calls, entries: entries} })
 	pageGet(t, env, "/chat", "vi")
-	if calls.limit != recentAuditRows {
-		t.Fatalf("audit limit %d want %d", calls.limit, recentAuditRows)
+	if calls.limit != recentAuditFetch {
+		t.Fatalf("audit limit %d want %d", calls.limit, recentAuditFetch)
 	}
 }
 
@@ -186,5 +226,91 @@ func TestPageListsAndAuditsOnlyCallerUser(t *testing.T) {
 	pageGet(t, env, "/chat", "vi")
 	if calls.user != otherUser {
 		t.Fatalf("page user = %q want %q", calls.user, otherUser)
+	}
+}
+
+func TestPageAuditDeduplicatesSameRequestID(t *testing.T) {
+	entries := []domain.AuditEntry{
+		{At: testNow, RequestID: "req-1", Tool: "Bash", Summary: "ls", Outcome: domain.AuditAllow},
+		{At: testNow.Add(time.Second), RequestID: "req-1", Tool: "Bash", Summary: "ls", Outcome: domain.AuditAllow},
+		{At: testNow.Add(2 * time.Second), RequestID: "req-2", Tool: "Read", Summary: "a.go", Outcome: domain.AuditAllow},
+	}
+	env := newEnv(t, func(d *Deps) {
+		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: entries}
+	})
+	body := pageGet(t, env, "/chat", "en")
+	if n := strings.Count(body, "Bash ls"); n != 1 {
+		t.Fatalf("duplicate req-1 rendered %d times, want 1", n)
+	}
+	if n := strings.Count(body, "Read a.go"); n != 1 {
+		t.Fatalf("req-2 rendered %d times, want 1", n)
+	}
+}
+
+func TestPageModelSelectShowsCapitalizedLabelAndLowercaseValue(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Projects = fakeProjects{
+			projects: []domain.Project{{Name: "demo"}},
+			models:   []string{"opus", "sonnet"},
+		}
+	})
+	body := pageGet(t, env, "/chat", "en")
+	if !strings.Contains(body, `<option value="opus">Opus</option>`) {
+		t.Fatalf("expected capitalized model option for opus")
+	}
+	if !strings.Contains(body, `<option value="sonnet">Sonnet</option>`) {
+		t.Fatalf("expected capitalized model option for sonnet")
+	}
+}
+
+func TestPageAuditTenRequestsWithTwoEntriesEachShowsTenRows(t *testing.T) {
+	entries := make([]domain.AuditEntry, 0, 20)
+	for i := 0; i < 10; i++ {
+		reqID := "req-" + string(rune('a'+i))
+		summary := "cmd-" + string(rune('a'+i))
+		entries = append(entries,
+			domain.AuditEntry{At: testNow, SessionID: "lead-1", RequestID: reqID, Tool: "Bash", Summary: summary, Outcome: domain.AuditAllow},
+			domain.AuditEntry{At: testNow.Add(time.Second), SessionID: "lead-1", RequestID: reqID, Tool: "Bash", Summary: summary, Outcome: domain.AuditAllow},
+		)
+	}
+	env := newEnv(t, func(d *Deps) {
+		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: entries}
+	})
+	body := pageGet(t, env, "/chat", "en")
+	for i := 0; i < 10; i++ {
+		marker := "Bash cmd-" + string(rune('a'+i))
+		if n := strings.Count(body, marker); n != 1 {
+			t.Fatalf("entry %q rendered %d times, want 1", marker, n)
+		}
+	}
+}
+
+func TestPageAuditDedupeScopesBySessionID(t *testing.T) {
+	entries := []domain.AuditEntry{
+		{At: testNow, SessionID: "lead-a", RequestID: "req-1", Tool: "Bash", Summary: "from-a", Outcome: domain.AuditAllow},
+		{At: testNow.Add(time.Second), SessionID: "lead-b", RequestID: "req-1", Tool: "Bash", Summary: "from-b", Outcome: domain.AuditAllow},
+	}
+	env := newEnv(t, func(d *Deps) {
+		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: entries}
+	})
+	body := pageGet(t, env, "/chat", "en")
+	if !strings.Contains(body, "Bash from-a") || !strings.Contains(body, "Bash from-b") {
+		t.Fatalf("same request_id across different sessions must not collapse")
+	}
+}
+
+func TestPageShowsStartingWhenModelIsEmpty(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Terminal = fakeTerminal{sessions: []TerminalSession{
+			{ID: "term-boot", Project: "demo", Model: "", Status: "running"},
+		}}
+	})
+	en := pageGet(t, env, "/chat", "en")
+	if !strings.Contains(en, "Starting · Running") {
+		t.Fatalf("expected Starting for empty model in en")
+	}
+	vi := pageGet(t, env, "/chat", "vi")
+	if !strings.Contains(vi, "Đang khởi động · Đang chạy") {
+		t.Fatalf("expected Đang khởi động for empty model in vi")
 	}
 }

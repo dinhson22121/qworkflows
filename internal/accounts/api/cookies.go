@@ -6,6 +6,7 @@ import (
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
@@ -76,4 +77,8 @@ func (c cookieSet) value(r *http.Request, base string) string {
 
 func (c cookieSet) setLanguage(w http.ResponseWriter, lang i18n.Lang) {
 	http.SetCookie(w, c.cookie(i18n.CookieName, string(lang), languageCookieMaxAge))
+}
+
+func (c cookieSet) setTheme(w http.ResponseWriter, theme web.Theme) {
+	http.SetCookie(w, c.cookie(web.ThemeCookieName, string(theme), languageCookieMaxAge))
 }

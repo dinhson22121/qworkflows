@@ -6,7 +6,6 @@ import (
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
-	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
@@ -23,6 +22,7 @@ type agentPageView struct {
 	web.Page
 	ID            string
 	Avatar        string
+	FamilyClass   string
 	Heading       string
 	Subtitle      string
 	Status        string
@@ -30,6 +30,7 @@ type agentPageView struct {
 	LabelRunning  string
 	LabelFinished string
 	TokenLabel    string
+	TokenTitle    string
 	DurationLabel string
 	ParentID      string
 }
@@ -37,12 +38,12 @@ type agentPageView struct {
 func (h handler) agentPage(w http.ResponseWriter, r *http.Request) {
 	id, ok := agentIDFrom(r)
 	if !ok {
-		http.NotFound(w, r)
+		web.RenderNotFound(h.deps.Renderer, h.deps.Bundle, w, r)
 		return
 	}
 	detail, found := h.deps.Get.Execute(id, application.MessageQuery{AfterSeq: summaryOnly}, h.deps.Now())
 	if !found {
-		http.NotFound(w, r)
+		web.RenderNotFound(h.deps.Renderer, h.deps.Bundle, w, r)
 		return
 	}
 	page := web.NewPage(h.deps.Bundle, r, agentTitleKey, agentBodyClass, typingScript, terminalScript)
@@ -56,14 +57,16 @@ func newAgentPageView(page web.Page, s application.Summary) agentPageView {
 		Page:          page,
 		ID:            s.ID,
 		Avatar:        avatarLetter(family),
+		FamilyClass:   familyClass(s.ModelFamily),
 		Heading:       family + " · " + headingType(s),
 		Subtitle:      joinNonEmpty(teamLabel(translate, s.Team), domain.Redact(s.Description), s.Project),
 		Status:        s.Status,
 		StatusLabel:   translate(agentStatusKey(s.Status)),
 		LabelRunning:  translate(keyStatusRunning),
 		LabelFinished: translate(keyStatusFinished),
-		TokenLabel:    translate(keyAgentTokens, groupThousands(s.Tokens.Total(), thousandsSeparator(i18n.Lang(page.Lang)))),
-		DurationLabel: formatDuration(s.Duration),
+		TokenLabel:    translate(keyAgentTokens, page.Compact(s.Tokens.Total())),
+		TokenTitle:    page.Num(s.Tokens.Total()),
+		DurationLabel: page.Dur(s.Duration),
 		ParentID:      s.ParentID,
 	}
 }

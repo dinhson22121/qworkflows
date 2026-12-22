@@ -197,7 +197,8 @@ func TestWorkspaceRendersFeedAndModels(t *testing.T) {
 		"≈$2.17",
 		"73.200",
 		"Opus chiếm 68%",
-		"12.4k",
+		"12,4K",
+		`title="12.400"`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)

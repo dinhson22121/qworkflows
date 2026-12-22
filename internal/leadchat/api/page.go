@@ -20,7 +20,7 @@ func (h handler) page(w http.ResponseWriter, r *http.Request, user string) {
 	if !validLeadID(selectedID) {
 		selectedID = ""
 	}
-	page := web.NewPage(h.deps.Bundle, r, chatTitleKey, chatBodyClass, chatScripts...)
+	page := web.NewPage(h.deps.Bundle, r, chatTitleKey, chatBodyClass, chatScripts...).WithNav("chat")
 	data := h.pageData(user, selectedID)
 	h.deps.Renderer.Render(w, http.StatusOK, chatTemplate, newChatPageView(page, h.deps.Redact, data))
 }
@@ -32,7 +32,7 @@ func (h handler) pageData(user, selectedID string) pageData {
 		terminals:  h.deps.Terminal.Execute(h.deps.Now()),
 		projects:   projects,
 		models:     models,
-		audit:      h.deps.Audit.Execute(user, recentAuditRows),
+		audit:      h.deps.Audit.Execute(user, recentAuditFetch),
 		selectedID: selectedID,
 	}
 }

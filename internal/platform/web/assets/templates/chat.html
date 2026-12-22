@@ -1,18 +1,18 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/terminal.css">
 <link rel="stylesheet" href="/static/chat.css">
+{{template "nav" .}}
 <div id="chat-root" class="chat-shell" data-lead-id="{{with .Selected}}{{.ID}}{{end}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-stop-url="{{.StopURL}}" data-decision-base="{{.DecisionBase}}" data-labels="{{.Labels}}">
   <aside class="chat-side" aria-labelledby="chat-h-leads">
     <div class="chat-side-head">
-      <a class="chat-logo" href="/workspace" aria-label="{{call .T "chat.nav.back"}}">q</a>
       <h2 id="chat-h-leads" class="chat-side-title">{{call .T "chat.leads.title"}}</h2>
     </div>
     <nav class="chat-side-list" aria-label="{{call .T "chat.leads.title"}}">
       <span class="chat-section">{{call .T "chat.leads.managed"}}</span>
       {{range .Leads}}
-      <a class="chat-lead{{if .Selected}} is-selected{{end}}" href="/chat?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
+      <a class="chat-lead{{if .Selected}} is-selected{{end}}" data-lead-id="{{.ID}}" href="/chat?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
         <span class="chat-lead-name"><span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>{{.Project}}</span>
-        <span class="chat-lead-meta">{{.Model}} · {{.StateLabel}}</span>
+        <span class="chat-lead-meta">{{.Model}} · <span class="chat-lead-state">{{.StateLabel}}</span></span>
       </a>
       {{else}}
       <p class="chat-empty">{{call .T "chat.leads.empty"}}</p>
@@ -20,21 +20,26 @@
       <span class="chat-section">{{call .T "chat.terminal.section"}}</span>
       {{range .Terminals}}
       <a class="chat-lead chat-lead-readonly" href="/agents/{{.ID}}">
-        <span class="chat-lead-name"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8B8F98" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>{{.Title}}<span class="chat-sr-only">{{call $.T "chat.terminal.eye"}}</span></span>
+        <span class="chat-lead-name"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>{{.Title}}<span class="chat-sr-only">{{call $.T "chat.terminal.eye"}}</span></span>
         <span class="chat-lead-meta">{{.Model}} · {{.Status}}</span>
       </a>
       {{end}}
+      <a class="chat-history-link" href="/history">{{call .T "chat.terminal.history"}}</a>
     </nav>
     <div class="chat-side-foot">
       <button id="chat-new-toggle" type="button" class="chat-btn-primary" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>
       <form id="chat-start" class="chat-start" action="/api/leads" method="post" hidden>
+        {{if .Projects}}
         <label class="chat-field" for="chat-start-project">{{call .T "chat.new.project"}}
           <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
         </label>
         <label class="chat-field" for="chat-start-model">{{call .T "chat.new.model"}}
-          <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+          <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
         </label>
         <button type="submit" class="chat-btn-primary">{{call .T "chat.new.submit"}}</button>
+        {{else}}
+        <p class="chat-empty">{{call .T "chat.new.no_projects"}}</p>
+        {{end}}
         <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
       </form>
     </div>
@@ -71,7 +76,7 @@
     {{end}}
   </main>
 
-  <aside class="chat-context" aria-labelledby="chat-h-ctx">
+  <aside id="chat-context" class="chat-context" aria-labelledby="chat-h-ctx">
     <h2 id="chat-h-ctx" class="chat-side-title">{{call .T "chat.context.title"}}</h2>
     {{with .Selected}}
     <dl class="chat-dl">

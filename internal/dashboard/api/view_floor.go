@@ -22,6 +22,7 @@ type agentCardView struct {
 	Who         string
 	Task        string
 	Meta        string
+	MetaTitle   string
 	Href        string
 	LinkText    string
 }
@@ -32,7 +33,7 @@ func roomViews(page web.Page, rooms []application.Room) []roomView {
 		views = append(views, roomView{
 			Name:       teamLabel(page, room.Team),
 			Types:      translated(page, fmt.Sprintf(keyRoomTypesFormat, room.Team)),
-			Count:      page.T(keyRoomCount, room.Count),
+			Count:      page.Count(room.Count, keyCountAgentOne, keyCountAgentOther),
 			Empty:      len(room.Agents) == 0,
 			EmptyLabel: page.T(keyRoomEmpty),
 			Agents:     agentCardViews(page, room.Agents),
@@ -57,9 +58,10 @@ func agentCardOf(page web.Page, card application.AgentCard) agentCardView {
 	return agentCardView{
 		Initial:     initialOf(card.Family),
 		FamilyClass: familyClass(card.Family),
-		Who:         joinNonEmpty(dotSeparator, familyLabel(card.Family), card.Type),
+		Who:         joinNonEmpty(dotSeparator, modelFamilyLabel(page, card.Model, card.Family), card.Type),
 		Task:        card.Task,
-		Meta:        page.T(keyAgentMeta, page.Dur(card.Duration), page.Num(card.Tokens)),
+		Meta:        page.T(keyAgentMeta, page.Dur(card.Duration), page.Compact(card.Tokens)),
+		MetaTitle:   page.Num(card.Tokens),
 		Href:        href,
 		LinkText:    page.T(keyAgentOpen),
 	}

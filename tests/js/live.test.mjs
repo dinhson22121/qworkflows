@@ -389,3 +389,26 @@ describe('start', () => {
     assert.equal(env.indicator.classes.has('is-offline'), true);
   });
 });
+
+describe('replaceLive details preservation', () => {
+  test('keeps open details elements open by data-details-key across refreshes', () => {
+    const curOpen = { open: true, getAttribute: () => 'card-1' };
+    const curClosed = { open: false, getAttribute: () => 'card-2' };
+    const next1 = { open: false, getAttribute: () => 'card-1' };
+    const next2 = { open: false, getAttribute: () => 'card-2' };
+    const currentLive = {
+      ...fakeElement('live'),
+      querySelectorAll: () => [curOpen, curClosed],
+    };
+    const nextLive = {
+      ...fakeElement('live', { children: [next1, next2] }),
+      querySelectorAll: () => [next1, next2],
+    };
+
+    const ok = live.replaceLive(fakeDocument({ live: currentLive }), fakeDocument({ live: nextLive }));
+
+    assert.equal(ok, true);
+    assert.equal(next1.open, true);
+    assert.equal(next2.open, false);
+  });
+});

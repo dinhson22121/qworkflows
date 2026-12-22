@@ -1,16 +1,12 @@
 package api
 
 import (
-	"fmt"
-	"strconv"
 	"strings"
-	"time"
 	"unicode"
 	"unicode/utf8"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
-	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 )
 
 const (
@@ -20,12 +16,25 @@ const (
 	keyAgentStatusRunning = "agent.status.running"
 	keyAgentStatusDone    = "agent.status.finished"
 	keyTeamPrefix         = "team."
-	separatorVI           = "."
-	separatorDefault      = ","
 	columnSeparator       = " · "
-	thousandsGroupSize    = 3
 	avatarFallback        = "?"
+	famOther              = "fam-other"
 )
+
+var agentFamilyClasses = map[string]string{
+	domain.FamilyOpus:   "fam-opus",
+	domain.FamilySonnet: "fam-sonnet",
+	domain.FamilyHaiku:  "fam-haiku",
+	domain.FamilyFable:  "fam-fable",
+	domain.FamilyMythos: "fam-mythos",
+}
+
+func familyClass(family string) string {
+	if class, ok := agentFamilyClasses[strings.ToLower(strings.TrimSpace(family))]; ok {
+		return class
+	}
+	return famOther
+}
 
 func agentStatusKey(status string) string {
 	if status == string(domain.StatusRunning) {
@@ -75,44 +84,4 @@ func capitalize(s string) string {
 	}
 	runes[0] = unicode.ToUpper(runes[0])
 	return string(runes)
-}
-
-func thousandsSeparator(lang i18n.Lang) string {
-	if lang == i18n.VI {
-		return separatorVI
-	}
-	return separatorDefault
-}
-
-func groupThousands(n int64, separator string) string {
-	digits := strconv.FormatInt(n, 10)
-	sign := ""
-	if n < 0 {
-		sign = "-"
-		digits = digits[1:]
-	}
-	var b strings.Builder
-	b.WriteString(sign)
-	for i, c := range digits {
-		if i > 0 && (len(digits)-i)%thousandsGroupSize == 0 {
-			b.WriteString(separator)
-		}
-		b.WriteRune(c)
-	}
-	return b.String()
-}
-
-func formatDuration(d time.Duration) string {
-	d = d.Round(time.Second)
-	hours := d / time.Hour
-	minutes := d % time.Hour / time.Minute
-	seconds := d % time.Minute / time.Second
-	switch {
-	case hours > 0:
-		return fmt.Sprintf("%dh %dm", hours, minutes)
-	case minutes > 0:
-		return fmt.Sprintf("%dm %ds", minutes, seconds)
-	default:
-		return fmt.Sprintf("%ds", seconds)
-	}
 }

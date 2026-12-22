@@ -66,10 +66,17 @@ func New(cfg config.Config) (*App, error) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", web.HealthHandler)
 	mux.Handle("GET /static/", web.StaticHandler())
+	favicon := web.FaviconHandler()
+	mux.HandleFunc("GET /favicon.svg", favicon)
+	mux.HandleFunc("GET /favicon.ico", favicon)
+	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+		web.RenderNotFound(renderer, bundle, w, r)
+	})
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
 	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle))
+	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	chat, err := newLeadchatModule(cfg, agents.list, renderer, bundle)
 	if err != nil {
 		return nil, err

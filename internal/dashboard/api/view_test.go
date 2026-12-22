@@ -14,8 +14,47 @@ func TestTokensOrNotAvailableShowsPlaceholderForZero(t *testing.T) {
 	if got := tokensOrNotAvailable(page, 0); got != "n/a" {
 		t.Errorf("zero tokens = %q", got)
 	}
-	if got := tokensOrNotAvailable(page, 1234); got != "1,234" {
+	if got := tokensOrNotAvailable(page, 1234); got != "1.2K" {
 		t.Errorf("tokens = %q", got)
+	}
+}
+
+func TestWorkCardDedupesProjectTitleAndCollapsesExtraRoles(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	roles := make([]application.Role, 8)
+	for i := range roles {
+		roles[i] = application.Role{Team: "dev", Family: "opus", AgentType: "worker", Tokens: 1000}
+	}
+	card := workCardOf(page, application.WorkCard{
+		Key:     "linhtinh",
+		Project: "linhtinh",
+		Title:   "linhtinh",
+		Source:  "claude_code",
+		Roles:   roles,
+	})
+	if card.Heading != "linhtinh · Claude Code" {
+		t.Errorf("Heading = %q, want no duplicate project", card.Heading)
+	}
+	if len(card.Roles) != 6 || len(card.ExtraRoles) != 2 || card.ExtraRolesLabel != "+2 more agents" {
+		t.Errorf("roles = %d, extra = %d (%q)", len(card.Roles), len(card.ExtraRoles), card.ExtraRolesLabel)
+	}
+}
+
+func TestOverviewRangeCaptionsAndPlurals(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	todayKPIs := kpiViews(page, application.KPIs{Leads: 1, Subagents: 1, Projects: 1, Tokens: 12300, TopFamily: "fable", TopFamilyPercent: 100}, application.RangeToday)
+	if todayKPIs[0].Note != "1 lead · 1 subagent" {
+		t.Errorf("running note = %q", todayKPIs[0].Note)
+	}
+	if todayKPIs[2].Label != "Tokens today" || todayKPIs[2].Value != "12.3K" || todayKPIs[2].ValueTitle != "12,300" {
+		t.Errorf("tokens KPI = %+v", todayKPIs[2])
+	}
+	if todayKPIs[3].Note != "1 project" {
+		t.Errorf("sessions note = %q", todayKPIs[3].Note)
+	}
+	weekKPIs := kpiViews(page, application.KPIs{}, application.RangeWeek)
+	if weekKPIs[2].Label != "Tokens (7 days)" {
+		t.Errorf("week KPI label = %q", weekKPIs[2].Label)
 	}
 }
 

@@ -2,21 +2,12 @@ package api
 
 import (
 	"net/url"
-	"strconv"
 	"strings"
 )
 
 const (
-	tokenUnit = 1000
-	fillBase  = "ws-fill"
+	fillBase = "ws-fill"
 )
-
-func tokenShort(n int64) string {
-	if n < tokenUnit {
-		return strconv.FormatInt(n, 10)
-	}
-	return strconv.FormatFloat(float64(n)/tokenUnit, 'f', 1, 64) + "k"
-}
 
 func familyTone(family string) string {
 	return strings.TrimPrefix(familyClass(family), "fam-")

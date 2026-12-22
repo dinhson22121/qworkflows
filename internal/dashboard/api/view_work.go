@@ -20,6 +20,7 @@ const (
 	prefixFailed       = "✗ "
 	dotBaseClass       = "ov-dot"
 	segmentBaseClass   = "ov-seg"
+	maxVisibleRoles    = 6
 )
 
 var stageClasses = map[application.StageState]string{
@@ -36,17 +37,21 @@ var stagePrefixes = map[application.StageState]string{
 }
 
 type workCardView struct {
-	Heading     string
-	Title       string
-	StatusClass string
-	StatusLabel string
-	Stages      []stageView
-	Place       string
-	Path        string
-	Summary     string
-	Partial     bool
-	Segments    []segmentView
-	Roles       []roleView
+	Heading         string
+	Title           string
+	StatusClass     string
+	StatusLabel     string
+	Stages          []stageView
+	Place           string
+	Path            string
+	Summary         string
+	SummaryTitle    string
+	Partial         bool
+	Segments        []segmentView
+	Roles           []roleView
+	ExtraRoles      []roleView
+	ExtraRolesLabel string
+	DetailsKey      string
 }
 
 type stageView struct {
@@ -55,21 +60,23 @@ type stageView struct {
 }
 
 type segmentView struct {
-	Bar    string
-	Dot    string
-	Name   string
-	Tokens string
-	Share  string
-	Cost   string
+	Bar         string
+	Dot         string
+	Name        string
+	Tokens      string
+	TokensTitle string
+	Share       string
+	Cost        string
 }
 
 type roleView struct {
-	Dot    string
-	Role   string
-	Detail string
-	Tokens string
-	Cost   string
-	Age    string
+	Dot         string
+	Role        string
+	Detail      string
+	Tokens      string
+	TokensTitle string
+	Cost        string
+	Age         string
 }
 
 func workCardViews(page web.Page, cards []application.WorkCard) []workCardView {
@@ -87,18 +94,35 @@ func workCardOf(page web.Page, card application.WorkCard) workCardView {
 		statusKey = keyStatusRunning
 		statusClass = joinNonEmpty(" ", classStatusBase, classStatusRunning)
 	}
+	projectPart := card.Project
+	if projectPart == card.Key || projectPart == card.Title {
+		projectPart = ""
+	}
+	allRoles := roleViews(page, card.Roles)
+	visibleRoles := allRoles
+	var extraRoles []roleView
+	var extraLabel string
+	if len(allRoles) > maxVisibleRoles {
+		visibleRoles = allRoles[:maxVisibleRoles]
+		extraRoles = allRoles[maxVisibleRoles:]
+		extraLabel = page.Count(len(extraRoles), keyWorkMoreOne, keyWorkMoreOther)
+	}
 	return workCardView{
-		Heading:     joinNonEmpty(dotSeparator, card.Key, card.Project, sourceLabel(page, card.Source)),
-		Title:       card.Title,
-		StatusClass: statusClass,
-		StatusLabel: page.T(statusKey),
-		Stages:      stageViews(page, card.Stages),
-		Place:       placeLabel(page, card),
-		Path:        joinNonEmpty(atSeparator, card.Path, card.Branch),
-		Summary:     page.T(keyWorkSummary, page.Num(card.Tokens), page.Money(card.Cost), card.AgentCount, page.Dur(card.Duration)),
-		Partial:     card.Partial,
-		Segments:    segmentViews(page, card.Segments),
-		Roles:       roleViews(page, card.Roles),
+		Heading:         joinNonEmpty(dotSeparator, card.Key, projectPart, sourceLabel(page, card.Source)),
+		Title:           card.Title,
+		StatusClass:     statusClass,
+		StatusLabel:     page.T(statusKey),
+		Stages:          stageViews(page, card.Stages),
+		Place:           placeLabel(page, card),
+		Path:            joinNonEmpty(atSeparator, card.Path, card.Branch),
+		Summary:         page.T(keyWorkSummary, page.Compact(card.Tokens), page.Money(card.Cost), page.Count(card.AgentCount, keyCountAgentOne, keyCountAgentOther), page.Dur(card.Duration)),
+		SummaryTitle:    page.Num(card.Tokens),
+		Partial:         card.Partial,
+		Segments:        segmentViews(page, card.Segments),
+		Roles:           visibleRoles,
+		ExtraRoles:      extraRoles,
+		ExtraRolesLabel: extraLabel,
+		DetailsKey:      joinNonEmpty("|", card.Key, card.Project, card.Branch),
 	}
 }
 
@@ -125,12 +149,13 @@ func segmentViews(page web.Page, segments []application.Segment) []segmentView {
 	for _, s := range segments {
 		family := familyClass(s.Family)
 		views = append(views, segmentView{
-			Bar:    segmentBaseClass + " " + family + " " + pctClass(s.Percent),
-			Dot:    dotBaseClass + " " + family,
-			Name:   familyLabel(s.Family),
-			Tokens: page.Num(s.Tokens),
-			Share:  fmt.Sprintf("%d%%", s.Percent),
-			Cost:   page.Money(s.Cost),
+			Bar:         segmentBaseClass + " " + family + " " + pctClass(s.Percent),
+			Dot:         dotBaseClass + " " + family,
+			Name:        familyLabel(s.Family),
+			Tokens:      page.Compact(s.Tokens),
+			TokensTitle: page.Num(s.Tokens),
+			Share:       fmt.Sprintf("%d%%", s.Percent),
+			Cost:        page.Money(s.Cost),
 		})
 	}
 	return views
@@ -140,20 +165,35 @@ func roleViews(page web.Page, roles []application.Role) []roleView {
 	views := make([]roleView, 0, len(roles))
 	for _, r := range roles {
 		views = append(views, roleView{
-			Dot:    dotBaseClass + " " + familyClass(r.Family),
-			Role:   teamLabel(page, r.Team),
-			Detail: joinNonEmpty(dotSeparator, familyLabel(r.Family), r.AgentType),
-			Tokens: tokensOrNotAvailable(page, r.Tokens),
-			Cost:   costOrEmpty(page, r),
-			Age:    page.Dur(r.Duration),
+			Dot:         dotBaseClass + " " + familyClass(r.Family),
+			Role:        teamLabel(page, r.Team),
+			Detail:      joinNonEmpty(dotSeparator, roleFamilyLabel(page, r), r.AgentType),
+			Tokens:      tokensOrNotAvailable(page, r.Tokens),
+			TokensTitle: tokensTitle(page, r.Tokens),
+			Cost:        costOrEmpty(page, r),
+			Age:         page.Dur(r.Duration),
 		})
 	}
 	return views
 }
 
+func roleFamilyLabel(page web.Page, r application.Role) string {
+	if r.Family == "" && r.Model == "" {
+		return ""
+	}
+	return modelFamilyLabel(page, r.Model, r.Family)
+}
+
 func tokensOrNotAvailable(page web.Page, tokens int64) string {
 	if tokens == 0 {
 		return page.T(keyNotAvailable)
+	}
+	return page.Compact(tokens)
+}
+
+func tokensTitle(page web.Page, tokens int64) string {
+	if tokens == 0 {
+		return ""
 	}
 	return page.Num(tokens)
 }

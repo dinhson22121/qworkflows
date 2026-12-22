@@ -16,9 +16,11 @@ func testPage(t *testing.T, lang i18n.Lang) web.Page {
 		t.Fatalf("load bundle: %v", err)
 	}
 	return web.Page{
-		Lang: string(lang),
-		T:    func(key string, args ...any) string { return bundle.T(lang, key, args...) },
-		Num:  func(n int64) string { return bundle.Number(lang, n) },
+		Lang:    string(lang),
+		T:       func(key string, args ...any) string { return bundle.T(lang, key, args...) },
+		Num:     func(n int64) string { return bundle.Number(lang, n) },
+		Compact: func(n int64) string { return bundle.Compact(lang, n) },
+		Count:   func(n int, oneKey, otherKey string) string { return bundle.Count(lang, n, oneKey, otherKey) },
 		Money: func(usd float64) string {
 			return bundle.Money(lang, usd)
 		},
@@ -118,5 +120,26 @@ func TestStageClassAndPrefixes(t *testing.T) {
 	views := stageViews(page, []application.Stage{{Key: "code", State: application.StageDone}, {Key: "ci", State: application.StageFailed}, {Key: "merge", State: application.StageTodo}})
 	if views[0].Label != "✓ Code" || views[1].Label != "✗ CI" || views[2].Label != "Merge" {
 		t.Errorf("stage labels = %+v", views)
+	}
+}
+
+func TestModelFamilyLabelShowsStartingOnlyWhenModelIsEmpty(t *testing.T) {
+	en := testPage(t, i18n.EN)
+	vi := testPage(t, i18n.VI)
+
+	if got := modelFamilyLabel(en, "", "other"); got != "Starting" {
+		t.Errorf("empty model EN = %q, want Starting", got)
+	}
+	if got := modelFamilyLabel(vi, "", "other"); got != "Đang khởi động" {
+		t.Errorf("empty model VI = %q, want Đang khởi động", got)
+	}
+	if got := modelFamilyLabel(en, "", ""); got != "Starting" {
+		t.Errorf("empty model & family EN = %q, want Starting", got)
+	}
+	if got := modelFamilyLabel(en, "custom-llm", "other"); got != "Other" {
+		t.Errorf("unknown non-empty model = %q, want Other", got)
+	}
+	if got := modelFamilyLabel(en, "claude-opus-4-6", "opus"); got != "Opus" {
+		t.Errorf("known model = %q, want Opus", got)
 	}
 }

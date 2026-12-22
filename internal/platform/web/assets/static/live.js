@@ -47,12 +47,38 @@
     return parser.parseFromString(html, 'text/html');
   }
 
+  function openDetailsKeys(container) {
+    const keys = new Set();
+    if (typeof container.querySelectorAll !== 'function') {
+      return keys;
+    }
+    container.querySelectorAll('details[data-details-key]').forEach((el) => {
+      if (el.open) {
+        keys.add(el.getAttribute('data-details-key'));
+      }
+    });
+    return keys;
+  }
+
+  function restoreOpenDetails(container, keys) {
+    if (keys.size === 0 || typeof container.querySelectorAll !== 'function') {
+      return;
+    }
+    container.querySelectorAll('details[data-details-key]').forEach((el) => {
+      if (keys.has(el.getAttribute('data-details-key'))) {
+        el.open = true;
+      }
+    });
+  }
+
   function replaceLive(currentDoc, nextDoc) {
     const current = currentDoc.getElementById(LIVE_ID);
     const next = nextDoc.getElementById(LIVE_ID);
     if (!current || !next) {
       return false;
     }
+    const opened = openDetailsKeys(current);
+    restoreOpenDetails(next, opened);
     current.replaceChildren(...Array.from(next.childNodes));
     return true;
   }

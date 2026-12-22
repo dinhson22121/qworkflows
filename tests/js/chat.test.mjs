@@ -408,3 +408,47 @@ describe('parseSuccessBody', () => {
     assert.throws(() => chat.parseSuccessBody('{"id":', 'application/json'), SyntaxError);
   });
 });
+
+describe('B11 live sidebar state and context refresh', () => {
+  test('syncSidebarLead updates matching lead dot and state text', () => {
+    const dot = { className: 'chat-dot is-starting' };
+    const stateNode = { textContent: 'Starting' };
+    const item = {
+      getAttribute: (name) => (name === 'data-lead-id' ? 'lead-1' : null),
+      querySelector: (sel) => (sel === '.chat-dot' ? dot : sel === '.chat-lead-state' ? stateNode : null),
+    };
+    const doc = { querySelectorAll: () => [item] };
+
+    const updated = chat.syncSidebarLead(doc, 'lead-1', 'idle', 'Idle');
+
+    assert.equal(updated, true);
+    assert.equal(dot.className, 'chat-dot is-idle');
+    assert.equal(stateNode.textContent, 'Idle');
+  });
+
+  test('shouldRefreshContext triggers on permission decision and turn completion', () => {
+    assert.equal(chat.shouldRefreshContext({ kind: 'permission_decided' }, 'waiting_approval'), true);
+    assert.equal(chat.shouldRefreshContext({ kind: 'status', text: 'turn complete' }, 'busy'), true);
+    assert.equal(chat.shouldRefreshContext({ kind: 'assistant', state: 'idle' }, 'busy'), true);
+    assert.equal(chat.shouldRefreshContext({ kind: 'assistant_delta', state: 'busy' }, 'busy'), false);
+  });
+
+  test('replaceContext swaps only chat-context children', () => {
+    let replaced = null;
+    const current = { replaceChildren: (...nodes) => { replaced = nodes; } };
+    const next = { childNodes: ['audit-1', 'sub-1'] };
+    const ok = chat.replaceContext(
+      { getElementById: (id) => (id === 'chat-context' ? current : null) },
+      { getElementById: (id) => (id === 'chat-context' ? next : null) },
+    );
+    assert.equal(ok, true);
+    assert.deepEqual(replaced, ['audit-1', 'sub-1']);
+  });
+
+  test('eventLabel translates ready and turn complete and preserves unknown text', () => {
+    const labels = { 'chat.event.ready': 'Sẵn sàng', 'chat.event.turn complete': 'Hoàn tất lượt' };
+    assert.equal(chat.eventLabel(labels, 'ready'), 'Sẵn sàng');
+    assert.equal(chat.eventLabel(labels, 'turn complete'), 'Hoàn tất lượt');
+    assert.equal(chat.eventLabel(labels, 'custom note'), 'custom note');
+  });
+});

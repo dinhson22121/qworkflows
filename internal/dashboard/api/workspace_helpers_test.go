@@ -3,31 +3,18 @@ package api
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 )
-
-func TestTokenShortFormatsThousandsWithOneDecimal(t *testing.T) {
-	cases := map[int64]string{
-		0:      "0",
-		999:    "999",
-		1000:   "1.0k",
-		12400:  "12.4k",
-		73200:  "73.2k",
-		999999: "1000.0k",
-	}
-	for input, want := range cases {
-		if got := tokenShort(input); got != want {
-			t.Errorf("tokenShort(%d) = %q, want %q", input, got, want)
-		}
-	}
-}
 
 func TestFamilyToneMapsKnownFamiliesAndFallsBack(t *testing.T) {
 	cases := map[string]string{
 		"Opus":   "opus",
 		" haiku": "haiku",
 		"sonnet": "sonnet",
+		"fable":  "fable",
+		"MYTHOS": "mythos",
 		"gpt":    "other",
 		"":       "other",
 	}
@@ -139,5 +126,19 @@ func TestWorkspaceTerminalForFallsBackToIDWhenAgentUnknown(t *testing.T) {
 func TestTopFamilyNoteIsEmptyWithoutFamily(t *testing.T) {
 	if got := topFamilyNote(mustWorkspacePage(t), application.WorkspaceKPIs{TopPercent: 40}); got != "" {
 		t.Errorf("topFamilyNote = %q, want empty", got)
+	}
+}
+
+func TestFeedTimeShowsClockTodayAndDateTimeEarlier(t *testing.T) {
+	page := mustWorkspacePage(t)
+	now := time.Date(2026, 4, 15, 16, 0, 0, 0, time.Local)
+	today := time.Date(2026, 4, 15, 9, 30, 0, 0, time.Local)
+	yesterday := time.Date(2026, 4, 14, 21, 15, 0, 0, time.Local)
+
+	if got, want := feedTime(page, today, now), page.Clock(today); got != want {
+		t.Errorf("today feedTime = %q, want %q", got, want)
+	}
+	if got, want := feedTime(page, yesterday, now), page.DateTime(yesterday); got != want {
+		t.Errorf("yesterday feedTime = %q, want %q", got, want)
 	}
 }

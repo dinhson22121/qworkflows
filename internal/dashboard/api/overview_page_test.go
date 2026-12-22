@@ -33,7 +33,7 @@ func TestOverviewRendersVietnameseByDefault(t *testing.T) {
 	assertContains(t, body, "73.200")
 	assertContains(t, body, "● Trực tiếp (stream)")
 	assertContains(t, body, "Kiến trúc đang trống")
-	assertContains(t, body, `<html lang="vi">`)
+	assertContains(t, body, `<html lang="vi" data-theme="system">`)
 }
 
 func TestOverviewRendersEnglishFromCookie(t *testing.T) {
@@ -46,7 +46,7 @@ func TestOverviewRendersEnglishFromCookie(t *testing.T) {
 	assertContains(t, body, "View conversation →")
 	assertContains(t, body, "Agents running")
 	assertContains(t, body, "All running agents")
-	assertContains(t, body, `<html lang="en">`)
+	assertContains(t, body, `<html lang="en" data-theme="system">`)
 }
 
 func TestOverviewEscapesUntrustedTextInTaskAndBranch(t *testing.T) {
@@ -118,8 +118,8 @@ func TestOverviewLinksOnlyAgentsWithIDs(t *testing.T) {
 
 	assertContains(t, body, `href="/agents/agent-1"`)
 	assertContains(t, body, `href="/agents/agent-2"`)
-	if got := strings.Count(body, `href="/agents/`); got != 2 {
-		t.Fatalf("agent links = %d, want 2 (one card has an empty ID)", got)
+	if got := strings.Count(body, `href="/agents/`); got != 3 {
+		t.Fatalf("agent links = %d, want 3 (2 cards + 1 table row with ID)", got)
 	}
 }
 

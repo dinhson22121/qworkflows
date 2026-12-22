@@ -30,8 +30,10 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 		s.flushHeld(sess)
 	}
 	switch ev.Kind {
+	case ProcReady:
+		sess.becomeReady("")
 	case ProcInit:
-		s.handleInit(sess, ev)
+		sess.becomeReady(ev.SessionID)
 	case ProcTextDelta:
 		s.holdDelta(sess, ev.Text)
 	case ProcAssistantText:
@@ -51,13 +53,16 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	}
 }
 
-func (s *Sessions) handleInit(sess *session, ev ProcessEvent) {
+func (sess *session) becomeReady(cliSessionID string) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	sess.cliSessionID = ev.SessionID
-	if sess.state == domain.StateStarting && !sess.turnActive {
-		updateStateLocked(sess, domain.StateIdle)
+	if cliSessionID != "" {
+		sess.cliSessionID = cliSessionID
 	}
+	if sess.state != domain.StateStarting {
+		return
+	}
+	updateStateLocked(sess, domain.StateIdle)
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: "ready"})
 }
 

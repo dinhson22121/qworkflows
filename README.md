@@ -1,5 +1,66 @@
 # qworkflows
 
+A local dashboard for the Claude Code agents on your machine. It shows which leads and subagents run, what they work on, their live conversation, and how many tokens they use. You can also start a lead from the browser and approve each of its writes.
+
+qworkflows reads the transcripts that Claude Code already writes. It sends them nowhere.
+
+## Pages
+
+| Page | What it is for |
+| --- | --- |
+| Overview | Running agents by team, tokens and cost by model, work grouped by ticket or branch |
+| Workspace | Running agents with a team graph, recent activity and a live conversation |
+| Chat | Start a lead in an allowed project, talk to it, allow or deny its actions |
+| History | All known agents, with search and filters |
+
+Costs are estimates at the API list price. On a claude.ai plan you do not pay these amounts.
+
+## Install
+
+You need Go 1.27.5 or newer, and the `claude` command for Chat. macOS and Linux are supported.
+
+```sh
+git clone https://github.com/dinhson22121/qworkflows.git
+cd qworkflows
+make build
+./bin/qworkflows init
+```
+
+`init` creates `~/.qworkflows/env` with a new session secret. Then:
+
+1. In the [Google Cloud console](https://console.cloud.google.com/apis/credentials), create an OAuth client of type "Web application" with the redirect URI `http://127.0.0.1:8090/auth/google/callback`.
+2. Put its ID and secret in `~/.qworkflows/env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+3. Set `QW_ALLOWED_EMAILS` to the Google accounts that may sign in.
+4. Run `./bin/qworkflows` and open http://127.0.0.1:8090.
+
+## Settings
+
+Environment variables win over the settings file. The settings file is `.env` in the current folder if there is one, otherwise `~/.qworkflows/env`.
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google OAuth client | required |
+| `QW_ALLOWED_EMAILS` | Accounts that may sign in, separated by commas | required |
+| `QW_SESSION_SECRET` | Signs the session cookies, at least 32 bytes | required, set by `init` |
+| `QW_ADDR` | Listen address | `127.0.0.1:8090` |
+| `QW_BASE_URL` | Address in the browser. Must be https unless it is a loopback address | from `QW_ADDR` |
+| `QW_LEAD_PROJECTS` | Folders where Chat may start a lead, separated by commas | none |
+| `QW_CLAUDE_BIN` | Path of the `claude` command | `claude` |
+| `QW_TRANSCRIPTS_DIR` | Claude Code transcripts | `~/.claude/projects` |
+| `QW_SANDBOXES_DIR` | See [Sandboxes](#sandboxes) | `~/.qworkflows/sandboxes` |
+| `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |
+| `QW_TEAM_MAP` | Team of each agent type, for example `code-reviewer=qa,*build-resolver=dev` | built in |
+| `QW_PRICES` | Extra or changed prices in USD per million tokens: `model=input/output/cacheRead` | API list price |
+| `QW_AUDIT_LOG` | Log of every approval and denial | `data/leadchat-audit.jsonl` |
+| `QW_REVOCATIONS_FILE` | Signed-out sessions | `data/session-revocations.jsonl` |
+
+## Security
+
+- Only accounts in `QW_ALLOWED_EMAILS` can sign in. Every page and API needs a session.
+- Known secret formats and values of secret-looking keys are hidden in conversations. This is pattern matching, so an unusual secret can still show.
+- A lead started in Chat works in one allowed project. Common read-only actions run at once, everything else waits for your approval, and each decision is logged.
+- Conversations contain your code and commands. Keep the default loopback address, or put an https proxy in front.
+
 ## Sandboxes
 
 qworkflows reads the Claude Code transcripts in `~/.claude/projects`. It also reads every direct subfolder of `~/.qworkflows/sandboxes` (change it with `QW_SANDBOXES_DIR`). Each subfolder is one sandbox.
@@ -31,3 +92,7 @@ The workspace shows the 5-hour and 7-day limits of a claude.ai plan. Claude Code
 The command prints one line, for example `Opus 5.5 · 5h 24% · 7d 41%`, and saves the limits to `~/.qworkflows/limits.json`. They appear after the first answer in a session. This replaces the status line you have now.
 
 If you change the path with `QW_LIMITS_FILE`, set it in the environment of Claude Code too. The command does not read `.env`.
+
+## Development
+
+`make check` runs the formatter check, vet, staticcheck, the Go tests with an 80% coverage minimum, and the JavaScript tests. `make dist VERSION=v1.2.3` builds the macOS and Linux archives. Pushing a `v*` tag runs the release workflow, which publishes them on GitHub.

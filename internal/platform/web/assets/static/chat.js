@@ -243,6 +243,63 @@
     return labels[DECISION_PREFIX + decision] ?? decision;
   }
 
+  const STATE_DOT_CLASSES = {
+    idle: 'is-idle',
+    busy: 'is-busy',
+    waiting_approval: 'is-waiting',
+    stopped: 'is-stopped',
+    starting: 'is-starting',
+  };
+
+  function stateDotClass(state) {
+    return STATE_DOT_CLASSES[state] ?? 'is-unknown';
+  }
+
+  function shouldRefreshContext(event, previousLeadState) {
+    if (!event) {
+      return false;
+    }
+    if (event.kind === 'permission_decided') {
+      return true;
+    }
+    if (event.kind === 'status' && (event.text === 'turn complete' || event.text === 'turn_complete')) {
+      return true;
+    }
+    return previousLeadState === 'busy' && event.state === STATE_IDLE;
+  }
+
+  function replaceContext(currentDoc, nextDoc) {
+    const current = currentDoc.getElementById('chat-context');
+    const next = nextDoc.getElementById('chat-context');
+    if (!current || !next) {
+      return false;
+    }
+    current.replaceChildren(...Array.from(next.childNodes));
+    return true;
+  }
+
+  function syncSidebarLead(doc, leadId, stateName, stateLabel) {
+    if (!leadId || typeof doc.querySelectorAll !== 'function') {
+      return false;
+    }
+    let updated = false;
+    doc.querySelectorAll('.chat-lead[data-lead-id]').forEach((item) => {
+      if (item.getAttribute('data-lead-id') !== leadId) {
+        return;
+      }
+      const dot = item.querySelector('.chat-dot');
+      if (dot) {
+        dot.className = 'chat-dot ' + stateDotClass(stateName);
+      }
+      const labelNode = item.querySelector('.chat-lead-state');
+      if (labelNode) {
+        labelNode.textContent = stateLabel;
+      }
+      updated = true;
+    });
+    return updated;
+  }
+
   const api = {
     MAX_MESSAGE_RUNES,
     INITIAL_STATE,
@@ -259,6 +316,10 @@
     needsExpansion,
     canAllow,
     parseSuccessBody,
+    stateDotClass,
+    shouldRefreshContext,
+    replaceContext,
+    syncSidebarLead,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -519,6 +580,9 @@
     toggle.addEventListener('click', () => {
       form.hidden = !form.hidden;
       toggle.setAttribute('aria-expanded', String(!form.hidden));
+      if (!form.hidden && typeof form.scrollIntoView === 'function') {
+        form.scrollIntoView({ block: 'nearest' });
+      }
     });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
@@ -582,6 +646,11 @@
 
   function bindStream(config, ctx) {
     const stream = new EventSource(config.streamUrl);
+    const closeWhenStopped = () => {
+      if (ctx.leadState === STOPPED_STATE) {
+        stream.close();
+      }
+    };
     stream.addEventListener(EVENT_INFO, (event) => {
       const info = parseJson(event.data);
       if (info) {
@@ -592,6 +661,7 @@
       const payload = parseJson(event.data);
       if (payload) {
         ctx.dispatch(payload);
+        closeWhenStopped();
       }
     });
     stream.addEventListener('error', () => {
@@ -611,6 +681,8 @@
     const reduceMotion = Boolean(win.QWTyping?.prefersReducedMotion?.(win));
     const ctx = {
       doc,
+      win,
+      leadId: config.leadId,
       labels: config.labels,
       banner,
       caret: !reduceMotion,
@@ -622,6 +694,7 @@
         ctx.sending = sending;
         applyControls(ctx);
       },
+      refreshContext: () => refreshContext(doc, win),
       dispatch: null,
     };
     const render = createLogRenderer(log, ctx);
@@ -631,8 +704,15 @@
       if (next === state) {
         return;
       }
+      const prevLeadState = ctx.leadState;
       state = next;
+      if (event.state) {
+        ctx.setState(event.state);
+      }
       render(state.rows);
+      if (shouldRefreshContext(event, prevLeadState)) {
+        ctx.refreshContext();
+      }
     };
     bindStop(config, ctx);
     bindCompose(config, ctx);
@@ -656,10 +736,31 @@
 
   function setLeadState(ctx, chip, state) {
     const name = String(state ?? '');
-    chip.textContent = labelOf(ctx.labels, STATE_PREFIX + name) || name;
+    const label = labelOf(ctx.labels, STATE_PREFIX + name) || name;
+    chip.textContent = label;
     chip.dataset.state = name;
     ctx.leadState = name;
+    syncSidebarLead(ctx.doc, ctx.leadId, name, label);
     applyControls(ctx);
+  }
+
+  async function refreshContext(doc, win) {
+    if (!win?.fetch || !win?.DOMParser || !win?.location?.href) {
+      return;
+    }
+    try {
+      const response = await win.fetch(win.location.href, {
+        credentials: 'same-origin',
+        headers: { Accept: 'text/html' },
+      });
+      if (!response.ok) {
+        return;
+      }
+      const nextDoc = new win.DOMParser().parseFromString(await response.text(), 'text/html');
+      replaceContext(doc, nextDoc);
+    } catch {
+      return;
+    }
   }
 
   function decide(config, ctx, requestId, decision, buttons) {

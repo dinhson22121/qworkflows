@@ -47,3 +47,11 @@ func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *
 	}
 	return dashboardapi.WorkspaceDeps{Workspace: workspace, Renderer: renderer, Bundle: bundle, Now: time.Now}
 }
+
+func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.HistoryDeps {
+	history := dashboardapp.BuildHistory{
+		Agents: agents,
+		Prices: pricesFrom(cfg),
+	}
+	return dashboardapi.HistoryDeps{History: history, Renderer: renderer, Bundle: bundle, Now: time.Now}
+}
