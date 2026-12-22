@@ -14,11 +14,11 @@ import (
 )
 
 const (
-	hostSource         = ""
-	brokerHistory      = 2000
-	brokerBuffer       = 128
-	transcriptsMaxAge  = 7 * 24 * time.Hour
-	watcherRestartWait = 5 * time.Second
+	hostSource           = ""
+	brokerHistory        = 2000
+	brokerBuffer         = 128
+	compactMessagesAfter = 7 * 24 * time.Hour
+	watcherRestartWait   = 5 * time.Second
 )
 
 type agentsModule struct {
@@ -33,15 +33,16 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	broker := agentsinfra.NewBroker(brokerHistory, brokerBuffer)
 	resolver := agentsdomain.NewTeamResolver(teamRules(cfg))
 	list := agentsapp.ListAgents{Repo: repo, Resolver: resolver}
-	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver}
+	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver, Loader: agentsinfra.FileTranscriptLoader{SandboxesDir: cfg.SandboxesDir}}
+	maxAge := historyMaxAge(cfg)
 	newWatcher := func(sandbox, root string) *agentsinfra.Watcher {
 		return &agentsinfra.Watcher{
 			Root:        root,
 			Sandbox:     sandbox,
-			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now},
+			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now, CompactAfter: compactMessagesAfter},
 			Meta:        agentsapp.IngestMeta{Repo: repo, Publisher: broker, Resolver: resolver, Now: time.Now},
 			Tailer:      agentsinfra.NewTailer(),
-			MaxAge:      transcriptsMaxAge,
+			MaxAge:      maxAge,
 		}
 	}
 	return agentsModule{
@@ -62,4 +63,12 @@ func teamRules(cfg config.Config) []agentsdomain.TeamRule {
 		rules = append(rules, agentsdomain.TeamRule{Pattern: r.Pattern, Team: r.Team})
 	}
 	return rules
+}
+
+func historyMaxAge(cfg config.Config) time.Duration {
+	days := cfg.HistoryDays
+	if days <= 0 {
+		days = config.DefaultHistoryDays
+	}
+	return time.Duration(days) * 24 * time.Hour
 }

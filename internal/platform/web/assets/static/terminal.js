@@ -13,6 +13,7 @@
   const TAIL_LIMIT = 500;
   const MAX_SYNC_PAGES = 20;
   const CONNECTION_CHIP_ID = 'agent-connection';
+  const HISTORY_NOTE_ID = 'agent-history-note';
 
   const config = {
     messagesUrl: terminal.dataset.messagesUrl,
@@ -308,6 +309,7 @@
     lastSeq = 0;
     epoch = null;
     historyLoaded = false;
+    setHistoryNote(false);
     terminal.replaceChildren();
   }
 
@@ -325,6 +327,13 @@
     return typeof incoming === 'number' && epoch !== null && incoming !== epoch;
   }
 
+  function setHistoryNote(unavailable) {
+    const note = document.getElementById(HISTORY_NOTE_ID);
+    if (note) {
+      note.hidden = !unavailable;
+    }
+  }
+
   function renderHistory(body) {
     if (isEpochMismatch(body)) {
       resetTerminal();
@@ -332,6 +341,9 @@
     }
     if (typeof body?.agent?.epoch === 'number') {
       epoch = body.agent.epoch;
+    }
+    if (body?.historyUnavailable === true) {
+      setHistoryNote(true);
     }
     const messages = Array.isArray(body?.messages) ? body.messages : [];
     let queued = false;

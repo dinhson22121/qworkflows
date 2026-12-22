@@ -33,10 +33,11 @@ var (
 )
 
 type messagesResponse struct {
-	Agent     agentJSON     `json:"agent"`
-	Messages  []messageJSON `json:"messages"`
-	HasMore   bool          `json:"hasMore"`
-	NextAfter int64         `json:"nextAfter"`
+	Agent              agentJSON     `json:"agent"`
+	Messages           []messageJSON `json:"messages"`
+	HasMore            bool          `json:"hasMore"`
+	NextAfter          int64         `json:"nextAfter"`
+	HistoryUnavailable bool          `json:"historyUnavailable"`
 }
 
 type agentJSON struct {
@@ -82,10 +83,11 @@ func (h handler) messages(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, messagesResponse{
-		Agent:     agentDTO(detail.Summary),
-		Messages:  messageDTOs(detail.Messages),
-		HasMore:   detail.HasMore,
-		NextAfter: detail.NextAfter,
+		Agent:              agentDTO(detail.Summary),
+		Messages:           messageDTOs(detail.Messages),
+		HasMore:            detail.HasMore,
+		NextAfter:          detail.NextAfter,
+		HistoryUnavailable: detail.HistoryUnavailable,
 	})
 }
 

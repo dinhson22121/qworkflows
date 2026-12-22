@@ -2,6 +2,7 @@ package infrastructure
 
 import (
 	"errors"
+	"os/exec"
 	"runtime"
 	"testing"
 	"time"
@@ -159,4 +160,20 @@ func assertExitEvent(t *testing.T, proc application.Process) {
 		}
 	}
 	t.Fatal("events closed without ProcExited")
+}
+
+func TestStartReturnsErrorAndReapsWhenChildExitsBeforeReady(t *testing.T) {
+	cmd := exec.Command("/bin/sh", "-c", "exec <&-; exit 0")
+	hooks := defaultSysHooks
+	hooks.beforeReady = func(p *cliProcess) {
+		<-p.leaderExited
+	}
+	proc, err := startCLIProcess(cmd, graceConfig{exit: shortGrace, term: shortGrace}, hooks)
+	if err == nil {
+		_ = proc.Close()
+		t.Fatal("startCLIProcess succeeded for child that exited before ready, want error")
+	}
+	if proc != nil {
+		t.Fatalf("proc = %v, want nil on start error", proc)
+	}
 }

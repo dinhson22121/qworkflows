@@ -8,9 +8,10 @@ import (
 
 type AgentDetail struct {
 	Summary
-	Messages  []domain.Message
-	HasMore   bool
-	NextAfter int64
+	Messages           []domain.Message
+	HasMore            bool
+	NextAfter          int64
+	HistoryUnavailable bool
 }
 
 type MessageQuery struct {
@@ -28,6 +29,7 @@ type messagePage struct {
 type GetAgent struct {
 	Repo     AgentRepository
 	Resolver domain.TeamResolver
+	Loader   TranscriptLoader
 }
 
 func (uc GetAgent) Execute(id string, query MessageQuery, now time.Time) (AgentDetail, bool) {
@@ -35,13 +37,40 @@ func (uc GetAgent) Execute(id string, query MessageQuery, now time.Time) (AgentD
 	if !found {
 		return AgentDetail{}, false
 	}
-	page := pageMessages(agent.Messages, query)
+	messages, complete := uc.history(agent, query)
+	page := pageMessages(messages, query)
 	return AgentDetail{
-		Summary:   Summarize(agent, uc.Resolver, now),
-		Messages:  page.messages,
-		HasMore:   page.hasMore,
-		NextAfter: page.nextAfter,
+		Summary:            Summarize(agent, uc.Resolver, now),
+		Messages:           page.messages,
+		HasMore:            page.hasMore,
+		NextAfter:          page.nextAfter,
+		HistoryUnavailable: !complete,
 	}, true
+}
+
+func (uc GetAgent) history(agent *domain.Agent, query MessageQuery) ([]domain.Message, bool) {
+	upToDate := !query.Tail && query.AfterSeq >= agent.LastSeq()
+	if !agent.MessagesCompacted || upToDate {
+		return agent.Messages, true
+	}
+	loaded, err := uc.Loader.LoadMessages(agent.Sandbox, agent.TranscriptPath)
+	if err != nil {
+		return agent.Messages, false
+	}
+	return alignSeq(loaded, agent.LastSeq()), true
+}
+
+func alignSeq(messages []domain.Message, lastSeq int64) []domain.Message {
+	if len(messages) == 0 {
+		return messages
+	}
+	shift := max(lastSeq-messages[len(messages)-1].Seq, 0)
+	aligned := make([]domain.Message, len(messages))
+	for i, msg := range messages {
+		msg.Seq += shift
+		aligned[i] = msg
+	}
+	return aligned
 }
 
 func pageMessages(messages []domain.Message, query MessageQuery) messagePage {

@@ -75,3 +75,15 @@ func TestBuildHistoryFiltersAndFallsBackOnInvalidValues(t *testing.T) {
 		t.Fatalf("expected TotalKnown=2 TotalMatched=0, got %d/%d", capped.TotalKnown, capped.TotalMatched)
 	}
 }
+
+func TestBuildHistoryTrimsTeamAndProjectWhenMatching(t *testing.T) {
+	agent := runningAgent("padded", " dev ")
+	agent.Project = " demo "
+	agent.LastActivity = testNow
+	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{agent}}, Prices: domain.APIListPrices()}
+
+	page := uc.Execute(HistoryFilter{Team: "dev", Project: "demo"}, testNow)
+	if len(page.Rows) != 1 || page.Rows[0].ID != "padded" {
+		t.Fatalf("rows = %+v, want padded agent matched after trimming", page.Rows)
+	}
+}

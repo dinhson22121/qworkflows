@@ -56,6 +56,9 @@ func TestFromEnvAppliesDefaultsWhenOptionalVariablesAreUnset(t *testing.T) {
 	if cfg.ClaudeBin != "claude" {
 		t.Errorf("ClaudeBin = %q, want claude", cfg.ClaudeBin)
 	}
+	if cfg.HistoryDays != DefaultHistoryDays {
+		t.Errorf("HistoryDays = %d, want %d", cfg.HistoryDays, DefaultHistoryDays)
+	}
 	if len(cfg.TeamRules) != 10 {
 		t.Errorf("len(TeamRules) = %d, want 10 default rules", len(cfg.TeamRules))
 	}
@@ -436,5 +439,38 @@ func TestFromEnvResolvesAuditLogPathToAbsolute(t *testing.T) {
 
 	if !filepath.IsAbs(cfg.AuditLogPath) || !filepath.IsAbs(cfg.RevocationsFile) {
 		t.Errorf("paths not absolute: %q %q", cfg.AuditLogPath, cfg.RevocationsFile)
+	}
+}
+
+func TestParseHistoryDaysValidatesRange(t *testing.T) {
+	tests := []struct {
+		name    string
+		raw     string
+		want    int
+		wantErr bool
+	}{
+		{name: "empty defaults to 30", raw: "", want: 30},
+		{name: "blank defaults to 30", raw: "  ", want: 30},
+		{name: "lower bound 1", raw: "1", want: 1},
+		{name: "mid range 90", raw: "90", want: 90},
+		{name: "upper bound 365", raw: "365", want: 365},
+		{name: "zero rejected", raw: "0", wantErr: true},
+		{name: "negative rejected", raw: "-5", wantErr: true},
+		{name: "above 365 rejected", raw: "366", wantErr: true},
+		{name: "non numeric rejected", raw: "abc", wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := ParseHistoryDays(tt.raw)
+			if tt.wantErr {
+				if err == nil || !strings.Contains(err.Error(), "QW_HISTORY_DAYS") {
+					t.Errorf("ParseHistoryDays(%q) err = %v, want QW_HISTORY_DAYS error", tt.raw, err)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Errorf("ParseHistoryDays(%q) = %d, %v; want %d", tt.raw, got, err, tt.want)
+			}
+		})
 	}
 }

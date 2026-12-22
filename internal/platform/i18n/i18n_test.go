@@ -97,27 +97,30 @@ func TestNumberUsesLocaleSeparators(t *testing.T) {
 func TestCompactFormatsLargeNumbersByLocaleWithout1000K(t *testing.T) {
 	b := mustLoad(t)
 	cases := []struct {
+		name string
 		lang Lang
 		n    int64
 		want string
 	}{
-		{EN, 0, "0"},
-		{EN, 999, "999"},
-		{VI, 999, "999"},
-		{EN, 12300, "12.3K"},
-		{VI, 12300, "12,3K"},
-		{EN, 999950, "1.0M"},
-		{VI, 999950, "1,0M"},
-		{EN, 326219118, "326.2M"},
-		{VI, 326219118, "326,2M"},
-		{EN, 1200000000, "1.2B"},
-		{VI, 1200000000, "1,2B"},
-		{EN, -1500, "-1.5K"},
+		{"zero", EN, 0, "0"},
+		{"under 1000 en", EN, 999, "999"},
+		{"under 1000 vi", VI, 999, "999"},
+		{"thousands en", EN, 12300, "12.3K"},
+		{"thousands vi", VI, 12300, "12,3K"},
+		{"promotes 999950 to 1.0M en", EN, 999950, "1.0M"},
+		{"promotes 999950 to 1,0M vi", VI, 999950, "1,0M"},
+		{"millions en", EN, 326219118, "326.2M"},
+		{"millions vi", VI, 326219118, "326,2M"},
+		{"billions en", EN, 1200000000, "1.2B"},
+		{"billions vi", VI, 1200000000, "1,2B"},
+		{"negative thousands en", EN, -1500, "-1.5K"},
 	}
 	for _, c := range cases {
-		if got := b.Compact(c.lang, c.n); got != c.want {
-			t.Errorf("Compact(%s,%d)=%q want %q", c.lang, c.n, got, c.want)
-		}
+		t.Run(c.name, func(t *testing.T) {
+			if got := b.Compact(c.lang, c.n); got != c.want {
+				t.Errorf("Compact(%s,%d)=%q want %q", c.lang, c.n, got, c.want)
+			}
+		})
 	}
 }
 

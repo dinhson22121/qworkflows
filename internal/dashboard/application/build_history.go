@@ -160,10 +160,10 @@ func matchesHistoryFilter(agent agentsapp.Summary, filter HistoryFilter, query s
 	if filter.Status != "" && agent.Status != filter.Status {
 		return false
 	}
-	if filter.Team != "" && agent.Team != filter.Team {
+	if filter.Team != "" && strings.TrimSpace(agent.Team) != filter.Team {
 		return false
 	}
-	if filter.Project != "" && agent.Project != filter.Project {
+	if filter.Project != "" && strings.TrimSpace(agent.Project) != filter.Project {
 		return false
 	}
 	if query == "" {

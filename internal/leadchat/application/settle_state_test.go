@@ -12,8 +12,8 @@ func TestSettleAfterTurnEndLeavesIdle(t *testing.T) {
 	sendTurn(t, h, info.ID)
 	askBash(h, "r1")
 	h.proc.emit(ProcessEvent{Kind: ProcResult})
-	waitFor(t, "turn complete", func() bool {
-		return countEvents(h.replayLen(info.ID), domain.EventStatus, "turn complete") == 1
+	waitFor(t, StatusTurnComplete, func() bool {
+		return countEvents(h.replayLen(info.ID), domain.EventStatus, StatusTurnComplete) == 1
 	})
 	if got := h.infoOf(info.ID).State; got != domain.StateWaitingApproval {
 		t.Fatalf("state after turn end with pending request = %s, want waiting_approval", got)

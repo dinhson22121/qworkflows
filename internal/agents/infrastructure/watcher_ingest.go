@@ -106,7 +106,7 @@ func (w *Watcher) ingestTranscript(source domain.Source, path string, file *os.F
 	if err != nil || (len(lines) == 0 && !reset) {
 		return
 	}
-	w.Transcripts.Execute(application.IngestInput{Source: source, Lines: lines, Reset: reset})
+	w.Transcripts.Execute(application.IngestInput{Source: source, Path: path, Lines: lines, Reset: reset})
 }
 
 func readMeta(file *os.File) ([]byte, error) {

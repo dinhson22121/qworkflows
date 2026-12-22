@@ -117,6 +117,7 @@ function harness(initialHistory) {
       dataset: { labelRunning: 'Running', labelFinished: 'Finished' },
     }),
     'agent-connection': Object.assign(createNode('span'), { hidden: true }),
+    'agent-history-note': Object.assign(createNode('p'), { hidden: true }),
   };
   const state = { history: initialHistory ?? { agent: { epoch: 1 }, messages: [] }, respond: null };
   const document = {
@@ -377,4 +378,14 @@ describe('terminal epoch and ordering on history sync', () => {
     assert.equal(order[1].includes('second queued row'), true);
     assert.equal(order[2].includes('catch up row'), true);
   });
+});
+
+describe('terminal history note', () => {
+  for (const historyUnavailable of [true, false]) {
+    test(`note is ${historyUnavailable ? 'shown' : 'hidden'} when historyUnavailable is ${historyUnavailable}`, async () => {
+      const ui = harness({ agent: { epoch: 1 }, messages: [], historyUnavailable });
+      await flush();
+      assert.equal(ui.elements['agent-history-note'].hidden, !historyUnavailable);
+    });
+  }
 });

@@ -1,8 +1,10 @@
 package application
 
 import (
+	"errors"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
@@ -227,4 +229,79 @@ func repoWithSeededMessages(count int) *fakeRepo {
 	repo := newFakeRepo()
 	repo.agents[testSessionID] = agent
 	return repo
+}
+
+type fakeTranscriptLoader struct {
+	messages []domain.Message
+	gotPath  string
+	sandbox  string
+	calls    int
+	err      error
+}
+
+func (f *fakeTranscriptLoader) LoadMessages(sandbox, path string) ([]domain.Message, error) {
+	f.sandbox = sandbox
+	f.gotPath = path
+	f.calls++
+	return f.messages, f.err
+}
+
+func TestGetAgentLazyLoadsCompactedMessagesFromFile(t *testing.T) {
+	agent := domain.NewLead(testSessionID, testProjectDir)
+	agent.Sandbox = "box"
+	agent.TranscriptPath = "/tmp/old.jsonl"
+	agent.CompactMessages()
+	repo := newFakeRepo()
+	repo.agents[testSessionID] = agent
+
+	loader := &fakeTranscriptLoader{
+		messages: []domain.Message{{Seq: 1, Role: domain.RoleUser, Text: "reloaded"}},
+	}
+	uc := GetAgent{Repo: repo, Resolver: testResolver, Loader: loader}
+
+	detail, ok := uc.Execute(testSessionID, MessageQuery{Tail: true, Limit: 10}, testNow)
+	if !ok {
+		t.Fatal("agent not found")
+	}
+	if loader.gotPath != "/tmp/old.jsonl" || loader.sandbox != "box" {
+		t.Fatalf("loaded %q from sandbox %q, want /tmp/old.jsonl from box", loader.gotPath, loader.sandbox)
+	}
+	if len(detail.Messages) != 1 || detail.Messages[0].Text != "reloaded" {
+		t.Fatalf("messages = %+v, want reloaded message", detail.Messages)
+	}
+}
+
+func TestGetAgentReadsACompactedAgentOnlyWhenMessagesAreNeeded(t *testing.T) {
+	line := []byte(`{"type":"user","timestamp":"2026-04-01T10:00:00Z","message":{"role":"user","content":"hello"}}`)
+	loaded := []domain.Message{{Seq: 1, Text: "one"}, {Seq: 2, Text: "two"}}
+	cases := map[string]struct {
+		query       MessageQuery
+		err         error
+		calls       int
+		seqs        []int64
+		unavailable bool
+	}{
+		"loaded messages end at the last known number": {query: MessageQuery{Tail: true, Limit: 10}, calls: 1, seqs: []int64{2, 3}},
+		"an up to date reader needs no file":           {query: MessageQuery{AfterSeq: 3}},
+		"an unreadable file is reported":               {query: MessageQuery{Tail: true, Limit: 10}, err: errors.New("gone"), calls: 1, unavailable: true},
+	}
+	for name, tt := range cases {
+		t.Run(name, func(t *testing.T) {
+			repo := newFakeRepo()
+			ingest := IngestTranscript{Repo: repo, Publisher: &fakePublisher{}, Now: func() time.Time { return testNow }}
+			ingest.Execute(IngestInput{Source: leadSource(), Path: "/tmp/a.jsonl", Lines: [][]byte{line, line, line}})
+			repo.agents[testSessionID].CompactMessages()
+			loader := &fakeTranscriptLoader{messages: loaded, err: tt.err}
+
+			detail, _ := GetAgent{Repo: repo, Resolver: testResolver, Loader: loader}.Execute(testSessionID, tt.query, testNow)
+
+			var seqs []int64
+			for _, msg := range detail.Messages {
+				seqs = append(seqs, msg.Seq)
+			}
+			if loader.calls != tt.calls || !slices.Equal(seqs, tt.seqs) || detail.HistoryUnavailable != tt.unavailable {
+				t.Errorf("calls=%d seqs=%v unavailable=%v, want %d %v %v", loader.calls, seqs, detail.HistoryUnavailable, tt.calls, tt.seqs, tt.unavailable)
+			}
+		})
+	}
 }

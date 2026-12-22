@@ -34,23 +34,25 @@ type messageUsage struct {
 }
 
 type Agent struct {
-	ID           string
-	Kind         Kind
-	ParentID     string
-	Sandbox      string
-	ProjectDir   string
-	Project      string
-	Cwd          string
-	Branch       string
-	AgentType    string
-	Description  string
-	Model        string
-	Finished     bool
-	Epoch        int
-	FirstSeen    time.Time
-	LastActivity time.Time
-	Tokens       map[string]TokenUsage
-	Messages     []Message
+	ID                string
+	Kind              Kind
+	ParentID          string
+	Sandbox           string
+	ProjectDir        string
+	Project           string
+	Cwd               string
+	Branch            string
+	AgentType         string
+	Description       string
+	Model             string
+	Finished          bool
+	Epoch             int
+	FirstSeen         time.Time
+	LastActivity      time.Time
+	Tokens            map[string]TokenUsage
+	Messages          []Message
+	TranscriptPath    string
+	MessagesCompacted bool
 
 	usageByMessage map[string]messageUsage
 	unkeyedUsage   []messageUsage
@@ -93,6 +95,16 @@ func (a *Agent) TotalTokens() TokenUsage {
 
 func (a *Agent) IsPartial() bool {
 	return !a.hasUsage
+}
+
+func (a *Agent) LastSeq() int64 {
+	return a.nextSeq
+}
+
+func (a *Agent) CompactMessages() {
+	a.Messages = nil
+	a.seenBlocks = nil
+	a.MessagesCompacted = true
 }
 
 func (a *Agent) Status(now time.Time) Status {

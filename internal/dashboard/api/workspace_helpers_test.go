@@ -142,3 +142,16 @@ func TestFeedTimeShowsClockTodayAndDateTimeEarlier(t *testing.T) {
 		t.Errorf("yesterday feedTime = %q, want %q", got, want)
 	}
 }
+
+func TestWorkspaceAgentViewsSearchIncludesModelAndDisplayedFamily(t *testing.T) {
+	page := mustWorkspacePage(t)
+	views := workspaceAgentViews(page, []application.WorkspaceAgent{
+		{ID: "a1", Team: "dev", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Task: "ship"},
+	})
+	if len(views) != 1 {
+		t.Fatalf("len = %d, want 1", len(views))
+	}
+	if !strings.Contains(views[0].Search, "claude-opus-4-6") || !strings.Contains(views[0].Search, "Opus") {
+		t.Fatalf("Search = %q, want model and displayed family", views[0].Search)
+	}
+}

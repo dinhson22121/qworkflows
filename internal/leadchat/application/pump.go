@@ -63,7 +63,7 @@ func (sess *session) becomeReady(cliSessionID string) {
 		return
 	}
 	updateStateLocked(sess, domain.StateIdle)
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: "ready"})
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: StatusReady})
 }
 
 func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
@@ -92,7 +92,7 @@ func (sess *session) handleTurnEnd() {
 	}
 	sess.turnActive = false
 	updateStateLocked(sess, domain.StateIdle)
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: "turn complete"})
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: StatusTurnComplete})
 }
 
 func toolRequest(ev ProcessEvent) domain.ToolRequest {
