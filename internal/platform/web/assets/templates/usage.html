@@ -2,12 +2,12 @@
 <link rel="stylesheet" href="/static/overview.css">
 {{template "nav" .}}
 <div class="ov-page">
-  <header class="ov-header">
-    <div class="ov-brand">
-      <h1 class="ov-title">{{call .T "usage.heading"}}</h1>
-      <p class="ov-subtitle">{{call .T "usage.subtitle"}}</p>
-      <p class="ov-muted ov-small">{{call .T "usage.estimate_note"}}</p>
-      {{if .UnpricedNote}}<p class="ov-small" role="note">{{.UnpricedNote}}</p>{{end}}
+  <header class="qw-page-head">
+    <div>
+      <h1 class="qw-page-title">{{call .T "usage.heading"}}</h1>
+      <p class="qw-page-sub">{{call .T "usage.subtitle"}}</p>
+      <p class="qw-page-note">{{call .T "usage.estimate_note"}}</p>
+      {{if .UnpricedNote}}<p class="qw-page-note" role="note">{{.UnpricedNote}}</p>{{end}}
     </div>
     <nav class="qw-seg" aria-label="{{call .T "usage.range.label"}}">
       {{range .Ranges}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
@@ -35,7 +35,7 @@
   </section>
 
   <section class="ov-panel" aria-labelledby="usage-daily-h">
-    <h2 id="usage-daily-h" class="ov-panel-title">{{call .T "usage.daily.heading"}}</h2>
+    <h2 id="usage-daily-h" class="qw-panel-title">{{call .T "usage.daily.heading"}}</h2>
     <table class="usage-daily-table">
       <thead>
         <tr>
@@ -63,7 +63,7 @@
   {{if .HasUsage}}
   <div class="usage-grid">
     <section class="ov-panel" aria-labelledby="usage-models-h">
-      <h2 id="usage-models-h" class="ov-panel-title">{{call .T "usage.models.heading"}}</h2>
+      <h2 id="usage-models-h" class="qw-panel-title">{{call .T "usage.models.heading"}}</h2>
       {{range .Models}}
         <div class="ov-model">
           <div class="ov-model-head">
@@ -76,7 +76,7 @@
     </section>
 
     <section class="ov-panel" aria-labelledby="usage-projects-h">
-      <h2 id="usage-projects-h" class="ov-panel-title">{{call .T "usage.projects.heading"}}</h2>
+      <h2 id="usage-projects-h" class="qw-panel-title">{{call .T "usage.projects.heading"}}</h2>
       <div class="table-scroll">
         <table class="ov-table">
           <thead>
@@ -103,7 +103,7 @@
   </div>
 
   <section class="ov-panel" aria-labelledby="usage-agents-h">
-    <h2 id="usage-agents-h" class="ov-panel-title">{{call .T "usage.agents.heading"}}</h2>
+    <h2 id="usage-agents-h" class="qw-panel-title">{{call .T "usage.agents.heading"}}</h2>
     <div class="table-scroll">
       <table class="ov-table usage-agents">
         <thead>
@@ -133,7 +133,7 @@
   </section>
   {{else}}
   <section class="ov-panel">
-    <p class="hist-empty">{{call .T "usage.empty"}}</p>
+    <div class="qw-empty"><span class="qw-art qw-art-pots" aria-hidden="true"></span><p>{{call .T "usage.empty"}}</p></div>
   </section>
   {{end}}
 </div>

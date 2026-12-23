@@ -129,6 +129,7 @@
   "ws.nav.label": "Main navigation",
   "ws.nav.overview": "Overview",
   "ws.nav.workspace": "Workspace",
+  "ws.subtitle": "Running agents, who delegates to whom, and the live terminal of each one.",
   "ws.search.label": "Find an agent or ticket",
   "ws.search.placeholder": "Search agents, tickets…",
   "ws.live": "Live",

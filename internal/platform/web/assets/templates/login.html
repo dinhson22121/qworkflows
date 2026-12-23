@@ -3,7 +3,7 @@
 <main class="login-card">
   <header class="login-header">
     <div class="login-brand">
-      <h1 class="login-title">qworkflows</h1>
+      <h1 class="login-title"><span class="qw-logo" aria-hidden="true"></span>qworkflows</h1>
       <div class="login-switches">
         <nav class="lang-switch" aria-label="{{call .T "lang.label"}}">
           {{range .Langs}}<a class="lang-option{{if .Active}} is-active{{end}}" href="/auth/lang/{{.Code}}"{{if .Active}} aria-current="true"{{end}}>{{.Code}}</a>{{end}}

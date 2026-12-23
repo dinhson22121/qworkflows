@@ -64,7 +64,7 @@ func TestUsagePageRendersTotalsDailyBarsTablesAndEstimateNote(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		`aria-current="page">Usage</a>`,
+		`href="/usage" aria-current="page"`,
 		`Costs are estimates at API list prices.`,
 		`href="/usage?days=7"`,
 		`href="/usage?days=30"`,

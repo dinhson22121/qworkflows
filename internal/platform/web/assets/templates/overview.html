@@ -2,10 +2,10 @@
 <link rel="stylesheet" href="/static/overview.css">
 {{template "nav" .}}
 <div class="ov-page">
-  <header class="ov-header">
-    <div class="ov-brand">
-      <h1 class="ov-title">{{call .T "nav.overview"}}</h1>
-      <p class="ov-subtitle">{{call .T "overview.subtitle"}}</p>
+  <header class="qw-page-head">
+    <div>
+      <h1 class="qw-page-title">{{call .T "nav.overview"}}</h1>
+      <p class="qw-page-sub">{{call .T "overview.subtitle"}}</p>
     </div>
     <div class="ov-controls">
       <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
@@ -29,7 +29,7 @@
     <div class="ov-main">
       <section class="ov-floor" aria-labelledby="floor-h">
         <div class="ov-floor-head">
-          <h2 id="floor-h" class="ov-floor-title">{{call .T "overview.floor.title"}}</h2>
+          <h2 id="floor-h" class="qw-panel-title">{{call .T "overview.floor.title"}}</h2>
           <div class="ov-legend">
             {{range .Legend}}<span class="ov-legend-item"><span class="{{.DotClass}}"></span>{{.Label}}</span>{{end}}
           </div>
@@ -68,7 +68,7 @@
       <aside class="ov-aside">
         <section class="ov-panel" aria-labelledby="tok-h">
           <div class="ov-stack-sm">
-            <h2 id="tok-h" class="ov-panel-title">{{call .T "overview.models.title"}}</h2>
+            <h2 id="tok-h" class="qw-panel-title">{{call .T "overview.models.title"}}</h2>
             <span class="ov-muted ov-small">{{.ModelsSub}}</span>
           </div>
           {{range .Models}}
@@ -87,7 +87,7 @@
           </div>
         </section>
         <section class="ov-panel ov-sources" aria-labelledby="src-h">
-          <h2 id="src-h" class="ov-panel-title ov-panel-title-sm">{{call .T "source.title"}}</h2>
+          <h2 id="src-h" class="qw-panel-title">{{call .T "source.title"}}</h2>
           <div class="ov-source-row"><span>{{call .T "source.claude"}}</span><span class="is-ok">{{call .T "source.reading"}}</span></div>
           <p class="ov-muted ov-small">{{call .T "source.readonly"}}</p>
         </section>
@@ -96,7 +96,7 @@
 
     <section class="ov-panel" aria-labelledby="work-h">
       <div class="ov-section-head">
-        <h2 id="work-h" class="ov-panel-title">{{call .T "overview.work.title"}}</h2>
+        <h2 id="work-h" class="qw-panel-title">{{call .T "overview.work.title"}}</h2>
         <span class="ov-muted ov-small">{{call .T "overview.work.sub"}}</span>
       </div>
       <div class="ov-work-grid">
@@ -144,7 +144,7 @@
     </section>
 
     <section class="ov-panel" aria-labelledby="list-h">
-      <h2 id="list-h" class="ov-panel-title">{{call .T "overview.table.title"}}</h2>
+      <h2 id="list-h" class="qw-panel-title">{{call .T "overview.table.title"}}</h2>
       <div class="table-scroll">
         <table class="ov-table">
           <thead>

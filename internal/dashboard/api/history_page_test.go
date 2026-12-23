@@ -64,7 +64,7 @@ func TestHistoryPageRendersRowsLinksAndPagination(t *testing.T) {
 	}
 	body := rec.Body.String()
 	for _, want := range []string{
-		`aria-current="page">History</a>`,
+		`href="/history" aria-current="page"`,
 		`href="/agents/agent-9"`,
 		`review &lt;script&gt;auth&lt;/script&gt;`,
 		`title="12,345"`,

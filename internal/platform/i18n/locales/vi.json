@@ -129,6 +129,7 @@
   "ws.nav.label": "Điều hướng chính",
   "ws.nav.overview": "Tổng quan",
   "ws.nav.workspace": "Workspace",
+  "ws.subtitle": "Các agent đang chạy, ai giao việc cho ai và terminal trực tiếp của từng agent.",
   "ws.search.label": "Tìm agent hoặc ticket",
   "ws.search.placeholder": "Tìm agent, ticket…",
   "ws.live": "Trực tiếp",
