@@ -21,7 +21,7 @@ func (l FileTranscriptLoader) LoadMessages(sandbox, path string) ([]domain.Messa
 	}
 	defer file.Close()
 	tmp := domain.NewLead("", "")
-	_, err = streamLines(file, 0, func(line []byte) {
+	_, err = streamLines(file, 0, func(line []byte, _ int64) {
 		if entry, ok := domain.ParseEntry(line); ok {
 			tmp.ApplyEntry(entry)
 		}

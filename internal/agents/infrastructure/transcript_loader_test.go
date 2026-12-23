@@ -132,12 +132,7 @@ func ingestWholeFile(t *testing.T, path string, source domain.Source, now time.T
 	t.Helper()
 	repo := NewMemoryRepository()
 	uc := application.IngestTranscript{Repo: repo, Publisher: NewBroker(16, 16), Now: func() time.Time { return now }, CompactAfter: 7 * 24 * time.Hour}
-	file, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer file.Close()
-	lines, reset, err := NewTailer().Read(path, file)
+	lines, reset, err := readTail(t, NewTailer(), path)
 	if err != nil {
 		t.Fatal(err)
 	}

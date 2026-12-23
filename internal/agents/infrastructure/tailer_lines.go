@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
 )
 
 const (
@@ -16,34 +15,26 @@ const (
 	lineTerminators   = "\r\n"
 )
 
-func readLines(file *os.File, offset int64) ([][]byte, int64, error) {
-	var lines [][]byte
-	consumed, err := streamLines(file, offset, func(line []byte) {
-		lines = append(lines, line)
-	})
-	if err != nil {
-		return nil, 0, err
-	}
-	return lines, consumed, nil
-}
-
-func readBatches(file *os.File, offset int64, limit int, onBatch func(lines [][]byte, more bool)) (int64, error) {
+func readBatches(file io.ReadSeeker, offset int64, limit int, onBatch func(lines [][]byte, more bool)) (int64, error) {
 	if limit <= 0 {
 		limit = defaultBatchBytes
 	}
 	var lines [][]byte
 	var batchBytes int
-	consumed, err := streamLines(file, offset, func(line []byte) {
+	var delivered, pending int64
+	consumed, err := streamLines(file, offset, func(line []byte, end int64) {
 		if len(lines) > 0 && batchBytes+len(line) > limit {
 			onBatch(lines, true)
+			delivered = pending
 			lines = nil
 			batchBytes = 0
 		}
 		lines = append(lines, line)
 		batchBytes += len(line)
+		pending = end
 	})
 	if err != nil {
-		return 0, err
+		return delivered, err
 	}
 	if len(lines) > 0 {
 		onBatch(lines, false)
@@ -51,7 +42,7 @@ func readBatches(file *os.File, offset int64, limit int, onBatch func(lines [][]
 	return consumed, nil
 }
 
-func streamLines(file *os.File, offset int64, onLine func([]byte)) (int64, error) {
+func streamLines(file io.ReadSeeker, offset int64, onLine func(line []byte, end int64)) (int64, error) {
 	if _, err := file.Seek(offset, io.SeekStart); err != nil {
 		return 0, fmt.Errorf("seek transcript: %w", err)
 	}
@@ -67,7 +58,7 @@ func streamLines(file *os.File, offset int64, onLine func([]byte)) (int64, error
 		}
 		consumed += size
 		if !tooLong && len(line) > 0 {
-			onLine(line)
+			onLine(line, consumed)
 		}
 	}
 }
