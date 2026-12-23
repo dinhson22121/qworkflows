@@ -4,6 +4,7 @@
   const POLL_MS = 5000;
   const ENABLED_KEY = 'qw_alerts_enabled';
   const SEEN_KEY = 'qw_alerts_seen';
+  const DEDUP_LOCK = 'qw_alerts_dedup';
   const SEEN_TTL_MS = 10 * 60 * 1000;
   const LEADS_URL = '/api/leads';
   const BADGE_ID = 'qw-chat-badge';
@@ -159,6 +160,17 @@
     return true;
   }
 
+  async function claimDedupKeyLocked(storage, key, nowFn, locks) {
+    if (locks && typeof locks.request === 'function') {
+      try {
+        return await locks.request(DEDUP_LOCK, () => claimDedupKey(storage, key, nowFn()));
+      } catch {
+        return claimDedupKey(storage, key, nowFn());
+      }
+    }
+    return claimDedupKey(storage, key, nowFn());
+  }
+
   function readEnabled(storage) {
     if (!storage) return false;
     try {
@@ -178,7 +190,7 @@
   }
 
   function createController(env) {
-    const { win, doc, fetchFn, storage, NotificationCtor, nowFn } = env;
+    const { win, doc, fetchFn, storage, NotificationCtor, nowFn, locks } = env;
     const badge = doc.getElementById(BADGE_ID);
     const btn = doc.getElementById(BUTTON_ID);
     const label = doc.getElementById(LABEL_ID) || btn;
@@ -220,9 +232,9 @@
       }
     }
 
-    function notify(ev) {
+    async function notify(ev) {
       if (!btn || !supported || !enabled || permission() !== PERMISSION_GRANTED) return;
-      if (!claimDedupKey(storage, ev.key, nowFn())) return;
+      if (!(await claimDedupKeyLocked(storage, ev.key, nowFn, locks))) return;
       const title = ev.kind === 'approval'
         ? btn.dataset.titleApproval
         : btn.dataset.titleFinished;
@@ -248,7 +260,7 @@
         const { next, events } = diffAlerts(snapshot, payload);
         snapshot = next;
         for (const ev of events) {
-          notify(ev);
+          await notify(ev);
         }
       } catch {
         return;
@@ -329,6 +341,7 @@
       storage: window.localStorage,
       NotificationCtor: typeof window.Notification === 'function' ? window.Notification : undefined,
       nowFn: Date.now,
+      locks: typeof navigator !== 'undefined' ? navigator.locks : undefined,
     });
     ctrl.start();
   }

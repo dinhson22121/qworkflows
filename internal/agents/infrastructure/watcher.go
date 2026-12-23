@@ -38,6 +38,7 @@ type Watcher struct {
 	Meta        MetaIngestor
 	Tailer      *Tailer
 	MaxAge      time.Duration
+	BatchBytes  int
 	Now         func() time.Time
 	Debounce    time.Duration
 	Logf        func(format string, args ...any)
@@ -174,6 +175,13 @@ func (w *Watcher) debounceDelay() time.Duration {
 		return defaultDebounce
 	}
 	return w.Debounce
+}
+
+func (w *Watcher) batchBytes() int {
+	if w.BatchBytes <= 0 {
+		return defaultBatchBytes
+	}
+	return w.BatchBytes
 }
 
 func (w *Watcher) logf(format string, args ...any) {

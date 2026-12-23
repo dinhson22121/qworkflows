@@ -235,3 +235,41 @@ func TestIngestTranscriptKeepsReadingTheFileWhenACompactedAgentResumes(t *testin
 		t.Fatal("a rewritten transcript is fully in memory again")
 	}
 }
+
+func TestIngestTranscriptWorksWithNilNow(t *testing.T) {
+	repo := newFakeRepo()
+	uc := IngestTranscript{
+		Repo:         repo,
+		Publisher:    &fakePublisher{},
+		CompactAfter: 7 * 24 * time.Hour,
+	}
+
+	oldLine := []byte(`{"type":"user","timestamp":"2020-01-01T10:00:00Z","message":{"role":"user","content":"ancient"}}`)
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/ancient.jsonl", Lines: [][]byte{oldLine}})
+
+	agent, ok := repo.Get(testSessionID)
+	if !ok || !agent.MessagesCompacted || len(agent.Messages) != 0 {
+		t.Fatalf("expected compacted agent with nil Now, got ok=%v compacted=%v len=%d", ok, agent.MessagesCompacted, len(agent.Messages))
+	}
+}
+
+func TestIngestTranscriptDefersCompactionWhileMoreBatchesRemain(t *testing.T) {
+	repo := newFakeRepo()
+	now := time.Date(2026, 4, 20, 12, 0, 0, 0, time.UTC)
+	uc := IngestTranscript{
+		Repo:         repo,
+		Publisher:    &fakePublisher{},
+		Now:          func() time.Time { return now },
+		CompactAfter: 7 * 24 * time.Hour,
+	}
+	oldLine := []byte(`{"type":"user","timestamp":"2026-04-01T10:00:00Z","message":{"role":"user","content":"old"}}`)
+	recentLine := []byte(`{"type":"user","timestamp":"2026-04-20T11:59:00Z","message":{"role":"user","content":"recent"}}`)
+
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/mixed.jsonl", Lines: [][]byte{oldLine}, More: true})
+	uc.Execute(IngestInput{Source: leadSource(), Path: "/tmp/mixed.jsonl", Lines: [][]byte{recentLine}, More: false})
+
+	agent, _ := repo.Get(testSessionID)
+	if agent.MessagesCompacted || len(agent.Messages) != 2 {
+		t.Fatalf("expected non-compacted agent with 2 messages, got compacted=%v len=%d", agent.MessagesCompacted, len(agent.Messages))
+	}
+}

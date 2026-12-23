@@ -33,7 +33,8 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	broker := agentsinfra.NewBroker(brokerHistory, brokerBuffer)
 	resolver := agentsdomain.NewTeamResolver(teamRules(cfg))
 	list := agentsapp.ListAgents{Repo: repo, Resolver: resolver}
-	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver, Loader: agentsinfra.FileTranscriptLoader{SandboxesDir: cfg.SandboxesDir}}
+	loader := agentsinfra.NewCachedTranscriptLoader(agentsinfra.FileTranscriptLoader{SandboxesDir: cfg.SandboxesDir})
+	get := agentsapp.GetAgent{Repo: repo, Resolver: resolver, Loader: loader}
 	maxAge := historyMaxAge(cfg)
 	newWatcher := func(sandbox, root string) *agentsinfra.Watcher {
 		return &agentsinfra.Watcher{
