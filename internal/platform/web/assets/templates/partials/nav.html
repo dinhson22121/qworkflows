@@ -1,29 +1,27 @@
 {{define "nav"}}
-<header class="qw-nav-bar">
-  <div class="qw-nav-inner">
-    <a class="qw-brand" href="/">
-      <span class="qw-logo" aria-hidden="true">q</span>
-      <span class="qw-brand-name">{{call .T "app.name"}}</span>
-    </a>
-    <nav class="qw-nav-links" aria-label="{{call .T "nav.main"}}">
-      <a class="qw-nav-link{{if eq .ActiveNav "overview"}} is-active{{end}}" href="/"{{if eq .ActiveNav "overview"}} aria-current="page"{{end}}>{{call .T "nav.overview"}}</a>
-      <a class="qw-nav-link{{if eq .ActiveNav "workspace"}} is-active{{end}}" href="/workspace"{{if eq .ActiveNav "workspace"}} aria-current="page"{{end}}>{{call .T "nav.workspace"}}</a>
-      <a class="qw-nav-link{{if eq .ActiveNav "chat"}} is-active{{end}}" href="/chat"{{if eq .ActiveNav "chat"}} aria-current="page"{{end}}>{{call .T "nav.chat"}}<span class="qw-nav-badge" id="qw-chat-badge" hidden></span></a>
-      <a class="qw-nav-link{{if eq .ActiveNav "history"}} is-active{{end}}" href="/history"{{if eq .ActiveNav "history"}} aria-current="page"{{end}}>{{call .T "nav.history"}}</a>
-      <a class="qw-nav-link{{if eq .ActiveNav "usage"}} is-active{{end}}" href="/usage"{{if eq .ActiveNav "usage"}} aria-current="page"{{end}}>{{call .T "nav.usage"}}</a>
+<header class="qw-side">
+  <a class="qw-brand" href="/">
+    <span class="qw-logo" aria-hidden="true"></span>
+    <span class="qw-brand-name">{{call .T "app.name"}}</span>
+  </a>
+  <nav class="qw-nav-links" aria-label="{{call .T "nav.main"}}">
+    <a class="qw-nav-link" href="/"{{if eq .ActiveNav "overview"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 11.5 12 5l8 6.5V20h-5.5v-5h-5v5H4z"/></svg>{{call .T "nav.overview"}}</a>
+    <a class="qw-nav-link" href="/workspace"{{if eq .ActiveNav "workspace"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M10 10v9"/></svg>{{call .T "nav.workspace"}}</a>
+    <a class="qw-nav-link" href="/chat"{{if eq .ActiveNav "chat"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6h14v10h-7l-4 3.5V16H5z"/></svg>{{call .T "nav.chat"}}<span class="qw-nav-badge" id="qw-chat-badge" hidden></span></a>
+    <a class="qw-nav-link" href="/history"{{if eq .ActiveNav "history"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>{{call .T "nav.history"}}</a>
+    <a class="qw-nav-link" href="/usage"{{if eq .ActiveNav "usage"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V12M12 19V5M19 19v-9M3.5 19h17"/></svg>{{call .T "nav.usage"}}</a>
+  </nav>
+  <div class="qw-nav-controls">
+    <button type="button" class="qw-nav-btn qw-alerts-btn" id="qw-alerts-btn" aria-pressed="false" data-label-on="{{call .T "alerts.on"}}" data-label-off="{{call .T "alerts.off"}}" data-label-denied="{{call .T "alerts.denied"}}" data-label-unsupported="{{call .T "alerts.unsupported"}}" data-title-approval="{{call .T "alerts.approval_title"}}" data-title-finished="{{call .T "alerts.finished_title"}}"><svg class="qw-alerts-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="qw-alerts-label" id="qw-alerts-label">{{call .T "alerts.off"}}</span></button>
+    <nav class="qw-seg" aria-label="{{call .T "lang.label"}}">
+      {{range .NavLanguages}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
-    <div class="qw-nav-controls">
-      <button type="button" class="qw-nav-btn qw-alerts-btn" id="qw-alerts-btn" aria-pressed="false" data-label-on="{{call .T "alerts.on"}}" data-label-off="{{call .T "alerts.off"}}" data-label-denied="{{call .T "alerts.denied"}}" data-label-unsupported="{{call .T "alerts.unsupported"}}" data-title-approval="{{call .T "alerts.approval_title"}}" data-title-finished="{{call .T "alerts.finished_title"}}"><svg class="qw-alerts-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="qw-alerts-label" id="qw-alerts-label">{{call .T "alerts.off"}}</span></button>
-      <nav class="qw-seg" aria-label="{{call .T "lang.label"}}">
-        {{range .NavLanguages}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-      </nav>
-      <nav class="qw-seg" aria-label="{{call .T "theme.label"}}">
-        {{range .NavThemes}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-      </nav>
-      <form class="qw-logout" method="post" action="/auth/logout">
-        <button type="submit" class="qw-nav-btn">{{call .T "nav.logout"}}</button>
-      </form>
-    </div>
+    <nav class="qw-seg" aria-label="{{call .T "theme.label"}}">
+      {{range .NavThemes}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+    </nav>
+    <form class="qw-logout" method="post" action="/auth/logout">
+      <button type="submit" class="qw-nav-btn">{{call .T "nav.logout"}}</button>
+    </form>
   </div>
 </header>
 {{end}}

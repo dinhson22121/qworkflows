@@ -2,7 +2,7 @@
   margin: 0;
   background: var(--bg);
   color: var(--ink);
-  font-family: Inter, system-ui, sans-serif;
+  font-family: var(--sans);
 }
 
 .ov-page a {
@@ -15,29 +15,22 @@
 
 .overview-body a:focus-visible,
 .overview-body button:focus-visible {
-  outline: 2px solid var(--fam-opus);
+  outline: 2px solid var(--focus);
   outline-offset: 2px;
 }
 
 .ov-page {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 28px 32px 48px;
+  padding: 26px 36px 48px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   gap: 24px;
 }
 
-.ov-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+.ov-page > :not(.qw-page-head) {
+  max-width: 1440px;
 }
 
-.ov-brand,
 .ov-stack-sm {
   display: flex;
   flex-direction: column;
@@ -48,15 +41,6 @@
   min-width: 0;
 }
 
-.ov-title {
-  margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-size: 28px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.ov-subtitle,
 .ov-muted {
   margin: 0;
   color: var(--ink-muted);
@@ -91,25 +75,10 @@
   color: var(--warn-strong);
 }
 
-.ov-logout {
-  margin: 0;
-}
-
-.ov-button {
-  min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  font: 500 13px Inter, system-ui, sans-serif;
-  cursor: pointer;
-}
-
 .ov-segment {
   display: flex;
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   background: var(--surface);
 }
@@ -120,25 +89,13 @@
   min-height: 40px;
   padding: 0 14px;
   color: var(--ink);
-  font: 500 13px Inter, system-ui, sans-serif;
+  font: 500 13px var(--sans);
   text-decoration: none;
 }
 
 .ov-segment a[aria-current="true"] {
-  background: var(--ink);
-  color: var(--surface);
-}
-
-.ov-segment-compact {
-  border-radius: 8px;
-  font-weight: 600;
-}
-
-.ov-segment-compact a {
-  min-height: 30px;
-  padding: 0 10px;
-  font-size: 12px;
-  font-weight: 600;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .ov-card,
@@ -147,7 +104,8 @@
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 18px;
+  box-shadow: var(--shadow-soft);
 }
 
 .ov-card {
@@ -177,7 +135,7 @@
 }
 
 .ov-kpi-value {
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--serif);
   font-size: 30px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -204,8 +162,9 @@
   flex-direction: column;
   gap: 14px;
   background: var(--surface-3);
-  border: 2px solid var(--border-strong);
-  border-radius: 6px;
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  box-shadow: var(--shadow-soft);
 }
 
 .ov-floor-head,
@@ -215,18 +174,6 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 8px;
-}
-
-.ov-floor-title,
-.ov-panel-title {
-  margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
-  font-size: 18px;
-  font-weight: 600;
-}
-
-.ov-panel-title-sm {
-  font-size: 16px;
 }
 
 .ov-legend,
@@ -267,8 +214,8 @@
   background-color: var(--surface);
   background-image: linear-gradient(var(--surface-hover) 1px, transparent 1px), linear-gradient(90deg, var(--surface-hover) 1px, transparent 1px);
   background-size: 24px 24px;
-  border: 3px solid var(--border-strong);
-  border-radius: 4px;
+  border: 2px solid var(--border-strong);
+  border-radius: 14px;
 }
 
 .ov-room-head {
@@ -280,11 +227,12 @@
   background: var(--surface-2);
   color: var(--ink);
   border-bottom: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
 }
 
 .ov-room-name {
   margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--serif);
   font-size: 15px;
   font-weight: 600;
 }
@@ -320,10 +268,10 @@
 
 .ov-room-foot {
   position: absolute;
-  bottom: -3px;
+  bottom: -2px;
   left: 24px;
   width: 40px;
-  height: 3px;
+  height: 2px;
   background: var(--surface-3);
 }
 
@@ -472,7 +420,7 @@
 
 .ov-work-title {
   margin: 0;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  font-family: var(--serif);
   font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -516,7 +464,7 @@
 }
 
 .stage-now {
-  background: var(--ink);
+  background: var(--accent);
   color: var(--surface);
 }
 
@@ -547,7 +495,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, Menlo, monospace;
+  font-family: var(--mono);
   font-size: 12px;
   color: var(--ink-muted);
 }
@@ -683,9 +631,9 @@
 
 .hist-input,
 .hist-select {
-  min-height: 34px;
-  padding: 4px 8px;
-  border-radius: 7px;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 12px;
   border: 1px solid var(--border-subtle);
   background: var(--surface);
   color: var(--ink);
@@ -718,13 +666,6 @@
   display: inline-flex;
   align-items: center;
   text-decoration: none;
-}
-
-.hist-empty {
-  padding: 20px 8px;
-  text-align: center;
-  color: var(--ink-muted);
-  font-size: 14px;
 }
 
 @media (max-width: 600px) {
@@ -940,11 +881,13 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 860px) {
   .ov-page {
-    padding: 20px 16px 36px;
+    padding: 18px 16px 36px;
   }
+}
 
+@media (max-width: 720px) {
   .ov-rooms {
     grid-template-columns: minmax(0, 1fr);
   }

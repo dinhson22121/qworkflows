@@ -2,10 +2,10 @@
 <link rel="stylesheet" href="/static/overview.css">
 {{template "nav" .}}
 <div class="ov-page">
-  <header class="ov-header">
-    <div class="ov-brand">
-      <h1 class="ov-title">{{call .T "history.heading"}}</h1>
-      <p class="ov-subtitle">{{call .T "history.subtitle"}}</p>
+  <header class="qw-page-head">
+    <div>
+      <h1 class="qw-page-title">{{call .T "history.heading"}}</h1>
+      <p class="qw-page-sub">{{call .T "history.subtitle"}}</p>
     </div>
   </header>
 
@@ -42,7 +42,7 @@
 
   <section class="ov-panel" aria-labelledby="hist-table-h">
     <div class="ov-section-head">
-      <h2 id="hist-table-h" class="ov-panel-title">{{call .T "history.heading"}}</h2>
+      <h2 id="hist-table-h" class="qw-panel-title">{{call .T "history.heading"}}</h2>
       <span class="ov-muted ov-small">{{call .T "history.count" .TotalMatched .TotalKnown}}</span>
     </div>
     {{if .Rows}}
@@ -90,9 +90,10 @@
     </nav>
     {{end}}
     {{else if eq .TotalKnown 0}}
-    <p class="hist-empty">{{call .T "history.empty.none"}}</p>
+    <div class="qw-empty"><span class="qw-art qw-art-book" aria-hidden="true"></span><p>{{call .T "history.empty.none"}}</p></div>
     {{else}}
-    <div class="hist-empty">
+    <div class="qw-empty">
+      <span class="qw-art qw-art-book" aria-hidden="true"></span>
       <p>{{call .T "history.empty.no_match"}}</p>
       <a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>
     </div>

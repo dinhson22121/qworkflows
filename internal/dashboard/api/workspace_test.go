@@ -111,7 +111,7 @@ func TestWorkspaceUnknownSelectedAgentFallsBackToID(t *testing.T) {
 	if !strings.Contains(body, `data-agent-id="ghost-9"`) {
 		t.Error("terminal should still render for an unknown selected id")
 	}
-	if !strings.Contains(body, `<h2 id="h-chat" class="ws-panel-title">ghost-9</h2>`) {
+	if !strings.Contains(body, `<h2 id="h-chat" class="qw-panel-title">ghost-9</h2>`) {
 		t.Error("terminal title should fall back to the id")
 	}
 }
