@@ -11,6 +11,7 @@ type IngestInput struct {
 	Path   string
 	Lines  [][]byte
 	Reset  bool
+	More   bool
 }
 
 type IngestTranscript struct {
@@ -43,7 +44,7 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 		func(agent *domain.Agent) {
 			batch = applyInput(agent, in)
 			changed = created || in.Reset || batch.parsed > 0
-			if uc.shouldCompact(agent) {
+			if !in.More && uc.shouldCompact(agent) {
 				agent.CompactMessages()
 				batch.messages = nil
 			}
@@ -83,7 +84,7 @@ func (uc IngestTranscript) shouldCompact(agent *domain.Agent) bool {
 	if uc.CompactAfter <= 0 || agent.TranscriptPath == "" || agent.LastActivity.IsZero() {
 		return false
 	}
-	now := uc.Now()
+	now := nowFrom(uc.Now)
 	return agent.Status(now) == domain.StatusFinished && now.Sub(agent.LastActivity) > uc.CompactAfter
 }
 

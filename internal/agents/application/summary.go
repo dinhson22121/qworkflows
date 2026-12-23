@@ -62,11 +62,15 @@ func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Sum
 	}
 }
 
-func snapshotOf(a *domain.Agent, resolver domain.TeamResolver, clock func() time.Time) Summary {
+func nowFrom(clock func() time.Time) time.Time {
 	if clock == nil {
-		clock = time.Now
+		return time.Now()
 	}
-	return Summarize(a, resolver, clock())
+	return clock()
+}
+
+func snapshotOf(a *domain.Agent, resolver domain.TeamResolver, clock func() time.Time) Summary {
+	return Summarize(a, resolver, nowFrom(clock))
 }
 
 func startOfDay(now time.Time) time.Time {

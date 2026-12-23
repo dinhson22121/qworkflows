@@ -43,7 +43,13 @@ func readTail(t *testing.T, tailer *Tailer, path string) ([][]byte, bool, error)
 		t.Fatal(err)
 	}
 	defer file.Close()
-	return tailer.Read(path, file)
+	var lines [][]byte
+	var reset bool
+	err = tailer.ReadBatches(path, file, defaultBatchBytes, func(batch [][]byte, batchReset, _ bool) {
+		lines = append(lines, batch...)
+		reset = reset || batchReset
+	})
+	return lines, reset, err
 }
 
 func mustRead(t *testing.T, tailer *Tailer, path string) ([]string, bool) {
@@ -270,5 +276,36 @@ func TestTailerReportsReadFailure(t *testing.T) {
 
 	if err == nil {
 		t.Fatal("Read() on a directory must fail")
+	}
+}
+
+type failingReader struct {
+	*strings.Reader
+	limit int64
+}
+
+func (r failingReader) Read(buf []byte) (int, error) {
+	read := r.Size() - int64(r.Len())
+	if read >= r.limit {
+		return 0, errors.New("disk error")
+	}
+	return r.Reader.Read(buf[:min(int64(len(buf)), r.limit-read)])
+}
+
+func TestReadBatchesReportsOnlyDeliveredBytesAfterAReadError(t *testing.T) {
+	file := failingReader{Reader: strings.NewReader("aaa\nbbb\nccc\nddd\n"), limit: 12}
+	var delivered []string
+
+	consumed, err := readBatches(file, 0, 3, func(lines [][]byte, more bool) {
+		for _, line := range lines {
+			delivered = append(delivered, string(line))
+		}
+	})
+
+	if err == nil {
+		t.Fatal("expected the read error")
+	}
+	if got := strings.Join(delivered, ","); got != "aaa,bbb" || consumed != int64(len("aaa\nbbb\n")) {
+		t.Fatalf("delivered %q, consumed %d", got, consumed)
 	}
 }

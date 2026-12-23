@@ -175,4 +175,95 @@ describe('createController', () => {
     notifications[0].onclick();
     assert.equal(win.location.href, '/chat?lead=l1');
   });
+
+  it('uses Web Locks to deduplicate concurrent tabs sharing storage', async () => {
+    const notifications = [];
+    function FakeNotification(title, opts) {
+      this.title = title;
+      this.opts = opts;
+      notifications.push(this);
+    }
+    FakeNotification.permission = 'granted';
+
+    let lockCalls = 0;
+    let tail = Promise.resolve();
+    const fakeLocks = {
+      request(_name, cb) {
+        lockCalls++;
+        const run = tail.then(() => cb());
+        tail = run.catch(() => {});
+        return run;
+      },
+    };
+
+    const storage = makeStorage();
+    storage.setItem('qw_alerts_enabled', '1');
+
+    function makeTab(responses) {
+      const btn = {
+        dataset: { titleApproval: 'Approval needed', titleFinished: 'Agent finished' },
+        textContent: '',
+        setAttribute() {},
+        addEventListener() {},
+      };
+      let idx = 0;
+      return createController({
+        win: { location: { href: '/' }, focus() {}, addEventListener() {}, setInterval() { return 1; }, clearInterval() {} },
+        doc: { title: 'qworkflows', hidden: false, getElementById(id) { return id === 'qw-alerts-btn' ? btn : null; }, addEventListener() {} },
+        storage,
+        NotificationCtor: FakeNotification,
+        nowFn: () => 5000,
+        locks: fakeLocks,
+        fetchFn: async () => ({ ok: true, json: async () => responses[idx++] }),
+      });
+    }
+
+    const initial = { leads: [], terminal: [{ id: 'a1', project: 'demo', type: 'qa', status: 'running' }] };
+    const finished = { leads: [], terminal: [{ id: 'a1', project: 'demo', type: 'qa', status: 'finished' }] };
+    const tab1 = makeTab([initial, finished]);
+    const tab2 = makeTab([initial, finished]);
+
+    await Promise.all([tab1.poll(), tab2.poll()]);
+    await Promise.all([tab1.poll(), tab2.poll()]);
+
+    assert.equal(lockCalls, 2);
+    assert.equal(notifications.length, 1);
+  });
+
+  it('keeps existing localStorage deduplication when Web Locks are unavailable', async () => {
+    const notifications = [];
+    function FakeNotification(title, opts) {
+      this.title = title;
+      this.opts = opts;
+      notifications.push(this);
+    }
+    FakeNotification.permission = 'granted';
+
+    const storage = makeStorage();
+    storage.setItem('qw_alerts_enabled', '1');
+    const btn = {
+      dataset: { titleApproval: 'Approval needed', titleFinished: 'Agent finished' },
+      textContent: '',
+      setAttribute() {},
+      addEventListener() {},
+    };
+    const responses = [
+      { leads: [], terminal: [{ id: 'a1', project: 'demo', type: 'qa', status: 'running' }] },
+      { leads: [], terminal: [{ id: 'a1', project: 'demo', type: 'qa', status: 'finished' }] },
+    ];
+    let idx = 0;
+    const ctrl = createController({
+      win: { location: { href: '/' }, focus() {}, addEventListener() {}, setInterval() { return 1; }, clearInterval() {} },
+      doc: { title: 'qworkflows', hidden: false, getElementById(id) { return id === 'qw-alerts-btn' ? btn : null; }, addEventListener() {} },
+      storage,
+      NotificationCtor: FakeNotification,
+      nowFn: () => 5000,
+      locks: undefined,
+      fetchFn: async () => ({ ok: true, json: async () => responses[idx++] }),
+    });
+
+    await ctrl.poll();
+    await ctrl.poll();
+    assert.equal(notifications.length, 1);
+  });
 });

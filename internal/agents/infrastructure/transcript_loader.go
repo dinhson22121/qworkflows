@@ -20,17 +20,29 @@ func (l FileTranscriptLoader) LoadMessages(sandbox, path string) ([]domain.Messa
 		return nil, err
 	}
 	defer file.Close()
-	lines, _, err := NewTailer().Read(path, file)
-	if err != nil {
-		return nil, err
-	}
 	tmp := domain.NewLead("", "")
-	for _, line := range lines {
+	_, err = streamLines(file, 0, func(line []byte, _ int64) {
 		if entry, ok := domain.ParseEntry(line); ok {
 			tmp.ApplyEntry(entry)
 		}
+	})
+	if err != nil {
+		return nil, err
 	}
 	return tmp.Messages, nil
+}
+
+func (l FileTranscriptLoader) stat(sandbox, path string) (fileStamp, error) {
+	file, err := l.open(sandbox, path)
+	if err != nil {
+		return fileStamp{}, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil {
+		return fileStamp{}, err
+	}
+	return fileStamp{size: info.Size(), modTime: info.ModTime()}, nil
 }
 
 func (l FileTranscriptLoader) open(sandbox, path string) (*os.File, error) {

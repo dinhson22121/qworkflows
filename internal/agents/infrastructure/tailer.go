@@ -24,22 +24,33 @@ func NewTailer() *Tailer {
 	}
 }
 
-func (t *Tailer) Read(path string, file *os.File) ([][]byte, bool, error) {
+func (t *Tailer) ReadBatches(path string, file *os.File, batchBytes int, onBatch func(lines [][]byte, reset, more bool)) error {
 	info, err := file.Stat()
 	if err != nil {
-		return nil, false, fmt.Errorf("stat transcript: %w", err)
+		return fmt.Errorf("stat transcript: %w", err)
 	}
 
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
 	offset, reset := t.startOffset(path, info)
-	lines, consumed, err := readLines(file, offset)
-	if err != nil {
-		return nil, false, err
+	emitted := false
+	consumed, err := readBatches(file, offset, batchBytes, func(lines [][]byte, more bool) {
+		batchReset := reset && !emitted
+		emitted = true
+		onBatch(lines, batchReset, more)
+	})
+	if err != nil && !emitted {
+		return err
 	}
 	t.states[path] = tailState{offset: offset + consumed, info: info}
-	return lines, reset, nil
+	if err != nil {
+		return err
+	}
+	if !emitted && reset {
+		onBatch(nil, true, false)
+	}
+	return nil
 }
 
 func (t *Tailer) SeekToEnd(path string) error {
