@@ -123,9 +123,7 @@ func TestPumpExitStopsSessionAndClosesSubscribers(t *testing.T) {
 	if got := h.infoOf(info.ID).State; got != domain.StateStopped {
 		t.Fatalf("state = %s, want stopped", got)
 	}
-	if !h.proc.isClosed() {
-		t.Fatal("process not closed after exit")
-	}
+	waitFor(t, "process closed after exit", h.proc.isClosed)
 }
 
 func TestPumpChannelCloseStopsSession(t *testing.T) {
