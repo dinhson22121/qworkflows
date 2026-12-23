@@ -102,9 +102,12 @@ func (w *Watcher) ingestMeta(source domain.Source, path string, file *os.File) {
 }
 
 func (w *Watcher) ingestTranscript(source domain.Source, path string, file *os.File) {
-	_ = w.Tailer.ReadBatches(path, file, w.batchBytes(), func(lines [][]byte, reset, more bool) {
+	err := w.Tailer.ReadBatches(path, file, w.batchBytes(), func(lines [][]byte, reset, more bool) {
 		w.Transcripts.Execute(application.IngestInput{Source: source, Path: path, Lines: lines, Reset: reset, More: more})
 	})
+	if err != nil {
+		w.logf("read transcript %s: %v", path, err)
+	}
 }
 
 func readMeta(file *os.File) ([]byte, error) {

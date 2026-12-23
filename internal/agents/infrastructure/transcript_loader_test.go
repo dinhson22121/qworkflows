@@ -178,3 +178,23 @@ func assertAgentsEqual(t *testing.T, got, want *domain.Agent, now time.Time) {
 		t.Fatalf("compacted = %v, want %v", got.MessagesCompacted, want.MessagesCompacted)
 	}
 }
+
+func TestWatcherLogsATranscriptItCannotRead(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.jsonl")
+	appendFile(t, path, "{}\n")
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := file.Close(); err != nil {
+		t.Fatal(err)
+	}
+	var logged int
+	watcher := &Watcher{Tailer: NewTailer(), Logf: func(string, ...any) { logged++ }}
+
+	watcher.ingestTranscript(domain.Source{Kind: domain.SourceMain, SessionID: "s"}, path, file)
+
+	if logged != 1 {
+		t.Fatalf("logged %d messages, want 1", logged)
+	}
+}
