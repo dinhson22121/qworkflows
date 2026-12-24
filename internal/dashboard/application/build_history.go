@@ -10,10 +10,13 @@ import (
 )
 
 const (
-	HistoryDefaultLimit  = 50
-	MaxHistoryQueryRunes = 100
-	HistorySelectedNone  = "none"
-	historyGroupPrefix   = "group:"
+	HistoryDefaultLimit     = 50
+	MaxHistoryQueryRunes    = 100
+	HistorySelectedNone     = "none"
+	historyGroupPrefix      = "group:"
+	historyTicketKeyPrefix  = "ticket:"
+	historyBranchKeyPrefix  = "branch:"
+	historyProjectSeparator = ", "
 )
 
 type HistoryFilter struct {
@@ -66,6 +69,7 @@ type HistoryGroup struct {
 	Key          string
 	Task         string
 	Project      string
+	Projects     []string
 	Branch       string
 	Ticket       string
 	Sources      []string
@@ -114,6 +118,14 @@ type historyOptions struct {
 	models   []string
 	sources  []string
 	projects []string
+}
+
+type historyBucket struct {
+	key     string
+	ticket  string
+	project string
+	branch  string
+	agents  []agentsapp.Summary
 }
 
 type BuildHistory struct {
@@ -209,15 +221,63 @@ func cleanOpenList(open []string) []string {
 	return out
 }
 
-func (b BuildHistory) buildFilteredGroups(all []agentsapp.Summary, filter HistoryFilter) []HistoryGroup {
-	rawGroups := groupByKey(all)
+func historyAgentTicket(a agentsapp.Summary) string {
+	if ticket := domain.TicketKey(a.Branch); ticket != "" {
+		return ticket
+	}
+	if a.Kind != agentsapp.KindLead {
+		return domain.TicketKeyFromPrefix(a.Description)
+	}
+	return ""
+}
+
+func groupHistoryAgents(all []agentsapp.Summary) []historyBucket {
 	agentByID := agentsByID(all)
+	indexByKey := make(map[string]int, len(all))
+	buckets := make([]historyBucket, 0, len(all))
+	for _, agent := range all {
+		key, ticket, owner := historyGroupKey(agent, agentByID)
+		idx, seen := indexByKey[key]
+		if !seen {
+			idx = len(buckets)
+			indexByKey[key] = idx
+			buckets = append(buckets, historyBucket{
+				key:     key,
+				ticket:  ticket,
+				project: owner.Project,
+				branch:  owner.Branch,
+			})
+		}
+		if buckets[idx].branch == "" && agent.Branch != "" {
+			buckets[idx].branch = agent.Branch
+		}
+		buckets[idx].agents = append(buckets[idx].agents, agent)
+	}
+	return buckets
+}
+
+func historyGroupKey(agent agentsapp.Summary, agentByID map[string]agentsapp.Summary) (string, string, agentsapp.Summary) {
+	if ticket := historyAgentTicket(agent); ticket != "" {
+		return historyTicketKeyPrefix + agent.Sandbox + groupKeySeparator + ticket, ticket, agent
+	}
+	owner := workOwner(agent, agentByID)
+	if owner.Branch != "" {
+		if ticket := domain.TicketKey(owner.Branch); ticket != "" {
+			return historyTicketKeyPrefix + owner.Sandbox + groupKeySeparator + ticket, ticket, owner
+		}
+		return historyBranchKeyPrefix + owner.Sandbox + groupKeySeparator + owner.Project + groupKeySeparator + owner.Branch, "", owner
+	}
+	return sessionKeyPrefix + firstNonEmpty(owner.ParentID, owner.ID), "", owner
+}
+
+func (b BuildHistory) buildFilteredGroups(all []agentsapp.Summary, filter HistoryFilter) []HistoryGroup {
+	buckets := groupHistoryAgents(all)
 	filtering := hasActiveHistoryFilter(filter)
 	query := strings.ToLower(filter.Query)
 
-	groups := make([]HistoryGroup, 0, len(rawGroups))
-	for _, wg := range rawGroups {
-		hg := b.buildHistoryGroup(wg, agentByID, filter, query, filtering)
+	groups := make([]HistoryGroup, 0, len(buckets))
+	for _, bucket := range buckets {
+		hg := b.buildHistoryGroup(bucket, filter, query, filtering)
 		if filtering && !hg.HasMatches {
 			continue
 		}
@@ -228,52 +288,59 @@ func (b BuildHistory) buildFilteredGroups(all []agentsapp.Summary, filter Histor
 }
 
 func (b BuildHistory) buildHistoryGroup(
-	wg workGroup,
-	agentByID map[string]agentsapp.Summary,
+	bucket historyBucket,
 	filter HistoryFilter,
 	query string,
 	filtering bool,
 ) HistoryGroup {
-	ordered := slices.Clone(wg.Agents)
+	ordered := slices.Clone(bucket.agents)
 	slices.SortStableFunc(ordered, compareGroupMembers)
 
-	key := groupKeyForWorkGroup(wg, agentByID)
-	ticket := domain.TicketKey(wg.Branch)
 	agents := make([]HistoryAgent, 0, len(ordered))
 	var tokens HistoryTokens
 	var cost float64
-	var unpriced, running, hasMatches bool
+	var unpriced, running bool
+	matchCount := 0
 
 	for _, a := range ordered {
-		matched := filtering && matchesHistoryAgent(a, ticket, wg.Branch, filter, query)
-		ha := buildHistoryAgent(a, ticket, b.Prices, matched)
+		matched := filtering && matchesHistoryAgent(a, bucket.ticket, bucket.branch, filter, query)
+		ha := buildHistoryAgent(a, bucket.ticket, b.Prices, matched)
 		agents = append(agents, ha)
 		tokens = addHistoryTokens(tokens, ha.Tokens)
 		cost += ha.Cost
 		unpriced = unpriced || ha.Unpriced
 		running = running || ha.Status == agentsapp.StatusRunning
-		hasMatches = hasMatches || matched
+		if matched {
+			matchCount++
+		}
 	}
 
 	primary := agents[0]
 	id := primary.ID
 	if len(agents) > 1 {
-		id = historyGroupPrefix + key
+		id = historyGroupPrefix + bucket.key
 	}
 	status := agentsapp.StatusFinished
 	if running {
 		status = agentsapp.StatusRunning
 	}
 	firstSeen, lastAct, dur := groupTimeMetrics(ordered)
-	autoOpen := len(agents) > 1 && (hasMatches || slices.Contains(filter.Open, id))
+	projects := distinctSorted(ordered, func(a agentsapp.Summary) string { return a.Project })
+	projectLabel := strings.Join(projects, historyProjectSeparator)
+	if projectLabel == "" {
+		projectLabel = firstNonEmpty(bucket.project, primary.Project)
+	}
+	partialMatch := filtering && matchCount > 0 && matchCount < len(agents)
+	autoOpen := len(agents) > 1 && (partialMatch || slices.Contains(filter.Open, id))
 
 	return HistoryGroup{
 		ID:           id,
-		Key:          key,
-		Task:         groupTaskTitle(primary, wg),
-		Project:      firstNonEmpty(wg.Project, primary.Project),
-		Branch:       firstNonEmpty(wg.Branch, primary.Branch),
-		Ticket:       ticket,
+		Key:          bucket.key,
+		Task:         groupTaskTitle(bucket.ticket, primary, bucket.branch, projectLabel),
+		Project:      projectLabel,
+		Projects:     projects,
+		Branch:       firstNonEmpty(bucket.branch, primary.Branch),
+		Ticket:       bucket.ticket,
 		Sources:      sourcesOf(ordered),
 		Status:       status,
 		FirstSeen:    firstSeen,
@@ -290,19 +357,12 @@ func (b BuildHistory) buildHistoryGroup(
 		Models:       distinctSorted(ordered, func(a agentsapp.Summary) string { return a.Model }),
 		Agents:       agents,
 		AutoOpen:     autoOpen,
-		HasMatches:   hasMatches,
+		HasMatches:   matchCount > 0,
 	}
-}
-
-func groupKeyForWorkGroup(wg workGroup, agentByID map[string]agentsapp.Summary) string {
-	if len(wg.Agents) == 0 {
-		return ""
-	}
-	return groupKey(workOwner(wg.Agents[0], agentByID))
 }
 
 func buildHistoryAgent(a agentsapp.Summary, groupTicket string, prices domain.PriceList, matched bool) HistoryAgent {
-	ticket := firstNonEmpty(domain.TicketKey(a.Branch), groupTicket)
+	ticket := firstNonEmpty(historyAgentTicket(a), groupTicket)
 	return HistoryAgent{
 		ID:           a.ID,
 		Type:         agentType(a),
@@ -378,8 +438,15 @@ func groupTimeMetrics(agents []agentsapp.Summary) (time.Time, time.Time, time.Du
 	return earliest, latest, maxDur
 }
 
-func groupTaskTitle(primary HistoryAgent, wg workGroup) string {
-	return firstNonEmpty(primary.Task, wg.Branch, wg.Project)
+func groupTaskTitle(ticket string, primary HistoryAgent, branch, project string) string {
+	if ticket != "" {
+		rest := domain.StripTicketPrefix(primary.Task, ticket)
+		if rest == "" || strings.EqualFold(rest, project) || strings.EqualFold(rest, branch) {
+			return ticket
+		}
+		return ticket + " " + rest
+	}
+	return firstNonEmpty(primary.Task, branch, project)
 }
 
 func compareGroupMembers(a, b agentsapp.Summary) int {
@@ -438,7 +505,7 @@ func matchesHistoryQuery(a agentsapp.Summary, groupTicket, groupBranch, query st
 	haystacks := []string{
 		agentsapp.Redact(agentTask(a)),
 		a.Project,
-		domain.TicketKey(a.Branch),
+		historyAgentTicket(a),
 		groupTicket,
 		a.Branch,
 		groupBranch,

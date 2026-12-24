@@ -36,3 +36,44 @@ func TestTicketKeyExtractsFirstTicketUppercased(t *testing.T) {
 		})
 	}
 }
+
+func TestTicketKeyFromPrefix(t *testing.T) {
+	tests := []struct {
+		text string
+		want string
+	}{
+		{"QES-143 new Workspace content", "QES-143"},
+		{"[QES-143] new Workspace content", "QES-143"},
+		{"QES-143: new Workspace content", "QES-143"},
+		{"  QES-143  ", "QES-143"},
+		{"use SHA-256 for tokens", ""},
+		{"fix QES-143 later", ""},
+		{"qes-143 lowercase", ""},
+		{"QES-143abc glued", ""},
+		{"", ""},
+	}
+	for _, tt := range tests {
+		if got := domain.TicketKeyFromPrefix(tt.text); got != tt.want {
+			t.Errorf("TicketKeyFromPrefix(%q) = %q, want %q", tt.text, got, tt.want)
+		}
+	}
+}
+
+func TestStripTicketPrefix(t *testing.T) {
+	tests := []struct {
+		text   string
+		ticket string
+		want   string
+	}{
+		{"QES-143 new Workspace content", "QES-143", "new Workspace content"},
+		{"[QES-143] new Workspace content", "QES-143", "new Workspace content"},
+		{"QES-143: new Workspace content", "QES-143", "new Workspace content"},
+		{"QES-143", "QES-143", ""},
+		{"other task", "QES-143", "other task"},
+	}
+	for _, tt := range tests {
+		if got := domain.StripTicketPrefix(tt.text, tt.ticket); got != tt.want {
+			t.Errorf("StripTicketPrefix(%q, %q) = %q, want %q", tt.text, tt.ticket, got, tt.want)
+		}
+	}
+}

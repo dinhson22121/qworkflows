@@ -3,6 +3,7 @@ package api
 import (
 	"net/url"
 	"strings"
+	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -250,7 +251,7 @@ func historyGroupViewOf(page web.Page, g application.HistoryGroup, f application
 		ToggleHref:      historyHref(f, f.Selected, f.Limit, toggleOpenID(f.Open, g.ID)),
 		SelectHref:      historyHref(f, g.ID, f.Limit, f.Open),
 		Task:            g.Task,
-		Subline:         historySubline(g.Project, g.Branch, g.Ticket, g.Task),
+		Subline:         historySubline(page, g.Project, g.Branch, g.Ticket, g.Task, g.FirstSeen, g.LastActivity),
 		Ticket:          g.Ticket,
 		AgentCountLabel: countLabel,
 		AgentModel:      agentModel,
@@ -279,7 +280,7 @@ func historyAgentViewOf(page web.Page, groupID string, a application.HistoryAgen
 		Matched:       a.Matched,
 		IsLead:        a.IsLead,
 		Task:          a.Task,
-		Project:       a.Project,
+		Project:       historyAgentSubline(page, a.Project, a.Task, a.FirstSeen, a.LastActivity),
 		AgentModel:    joinNonEmpty(dotSeparator, typeLabel(page, a.Type), agentModelLabel(page, a.Model, a.Family)),
 		ModelTitle:    a.Model,
 		Source:        sourceLabel(page, a.Source),
@@ -446,17 +447,39 @@ func groupModelsLabel(page web.Page, models []string, primaryModel, primaryFam s
 	return labels[0] + ", +" + page.Num(int64(len(labels)-1))
 }
 
-func historySubline(project, branch, ticket, task string) string {
+func historySubline(page web.Page, project, branch, ticket, task string, firstSeen, lastActivity time.Time) string {
 	parts := make([]string, 0, 2)
 	if project != "" {
 		parts = append(parts, project)
 	}
-	if branch != "" && branch != task && branch != project {
+	if branch != "" && !strings.EqualFold(branch, task) && !strings.EqualFold(branch, project) {
 		parts = append(parts, branch)
 	} else if ticket != "" && !strings.Contains(strings.ToUpper(task), ticket) {
 		parts = append(parts, ticket)
 	}
-	return strings.Join(parts, dotSeparator)
+	sub := strings.Join(parts, dotSeparator)
+	if sub == "" || strings.EqualFold(strings.TrimSpace(sub), strings.TrimSpace(task)) {
+		return historyStartedLabel(page, firstSeen, lastActivity)
+	}
+	return sub
+}
+
+func historyAgentSubline(page web.Page, project, task string, firstSeen, lastActivity time.Time) string {
+	if project == "" || strings.EqualFold(strings.TrimSpace(project), strings.TrimSpace(task)) {
+		return historyStartedLabel(page, firstSeen, lastActivity)
+	}
+	return project
+}
+
+func historyStartedLabel(page web.Page, firstSeen, lastActivity time.Time) string {
+	started := firstSeen
+	if started.IsZero() {
+		started = lastActivity
+	}
+	if started.IsZero() {
+		return ""
+	}
+	return page.T("history.started", page.DateTime(started))
 }
 
 func chatAgentHref(id string) string {

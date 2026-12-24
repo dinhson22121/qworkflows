@@ -178,3 +178,58 @@ func TestHistoryPageShowsDistinctEmptyStates(t *testing.T) {
 		t.Fatalf("expected nothing-matches empty state with clear link")
 	}
 }
+
+func TestHistoryPageShowsStartedWhenSublineMatchesTitleAndViWording(t *testing.T) {
+	solo := application.HistoryAgent{
+		ID:           "agy-1",
+		Type:         "lead",
+		Family:       "gemini",
+		Model:        "gemini-4-neon",
+		Task:         "agy",
+		Project:      "agy",
+		Source:       "agy",
+		Status:       "finished",
+		FirstSeen:    testNow.Add(-15 * time.Minute),
+		LastActivity: testNow,
+		Duration:     15 * time.Minute,
+		Unpriced:     true,
+	}
+	group := application.HistoryGroup{
+		ID:           "agy-1",
+		Task:         "agy",
+		Project:      "agy",
+		Sources:      []string{"agy"},
+		Status:       "finished",
+		FirstSeen:    solo.FirstSeen,
+		LastActivity: solo.LastActivity,
+		Duration:     solo.Duration,
+		Unpriced:     true,
+		AgentCount:   1,
+		LeadID:       "agy-1",
+		PrimaryType:  "lead",
+		PrimaryModel: "gemini-4-neon",
+		PrimaryFam:   "gemini",
+		Agents:       []application.HistoryAgent{solo},
+	}
+	uc := &fakeHistory{page: application.HistoryPage{
+		TotalSessions: 1,
+		TotalGroups:   1,
+		ShownGroups:   1,
+		Groups:        []application.HistoryGroup{group},
+		Selected:      &application.HistorySelection{IsGroup: false, Explicit: true, Group: group, Agent: solo},
+	}}
+	rec := get(t, newHistoryHandler(t, uc), "/history?selected=agy-1", map[string]string{"Accept-Language": "vi"})
+	body := rec.Body.String()
+	for _, want := range []string{
+		`bắt đầu `,
+		`Mở trong Chat`,
+		`Chưa có giá`,
+		`Trạng thái: Tất cả`,
+		`Loại: Tất cả`,
+		`Dự án: Tất cả`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("vi body missing %q", want)
+		}
+	}
+}

@@ -42,6 +42,8 @@ func SanitizeCSVCell(value string) string {
 	}
 }
 
+const utf8BOM = "\xEF\xBB\xBF"
+
 func (b BuildHistory) ExportCSV(w io.Writer, raw HistoryFilter, now time.Time) error {
 	all := b.Agents.Execute(now)
 	opts := collectHistoryOptions(all)
@@ -49,6 +51,9 @@ func (b BuildHistory) ExportCSV(w io.Writer, raw HistoryFilter, now time.Time) e
 	filtering := hasActiveHistoryFilter(filter)
 	groups := b.buildFilteredGroups(all, filter)
 
+	if _, err := io.WriteString(w, utf8BOM); err != nil {
+		return err
+	}
 	cw := csv.NewWriter(w)
 	if err := cw.Write(historyCSVHeader); err != nil {
 		return err

@@ -217,8 +217,8 @@
   "history.filters.label": "Filter history",
   "history.filter.q": "Search",
   "history.filter.q_placeholder": "Type, task, project, branch, id…",
-  "history.filter.all_statuses": "All statuses",
-  "history.filter.all_projects": "All projects",
+  "history.filter.all_statuses": "Status: All",
+  "history.filter.all_projects": "Project: All",
   "history.filter.apply": "Filter",
   "history.filter.clear": "Clear filters",
   "history.count": "%d of %d",
@@ -289,7 +289,7 @@
   "overview.kpi.work.none_waiting": "Nobody is waiting for you",
   "overview.agent.tokens": "%s tokens",
   "overview.table.activity": "Now",
-  "history.filter.all_types": "All types",
+  "history.filter.all_types": "Type: All",
   "history.col.type": "Type",
   "ws.head.tokens": "Tokens today:",
   "ws.head.tokens.note": "(%d%% %s)",
@@ -393,5 +393,6 @@
   "history.inspector.agents": "Agents in group",
   "history.inspector.open_chat": "Open in Chat",
   "history.inspector.copy_id": "Copy Session ID",
-  "history.inspector.copied": "Copied!"
+  "history.inspector.copied": "Copied!",
+  "history.started": "started %s"
 }

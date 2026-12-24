@@ -3,6 +3,19 @@
   const FORM_ID = 'hist-filter-form';
   const COPIED_RESET_MS = 1800;
 
+  function isModifiedClick(event) {
+    return Boolean(
+      event.metaKey || event.ctrlKey || event.shiftKey || event.altKey ||
+      (typeof event.button === 'number' && event.button !== 0),
+    );
+  }
+
+  function isTextInput(el) {
+    if (!el) return false;
+    const tag = el.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable === true;
+  }
+
   function createHistoryController(env) {
     const doc = env.document;
     const expanded = new Set();
@@ -64,8 +77,26 @@
       }
     }
 
-    function navigateTo(href) {
+    function refreshLiveInPlace() {
+      if (typeof env.QWLive?.refreshLive === 'function') {
+        return Promise.resolve(env.QWLive.refreshLive(env)).then(() => {
+          applyGroupState(doc.getElementById(LIVE_ID));
+        });
+      }
+      return Promise.reject(new Error('live refresh unavailable'));
+    }
+
+    function selectInPlace(href) {
       if (!href) return;
+      if (env.history && typeof env.history.pushState === 'function' && typeof env.QWLive?.refreshLive === 'function') {
+        env.history.pushState(null, '', href);
+        refreshLiveInPlace().catch(() => {
+          if (env.location && typeof env.location.assign === 'function') {
+            env.location.assign(href);
+          }
+        });
+        return;
+      }
       if (env.location && typeof env.location.assign === 'function') {
         env.location.assign(href);
       }
@@ -77,6 +108,7 @@
 
       const toggleBtn = target.closest('[data-group-toggle]');
       if (toggleBtn) {
+        if (isModifiedClick(event)) return;
         event.preventDefault();
         toggleGroup(toggleBtn);
         return;
@@ -92,27 +124,44 @@
       const backdrop = target.closest('[data-inspector-close]');
       if (backdrop) {
         event.preventDefault();
-        navigateTo(backdrop.getAttribute('data-inspector-close'));
+        selectInPlace(backdrop.getAttribute('data-inspector-close'));
+        return;
+      }
+
+      const inPlaceLink = target.closest('a.hist-row-link, a.hist-agent-item, a.hist-inspector-close');
+      if (inPlaceLink) {
+        if (isModifiedClick(event)) return;
+        const href = inPlaceLink.getAttribute('href');
+        if (href) {
+          event.preventDefault();
+          selectInPlace(href);
+        }
         return;
       }
 
       if (target.closest('a, button, input, select')) {
         return;
       }
+      if (isModifiedClick(event)) return;
       const row = target.closest('[data-select-href]');
       if (row) {
-        navigateTo(row.getAttribute('data-select-href'));
+        selectInPlace(row.getAttribute('data-select-href'));
       }
     }
 
     function onKeyDown(event) {
       if (event.key !== 'Escape') return;
+      if (isTextInput(event.target) || isTextInput(doc.activeElement)) return;
       const inspector = doc.querySelector('.hist-inspector[data-close-href]');
       if (!inspector) return;
       const closeHref = inspector.getAttribute('data-close-href');
       if (closeHref) {
-        navigateTo(closeHref);
+        selectInPlace(closeHref);
       }
+    }
+
+    function onPopState() {
+      refreshLiveInPlace().catch(() => {});
     }
 
     function bindFilters() {
@@ -142,11 +191,14 @@
         doc.addEventListener('click', onClick);
         doc.addEventListener('keydown', onKeyDown);
       }
+      if (typeof env.addEventListener === 'function') {
+        env.addEventListener('popstate', onPopState);
+      }
       bindFilters();
       observeLive();
     }
 
-    return { start, toggleGroup, applyGroupState, handleCopy, onKeyDown };
+    return { start, toggleGroup, applyGroupState, handleCopy, selectInPlace, onClick, onKeyDown, onPopState };
   }
 
   const api = { createHistoryController };

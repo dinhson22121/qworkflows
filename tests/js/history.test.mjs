@@ -59,8 +59,63 @@ test('onKeyDown Escape navigates to inspector close href', () => {
 
   ctrl.onKeyDown({ key: 'Enter' });
   assert.equal(navigated, '');
-  ctrl.onKeyDown({ key: 'Escape' });
+  ctrl.onKeyDown({ key: 'Escape', target: { tagName: 'INPUT' } });
+  assert.equal(navigated, '');
+  ctrl.onKeyDown({ key: 'Escape', target: { tagName: 'BODY' } });
   assert.equal(navigated, '/history?selected=none');
+});
+
+test('selectInPlace uses pushState and QWLive.refreshLive without full reload', async () => {
+  const pushed = [];
+  let refreshed = 0;
+  let assigned = '';
+  const live = { querySelectorAll() { return []; } };
+  const ctrl = createHistoryController({
+    document: { getElementById(id) { return id === 'live' ? live : null; }, addEventListener() {} },
+    history: { pushState(_s, _t, url) { pushed.push(url); } },
+    location: { assign(href) { assigned = href; } },
+    QWLive: { refreshLive() { refreshed++; return Promise.resolve(); } },
+  });
+
+  ctrl.selectInPlace('/history?selected=ag-1');
+  await Promise.resolve();
+  assert.deepEqual(pushed, ['/history?selected=ag-1']);
+  assert.equal(refreshed, 1);
+  assert.equal(assigned, '');
+
+  ctrl.onPopState();
+  await Promise.resolve();
+  assert.equal(refreshed, 2);
+});
+
+test('onClick leaves Cmd/Ctrl/middle clicks on row links untouched', () => {
+  let prevented = false;
+  let pushed = false;
+  const link = {
+    getAttribute(k) { return k === 'href' ? '/history?selected=ag-1' : null; },
+    closest(sel) { return sel.includes('a.hist-row-link') ? link : null; },
+  };
+  const ctrl = createHistoryController({
+    document: { getElementById() { return null; }, addEventListener() {} },
+    history: { pushState() { pushed = true; } },
+    QWLive: { refreshLive() { return Promise.resolve(); } },
+  });
+
+  ctrl.onClick({ target: link, metaKey: true, button: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  assert.equal(pushed, false);
+
+  ctrl.onClick({ target: link, ctrlKey: true, button: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  assert.equal(pushed, false);
+
+  ctrl.onClick({ target: link, button: 1, preventDefault() { prevented = true; } });
+  assert.equal(prevented, false);
+  assert.equal(pushed, false);
+
+  ctrl.onClick({ target: link, button: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(pushed, true);
 });
 
 test('handleCopy writes session id to clipboard and updates button label', async () => {

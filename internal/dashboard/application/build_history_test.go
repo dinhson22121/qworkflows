@@ -220,17 +220,141 @@ func TestBuildHistoryExportCSVSanitizesAndAppliesFilters(t *testing.T) {
 	if err := uc.ExportCSV(&buf, HistoryFilter{Project: "qworkflows"}, testNow); err != nil {
 		t.Fatalf("ExportCSV error: %v", err)
 	}
-	rows, err := csv.NewReader(&buf).ReadAll()
+	raw := buf.String()
+	if !strings.HasPrefix(raw, utf8BOM) {
+		t.Fatalf("expected UTF-8 BOM at start of CSV")
+	}
+	rows, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(raw, utf8BOM))).ReadAll()
 	if err != nil {
 		t.Fatalf("parse CSV: %v", err)
 	}
 	if len(rows) != 2 {
 		t.Fatalf("expected header + 1 row, got %d rows: %v", len(rows), rows)
 	}
-	if rows[1][0] != "ag-csv-1" {
-		t.Fatalf("id = %q, want ag-csv-1", rows[1][0])
+	if rows[1][0] != "ag-csv-1" || rows[1][4] != "QES-147" {
+		t.Fatalf("id/ticket = %q/%q, want ag-csv-1/QES-147", rows[1][0], rows[1][4])
 	}
 	if !strings.HasPrefix(rows[1][2], "'=HYPERLINK") {
 		t.Fatalf("expected formula cell prefixed with apostrophe, got %q", rows[1][2])
+	}
+}
+
+func TestBuildHistoryGroupsSubagentTicketsAcrossProjectsAndToolsAndConservesTotals(t *testing.T) {
+	lead := runningAgent("lead-root", "lead")
+	lead.Kind = agentsapp.KindLead
+	lead.Project = "linhtinh"
+	lead.Branch = ""
+	lead.Description = "QES-999 lead description should not make a ticket"
+	lead.Model = "claude-opus-5-6"
+	lead.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{
+		{Model: "claude-opus-5-6"}: {Input: 10000, Output: 5000},
+	}
+	lead.Tokens = agentsapp.TokenUsage{Input: 10000, Output: 5000}
+
+	subNoTicket := runningAgent("sub-sha", "general-purpose")
+	subNoTicket.Kind = agentsapp.KindSubagent
+	subNoTicket.ParentID = "lead-root"
+	subNoTicket.Project = "linhtinh"
+	subNoTicket.Branch = ""
+	subNoTicket.Description = "use SHA-256 for session tokens"
+	subNoTicket.Model = "claude-haiku-5-5"
+	subNoTicket.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{
+		{Model: "claude-haiku-5-5"}: {Input: 2000, Output: 1000},
+	}
+	subNoTicket.Tokens = agentsapp.TokenUsage{Input: 2000, Output: 1000}
+
+	subClaude := runningAgent("sub-143-claude", "general-purpose")
+	subClaude.Kind = agentsapp.KindSubagent
+	subClaude.ParentID = "lead-root"
+	subClaude.Project = "qworkflows-wt"
+	subClaude.Branch = ""
+	subClaude.Tool = SourceClaudeCode
+	subClaude.Description = "QES-143 new Workspace content"
+	subClaude.LastActivity = testNow.Add(-1 * time.Minute)
+	subClaude.Model = "claude-haiku-5-5"
+	subClaude.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{
+		{Model: "claude-haiku-5-5"}: {Input: 50000, Output: 10000},
+	}
+	subClaude.Tokens = agentsapp.TokenUsage{Input: 50000, Output: 10000}
+
+	subAgy := runningAgent("sub-143-agy", "general-purpose")
+	subAgy.Kind = agentsapp.KindSubagent
+	subAgy.ParentID = "lead-root"
+	subAgy.Project = "linhtinh"
+	subAgy.Branch = ""
+	subAgy.Tool = "agy"
+	subAgy.Description = "[QES-143] QA visual check"
+	subAgy.LastActivity = testNow.Add(-2 * time.Minute)
+	subAgy.Model = "gemini-4-neon"
+	subAgy.Tokens = agentsapp.TokenUsage{Input: 8000, Output: 2000}
+
+	all := []agentsapp.Summary{lead, subNoTicket, subClaude, subAgy}
+	prices := domain.APIListPrices()
+	uc := BuildHistory{Agents: fakeAgents{agents: all}, Prices: prices}
+	page := uc.Execute(HistoryFilter{}, testNow)
+
+	if page.TotalGroups != 2 {
+		t.Fatalf("TotalGroups = %d, want 2 (QES-143 + lead-root session)", page.TotalGroups)
+	}
+	var ticketGroup, leadGroup HistoryGroup
+	for _, g := range page.Groups {
+		if g.Ticket == "QES-143" {
+			ticketGroup = g
+		} else {
+			leadGroup = g
+		}
+	}
+	if ticketGroup.AgentCount != 2 || ticketGroup.Task != "QES-143 new Workspace content" {
+		t.Fatalf("ticketGroup = %+v", ticketGroup)
+	}
+	if ticketGroup.Project != "linhtinh, qworkflows-wt" {
+		t.Fatalf("ticketGroup.Project = %q, want %q", ticketGroup.Project, "linhtinh, qworkflows-wt")
+	}
+	if leadGroup.AgentCount != 2 || leadGroup.Ticket != "" {
+		t.Fatalf("leadGroup should contain lead + non-ticket subagent, got %+v", leadGroup)
+	}
+
+	// Conservation: every agent counted in exactly one group.
+	var groupAgents int
+	var groupTokens int64
+	var groupCost float64
+	for _, g := range page.Groups {
+		groupAgents += g.AgentCount
+		groupTokens += g.Tokens.Total
+		groupCost += g.Cost
+	}
+	var wantTokens int64
+	var wantCost float64
+	for _, a := range all {
+		wantTokens += a.Tokens.Total()
+		wantCost += agentCost(a, prices)
+	}
+	if groupAgents != len(all) || groupTokens != wantTokens || groupCost != wantCost {
+		t.Fatalf("totals mismatch: got (%d, %d, %.6f), want (%d, %d, %.6f)",
+			groupAgents, groupTokens, groupCost, len(all), wantTokens, wantCost)
+	}
+
+	// Auto-open: all-member match stays closed; partial match opens.
+	allMatch := uc.Execute(HistoryFilter{Project: "linhtinh"}, testNow)
+	for _, g := range allMatch.Groups {
+		if g.Ticket == "" && g.AutoOpen {
+			t.Fatalf("leadGroup should stay closed when ALL members match project filter")
+		}
+		if g.Ticket == "QES-143" && !g.AutoOpen {
+			t.Fatalf("ticketGroup should auto-open when only SOME members match project filter")
+		}
+	}
+
+	// CSV ticket column uses new ticket rule.
+	var csvBuf bytes.Buffer
+	if err := uc.ExportCSV(&csvBuf, HistoryFilter{Query: "QES-143"}, testNow); err != nil {
+		t.Fatalf("ExportCSV: %v", err)
+	}
+	recs, err := csv.NewReader(strings.NewReader(strings.TrimPrefix(csvBuf.String(), utf8BOM))).ReadAll()
+	if err != nil {
+		t.Fatalf("csv parse: %v", err)
+	}
+	if len(recs) != 3 || recs[1][4] != "QES-143" || recs[2][4] != "QES-143" {
+		t.Fatalf("unexpected CSV ticket rows: %v", recs)
 	}
 }
