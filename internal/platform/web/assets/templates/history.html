@@ -43,6 +43,8 @@
     </div>
   </form>
 
+  <span id="live-indicator" class="hist-load-error" role="status">{{call .T "history.load_failed"}}</span>
+
   <div id="live" class="hist-workspace{{if .Inspector}} has-inspector{{end}}">
     <section class="hist-main" aria-label="{{call .T "history.heading"}}">
       {{if .Groups}}
@@ -61,7 +63,6 @@
           </thead>
           <tbody>
             {{range .Groups}}
-            {{$groupOpen := .Open}}
             <tr class="hist-row{{if .Selected}} is-selected{{end}}{{if .IsGroup}} is-group{{end}}" data-group-id="{{.ID}}" data-select-href="{{.SelectHref}}">
               <td class="hist-cell-task">
                 <div class="hist-task-wrap">
@@ -83,9 +84,9 @@
               <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
               <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
             </tr>
-            {{if .IsGroup}}
+            {{if and .IsGroup .Open}}
             {{range .Agents}}
-            <tr class="hist-child-row{{if .Selected}} is-selected{{end}}{{if .Matched}} is-matched{{end}}" data-parent-group="{{.ParentGroupID}}" data-select-href="{{.SelectHref}}"{{if not $groupOpen}} hidden{{end}}>
+            <tr class="hist-child-row{{if .Selected}} is-selected{{end}}{{if .Matched}} is-matched{{end}}" data-parent-group="{{.ParentGroupID}}" data-agent-id="{{.ID}}" data-select-href="{{.SelectHref}}">
               <td class="hist-cell-task hist-child-task">
                 <div class="hist-task-wrap hist-child-wrap">
                   <span class="hist-tree-branch" aria-hidden="true"></span>

@@ -402,6 +402,7 @@
   "history.cost.unpriced_note": "One or more models have no price",
   "history.showing": "Showing %d of %d groups",
   "history.show_more": "Show more",
+  "history.load_failed": "Could not load new data",
   "history.inspector.title": "Session Inspector",
   "history.inspector.group_title": "Work Group Inspector",
   "history.inspector.close": "Close inspector",

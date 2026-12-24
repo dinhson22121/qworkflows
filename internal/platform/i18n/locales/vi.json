@@ -402,6 +402,7 @@
   "history.cost.unpriced_note": "Một hoặc nhiều model chưa có bảng giá",
   "history.showing": "Hiển thị %d / %d nhóm",
   "history.show_more": "Xem thêm",
+  "history.load_failed": "Không tải được dữ liệu mới",
   "history.inspector.title": "Chi tiết phiên",
   "history.inspector.group_title": "Chi tiết nhóm việc",
   "history.inspector.close": "Đóng chi tiết",

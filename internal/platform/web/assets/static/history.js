@@ -3,6 +3,9 @@
   const REFRESHED_EVENT = 'qw:refreshed';
   const FORM_ID = 'hist-filter-form';
   const COPIED_RESET_MS = 1800;
+  const INDICATOR_ID = 'live-indicator';
+  const LOADING_DELAY_MS = 150;
+  const MAX_OPEN_GROUPS = 50;
 
   function isModifiedClick(event) {
     return Boolean(
@@ -22,6 +25,13 @@
     const expanded = new Set();
     const collapsed = new Set();
 
+    const waiting = new Map();
+    let loading = null;
+
+    function liveContainer() {
+      return doc.getElementById(LIVE_ID) || doc;
+    }
+
     function applyGroupState(container) {
       if (!container || typeof container.querySelectorAll !== 'function') {
         return;
@@ -36,28 +46,117 @@
       });
     }
 
+    function groupRows(container, id) {
+      return Array.from(container.querySelectorAll('[data-parent-group]'))
+        .filter((row) => row.getAttribute('data-parent-group') === id);
+    }
+
+    function findToggle(id) {
+      return Array.from(liveContainer().querySelectorAll('[data-group-toggle]'))
+        .find((btn) => btn.getAttribute('data-group-toggle') === id);
+    }
+
     function setGroupOpen(container, btn, id, isOpen) {
       btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-      container.querySelectorAll('[data-parent-group]').forEach((row) => {
-        if (row.getAttribute('data-parent-group') === id) {
-          row.hidden = !isOpen;
-        }
+      groupRows(container, id).forEach((row) => {
+        row.hidden = !isOpen;
       });
+    }
+
+    function canLoadInPlace() {
+      return Boolean(env.location?.href && env.history?.replaceState && env.QWLive?.refreshLive);
+    }
+
+    function syncOpenParams() {
+      if (!canLoadInPlace()) return;
+      const url = new URL(env.location.href);
+      const before = url.href;
+      const untouched = url.searchParams.getAll('open').filter((id) => !expanded.has(id) && !collapsed.has(id));
+      url.searchParams.delete('open');
+      [...untouched, ...expanded].slice(-MAX_OPEN_GROUPS).forEach((id) => url.searchParams.append('open', id));
+      if (url.href !== before) {
+        env.history.replaceState(env.history.state, '', url.pathname + url.search);
+      }
+    }
+
+    function rememberOpen(id, isOpen) {
+      expanded.delete(id);
+      collapsed.delete(id);
+      (isOpen ? expanded : collapsed).add(id);
+      if (expanded.size > MAX_OPEN_GROUPS) {
+        expanded.delete(expanded.values().next().value);
+      }
+    }
+
+    function stopWaiting(id) {
+      if (!waiting.has(id)) return;
+      (env.clearTimeout ?? clearTimeout)(waiting.get(id));
+      waiting.delete(id);
+      findToggle(id)?.removeAttribute('aria-busy');
+    }
+
+    function setLoadFailed(failed) {
+      env.QWLive?.setOffline?.(doc.getElementById(INDICATOR_ID), failed);
+    }
+
+    function failGroups(ids) {
+      const container = liveContainer();
+      const missing = ids.filter((id) => waiting.has(id) && groupRows(container, id).length === 0);
+      ids.forEach(stopWaiting);
+      missing.forEach((id) => {
+        rememberOpen(id, false);
+        const btn = findToggle(id);
+        if (btn) setGroupOpen(container, btn, id, false);
+      });
+      syncOpenParams();
+      if (missing.length > 0) setLoadFailed(true);
+    }
+
+    function settleGroups(ids) {
+      const container = liveContainer();
+      Array.from(waiting.keys())
+        .filter((id) => ids.includes(id) || groupRows(container, id).length > 0)
+        .forEach(stopWaiting);
+    }
+
+    async function loadWaiting() {
+      while (waiting.size > 0) {
+        const asked = Array.from(waiting.keys());
+        try {
+          const applied = await refreshLiveInPlace();
+          if (applied !== false) setLoadFailed(false);
+          settleGroups(applied === false ? [] : asked);
+        } catch {
+          failGroups(asked);
+        }
+      }
+      loading = null;
+    }
+
+    function loadGroup(id) {
+      stopWaiting(id);
+      const showBusy = () => findToggle(id)?.setAttribute('aria-busy', 'true');
+      waiting.set(id, (env.setTimeout ?? setTimeout)(showBusy, LOADING_DELAY_MS));
+      loading ??= loadWaiting();
+    }
+
+    function canToggle(btn) {
+      return canLoadInPlace() || groupRows(liveContainer(), btn.getAttribute('data-group-toggle')).length > 0;
     }
 
     function toggleGroup(btn) {
       const id = btn.getAttribute('data-group-toggle');
       if (!id) return;
-      const container = doc.getElementById(LIVE_ID) || doc;
+      const container = liveContainer();
       const nextOpen = btn.getAttribute('aria-expanded') !== 'true';
-      if (nextOpen) {
-        expanded.add(id);
-        collapsed.delete(id);
-      } else {
-        collapsed.add(id);
-        expanded.delete(id);
-      }
+      rememberOpen(id, nextOpen);
       setGroupOpen(container, btn, id, nextOpen);
+      syncOpenParams();
+      if (!nextOpen) {
+        stopWaiting(id);
+      } else if (canLoadInPlace() && groupRows(container, id).length === 0) {
+        loadGroup(id);
+      }
     }
 
     function handleCopy(btn) {
@@ -111,6 +210,7 @@
       if (!href) return;
       if (env.history && typeof env.history.pushState === 'function' && typeof env.QWLive?.refreshLive === 'function') {
         env.history.pushState(null, '', href);
+        syncOpenParams();
         refreshLiveInPlace().catch(() => {
           if (env.location && typeof env.location.assign === 'function') {
             env.location.assign(href);
@@ -129,7 +229,7 @@
 
       const toggleBtn = target.closest('[data-group-toggle]');
       if (toggleBtn) {
-        if (isModifiedClick(event)) return;
+        if (isModifiedClick(event) || !canToggle(toggleBtn)) return;
         event.preventDefault();
         toggleGroup(toggleBtn);
         return;
@@ -183,6 +283,7 @@
     }
 
     function onPopState() {
+      syncOpenParams();
       refreshLiveInPlace().catch(() => {});
     }
 

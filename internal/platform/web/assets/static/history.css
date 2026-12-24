@@ -290,6 +290,34 @@
   transform: rotate(90deg);
 }
 
+.hist-expand-btn[aria-busy="true"] .hist-chevron {
+  animation: hist-loading 0.9s ease-in-out infinite alternate;
+}
+
+@keyframes hist-loading {
+  to {
+    opacity: 0.2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hist-expand-btn[aria-busy="true"] .hist-chevron {
+    animation: none;
+    opacity: 0.4;
+  }
+}
+
+.hist-load-error {
+  display: none;
+  align-self: flex-start;
+  color: var(--danger);
+  font-size: 13px;
+}
+
+.hist-load-error.is-offline {
+  display: inline-block;
+}
+
 .hist-row-link {
   display: flex;
   flex-direction: column;
