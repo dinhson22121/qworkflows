@@ -21,7 +21,6 @@ func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
 				return
 			}
 			s.handle(sess, ev)
-			s.notifyListChanged()
 		}
 	}
 }
@@ -32,9 +31,13 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	}
 	switch ev.Kind {
 	case ProcReady:
-		sess.becomeReady("")
+		if sess.becomeReady("") {
+			s.notifyListChanged()
+		}
 	case ProcInit:
-		sess.becomeReady(ev.SessionID)
+		if sess.becomeReady(ev.SessionID) {
+			s.notifyListChanged()
+		}
 	case ProcTextDelta:
 		s.holdDelta(sess, ev.Text)
 	case ProcAssistantText:
@@ -46,7 +49,9 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	case ProcPermissionRequest:
 		s.handlePermissionRequest(sess, ev)
 	case ProcResult:
-		sess.handleTurnEnd()
+		if sess.handleTurnEnd() {
+			s.notifyListChanged()
+		}
 	case ProcError:
 		sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: s.redacted(ev.Text)})
 	case ProcWarning:
@@ -54,17 +59,18 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	}
 }
 
-func (sess *session) becomeReady(cliSessionID string) {
+func (sess *session) becomeReady(cliSessionID string) bool {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	if cliSessionID != "" {
 		sess.cliSessionID = cliSessionID
 	}
 	if sess.state != domain.StateStarting {
-		return
+		return false
 	}
 	updateStateLocked(sess, domain.StateIdle)
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: StatusReady})
+	return true
 }
 
 func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
@@ -85,15 +91,16 @@ func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
 	s.appendAudit(sess, entry)
 }
 
-func (sess *session) handleTurnEnd() {
+func (sess *session) handleTurnEnd() bool {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	if !sess.turnActive {
-		return
+		return false
 	}
 	sess.turnActive = false
 	updateStateLocked(sess, domain.StateIdle)
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: StatusTurnComplete})
+	return true
 }
 
 func toolRequest(ev ProcessEvent) domain.ToolRequest {

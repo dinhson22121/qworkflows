@@ -13,7 +13,6 @@ type SendMessage struct {
 }
 
 func (c SendMessage) Execute(user, id, text string) error {
-	defer c.Sessions.notifyListChanged()
 	trimmed := strings.TrimSpace(text)
 	if err := validateMessage(trimmed); err != nil {
 		return err
@@ -22,17 +21,25 @@ func (c SendMessage) Execute(user, id, text string) error {
 	if err != nil {
 		return err
 	}
+	changed, err := sendTurnMessage(sess, trimmed)
+	if changed {
+		c.Sessions.notifyListChanged()
+	}
+	return err
+}
+
+func sendTurnMessage(sess *session, text string) (bool, error) {
 	sess.sendMu.Lock()
 	defer sess.sendMu.Unlock()
-	proc, err := beginTurn(sess, trimmed)
+	proc, err := beginTurn(sess, text)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if err := proc.Send(trimmed); err != nil {
+	if err := proc.Send(text); err != nil {
 		failTurn(sess)
-		return fmt.Errorf("send message to lead process: %w", err)
+		return true, fmt.Errorf("send message to lead process: %w", err)
 	}
-	return nil
+	return true, nil
 }
 
 func validateMessage(text string) error {

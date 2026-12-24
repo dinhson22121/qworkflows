@@ -7,7 +7,6 @@ type ListLeads struct {
 }
 
 func (c ListLeads) Execute(user string) []SessionInfo {
-	defer c.Sessions.notifyListChanged()
 	user = normaliseUser(user)
 	list := c.Sessions.snapshot()
 	infos := make([]SessionInfo, 0, len(list))

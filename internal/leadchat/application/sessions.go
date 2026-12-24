@@ -110,9 +110,12 @@ func (s *Sessions) redacted(text string) string {
 
 func (s *Sessions) lookup(id string) (*session, error) {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.evictStoppedLocked()
+	evicted := s.evictStoppedLocked()
 	sess, ok := s.byID[id]
+	s.mu.Unlock()
+	if evicted {
+		s.notifyListChanged()
+	}
 	if !ok {
 		return nil, ErrNotFound
 	}
@@ -132,13 +135,20 @@ func (s *Sessions) lookupOwned(user, id string) (*session, error) {
 
 func (s *Sessions) reserve(sess *session) error {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.evictStoppedLocked()
+	evicted := s.evictStoppedLocked()
 	if s.activeCountLocked() >= MaxSessions {
+		s.mu.Unlock()
+		if evicted {
+			s.notifyListChanged()
+		}
 		return ErrTooManySessions
 	}
 	s.byID[sess.id] = sess
 	s.creation = append(s.creation, sess)
+	s.mu.Unlock()
+	if evicted {
+		s.notifyListChanged()
+	}
 	return nil
 }
 
@@ -155,18 +165,24 @@ func (s *Sessions) dropLocked(sess *session) {
 
 func (s *Sessions) snapshot() []*session {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.evictStoppedLocked()
-	return slices.Clone(s.creation)
+	evicted := s.evictStoppedLocked()
+	list := slices.Clone(s.creation)
+	s.mu.Unlock()
+	if evicted {
+		s.notifyListChanged()
+	}
+	return list
 }
 
-func (s *Sessions) evictStoppedLocked() {
+func (s *Sessions) evictStoppedLocked() bool {
 	stopped := s.stoppedOldestFirstLocked()
 	expired := countExpired(stopped, s.clock())
 	excess := max(len(stopped)-expired-MaxStoppedSessions, 0)
-	for _, sess := range stopped[:expired+excess] {
+	evict := stopped[:expired+excess]
+	for _, sess := range evict {
 		s.dropLocked(sess)
 	}
+	return len(evict) > 0
 }
 
 func (s *Sessions) stoppedOldestFirstLocked() []*session {
