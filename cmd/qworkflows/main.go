@@ -135,7 +135,14 @@ func loadConfig() (config.Config, error) {
 	if err != nil {
 		return config.Config{}, err
 	}
-	path := config.FindEnvFile(workDir, home)
+	path, err := config.FindEnvFile(workDir, home)
+	if err != nil {
+		return config.Config{}, err
+	}
+	log.Printf("settings file: %s", path)
+	if config.ReadableByOthers(path) {
+		log.Printf("warning: settings file %s is readable by other users; run chmod 600 %s", path, path)
+	}
 	fileValues, err := config.LoadDotEnv(path)
 	if err != nil {
 		return config.Config{}, err
