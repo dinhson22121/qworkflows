@@ -36,13 +36,14 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 	var created, changed bool
 	var batch appliedBatch
 	var summary Summary
+	workspace := uc.workspaceOf(id)
 	uc.Repo.Mutate(id,
 		func() *domain.Agent {
 			created = true
 			return domain.NewAgent(in.Source)
 		},
 		func(agent *domain.Agent) {
-			uc.locateProject(agent)
+			uc.locateProject(agent, workspace)
 			batch = applyInput(agent, in)
 			changed = created || in.Reset || batch.parsed > 0
 			if !in.More && uc.shouldCompact(agent) {
@@ -57,9 +58,16 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 	publishTranscript(uc.Publisher, id, changed, batch, summary)
 }
 
-func (uc IngestTranscript) locateProject(agent *domain.Agent) {
+func (uc IngestTranscript) workspaceOf(id string) string {
+	if uc.Workspaces == nil {
+		return ""
+	}
+	return uc.Workspaces.Workspace(id)
+}
+
+func (uc IngestTranscript) locateProject(agent *domain.Agent, workspace string) {
 	if uc.Workspaces != nil && !agent.KnowsProject() {
-		agent.AdoptWorkspace(uc.Workspaces.Workspace(agent.ID))
+		agent.AdoptWorkspace(workspace)
 	}
 }
 
