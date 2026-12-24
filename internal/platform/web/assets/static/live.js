@@ -4,7 +4,7 @@
   const STREAM_URL = '/api/events';
   const LIVE_ID = 'live';
   const INDICATOR_ID = 'live-indicator';
-  const SYNCED_REGION_IDS = ['ws-head-live', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
+  const SYNCED_REGION_IDS = ['ws-head-live', 'ov-state-wrap', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
   const LOGIN_PATH = '/login';

@@ -49,7 +49,7 @@ var englishHeaders = map[string]string{"Accept-Language": "en"}
 func TestWorkspaceRendersMockupLayoutWithoutChatByDefault(t *testing.T) {
 	body := getWorkspaceWith(t, richWorkspace(), "/workspace", nil)
 
-	for _, want := range []string{`class="ws-card ws-agents"`, `class="ws-graph-svg"`, `class="ws-card ws-companion"`, `class="ws-console-lines"`, `id="ws-head-live"`} {
+	for _, want := range []string{`class="ws-card ws-agents"`, `class="ws-graph-svg"`, `class="ws-card ws-companion qw-companion"`, `class="ws-console-lines"`, `id="ws-head-live"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %s", want)
 		}
@@ -110,7 +110,7 @@ func TestWorkspaceCompanionShowsStateAndLinksWaitingLead(t *testing.T) {
 
 	body := getWorkspaceWithHeaders(t, ws, "/workspace", chat, englishHeaders)
 
-	for _, want := range []string{"Needs you", "is waiting for your approval.", `class="ws-bubble-link" href="/workspace?lead=lead-9"`} {
+	for _, want := range []string{"Needs you", "is waiting for your approval.", `class="qw-companion-link" href="/workspace?lead=lead-9"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
@@ -128,7 +128,7 @@ func TestWorkspaceRendersPanelChatAndPanelRulesFromQuery(t *testing.T) {
 	if !strings.Contains(body, `class="ws-card ws-conversation"`) || !strings.Contains(body, "chat-body") {
 		t.Fatal("panel=chat must render the conversation panel")
 	}
-	if strings.Contains(body, `class="ws-card ws-companion"`) || strings.Contains(body, `class="ws-console-lines"`) {
+	if strings.Contains(body, `data-companion-card`) || strings.Contains(body, `class="ws-console-lines"`) {
 		t.Error("panel must replace the companion and activity column")
 	}
 	if !strings.Contains(body, `href="/workspace"`) || !strings.Contains(body, `class="ws-body is-panel"`) {

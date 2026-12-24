@@ -155,31 +155,7 @@
     </div>
 
     {{if .ShowSide}}
-    <section class="ws-card ws-companion" aria-labelledby="h-companion">
-      <header class="ws-panel-head">
-        <h2 id="h-companion" class="ws-card-title">{{call .T "ws.companion.title"}}</h2>
-        <p id="ws-companion-subtitle" class="ws-card-sub ws-muted"><span data-situation="{{.Companion.Situation}}">{{.Companion.StateLabel}}</span></p>
-      </header>
-      <div class="ws-stage">
-        <div class="ws-floor" aria-hidden="true"></div>
-        <div id="ws-companion-bubble" class="ws-bubble">
-          <p>{{.Companion.Bubble}}</p>
-          {{if .Companion.BubbleHref}}<a class="ws-bubble-link" href="{{.Companion.BubbleHref}}">{{.Companion.BubbleLink}}</a>{{end}}
-        </div>
-        <div class="ws-companion-figure" data-labels="{{.Companion.Labels}}" data-model-url="/static/models/companion.vrm">
-          <img class="ws-art ws-art-light" src="/static/art/companion-light.png" width="150" height="216" alt="">
-          <img class="ws-art ws-art-dark" src="/static/art/companion-dark.png" width="150" height="216" alt="">
-        </div>
-        <button id="ws-companion-toggle" type="button" class="ws-companion-toggle" aria-pressed="false" aria-label="{{call .T "ws.companion.pause"}}" data-label-play="{{call .T "ws.companion.play"}}" data-label-pause="{{call .T "ws.companion.pause"}}">
-          <svg class="ws-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
-          <svg class="ws-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
-        </button>
-      </div>
-      <footer class="ws-companion-footer">
-        <span class="ws-strong">{{.Companion.Name}}</span>
-        <span id="ws-companion-watching" class="ws-muted ws-small">{{.Companion.Watching}}</span>
-      </footer>
-    </section>
+    {{template "companion-card" .Companion}}
     {{end}}
 
     {{if .PanelOpen}}
