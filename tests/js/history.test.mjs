@@ -184,3 +184,61 @@ test('onClick navigates agent select links in place', () => {
   assert.equal(prevented, true);
   assert.deepEqual(pushed, ['/history?selected=ag-2']);
 });
+
+function closeFixture({ rowSurvives = true, rowHidden = false, focusLeft = false } = {}) {
+  const focused = [];
+  const listeners = {};
+  const focusable = (name, extra = {}) => ({ name, focus() { focused.push(name); }, closest: () => null, ...extra });
+  const row = focusable('row', { getAttribute: () => 'row:g1', closest: () => ({ hidden: rowHidden }) });
+  const search = focusable('search');
+  const inspector = fakeElement({ 'data-close-href': '/history?selected=none' });
+  const body = { tagName: 'BODY' };
+  let open = true;
+  const doc = {
+    body,
+    activeElement: body,
+    getElementById: () => null,
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    querySelector(sel) {
+      if (sel === '.hist-inspector[data-close-href]' || sel === '.hist-inspector') return open ? inspector : null;
+      if (sel === 'tr.is-selected a.hist-row-link') return open ? row : null;
+      if (sel === '[data-focus-key="row:g1"]') return rowSurvives ? row : null;
+      if (sel === '.hist-search-input') return search;
+      return null;
+    },
+  };
+  const ctrl = createHistoryController({
+    document: doc,
+    history: { pushState() {} },
+    QWLive: { refreshLive: async () => true },
+  });
+  ctrl.start();
+  ctrl.onKeyDown({ key: 'Escape', target: body });
+  return {
+    focused,
+    refreshed() {
+      open = false;
+      if (focusLeft) doc.activeElement = { tagName: 'A' };
+      listeners['qw:refreshed']();
+      listeners['qw:refreshed']();
+    },
+    staleRefresh() { listeners['qw:refreshed'](); },
+  };
+}
+
+for (const [name, options, expected] of [
+  ['returns focus to the row of the closed selection, once', {}, ['row']],
+  ['falls back to the search field when the row is gone', { rowSurvives: false }, ['search']],
+  ['falls back to the search field when the row is collapsed away', { rowHidden: true }, ['search']],
+  ['leaves focus where the user put it', { focusLeft: true }, []],
+]) {
+  test(`closing the inspector ${name}`, () => {
+    const h = closeFixture(options);
+    h.staleRefresh();
+    assert.deepEqual(h.focused, []);
+
+    h.refreshed();
+
+    assert.deepEqual(h.focused, expected);
+  });
+}

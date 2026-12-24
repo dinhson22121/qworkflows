@@ -640,6 +640,7 @@
         s.controller.resetView();
         break;
       case ' ':
+        if (ev.target !== s.stage) break;
         ev.preventDefault();
         if (s.paused) s.controller.play();
         else s.controller.pause();
@@ -960,6 +961,7 @@
     frameForBody,
     isClickOnCharacter,
     watchContext,
+    createInput,
     applyFrame,
     mountCompanion,
   };

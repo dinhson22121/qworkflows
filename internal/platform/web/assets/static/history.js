@@ -86,6 +86,27 @@
       return Promise.reject(new Error('live refresh unavailable'));
     }
 
+    let returnKey = null;
+
+    function rememberSelection() {
+      const row = doc.querySelector?.('tr.is-selected a.hist-row-link');
+      returnKey = row?.getAttribute('data-focus-key') ?? returnKey;
+    }
+
+    function returnFocus() {
+      if (returnKey === null || doc.querySelector('.hist-inspector')) return;
+      const row = doc.querySelector(`[data-focus-key="${returnKey}"]`);
+      returnKey = null;
+      if (doc.activeElement && doc.activeElement !== doc.body) return;
+      const usable = row && !row.closest('tr')?.hidden;
+      (usable ? row : doc.querySelector('.hist-search-input'))?.focus({ preventScroll: true });
+    }
+
+    function closeInspector(href) {
+      rememberSelection();
+      selectInPlace(href);
+    }
+
     function selectInPlace(href) {
       if (!href) return;
       if (env.history && typeof env.history.pushState === 'function' && typeof env.QWLive?.refreshLive === 'function') {
@@ -124,7 +145,7 @@
       const backdrop = target.closest('[data-inspector-close]');
       if (backdrop) {
         event.preventDefault();
-        selectInPlace(backdrop.getAttribute('data-inspector-close'));
+        closeInspector(backdrop.getAttribute('data-inspector-close'));
         return;
       }
 
@@ -134,7 +155,8 @@
         const href = inPlaceLink.getAttribute('href');
         if (href) {
           event.preventDefault();
-          selectInPlace(href);
+          const closing = target.closest('a.hist-inspector-close');
+          (closing ? closeInspector : selectInPlace)(href);
         }
         return;
       }
@@ -156,7 +178,7 @@
       if (!inspector) return;
       const closeHref = inspector.getAttribute('data-close-href');
       if (closeHref) {
-        selectInPlace(closeHref);
+        closeInspector(closeHref);
       }
     }
 
@@ -179,7 +201,10 @@
     }
 
     function observeLive() {
-      doc.addEventListener(REFRESHED_EVENT, () => applyGroupState(doc.getElementById(LIVE_ID)));
+      doc.addEventListener(REFRESHED_EVENT, () => {
+        applyGroupState(doc.getElementById(LIVE_ID));
+        returnFocus();
+      });
     }
 
     function start() {
