@@ -177,3 +177,29 @@ test('without a way to load in place the toggle link is followed', () => {
   delete h.env.QWLive;
   assert.equal(h.click(h.toggles[0]), false);
 });
+
+test('a link that carries only its own change keeps the open groups', () => {
+  const h = harness('/history?limit=200&open=group%3A2');
+  h.click(h.toggles[0]);
+  h.ctrl.selectInPlace('/history?limit=200&selected=ag-1');
+  const url = new URL(h.env.location.href);
+  assert.equal(url.searchParams.get('selected'), 'ag-1');
+  assert.deepEqual(h.open().sort(), ['group:1', 'group:2']);
+});
+
+test('a group closed here stays closed when a link still names it', () => {
+  const h = harness('/history?open=group%3A1');
+  h.toggles[0].setAttribute('aria-expanded', 'true');
+  h.click(h.toggles[0]);
+  h.ctrl.selectInPlace('/history?selected=group%3A1&open=group%3A1');
+  assert.deepEqual(h.open(), []);
+});
+
+test('clicking a row follows the link inside it', () => {
+  const h = harness();
+  const link = element({ href: '/history?selected=ag-7' });
+  const row = { querySelector: (sel) => (sel === 'a.hist-row-link' ? link : null) };
+  const target = { closest: (sel) => (sel === 'tr[data-group-id], tr[data-parent-group]' ? row : null) };
+  h.listeners.click({ target, button: 0, preventDefault() {} });
+  assert.equal(new URL(h.env.location.href).searchParams.get('selected'), 'ag-7');
+});

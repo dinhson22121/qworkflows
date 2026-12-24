@@ -52,10 +52,10 @@ const utf8BOM = "\xEF\xBB\xBF"
 
 func (b BuildHistory) ExportCSV(w io.Writer, raw HistoryFilter, now time.Time) error {
 	all := b.Agents.Execute(now)
-	opts := collectHistoryOptions(all)
-	filter := normalizeHistoryFilter(raw, opts)
+	buckets := groupHistoryAgents(all)
+	filter := normalizeHistoryFilter(raw, collectHistoryOptions(all, buckets))
 	filtering := hasActiveHistoryFilter(filter)
-	groups := b.buildFilteredGroups(all, filter)
+	groups := b.buildFilteredGroups(buckets, filter)
 
 	if _, err := io.WriteString(w, utf8BOM); err != nil {
 		return err

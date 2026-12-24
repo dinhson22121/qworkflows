@@ -192,7 +192,7 @@ func historyGroupViewOf(page web.Page, g application.HistoryGroup, f application
 		agentModel = joinNonEmpty(dotSeparator, countLabel, groupModelsLabel(page, g.Models, g.PrimaryModel, g.PrimaryFam))
 	}
 	var children []historyAgentView
-	if isGroup {
+	if isGroup && g.AutoOpen {
 		children = make([]historyAgentView, 0, len(g.Agents))
 		for _, a := range g.Agents {
 			children = append(children, historyAgentViewOf(page, g.ID, a, f, selectedID))
@@ -203,8 +203,8 @@ func historyGroupViewOf(page web.Page, g application.HistoryGroup, f application
 		IsGroup:         isGroup,
 		Open:            g.AutoOpen,
 		Selected:        g.ID == selectedID,
-		ToggleHref:      historyHref(f, f.Selected, f.Limit, toggleOpenID(f.Open, g.ID)),
-		SelectHref:      historyHref(f, g.ID, f.Limit, f.Open),
+		ToggleHref:      historyHref(f, f.Selected, f.Limit, toggledOpen(f.Open, g.ID)),
+		SelectHref:      historyHref(f, g.ID, f.Limit, ownOpen(f.Open, g.ID)),
 		Task:            g.Task,
 		Subline:         historySubline(page, g.Project, g.Branch, g.Ticket, g.Task, g.FirstSeen, g.LastActivity),
 		Ticket:          g.Ticket,
@@ -230,7 +230,7 @@ func historyAgentViewOf(page web.Page, groupID string, a application.HistoryAgen
 	return historyAgentView{
 		ID:            a.ID,
 		ParentGroupID: groupID,
-		SelectHref:    historyHref(f, a.ID, f.Limit, f.Open),
+		SelectHref:    historyHref(f, a.ID, f.Limit, nil),
 		ChatHref:      chatAgentHref(a.ID),
 		Selected:      a.ID == selectedID,
 		Matched:       a.Matched,

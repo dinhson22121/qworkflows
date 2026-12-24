@@ -307,6 +307,13 @@
   }
 }
 
+.hist-sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
 .hist-load-error {
   display: none;
   align-self: flex-start;
@@ -1086,6 +1093,11 @@
     display: block;
     padding: 0;
     border: 0;
+  }
+
+  .hist-table tbody td:first-child,
+  .hist-table tbody td:last-child {
+    padding: 0;
   }
 
   .hist-cell-task {

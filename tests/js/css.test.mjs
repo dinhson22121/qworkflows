@@ -46,3 +46,9 @@ describe('history cards on a phone', () => {
     assert.match(mobile, /\.hist-cell-task \{[^}]*max-width: none;/);
   });
 });
+
+test('history cards on a phone drop the table edge padding from every cell', () => {
+  const css = readFileSync(new URL('history.css', STATIC), 'utf8');
+  const phone = css.slice(css.indexOf('@media (max-width: 720px)'));
+  assert.match(phone, /\.hist-table tbody td:first-child,\s*\.hist-table tbody td:last-child\s*\{\s*padding: 0;/);
+});
