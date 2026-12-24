@@ -238,8 +238,7 @@
 }
 
 .ws-conversation .ws-panel-head,
-.ws-conversation .chat-bar,
-.ws-conversation .chat-head {
+.ws-conversation .chat-bar {
   padding-right: 52px;
 }
 
@@ -1455,4 +1454,54 @@
   margin-top: 6px;
   font-size: 11px;
   color: var(--ink-muted);
+}
+
+.ws-conversation .chat-bar {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.ws-conversation .chat-chips {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.ws-conversation .chat-chip-link {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.ws-conversation .chat-chip-link:hover {
+  background: var(--surface-hover);
+}
+
+.ws-conversation .chat-chip-link.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.ws-conversation .chat-bar .chat-new-btn {
+  flex: none;
+  margin-left: auto;
+}
+
+.ws-conversation .chat-head #chat-stop {
+  margin-left: auto;
 }

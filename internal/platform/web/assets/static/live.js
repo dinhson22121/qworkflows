@@ -310,7 +310,7 @@
     SYNCED_REGION_IDS.forEach((id) => {
       const current = currentDoc.getElementById(id);
       const next = nextDoc.getElementById(id);
-      if (current && next) {
+      if (current && next && !current.isEqualNode(next)) {
         current.replaceChildren(...Array.from(next.childNodes));
       }
     });

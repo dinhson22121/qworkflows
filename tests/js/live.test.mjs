@@ -24,6 +24,10 @@ function fakeElement(id, options = {}) {
     replaceChildren(...nodes) {
       element.replaced = nodes;
     },
+    isEqualNode(other) {
+      return options.markup !== undefined && other.markup === options.markup;
+    },
+    markup: options.markup,
   };
   return element;
 }
@@ -113,6 +117,15 @@ describe('syncRegions', () => {
 
     assert.equal(current.replaced.length, 1);
     assert.equal(other.replaced, null);
+  });
+
+  test('keeps a region whose content is unchanged so focus stays in it', () => {
+    const current = fakeElement('ws-companion-bubble', { markup: '<a>Mở hội thoại</a>' });
+    const next = fakeElement('ws-companion-bubble', { markup: '<a>Mở hội thoại</a>' });
+
+    live.syncRegions(fakeDocument({ 'ws-companion-bubble': current }), fakeDocument({ 'ws-companion-bubble': next }));
+
+    assert.equal(current.replaced, null);
   });
 
   test('ignores a region missing on either side', () => {

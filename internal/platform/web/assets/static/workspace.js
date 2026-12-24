@@ -135,7 +135,7 @@
       input?.select();
     });
     doc.addEventListener('click', (event) => {
-      if (menu && !menu.hidden && !menu.contains(event.target) && event.target !== toggle) {
+      if (menu && !menu.hidden && !menu.contains(event.target) && !toggle?.contains(event.target)) {
         setMenu(false);
       }
     });
@@ -231,6 +231,7 @@
           toggle.hidden = true;
         },
         onError() {
+          controller = null;
           figure.classList.remove(MOUNTED_CLASS);
           toggle.hidden = false;
         },

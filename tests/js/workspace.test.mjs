@@ -162,6 +162,27 @@ describe('bind', () => {
   });
 });
 
+describe('filter toggle click', () => {
+  test('keeps the menu open when the click lands on the icon inside the toggle', () => {
+    const listeners = {};
+    const icon = { nodeType: 1 };
+    const menu = { hidden: false, contains: () => false };
+    const toggle = { classList: fakeClassList(), setAttribute() {}, addEventListener() {}, focus() {}, contains: (node) => node === icon };
+    const elements = { 'ws-filter-menu': menu, 'ws-filter-toggle': toggle, live: { childList: true } };
+    const doc = {
+      getElementById: (id) => elements[id] ?? null,
+      querySelectorAll: () => [],
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+    };
+    class FakeObserver { observe() {} }
+
+    workspace.bind({ document: doc, MutationObserver: FakeObserver, navigator: { platform: 'MacIntel' }, location: { search: '' } });
+    listeners.click({ target: icon });
+
+    assert.equal(menu.hidden, false);
+  });
+});
+
 describe('nextWave', () => {
   test('waves when an agent starts waiting for approval', () => {
     assert.equal(workspace.nextWave('working', 'waiting'), true);
