@@ -201,12 +201,12 @@ func (s *Sessions) activeCountLocked() int {
 }
 
 func (s *Sessions) stopSession(sess *session, by string) bool {
-	defer s.notifyListChanged()
 	s.flushHeld(sess)
 	proc, claimed, ok := sess.markStopped()
 	if !ok {
 		return false
 	}
+	s.notifyListChanged()
 	if proc != nil {
 		if err := proc.Close(); err != nil {
 			sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: "failed to close lead process"})
