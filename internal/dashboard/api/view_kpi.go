@@ -1,9 +1,6 @@
 package api
 
 import (
-	"fmt"
-	"strings"
-
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -23,9 +20,9 @@ func kpiViews(page web.Page, k application.KPIs, rng application.Range) []kpiVie
 			Note:  page.T(keyKPIRunningNote, page.Count(k.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(k.Subagents, keyCountSubOne, keyCountSubOther)),
 		},
 		{
-			Label: page.T(keyKPITeams),
-			Value: fmt.Sprintf("%d / %d", k.StaffedTeams, k.TotalTeams),
-			Note:  teamsNote(page, k.EmptyTeams),
+			Label: page.T(keyKPIWork),
+			Value: page.Num(int64(k.WorkInProgress)),
+			Note:  waitingNote(page, k.WaitingForUser),
 		},
 		{
 			Label:      page.T(kpiTokensKey(rng)),
@@ -52,13 +49,9 @@ func kpiTokensKey(rng application.Range) string {
 	}
 }
 
-func teamsNote(page web.Page, empty []string) string {
-	if len(empty) == 0 {
-		return page.T(keyKPITeamsFull)
+func waitingNote(page web.Page, waiting int) string {
+	if waiting == 0 {
+		return page.T(keyKPIWorkNoWait)
 	}
-	names := make([]string, 0, len(empty))
-	for _, team := range empty {
-		names = append(names, teamLabel(page, team))
-	}
-	return page.T(keyKPITeamsEmpty, strings.Join(names, listSeparator))
+	return page.T(keyKPIWorkWaiting, waiting)
 }

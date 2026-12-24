@@ -12,6 +12,7 @@ type workspaceView struct {
 	Languages        []languageOption
 	KPIs             []workspaceKPIView
 	Running          int
+	RunningNote      string
 	Agents           []workspaceAgentView
 	Graph            workspaceGraphView
 	Legend           []legendItem
@@ -41,7 +42,8 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time) wo
 		Languages:        languageOptions(page),
 		KPIs:             workspaceKPIViews(page, ws),
 		Running:          ws.KPIs.RunningAgents,
-		Agents:           workspaceAgentViews(page, ws.Agents),
+		RunningNote:      page.T(wsKeyKPIRunningNote, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
+		Agents:           workspaceAgentViews(page, ws.Agents, now),
 		Graph:            workspaceGraphViews(page, ws.Graph),
 		Legend:           workspaceLegend(ws.Models),
 		Feed:             feedViews(page, ws.Feed, now),
@@ -79,7 +81,7 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 		LabelResultError: page.T("terminal.error"),
 	}
 	if agent, ok := findWorkspaceAgent(ws.Agents, ws.SelectedID); ok {
-		terminal.Title = page.T(wsKeyChatTitle, teamLabel(page, agent.Team), agent.Type)
+		terminal.Title = page.T(wsKeyChatTitle, typeLabel(page, agent.Type))
 		terminal.Family = modelFamilyLabel(page, agent.Model, agent.Family)
 	}
 	return terminal

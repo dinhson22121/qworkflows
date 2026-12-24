@@ -86,5 +86,5 @@ func New(cfg config.Config) (*App, error) {
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler)
-	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, chat.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runStatusClock, chat.run}}, nil
 }

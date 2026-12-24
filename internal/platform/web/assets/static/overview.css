@@ -334,6 +334,55 @@
   overflow-wrap: anywhere;
 }
 
+.ov-activity {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink);
+}
+
+.ov-activity-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--act, var(--ink-muted));
+}
+
+.ov-activity-age {
+  color: var(--ink-muted);
+}
+
+.ov-activity-detail {
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.act-waiting {
+  --act: var(--danger);
+}
+
+.act-testing,
+.act-building,
+.act-running {
+  --act: var(--fam-sonnet);
+}
+
+.act-editing,
+.act-versioning {
+  --act: var(--fam-opus);
+}
+
+.act-reading,
+.act-reviewing,
+.act-web {
+  --act: var(--fam-haiku);
+}
+
 .ov-agent-meta {
   font-size: 11px;
   color: var(--ink-muted);
@@ -734,13 +783,6 @@
     grid-row: 3;
     justify-self: end;
     font-size: 12px;
-  }
-
-  .hist-cell-team {
-    grid-column: 1;
-    grid-row: 4;
-    font-size: 12px;
-    color: var(--ink-muted);
   }
 
   .hist-cell-model {

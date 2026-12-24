@@ -7,7 +7,7 @@
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/static/app.css">
 </head>
-<body class="{{.BodyClass}}">
+<body class="{{.BodyClass}}" data-duration-hours="{{call .T "duration.hours_minutes"}}" data-duration-minutes="{{call .T "duration.minutes"}}" data-duration-seconds="{{call .T "duration.seconds"}}">
 {{template "content" .}}
 {{range .Scripts}}<script src="/static/{{.}}" defer></script>
 {{end}}</body>

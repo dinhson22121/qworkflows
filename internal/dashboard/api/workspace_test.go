@@ -89,7 +89,7 @@ func TestWorkspaceTerminalOnlyWithSelectedAgent(t *testing.T) {
 		`data-messages-url="/api/agents/agent-1/messages"`,
 		`data-stream-url="/api/events?agent=agent-1"`,
 		`data-label-lines="%d dòng`,
-		"Hội thoại · QA / tdd-guide",
+		"Hội thoại · tdd-guide",
 	} {
 		if !strings.Contains(selected, want) {
 			t.Errorf("terminal output missing %q", want)
@@ -153,7 +153,7 @@ func TestWorkspaceGraphCapsNodesAtTwelve(t *testing.T) {
 	ws := richWorkspace()
 	ws.Graph.Nodes = make([]application.GraphNode, 14)
 	for i := range ws.Graph.Nodes {
-		ws.Graph.Nodes[i] = application.GraphNode{Team: "dev", Type: "general-purpose", Family: "haiku"}
+		ws.Graph.Nodes[i] = application.GraphNode{Type: "general-purpose", Family: "haiku"}
 	}
 	body := getWorkspace(t, &fakeWorkspace{ws: ws}, "/workspace")
 	if got := len(graphNodeMatch.FindAllString(body, -1)); got != graphMaxNodes {

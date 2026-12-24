@@ -48,7 +48,6 @@ type TerminalSession struct {
 	ID       string
 	Project  string
 	Model    string
-	Team     string
 	Status   string
 	Duration time.Duration
 	ParentID string

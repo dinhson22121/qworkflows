@@ -10,7 +10,6 @@ import (
 type IngestMeta struct {
 	Repo      AgentRepository
 	Publisher EventPublisher
-	Resolver  domain.TeamResolver
 	Now       func() time.Time
 }
 
@@ -29,7 +28,7 @@ func (uc IngestMeta) Execute(source domain.Source, data []byte) error {
 		},
 		func(agent *domain.Agent) {
 			agent.ApplyMeta(meta)
-			summary = snapshotOf(agent, uc.Resolver, uc.Now)
+			summary = snapshotOf(agent, uc.Now)
 		},
 	)
 	uc.Publisher.Publish(Event{Kind: EventAgentChanged, AgentID: source.AgentID, Summary: &summary})

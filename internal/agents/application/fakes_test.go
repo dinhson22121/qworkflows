@@ -48,6 +48,12 @@ func (r *fakeRepo) List() []*domain.Agent {
 	return agents
 }
 
+func (r *fakeRepo) Each(visit func(*domain.Agent)) {
+	for _, agent := range r.agents {
+		visit(agent)
+	}
+}
+
 type fakePublisher struct {
 	events []Event
 }

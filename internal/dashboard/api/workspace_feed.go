@@ -9,7 +9,7 @@ import (
 
 type feedView struct {
 	Time string
-	Team string
+	Type string
 	Text string
 }
 
@@ -25,7 +25,7 @@ func feedViews(page web.Page, entries []application.FeedEntry, now time.Time) []
 	for _, entry := range entries {
 		views = append(views, feedView{
 			Time: feedTime(page, entry.At, now),
-			Team: teamLabel(page, entry.Team),
+			Type: typeLabel(page, entry.Type),
 			Text: feedText(page, entry),
 		})
 	}

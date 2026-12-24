@@ -59,9 +59,6 @@ func TestFromEnvAppliesDefaultsWhenOptionalVariablesAreUnset(t *testing.T) {
 	if cfg.HistoryDays != DefaultHistoryDays {
 		t.Errorf("HistoryDays = %d, want %d", cfg.HistoryDays, DefaultHistoryDays)
 	}
-	if len(cfg.TeamRules) != 10 {
-		t.Errorf("len(TeamRules) = %d, want 10 default rules", len(cfg.TeamRules))
-	}
 	if len(cfg.PriceOverrides) != 0 {
 		t.Errorf("PriceOverrides = %v, want none by default", cfg.PriceOverrides)
 	}
@@ -124,7 +121,6 @@ func TestFromEnvRejectsInvalidSettings(t *testing.T) {
 		env     map[string]string
 		errPart string
 	}{
-		{name: "team map entry without equals", env: withEnv(map[string]string{"QW_TEAM_MAP": "code-reviewer"}), errPart: "QW_TEAM_MAP"},
 		{name: "non numeric price", env: withEnv(map[string]string{"QW_PRICES": "opus=abc"}), errPart: "QW_PRICES"},
 		{name: "base url with ftp scheme", env: withEnv(map[string]string{"QW_BASE_URL": "ftp://example.com"}), errPart: "QW_BASE_URL"},
 		{name: "base url without scheme", env: withEnv(map[string]string{"QW_BASE_URL": "example.com"}), errPart: "QW_BASE_URL"},
@@ -266,42 +262,6 @@ func TestGoogleRedirectURLAppendsCallbackPath(t *testing.T) {
 	}
 }
 
-func TestParseTeamRulesParsesPairs(t *testing.T) {
-	tests := []struct {
-		name    string
-		raw     string
-		want    []TeamRule
-		wantErr bool
-	}{
-		{name: "empty input yields no rules", raw: "", want: nil},
-		{name: "pairs are trimmed", raw: " code-reviewer = qa , *build-resolver=dev", want: []TeamRule{
-			{Pattern: "code-reviewer", Team: "qa"},
-			{Pattern: "*build-resolver", Team: "dev"},
-		}},
-		{name: "entry without equals", raw: "code-reviewer", wantErr: true},
-		{name: "entry with empty pattern", raw: "=qa", wantErr: true},
-		{name: "entry with empty team", raw: "code-reviewer=", wantErr: true},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := ParseTeamRules(tt.raw)
-
-			if tt.wantErr {
-				if err == nil {
-					t.Fatal("ParseTeamRules() error = nil, want error")
-				}
-				return
-			}
-			if err != nil {
-				t.Fatalf("ParseTeamRules() error = %v", err)
-			}
-			if !slices.Equal(got, tt.want) {
-				t.Errorf("ParseTeamRules() = %v, want %v", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestParsePricesReadsRatesPerModel(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -340,14 +300,6 @@ func TestParsePricesReadsRatesPerModel(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestDefaultTeamIsOther(t *testing.T) {
-	got := DefaultTeam()
-
-	if got != "other" {
-		t.Errorf("DefaultTeam() = %q, want other", got)
 	}
 }
 
@@ -472,5 +424,13 @@ func TestParseHistoryDaysValidatesRange(t *testing.T) {
 				t.Errorf("ParseHistoryDays(%q) = %d, %v; want %d", tt.raw, got, err, tt.want)
 			}
 		})
+	}
+}
+
+func TestFromEnvIgnoresARemovedTeamMap(t *testing.T) {
+	env := withEnv(map[string]string{"QW_TEAM_MAP": "code-reviewer"})
+
+	if _, err := FromEnv(envFrom(env), t.TempDir()); err != nil {
+		t.Fatalf("FromEnv() error = %v, want an old QW_TEAM_MAP to be ignored", err)
 	}
 }

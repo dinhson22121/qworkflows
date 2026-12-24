@@ -17,7 +17,6 @@ type IngestInput struct {
 type IngestTranscript struct {
 	Repo         AgentRepository
 	Publisher    EventPublisher
-	Resolver     domain.TeamResolver
 	Now          func() time.Time
 	CompactAfter time.Duration
 }
@@ -49,7 +48,7 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 				batch.messages = nil
 			}
 			if changed {
-				summary = snapshotOf(agent, uc.Resolver, uc.Now)
+				summary = snapshotOf(agent, uc.Now)
 			}
 		},
 	)

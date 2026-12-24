@@ -46,22 +46,22 @@ func richWorkspace() application.Workspace {
 			TopPercent:    68,
 		},
 		Agents: []application.WorkspaceAgent{
-			{ID: "agent-1", Team: "qa", Type: "tdd-guide", Family: "haiku", Task: "Verify feature A", Tokens: 3100, Selected: true},
-			{ID: "agent-2", Team: "qa", Type: wsXSSPayload, Family: "opus", Task: wsXSSPayload, Tokens: 12400},
+			{ID: "agent-1", Type: "tdd-guide", Family: "haiku", Task: "Verify feature A", Tokens: 3100, Selected: true},
+			{ID: "agent-2", Type: wsXSSPayload, Family: "opus", Task: wsXSSPayload, Tokens: 12400},
 		},
 		Graph: application.Graph{
 			LeadID:     "lead-1",
 			LeadFamily: "opus",
 			Nodes: []application.GraphNode{
-				{ID: "agent-1", Team: "qa", Type: "tdd-guide", Family: "haiku"},
-				{ID: "agent-2", Team: "dev", Type: wsXSSPayload, Family: "sonnet"},
-				{ID: "agent-3", Team: "design", Type: "ui-designer", Family: "sonnet"},
-				{ID: "agent-4", Team: "ba", Type: "planner", Family: "opus"},
+				{ID: "agent-1", Type: "tdd-guide", Family: "haiku"},
+				{ID: "agent-2", Type: wsXSSPayload, Family: "sonnet"},
+				{ID: "agent-3", Type: "ui-designer", Family: "sonnet"},
+				{ID: "agent-4", Type: "planner", Family: "opus"},
 			},
 		},
 		Feed: []application.FeedEntry{
-			{At: testNow, Team: "dev", Kind: application.FeedStarted, Text: "TM-18"},
-			{At: testNow, Team: "qa", Kind: application.FeedFinished, Text: "7 test PASS"},
+			{At: testNow, Type: "general-purpose", Kind: application.FeedStarted, Text: "TM-18"},
+			{At: testNow, Type: "code-reviewer", Kind: application.FeedFinished, Text: "7 test PASS"},
 		},
 		Models: []application.ModelUsage{
 			{Family: "opus", Tokens: 50000, Agents: 2, Percent: 68, Cost: 1.9},

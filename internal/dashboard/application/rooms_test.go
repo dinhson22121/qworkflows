@@ -12,64 +12,9 @@ import (
 func roomNames(rooms []Room) []string {
 	names := make([]string, 0, len(rooms))
 	for _, room := range rooms {
-		names = append(names, room.Team)
+		names = append(names, room.Name)
 	}
 	return names
-}
-
-func TestRoomsFollowTeamOrderAndKeepEmptyRooms(t *testing.T) {
-	lead := withUsage(leadAgent("L"), "opus", 10)
-	dev := withUsage(runningAgent("D", "dev"), "sonnet", 20)
-	agents := []agentsapp.Summary{lead, dev}
-
-	overview := builderWith(agents, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
-
-	wantNames := []string{"lead", "dev", "qa", "ba", "design", "research"}
-	if got := roomNames(overview.Rooms); !reflect.DeepEqual(got, wantNames) {
-		t.Fatalf("room names = %v, want %v", got, wantNames)
-	}
-	if overview.Rooms[0].Count != 1 || overview.Rooms[0].Agents[0].Type != leadType {
-		t.Errorf("lead room = %+v", overview.Rooms[0])
-	}
-	if overview.Rooms[1].Count != 1 || overview.Rooms[1].Agents[0].Tokens != 20 {
-		t.Errorf("dev room = %+v", overview.Rooms[1])
-	}
-	if overview.Rooms[2].Count != 0 || overview.Rooms[2].Agents == nil {
-		t.Errorf("empty qa room = %+v", overview.Rooms[2])
-	}
-}
-
-func TestRoomsDropOtherWhenEmptyAndKeepItWhenPopulated(t *testing.T) {
-	tests := []struct {
-		name     string
-		agents   []agentsapp.Summary
-		wantLast string
-	}{
-		{name: "empty other is dropped", agents: nil, wantLast: "research"},
-		{name: "populated other is kept", agents: []agentsapp.Summary{runningAgent("O", "other")}, wantLast: "other"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			overview := builderWith(tt.agents, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
-
-			names := roomNames(overview.Rooms)
-			if names[len(names)-1] != tt.wantLast {
-				t.Errorf("last room = %q, want %q (rooms %v)", names[len(names)-1], tt.wantLast, names)
-			}
-		})
-	}
-}
-
-func TestRoomsExcludeFinishedAgents(t *testing.T) {
-	done := finishedAgent(runningAgent("F", "dev"), testNow.Add(-time.Hour))
-
-	overview := builderWith([]agentsapp.Summary{done}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
-
-	for _, room := range overview.Rooms {
-		if room.Count != 0 {
-			t.Errorf("room %s count = %d, want 0", room.Team, room.Count)
-		}
-	}
 }
 
 func TestAgentTaskFallsBackThroughDescriptionBranchProject(t *testing.T) {
@@ -88,5 +33,28 @@ func TestAgentTaskFallsBackThroughDescriptionBranchProject(t *testing.T) {
 				t.Errorf("agentTask() = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func onBranch(agent agentsapp.Summary, branch string, started time.Time) agentsapp.Summary {
+	agent.Branch = branch
+	agent.FirstSeen = started
+	return agent
+}
+
+func TestRoomsGroupRunningAgentsByTicketOrBranchInStartOrder(t *testing.T) {
+	lead := onBranch(leadAgent("L"), "feat/TM-17-login", testNow.Add(-time.Hour))
+	helper := onBranch(runningAgent("H", "dev"), "", testNow.Add(-2*time.Hour))
+	helper.ParentID = "L"
+	other := onBranch(runningAgent("O", "dev"), "main", testNow.Add(-time.Minute))
+	done := finishedAgent(onBranch(runningAgent("F", "dev"), "old", testNow.Add(-time.Hour)), testNow.Add(-time.Hour))
+
+	rooms := builderWith([]agentsapp.Summary{other, helper, done, lead}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow).Rooms
+
+	if got := roomNames(rooms); !reflect.DeepEqual(got, []string{"TM-17", "main"}) {
+		t.Fatalf("rooms = %v, want [TM-17 main]", got)
+	}
+	if cards := rooms[0].Agents; len(cards) != 2 || cards[0].ID != "L" || cards[1].ID != "H" {
+		t.Errorf("cards = %+v, want the lead first, then its subagent", cards)
 	}
 }

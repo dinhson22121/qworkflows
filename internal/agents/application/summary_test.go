@@ -9,7 +9,6 @@ import (
 )
 
 const (
-	testTeamRule   = "qa-*"
 	testModelOpus  = "claude-opus-4"
 	testModelHaiku = "claude-haiku-4"
 	testModelOther = "gpt-like-model"
@@ -18,7 +17,6 @@ const (
 var (
 	testFirstSeen    = time.Date(2026, 1, 1, 11, 0, 0, 0, time.UTC)
 	testLastActivity = time.Date(2026, 1, 1, 11, 30, 0, 0, time.UTC)
-	testResolver     = domain.NewTeamResolver([]domain.TeamRule{{Pattern: testTeamRule, Team: "qa"}})
 )
 
 func usageEntry(messageID, model string, input, output int64, at time.Time) domain.Entry {
@@ -69,7 +67,7 @@ func TestSummarize(t *testing.T) {
 				Cwd:          testCwd,
 				Model:        testModelHaiku,
 				ModelFamily:  domain.FamilyHaiku,
-				Team:         domain.TeamLead,
+				Activity:     Activity{Kind: ActivityThinking, Since: testLastActivity},
 				Status:       string(domain.StatusRunning),
 				FirstSeen:    testFirstSeen,
 				LastActivity: testLastActivity,
@@ -96,7 +94,7 @@ func TestSummarize(t *testing.T) {
 			},
 		},
 		{
-			name:  "finished subagent without usage is partial and resolves team",
+			name:  "finished subagent without usage is partial ",
 			agent: subagentWithoutUsage(),
 			now:   testLastActivity.Add(time.Hour),
 			want: Summary{
@@ -107,7 +105,7 @@ func TestSummarize(t *testing.T) {
 				AgentType:   "qa-scan",
 				Description: "scan",
 				ModelFamily: domain.FamilyOther,
-				Team:        "qa",
+				Activity:    Activity{Kind: ActivityThinking},
 				Status:      string(domain.StatusFinished),
 				Usage:       map[domain.UsageRate]domain.TokenUsage{},
 				UsageToday:  map[domain.UsageRate]domain.TokenUsage{},
@@ -126,7 +124,7 @@ func TestSummarize(t *testing.T) {
 				Project:      "app",
 				Model:        testModelOther,
 				ModelFamily:  domain.FamilyOther,
-				Team:         domain.TeamLead,
+				Activity:     Activity{Kind: ActivityThinking, Since: testLastActivity},
 				Status:       string(domain.StatusRunning),
 				FirstSeen:    testLastActivity,
 				LastActivity: testLastActivity,
@@ -140,23 +138,12 @@ func TestSummarize(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := Summarize(tc.agent, testResolver, tc.now)
+			got := Summarize(tc.agent, tc.now)
 
 			if !reflect.DeepEqual(got, tc.want) {
 				t.Fatalf("summary mismatch\n got: %+v\nwant: %+v", got, tc.want)
 			}
 		})
-	}
-}
-
-func TestSummarizeMarksUnresolvedSubagentTeamAsOther(t *testing.T) {
-	agent := domain.NewSubagent(testAgentID, testSessionID, testProjectDir)
-	agent.ApplyMeta(domain.SubagentMeta{AgentType: "explore"})
-
-	got := Summarize(agent, testResolver, testNow)
-
-	if got.Team != domain.TeamOther {
-		t.Fatalf("team = %q, want %q", got.Team, domain.TeamOther)
 	}
 }
 
@@ -170,7 +157,7 @@ func TestSummarizeExposesEpochAfterReset(t *testing.T) {
 	lead := domain.NewLead(testSessionID, testProjectDir)
 	lead.ResetTranscript()
 
-	summary := Summarize(lead, domain.NewTeamResolver(nil), testNow)
+	summary := Summarize(lead, testNow)
 
 	if summary.Epoch != 1 {
 		t.Fatalf("Epoch = %d, want 1", summary.Epoch)

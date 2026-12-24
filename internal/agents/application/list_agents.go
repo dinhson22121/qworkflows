@@ -4,20 +4,17 @@ import (
 	"slices"
 	"strings"
 	"time"
-
-	"github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
 
 type ListAgents struct {
-	Repo     AgentRepository
-	Resolver domain.TeamResolver
+	Repo AgentRepository
 }
 
 func (uc ListAgents) Execute(now time.Time) []Summary {
 	agents := uc.Repo.List()
 	summaries := make([]Summary, 0, len(agents))
 	for _, agent := range agents {
-		summaries = append(summaries, Summarize(agent, uc.Resolver, now))
+		summaries = append(summaries, Summarize(agent, now))
 	}
 	slices.SortFunc(summaries, compareSummaries)
 	return summaries

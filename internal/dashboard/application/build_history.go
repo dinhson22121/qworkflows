@@ -17,7 +17,7 @@ const (
 type HistoryFilter struct {
 	Query   string
 	Status  string
-	Team    string
+	Type    string
 	Project string
 	Page    int
 }
@@ -25,7 +25,6 @@ type HistoryFilter struct {
 type HistoryRow struct {
 	ID           string
 	Type         string
-	Team         string
 	Family       string
 	Model        string
 	Task         string
@@ -45,7 +44,7 @@ type HistoryPage struct {
 	TotalMatched int
 	Page         int
 	TotalPages   int
-	Teams        []string
+	Types        []string
 	Projects     []string
 }
 
@@ -56,9 +55,9 @@ type BuildHistory struct {
 
 func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 	all := b.Agents.Execute(now)
-	teams := distinctSorted(all, func(a agentsapp.Summary) string { return a.Team })
+	types := distinctSorted(all, func(a agentsapp.Summary) string { return agentType(a) })
 	projects := distinctSorted(all, func(a agentsapp.Summary) string { return a.Project })
-	filter := normalizeHistoryFilter(raw, teams, projects)
+	filter := normalizeHistoryFilter(raw, types, projects)
 
 	ordered := slices.Clone(all)
 	slices.SortStableFunc(ordered, compareHistoryAgents)
@@ -92,20 +91,20 @@ func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 		TotalMatched: totalMatched,
 		Page:         page,
 		TotalPages:   totalPages,
-		Teams:        teams,
+		Types:        types,
 		Projects:     projects,
 	}
 }
 
-func normalizeHistoryFilter(raw HistoryFilter, teams, projects []string) HistoryFilter {
+func normalizeHistoryFilter(raw HistoryFilter, types, projects []string) HistoryFilter {
 	query := truncateRunes(strings.TrimSpace(raw.Query), MaxHistoryQueryRunes)
 	status := strings.ToLower(strings.TrimSpace(raw.Status))
 	if status != agentsapp.StatusRunning && status != agentsapp.StatusFinished {
 		status = ""
 	}
-	team := strings.TrimSpace(raw.Team)
-	if team != "" && !slices.Contains(teams, team) {
-		team = ""
+	kind := strings.TrimSpace(raw.Type)
+	if kind != "" && !slices.Contains(types, kind) {
+		kind = ""
 	}
 	project := strings.TrimSpace(raw.Project)
 	if project != "" && !slices.Contains(projects, project) {
@@ -118,7 +117,7 @@ func normalizeHistoryFilter(raw HistoryFilter, teams, projects []string) History
 	return HistoryFilter{
 		Query:   query,
 		Status:  status,
-		Team:    team,
+		Type:    kind,
 		Project: project,
 		Page:    page,
 	}
@@ -160,7 +159,7 @@ func matchesHistoryFilter(agent agentsapp.Summary, filter HistoryFilter, query s
 	if filter.Status != "" && agent.Status != filter.Status {
 		return false
 	}
-	if filter.Team != "" && strings.TrimSpace(agent.Team) != filter.Team {
+	if filter.Type != "" && agentType(agent) != filter.Type {
 		return false
 	}
 	if filter.Project != "" && strings.TrimSpace(agent.Project) != filter.Project {
@@ -189,7 +188,6 @@ func historyRow(agent agentsapp.Summary, prices domain.PriceList) HistoryRow {
 	return HistoryRow{
 		ID:           agent.ID,
 		Type:         agentType(agent),
-		Team:         agent.Team,
 		Family:       agent.ModelFamily,
 		Model:        agent.Model,
 		Task:         agentsapp.Redact(agentTask(agent)),

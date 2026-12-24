@@ -49,7 +49,7 @@ func (h historyHandler) history(w http.ResponseWriter, r *http.Request) {
 	filter := application.HistoryFilter{
 		Query:   q.Get("q"),
 		Status:  q.Get("status"),
-		Team:    q.Get("team"),
+		Type:    q.Get("type"),
 		Project: q.Get("project"),
 		Page:    pageNum,
 	}
@@ -67,7 +67,6 @@ type historySelectOption struct {
 type historyRowView struct {
 	Href         string
 	Type         string
-	Team         string
 	Model        string
 	Task         string
 	Project      string
@@ -86,7 +85,7 @@ type historyView struct {
 	Query        string
 	HasFilters   bool
 	Statuses     []historySelectOption
-	Teams        []historySelectOption
+	Types        []historySelectOption
 	Projects     []historySelectOption
 	Rows         []historyRowView
 	TotalKnown   int
@@ -105,7 +104,7 @@ func newHistoryView(page web.Page, data application.HistoryPage) historyView {
 		Query:        f.Query,
 		HasFilters:   hasHistoryFilters(f),
 		Statuses:     historyStatusOptions(page, f.Status),
-		Teams:        historyTeamOptions(page, data.Teams, f.Team),
+		Types:        historyTypeOptions(page, data.Types, f.Type),
 		Projects:     historyProjectOptions(page, data.Projects, f.Project),
 		Rows:         historyRowViews(page, data.Rows),
 		TotalKnown:   data.TotalKnown,
@@ -118,7 +117,7 @@ func newHistoryView(page web.Page, data application.HistoryPage) historyView {
 }
 
 func hasHistoryFilters(f application.HistoryFilter) bool {
-	return f.Query != "" || f.Status != "" || f.Team != "" || f.Project != ""
+	return f.Query != "" || f.Status != "" || f.Type != "" || f.Project != ""
 }
 
 func historyStatusOptions(page web.Page, selected string) []historySelectOption {
@@ -129,11 +128,11 @@ func historyStatusOptions(page web.Page, selected string) []historySelectOption 
 	}
 }
 
-func historyTeamOptions(page web.Page, teams []string, selected string) []historySelectOption {
-	opts := make([]historySelectOption, 0, len(teams)+1)
-	opts = append(opts, historySelectOption{Value: "", Label: page.T("history.filter.all_teams"), Selected: selected == ""})
-	for _, team := range teams {
-		opts = append(opts, historySelectOption{Value: team, Label: teamLabel(page, team), Selected: selected == team})
+func historyTypeOptions(page web.Page, types []string, selected string) []historySelectOption {
+	opts := make([]historySelectOption, 0, len(types)+1)
+	opts = append(opts, historySelectOption{Value: "", Label: page.T("history.filter.all_types"), Selected: selected == ""})
+	for _, kind := range types {
+		opts = append(opts, historySelectOption{Value: kind, Label: typeLabel(page, kind), Selected: selected == kind})
 	}
 	return opts
 }
@@ -172,8 +171,7 @@ func historyRowViewOf(page web.Page, r application.HistoryRow) historyRowView {
 	}
 	return historyRowView{
 		Href:         href,
-		Type:         r.Type,
-		Team:         teamLabel(page, r.Team),
+		Type:         typeLabel(page, r.Type),
 		Model:        modelFamilyLabel(page, r.Model, r.Family),
 		Task:         r.Task,
 		Project:      r.Project,
@@ -207,8 +205,8 @@ func historyPageHref(f application.HistoryFilter, targetPage int) string {
 	if f.Status != "" {
 		v.Set("status", f.Status)
 	}
-	if f.Team != "" {
-		v.Set("team", f.Team)
+	if f.Type != "" {
+		v.Set("type", f.Type)
 	}
 	if f.Project != "" {
 		v.Set("project", f.Project)

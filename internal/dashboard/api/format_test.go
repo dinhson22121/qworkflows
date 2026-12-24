@@ -85,14 +85,14 @@ func TestJoinNonEmptyAndFirstNonEmpty(t *testing.T) {
 	}
 }
 
-func TestTeamAndSourceLabelsFallBackToRawValue(t *testing.T) {
+func TestTypeAndSourceLabelsFallBackToRawValue(t *testing.T) {
 	page := testPage(t, i18n.EN)
 
-	if got := teamLabel(page, "ba"); got != "Architecture" {
-		t.Errorf("teamLabel(ba) = %q", got)
+	if got := typeLabel(page, "code-reviewer"); got != "Code review" {
+		t.Errorf("typeLabel(code-reviewer) = %q", got)
 	}
-	if got := teamLabel(page, "unknown-team"); got != "unknown-team" {
-		t.Errorf("teamLabel fallback = %q", got)
+	if got := typeLabel(page, "unknown-type"); got != "unknown-type" {
+		t.Errorf("typeLabel fallback = %q", got)
 	}
 	if got := sourceLabel(page, "claude_code"); got != "Claude Code" {
 		t.Errorf("sourceLabel = %q", got)

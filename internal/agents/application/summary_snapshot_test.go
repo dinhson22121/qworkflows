@@ -22,7 +22,7 @@ var snapshotClock = func() time.Time { return testNow }
 
 func TestIngestTranscriptAttachesSummaryToAgentAndTokenEvents(t *testing.T) {
 	publisher := &fakePublisher{}
-	uc := IngestTranscript{Repo: newFakeRepo(), Publisher: publisher, Resolver: testResolver, Now: snapshotClock}
+	uc := IngestTranscript{Repo: newFakeRepo(), Publisher: publisher, Now: snapshotClock}
 
 	uc.Execute(IngestInput{Source: leadSource(), Lines: [][]byte{assistantLine("m1", testModelOpus)}})
 
@@ -40,7 +40,7 @@ func TestIngestTranscriptAttachesSummaryToAgentAndTokenEvents(t *testing.T) {
 
 func TestIngestMetaAttachesSummarySnapshot(t *testing.T) {
 	publisher := &fakePublisher{}
-	uc := IngestMeta{Repo: newFakeRepo(), Publisher: publisher, Resolver: testResolver, Now: snapshotClock}
+	uc := IngestMeta{Repo: newFakeRepo(), Publisher: publisher, Now: snapshotClock}
 
 	if err := uc.Execute(metaSource(), []byte(`{"agentType":"qa-scan"}`)); err != nil {
 		t.Fatalf("execute: %v", err)
@@ -59,7 +59,7 @@ func TestIngestPublishesWithoutRepositoryGets(t *testing.T) {
 	publisher := &fakePublisher{}
 	lines := [][]byte{userLine("one"), assistantLine("m1", testModelOpus), userLine("two")}
 
-	IngestTranscript{Repo: repo, Publisher: publisher, Resolver: testResolver}.Execute(
+	IngestTranscript{Repo: repo, Publisher: publisher}.Execute(
 		IngestInput{Source: leadSource(), Lines: lines},
 	)
 

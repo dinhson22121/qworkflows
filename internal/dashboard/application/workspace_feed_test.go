@@ -13,16 +13,16 @@ import (
 func TestBuildFeedOrdersNewestFirstWithIDTieBreak(t *testing.T) {
 	devLater := demoSub("sub-b", "lead-alice", agentsdomain.StatusRunning, testNow.Add(-time.Minute), testNow)
 	qaLater := demoSub("sub-a", "lead-alice", agentsdomain.StatusRunning, testNow.Add(-time.Minute), testNow)
-	qaLater.Team = "qa"
+	qaLater.AgentType = "qa-agent"
 	olderDev := demoSub("sub-c", "lead-alice", agentsdomain.StatusRunning, testNow.Add(-2*time.Minute), testNow)
 
 	feed := buildFeed([]agentsapp.Summary{devLater, qaLater, olderDev}, testNow)
 
-	wantTeams := []string{"qa", "dev", "dev"}
+	wantTypes := []string{"qa-agent", "dev-agent", "dev-agent"}
 	wantAt := []time.Time{testNow.Add(-time.Minute), testNow.Add(-time.Minute), testNow.Add(-2 * time.Minute)}
-	for index := range wantTeams {
-		if feed[index].Team != wantTeams[index] || !feed[index].At.Equal(wantAt[index]) {
-			t.Errorf("feed[%d] = %+v, want team %q at %v", index, feed[index], wantTeams[index], wantAt[index])
+	for index := range wantTypes {
+		if feed[index].Type != wantTypes[index] || !feed[index].At.Equal(wantAt[index]) {
+			t.Errorf("feed[%d] = %+v, want type %q at %v", index, feed[index], wantTypes[index], wantAt[index])
 		}
 	}
 }
@@ -33,7 +33,6 @@ func TestBuildFeedEntryKindsTimesAndText(t *testing.T) {
 	finished := demoSub("sub-alice", "lead-alice", agentsdomain.StatusFinished, started, finishedAt)
 	finished.Description = "write tests"
 	branchOnly := demoLead("lead-branch", agentsdomain.StatusRunning, testNow.Add(-30*time.Second))
-	branchOnly.Team = "dev"
 	branchOnly.AgentType = ""
 	branchOnly.Branch = "feature/demo"
 	branchOnly.FirstSeen = testNow.Add(-20 * time.Second)
@@ -41,9 +40,9 @@ func TestBuildFeedEntryKindsTimesAndText(t *testing.T) {
 	feed := buildFeed([]agentsapp.Summary{finished, branchOnly}, testNow)
 
 	want := []FeedEntry{
-		{At: testNow.Add(-20 * time.Second), Team: "dev", Kind: FeedStarted, Text: "feature/demo"},
-		{At: finishedAt, Team: "dev", Kind: FeedFinished, Text: "write tests"},
-		{At: started, Team: "dev", Kind: FeedStarted, Text: "write tests"},
+		{At: testNow.Add(-20 * time.Second), Type: "lead", Kind: FeedStarted, Text: "feature/demo"},
+		{At: finishedAt, Type: "dev-agent", Kind: FeedFinished, Text: "write tests"},
+		{At: started, Type: "dev-agent", Kind: FeedStarted, Text: "write tests"},
 	}
 	if !reflect.DeepEqual(feed, want) {
 		t.Fatalf("feed = %+v, want %+v", feed, want)

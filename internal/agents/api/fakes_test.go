@@ -101,7 +101,7 @@ func testSummary(id string) application.Summary {
 		Description:  "scan repo",
 		Model:        "claude-opus-4",
 		ModelFamily:  "opus",
-		Team:         "qa",
+		Activity:     application.Activity{Kind: string(domain.ActivityTesting)},
 		Status:       string(domain.StatusRunning),
 		Duration:     90 * time.Second,
 		Tokens:       domain.TokenUsage{Input: 1234, Output: 1},

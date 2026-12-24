@@ -10,5 +10,3 @@ const (
 	groupKeySeparator = "|"
 	sessionKeyPrefix  = "session|"
 )
-
-var defaultTeams = []string{"lead", "dev", "qa", "ba", "design", "research", "other"}

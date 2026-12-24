@@ -19,11 +19,6 @@ func workspaceKPIViews(page web.Page, ws application.Workspace) []workspaceKPIVi
 	k := ws.KPIs
 	kpis := []workspaceKPIView{
 		{
-			Label: page.T(wsKeyKPIRunning),
-			Value: page.Num(int64(k.RunningAgents)),
-			Note:  page.T(wsKeyKPIRunningNote, page.Count(k.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(k.Subagents, keyCountSubOne, keyCountSubOther)),
-		},
-		{
 			Label:      page.T(wsKeyKPITokens),
 			Value:      page.Compact(k.TokensToday),
 			ValueTitle: page.Num(k.TokensToday),

@@ -32,12 +32,12 @@ func appendAgentEvents(events []feedEvent, agent agentsapp.Summary) []feedEvent 
 	text := firstNonEmpty(agent.Description, agent.AgentType, agent.Branch, agent.Project)
 	events = append(events, feedEvent{
 		id:    agent.ID,
-		entry: FeedEntry{At: agent.FirstSeen, Team: agent.Team, Kind: FeedStarted, Text: text},
+		entry: FeedEntry{At: agent.FirstSeen, Type: agentType(agent), Kind: FeedStarted, Text: text},
 	})
 	if isFinished(agent) {
 		events = append(events, feedEvent{
 			id:    agent.ID,
-			entry: FeedEntry{At: agent.LastActivity, Team: agent.Team, Kind: FeedFinished, Text: text},
+			entry: FeedEntry{At: agent.LastActivity, Type: agentType(agent), Kind: FeedFinished, Text: text},
 		})
 	}
 	return events

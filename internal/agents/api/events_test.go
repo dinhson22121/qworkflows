@@ -88,7 +88,7 @@ func TestEventsReplayThenLiveWithSSEFraming(t *testing.T) {
 		AgentID: testAgentID,
 		Message: &domain.Message{Seq: 2, Role: domain.RoleUser, Text: "hi"},
 	}})
-	s := openStream(t, streamDeps(events, nil), "/api/events", "")
+	s := openStream(t, streamDeps(events, nil), "/api/events", "0")
 
 	if got := s.resp.Header.Get("Content-Type"); got != "text/event-stream" {
 		t.Fatalf("Content-Type = %q", got)
@@ -102,6 +102,17 @@ func TestEventsReplayThenLiveWithSSEFraming(t *testing.T) {
 	events.live <- SequencedEvent{ID: 2, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID, Summary: testSnapshot()}}
 	if got, want := readFrame(t, s.reader), "id: 2\nevent: tokens\ndata: {\"agentId\":\"agent-1\",\"total\":1235}"; got != want {
 		t.Fatalf("live frame = %q, want %q", got, want)
+	}
+}
+
+func TestEventsSkipReplayOnAFirstConnection(t *testing.T) {
+	old := SequencedEvent{ID: 1, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID, Summary: testSnapshot()}}
+	events := newFakeEvents(old)
+	s := openStream(t, streamDeps(events, nil), "/api/events", "")
+	events.live <- SequencedEvent{ID: 2, Event: old.Event}
+
+	if got := readFrame(t, s.reader); !strings.HasPrefix(got, "id: 2\n") {
+		t.Fatalf("first frame = %q, want only the live event", got)
 	}
 }
 
@@ -137,7 +148,7 @@ func TestEventsAgentFilterScopesPayloads(t *testing.T) {
 		SequencedEvent{ID: 2, Event: application.Event{Kind: application.EventMessage, AgentID: testAgentID,
 			Message: secretMessage}},
 	)
-	s := openStream(t, streamDeps(events, nil), "/api/events?agent=agent-1", "")
+	s := openStream(t, streamDeps(events, nil), "/api/events?agent=agent-1", "0")
 
 	first := readFrame(t, s.reader)
 	if !strings.HasPrefix(first, "id: 2\nevent: message\n") {
@@ -150,7 +161,7 @@ func TestEventsAgentFilterScopesPayloads(t *testing.T) {
 	events.live <- SequencedEvent{ID: 4, Event: application.Event{Kind: application.EventAgentChanged, AgentID: testAgentID, Summary: testSnapshot()}}
 
 	want := "id: 4\nevent: agent_changed\ndata: {\"agentId\":\"agent-1\",\"status\":\"running\"," +
-		"\"team\":\"qa\",\"model\":\"claude-opus-4\",\"modelFamily\":\"opus\",\"tokensTotal\":1235,\"epoch\":3}"
+		"\"activity\":\"testing\",\"model\":\"claude-opus-4\",\"modelFamily\":\"opus\",\"tokensTotal\":1235,\"epoch\":3}"
 	if got := readFrame(t, s.reader); got != want {
 		t.Fatalf("agent_changed frame = %q, want %q", got, want)
 	}
@@ -164,7 +175,7 @@ func TestEventsSkipsEventsThatCannotBeRendered(t *testing.T) {
 		SequencedEvent{ID: 4, Event: application.Event{Kind: application.EventAgentChanged, AgentID: goneAgentID}},
 		SequencedEvent{ID: 5, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID, Summary: testSnapshot()}},
 	)
-	s := openStream(t, streamDeps(events, nil), "/api/events", "")
+	s := openStream(t, streamDeps(events, nil), "/api/events", "0")
 
 	if got := readFrame(t, s.reader); !strings.HasPrefix(got, "id: 5\nevent: tokens\n") {
 		t.Fatalf("first frame = %q, want only id 5", got)
@@ -184,7 +195,7 @@ func TestEventsReplayPerformsNoAgentLookups(t *testing.T) {
 	lookups := &atomic.Int64{}
 	deps := streamDeps(newFakeEvents(replay...), nil)
 	deps.Get = countingGet{calls: lookups}
-	s := openStream(t, deps, "/api/events", "")
+	s := openStream(t, deps, "/api/events", "0")
 
 	for range buffered {
 		readFrame(t, s.reader)

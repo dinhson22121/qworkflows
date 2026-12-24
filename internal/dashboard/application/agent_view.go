@@ -45,6 +45,8 @@ func agentCard(agent agentsapp.Summary) AgentCard {
 		Duration: agent.Duration,
 		Tokens:   agent.Tokens.Total(),
 		Partial:  agent.Partial,
+		Started:  agent.FirstSeen,
+		Activity: agent.Activity,
 	}
 }
 
@@ -52,7 +54,8 @@ func agentRow(agent agentsapp.Summary) AgentRow {
 	return AgentRow{
 		ID:       agent.ID,
 		Type:     agentType(agent),
-		Team:     agent.Team,
+		Started:  agent.FirstSeen,
+		Activity: agent.Activity,
 		Family:   agent.ModelFamily,
 		Model:    agent.Model,
 		Task:     agentTask(agent),

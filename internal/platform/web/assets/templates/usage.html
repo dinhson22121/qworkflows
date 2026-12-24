@@ -109,7 +109,6 @@
         <thead>
           <tr>
             <th scope="col">{{call .T "history.col.agent"}}</th>
-            <th scope="col" class="usage-wide">{{call .T "history.col.team"}}</th>
             <th scope="col" class="usage-wide">{{call .T "history.col.model"}}</th>
             <th scope="col">{{call .T "history.col.project"}}</th>
             <th scope="col" class="ov-num">{{call .T "usage.daily.col.tokens"}}</th>
@@ -120,7 +119,6 @@
           {{range .TopAgents}}
           <tr>
             <td class="ov-strong">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-            <td class="usage-wide">{{.Team}}</td>
             <td class="usage-wide">{{.Model}}</td>
             <td>{{.Project}}</td>
             <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>

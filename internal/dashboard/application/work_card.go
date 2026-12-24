@@ -81,7 +81,7 @@ func rolesOf(agents []agentsapp.Summary, prices domain.PriceList) []Role {
 
 func roleOf(agent agentsapp.Summary, prices domain.PriceList) Role {
 	return Role{
-		Team:      agent.Team,
+		IsLead:    isLead(agent),
 		Family:    agent.ModelFamily,
 		Model:     agent.Model,
 		AgentType: agent.AgentType,
@@ -93,15 +93,14 @@ func roleOf(agent agentsapp.Summary, prices domain.PriceList) Role {
 }
 
 func compareRoles(a, b Role) int {
-	leadA, leadB := a.Team == agentsapp.TeamLead, b.Team == agentsapp.TeamLead
-	if leadA != leadB {
-		if leadA {
+	if a.IsLead != b.IsLead {
+		if a.IsLead {
 			return -1
 		}
 		return 1
 	}
-	if byTeam := strings.Compare(a.Team, b.Team); byTeam != 0 {
-		return byTeam
+	if byType := strings.Compare(a.AgentType, b.AgentType); byType != 0 {
+		return byType
 	}
 	return cmp.Compare(b.Duration, a.Duration)
 }

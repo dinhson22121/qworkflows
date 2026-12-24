@@ -20,8 +20,9 @@ const (
 	StatusRunning  = string(domain.StatusRunning)
 	StatusFinished = string(domain.StatusFinished)
 
-	TeamLead  = domain.TeamLead
-	TeamOther = domain.TeamOther
+	ActivityThinking = string(domain.ActivityThinking)
+	ActivityWaiting  = string(domain.ActivityWaiting)
+	ActivityReplied  = string(domain.ActivityReplied)
 
 	FamilyOpus   = domain.FamilyOpus
 	FamilySonnet = domain.FamilySonnet

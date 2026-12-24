@@ -16,13 +16,12 @@ var testPrices = dashboarddomain.PriceList{
 	"claude-haiku":  {Standard: dashboarddomain.Price{Input: 1}},
 }
 
-func runningAgent(id, team string) agentsapp.Summary {
+func runningAgent(id, role string) agentsapp.Summary {
 	return agentsapp.Summary{
 		ID:           id,
 		Kind:         string(agentsdomain.KindSubagent),
 		Project:      "thiepmoi",
-		Team:         team,
-		AgentType:    team + "-agent",
+		AgentType:    role + "-agent",
 		Model:        "claude-sonnet-5",
 		ModelFamily:  "sonnet",
 		Status:       string(agentsdomain.StatusRunning),

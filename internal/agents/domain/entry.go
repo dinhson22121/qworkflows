@@ -15,6 +15,8 @@ type Block struct {
 	Text      string
 	ToolName  string
 	ToolUseID string
+	Activity  ActivityKind
+	Detail    string
 	IsError   bool
 }
 
@@ -28,4 +30,9 @@ type Entry struct {
 	Usage     *TokenUsage
 	Fast      bool
 	Blocks    []Block
+
+	StopReason  string
+	StartsTurn  bool
+	EndsTurn    bool
+	Interrupted bool
 }

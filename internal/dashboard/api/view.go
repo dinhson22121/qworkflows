@@ -2,6 +2,7 @@ package api
 
 import (
 	"strings"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
@@ -42,20 +43,20 @@ type languageOption struct {
 	Active bool
 }
 
-func newOverviewView(page web.Page, ov application.Overview, rng application.Range) overviewView {
+func newOverviewView(page web.Page, ov application.Overview, rng application.Range, now time.Time) overviewView {
 	return overviewView{
 		Page:             page,
 		Ranges:           rangeOptions(page, rng),
 		Languages:        languageOptions(page),
 		KPIs:             kpiViews(page, ov.KPIs, rng),
 		Legend:           overviewLegend(ov.Models),
-		Rooms:            roomViews(page, ov.Rooms),
+		Rooms:            roomViews(page, ov.Rooms, now),
 		ModelsSub:        page.T(modelsSubKey(rng)),
 		Models:           modelViews(page, ov.Models),
 		TotalTokens:      page.Compact(ov.TotalTokens),
 		TotalTokensTitle: page.Num(ov.TotalTokens),
 		Work:             workCardViews(page, ov.Work),
-		Rows:             agentRowViews(page, ov.Agents),
+		Rows:             agentRowViews(page, ov.Agents, now),
 	}
 }
 

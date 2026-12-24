@@ -27,9 +27,8 @@ type messagePage struct {
 }
 
 type GetAgent struct {
-	Repo     AgentRepository
-	Resolver domain.TeamResolver
-	Loader   TranscriptLoader
+	Repo   AgentRepository
+	Loader TranscriptLoader
 }
 
 func (uc GetAgent) Execute(id string, query MessageQuery, now time.Time) (AgentDetail, bool) {
@@ -40,7 +39,7 @@ func (uc GetAgent) Execute(id string, query MessageQuery, now time.Time) (AgentD
 	messages, complete := uc.history(agent, query)
 	page := pageMessages(messages, query)
 	return AgentDetail{
-		Summary:            Summarize(agent, uc.Resolver, now),
+		Summary:            Summarize(agent, now),
 		Messages:           page.messages,
 		HasMore:            page.hasMore,
 		NextAfter:          page.nextAfter,

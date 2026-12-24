@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -166,8 +167,8 @@ func roleViews(page web.Page, roles []application.Role) []roleView {
 	for _, r := range roles {
 		views = append(views, roleView{
 			Dot:         dotBaseClass + " " + familyClass(r.Family),
-			Role:        teamLabel(page, r.Team),
-			Detail:      joinNonEmpty(dotSeparator, roleFamilyLabel(page, r), r.AgentType),
+			Role:        roleLabel(page, r),
+			Detail:      roleFamilyLabel(page, r),
 			Tokens:      tokensOrNotAvailable(page, r.Tokens),
 			TokensTitle: tokensTitle(page, r.Tokens),
 			Cost:        costOrEmpty(page, r),
@@ -175,6 +176,13 @@ func roleViews(page web.Page, roles []application.Role) []roleView {
 		})
 	}
 	return views
+}
+
+func roleLabel(page web.Page, r application.Role) string {
+	if r.IsLead {
+		return typeLabel(page, agentsapp.KindLead)
+	}
+	return typeLabel(page, r.AgentType)
 }
 
 func roleFamilyLabel(page web.Page, r application.Role) string {

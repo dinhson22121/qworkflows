@@ -53,7 +53,7 @@ func TestListAgentsOrdering(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			uc := ListAgents{Repo: seedRepo(tc.agents...), Resolver: testResolver}
+			uc := ListAgents{Repo: seedRepo(tc.agents...)}
 
 			got := uc.Execute(testNow)
 
@@ -67,7 +67,7 @@ func TestListAgentsOrdering(t *testing.T) {
 func TestListAgentsReportsFinishedStatus(t *testing.T) {
 	stale := testNow.Add(-2 * time.Hour)
 	repo := seedRepo(activeAgent("stale", domain.KindLead, stale))
-	uc := ListAgents{Repo: repo, Resolver: testResolver}
+	uc := ListAgents{Repo: repo}
 
 	got := uc.Execute(testNow)
 

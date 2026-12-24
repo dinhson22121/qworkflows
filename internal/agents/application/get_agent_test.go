@@ -42,7 +42,7 @@ func TestGetAgentMessagesAfterSeq(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			uc := GetAgent{Repo: threeMessageRepo(t), Resolver: testResolver}
+			uc := GetAgent{Repo: threeMessageRepo(t)}
 
 			detail, ok := uc.Execute(tc.id, MessageQuery{AfterSeq: tc.afterSeq}, testNow)
 
@@ -71,16 +71,16 @@ func TestGetAgentReturnsSummaryWithTeamAndTokens(t *testing.T) {
 	IngestMeta{Repo: repo, Publisher: &fakePublisher{}}.Execute(
 		metaSource(), []byte(`{"agentType":"qa-scan"}`),
 	)
-	uc := GetAgent{Repo: repo, Resolver: testResolver}
+	uc := GetAgent{Repo: repo}
 
 	detail, ok := uc.Execute(testAgentID, MessageQuery{}, testNow)
 
 	if !ok {
 		t.Fatal("agent not found")
 	}
-	if detail.Team != "qa" || detail.Tokens.Total() != 15 || detail.ParentID != testSessionID {
-		t.Fatalf("detail = team %q tokens %d parent %q, want qa 15 %q",
-			detail.Team, detail.Tokens.Total(), detail.ParentID, testSessionID)
+	if detail.Tokens.Total() != 15 || detail.ParentID != testSessionID {
+		t.Fatalf("detail = tokens %d parent %q, want 15 %q",
+			detail.Tokens.Total(), detail.ParentID, testSessionID)
 	}
 }
 
@@ -100,7 +100,7 @@ func TestGetAgentLimitReturnsOldestMessagesAfterCursor(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			uc := GetAgent{Repo: threeMessageRepo(t), Resolver: testResolver}
+			uc := GetAgent{Repo: threeMessageRepo(t)}
 
 			detail, ok := uc.Execute(testSessionID, tc.query, testNow)
 
@@ -121,7 +121,7 @@ func TestGetAgentPagingForwardSkipsNoMessages(t *testing.T) {
 	const total = 1200
 	const pageLimit = 500
 	repo := repoWithSeededMessages(total)
-	uc := GetAgent{Repo: repo, Resolver: testResolver}
+	uc := GetAgent{Repo: repo}
 	var collected []int64
 	var after int64
 
@@ -162,7 +162,7 @@ func TestGetAgentTailReturnsLastMessagesAscending(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			uc := GetAgent{Repo: threeMessageRepo(t), Resolver: testResolver}
+			uc := GetAgent{Repo: threeMessageRepo(t)}
 
 			detail, ok := uc.Execute(testSessionID, MessageQuery{Limit: tc.limit, Tail: true}, testNow)
 
@@ -185,7 +185,7 @@ func TestGetAgentTailOfEmptyAgentHasNoCursor(t *testing.T) {
 		Source: leadSource(),
 		Lines:  [][]byte{userLine("only")},
 	})
-	uc := GetAgent{Repo: repo, Resolver: testResolver}
+	uc := GetAgent{Repo: repo}
 
 	detail, ok := uc.Execute(testSessionID, MessageQuery{AfterSeq: 1, Limit: 5}, testNow)
 	tail, _ := uc.Execute(testSessionID, MessageQuery{Limit: 5, Tail: true}, testNow)
@@ -211,11 +211,8 @@ func TestGetAgentZeroValueResolverFallsBackToOther(t *testing.T) {
 
 	detail, ok := uc.Execute(testAgentID, MessageQuery{}, testNow)
 
-	if !ok {
-		t.Fatal("agent not found")
-	}
-	if detail.Team != domain.TeamOther {
-		t.Fatalf("team = %q, want %q", detail.Team, domain.TeamOther)
+	if !ok || detail.AgentType != "qa-scan" {
+		t.Fatalf("agent type = %q (found %v), want qa-scan", detail.AgentType, ok)
 	}
 }
 
@@ -257,7 +254,7 @@ func TestGetAgentLazyLoadsCompactedMessagesFromFile(t *testing.T) {
 	loader := &fakeTranscriptLoader{
 		messages: []domain.Message{{Seq: 1, Role: domain.RoleUser, Text: "reloaded"}},
 	}
-	uc := GetAgent{Repo: repo, Resolver: testResolver, Loader: loader}
+	uc := GetAgent{Repo: repo, Loader: loader}
 
 	detail, ok := uc.Execute(testSessionID, MessageQuery{Tail: true, Limit: 10}, testNow)
 	if !ok {
@@ -293,7 +290,7 @@ func TestGetAgentReadsACompactedAgentOnlyWhenMessagesAreNeeded(t *testing.T) {
 			repo.agents[testSessionID].CompactMessages()
 			loader := &fakeTranscriptLoader{messages: loaded, err: tt.err}
 
-			detail, _ := GetAgent{Repo: repo, Resolver: testResolver, Loader: loader}.Execute(testSessionID, tt.query, testNow)
+			detail, _ := GetAgent{Repo: repo, Loader: loader}.Execute(testSessionID, tt.query, testNow)
 
 			var seqs []int64
 			for _, msg := range detail.Messages {

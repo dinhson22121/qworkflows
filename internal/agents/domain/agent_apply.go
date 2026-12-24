@@ -27,6 +27,7 @@ func (a *Agent) ApplyEntry(entry Entry) []Message {
 	a.observeTimestamp(entry.Timestamp)
 	a.observeContext(entry)
 	a.applyUsage(entry)
+	a.observeTurn(entry)
 	return a.applyBlocks(entry)
 }
 

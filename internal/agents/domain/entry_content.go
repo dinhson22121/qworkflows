@@ -50,7 +50,7 @@ func parseBlock(raw json.RawMessage) (Block, bool) {
 	case rawTypeText:
 		return Block{Kind: BlockText, Text: truncateRunes(item.Text, MaxContentRunes)}, true
 	case rawTypeToolUse:
-		return Block{Kind: BlockToolUse, ToolName: item.Name, ToolUseID: item.ID, Text: summarizeInput(item.Input)}, true
+		return parseToolUse(item), true
 	case rawTypeToolResult:
 		return Block{
 			Kind:      BlockToolResult,
@@ -60,6 +60,21 @@ func parseBlock(raw json.RawMessage) (Block, bool) {
 		}, true
 	default:
 		return Block{}, false
+	}
+}
+
+func parseToolUse(item rawBlock) Block {
+	var input struct {
+		Command string `json:"command"`
+	}
+	_ = json.Unmarshal(item.Input, &input)
+	return Block{
+		Kind:      BlockToolUse,
+		ToolName:  item.Name,
+		ToolUseID: item.ID,
+		Text:      summarizeInput(item.Input),
+		Activity:  classifyTool(item.Name, input.Command),
+		Detail:    describeInput(item.Name, item.Input),
 	}
 }
 

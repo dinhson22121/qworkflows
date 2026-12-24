@@ -1,19 +1,17 @@
 package api
 
 import (
-	"fmt"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 type roomView struct {
-	Name       string
-	Types      string
-	Count      string
-	Empty      bool
-	EmptyLabel string
-	Agents     []agentCardView
+	Name   string
+	Detail string
+	Count  string
+	Agents []agentCardView
 }
 
 type agentCardView struct {
@@ -21,36 +19,44 @@ type agentCardView struct {
 	FamilyClass string
 	Who         string
 	Task        string
-	Meta        string
-	MetaTitle   string
+	Activity    activityView
+	Since       string
+	Age         string
+	Tokens      string
+	TokensTitle string
 	Href        string
 	LinkText    string
 }
 
-func roomViews(page web.Page, rooms []application.Room) []roomView {
+func roomViews(page web.Page, rooms []application.Room, now time.Time) []roomView {
 	views := make([]roomView, 0, len(rooms))
 	for _, room := range rooms {
 		views = append(views, roomView{
-			Name:       teamLabel(page, room.Team),
-			Types:      translated(page, fmt.Sprintf(keyRoomTypesFormat, room.Team)),
-			Count:      page.Count(room.Count, keyCountAgentOne, keyCountAgentOther),
-			Empty:      len(room.Agents) == 0,
-			EmptyLabel: page.T(keyRoomEmpty),
-			Agents:     agentCardViews(page, room.Agents),
+			Name:   room.Name,
+			Detail: joinNonEmpty(dotSeparator, unlessEqual(room.Project, room.Name), unlessEqual(room.Branch, room.Name), sourceLabel(page, room.Source)),
+			Count:  page.Count(len(room.Agents), keyCountAgentOne, keyCountAgentOther),
+			Agents: agentCardViews(page, room.Agents, now),
 		})
 	}
 	return views
 }
 
-func agentCardViews(page web.Page, cards []application.AgentCard) []agentCardView {
+func unlessEqual(value, shown string) string {
+	if value == shown {
+		return ""
+	}
+	return value
+}
+
+func agentCardViews(page web.Page, cards []application.AgentCard, now time.Time) []agentCardView {
 	views := make([]agentCardView, 0, len(cards))
 	for _, card := range cards {
-		views = append(views, agentCardOf(page, card))
+		views = append(views, agentCardOf(page, card, now))
 	}
 	return views
 }
 
-func agentCardOf(page web.Page, card application.AgentCard) agentCardView {
+func agentCardOf(page web.Page, card application.AgentCard, now time.Time) agentCardView {
 	href := ""
 	if card.ID != "" {
 		href = agentHref(card.ID)
@@ -58,10 +64,13 @@ func agentCardOf(page web.Page, card application.AgentCard) agentCardView {
 	return agentCardView{
 		Initial:     initialOf(card.Family),
 		FamilyClass: familyClass(card.Family),
-		Who:         joinNonEmpty(dotSeparator, modelFamilyLabel(page, card.Model, card.Family), card.Type),
+		Who:         joinNonEmpty(dotSeparator, modelFamilyLabel(page, card.Model, card.Family), typeLabel(page, card.Type)),
 		Task:        card.Task,
-		Meta:        page.T(keyAgentMeta, page.Dur(card.Duration), page.Compact(card.Tokens)),
-		MetaTitle:   page.Num(card.Tokens),
+		Activity:    activityOf(page, card.Activity, now),
+		Since:       sinceMillis(card.Started),
+		Age:         page.Dur(card.Duration),
+		Tokens:      page.T(keyAgentTokens, page.Compact(card.Tokens)),
+		TokensTitle: page.Num(card.Tokens),
 		Href:        href,
 		LinkText:    page.T(keyAgentOpen),
 	}

@@ -93,7 +93,7 @@ func TestFormatCoordRoundsToOneDecimal(t *testing.T) {
 }
 
 func TestGraphNodeLabelIsAboveWhenNodeIsInUpperHalf(t *testing.T) {
-	view := graphNodeFor(mustWorkspacePage(t), 0, 4, application.GraphNode{Team: "qa", Type: "tdd", Family: "haiku"})
+	view := graphNodeFor(mustWorkspacePage(t), 0, 4, application.GraphNode{Type: "tdd", Family: "haiku"})
 	if view.TypeY != formatCoord(47-17) {
 		t.Errorf("TypeY = %q, want above the pill", view.TypeY)
 	}
@@ -103,7 +103,7 @@ func TestGraphNodeLabelIsAboveWhenNodeIsInUpperHalf(t *testing.T) {
 }
 
 func TestGraphNodeLabelIsBelowWhenNodeIsInLowerHalf(t *testing.T) {
-	view := graphNodeFor(mustWorkspacePage(t), 2, 4, application.GraphNode{Team: "qa", Type: "tdd", Family: "opus"})
+	view := graphNodeFor(mustWorkspacePage(t), 2, 4, application.GraphNode{Type: "tdd", Family: "opus"})
 	if view.TypeY != formatCoord(283+28) {
 		t.Errorf("TypeY = %q, want below the pill", view.TypeY)
 	}
@@ -146,8 +146,8 @@ func TestFeedTimeShowsClockTodayAndDateTimeEarlier(t *testing.T) {
 func TestWorkspaceAgentViewsSearchIncludesModelAndDisplayedFamily(t *testing.T) {
 	page := mustWorkspacePage(t)
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
-		{ID: "a1", Team: "dev", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Task: "ship"},
-	})
+		{ID: "a1", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Task: "ship"},
+	}, testNow)
 	if len(views) != 1 {
 		t.Fatalf("len = %d, want 1", len(views))
 	}

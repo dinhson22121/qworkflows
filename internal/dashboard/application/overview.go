@@ -1,6 +1,10 @@
 package application
 
-import "time"
+import (
+	"time"
+
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+)
 
 type Range string
 
@@ -46,9 +50,8 @@ type KPIs struct {
 	RunningAgents    int
 	Leads            int
 	Subagents        int
-	StaffedTeams     int
-	TotalTeams       int
-	EmptyTeams       []string
+	WorkInProgress   int
+	WaitingForUser   int
 	Tokens           int64
 	TopFamily        string
 	TopFamilyPercent int
@@ -57,9 +60,11 @@ type KPIs struct {
 }
 
 type Room struct {
-	Team   string
-	Count  int
-	Agents []AgentCard
+	Name    string
+	Branch  string
+	Project string
+	Source  string
+	Agents  []AgentCard
 }
 
 type AgentCard struct {
@@ -73,6 +78,8 @@ type AgentCard struct {
 	Duration time.Duration
 	Tokens   int64
 	Partial  bool
+	Started  time.Time
+	Activity Activity
 }
 
 type ModelUsage struct {
@@ -96,7 +103,7 @@ type Segment struct {
 }
 
 type Role struct {
-	Team      string
+	IsLead    bool
 	Family    string
 	Model     string
 	AgentType string
@@ -129,7 +136,8 @@ type WorkCard struct {
 type AgentRow struct {
 	ID       string
 	Type     string
-	Team     string
+	Activity Activity
+	Started  time.Time
 	Family   string
 	Model    string
 	Task     string
@@ -138,5 +146,7 @@ type AgentRow struct {
 	Duration time.Duration
 	Tokens   int64
 }
+
+type Activity = agentsapp.Activity
 
 const SourceClaudeCode = "claude_code"
