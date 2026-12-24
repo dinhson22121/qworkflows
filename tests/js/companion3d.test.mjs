@@ -146,3 +146,35 @@ describe('companion3d keyboard modifiers', () => {
     assert.equal(companion3d.hasCommandModifier({ key: '0', shiftKey: true }), false);
   });
 });
+
+describe('companion3d frame rate tiers and resize gate', () => {
+  test('caps the render budget at 20 fps when talking, 12 fps when only idle motion runs, 30 fps while waving or dragging', () => {
+    assert.equal(DEFAULTS.maxFps, 20);
+    assert.equal(DEFAULTS.idleFps, 12);
+    assert.equal(DEFAULTS.activeFps, 30);
+    assert.equal(companion3d.frameRateFor(true, false), 30);
+    assert.equal(companion3d.frameRateFor(false, true), 20);
+    assert.equal(companion3d.frameRateFor(false, false), 12);
+  });
+
+  test('frame limiter honours the per-call fps so an idle tick is skipped at 12 fps', () => {
+    const limiter = createFrameLimiter(20);
+    assert.equal(limiter.shouldRender(0, 12), true);
+    assert.equal(limiter.shouldRender(40, 12), false);
+    assert.equal(limiter.shouldRender(84, 12), true);
+    assert.equal(limiter.shouldRender(100, 30), false);
+    assert.equal(limiter.shouldRender(120, 30), true);
+  });
+
+  test('sizeChanged ignores sub-2px jitter and reports real changes in either axis', () => {
+    const base = { width: 340, height: 300 };
+    assert.equal(companion3d.sizeChanged(base, { width: 340, height: 300 }), false);
+    assert.equal(companion3d.sizeChanged(base, { width: 341, height: 301 }), false);
+    assert.equal(companion3d.sizeChanged(base, { width: 342, height: 300 }), true);
+    assert.equal(companion3d.sizeChanged(base, { width: 340, height: 298 }), true);
+  });
+
+  test('renders at most 1.5 device pixels per CSS pixel', () => {
+    assert.equal(DEFAULTS.maxDpr, 1.5);
+  });
+});

@@ -66,9 +66,9 @@
               <span class="ws-agent-name"><strong class="ws-agent-type">{{.Type}}</strong> <span class="ws-agent-model" title="{{.ModelID}}">{{.ModelLabel}}</span></span>
               <span class="ws-chip ws-chip-{{.Tone}}">{{.Activity.Label}}</span>
             </span>
-            <span class="ws-agent-task">{{.Task}}</span>
+            <span class="ws-agent-task" title="{{.Task}}">{{.Task}}</span>
             <span class="ws-agent-meta ws-mono" title="{{.TokensTitle}}">{{.Tokens}}</span>
-            {{if .Activity.Detail}}<span class="ws-cmd ws-mono" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>{{end}}
+            <span class="ws-cmd ws-mono" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>
           </a>
           {{else}}
           <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
