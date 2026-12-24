@@ -1,101 +1,245 @@
 {{define "content"}}
-<link rel="stylesheet" href="/static/overview.css">
+<link rel="stylesheet" href="/static/history.css">
 {{template "nav" .}}
-<main class="ov-page">
-  <header class="qw-page-head">
-    <div>
-      <h1 class="qw-page-title">{{call .T "history.heading"}}</h1>
+<main class="hist-page">
+  <header class="hist-head">
+    <div class="hist-head-main">
+      <div class="hist-title-row">
+        <h1 class="qw-page-title">{{call .T "history.heading"}}</h1>
+        <span class="hist-count-pill">{{.TotalSessionsLabel}}</span>
+      </div>
       <p class="qw-page-sub">{{call .T "history.subtitle"}}</p>
     </div>
+    <a class="qw-nav-btn hist-export-btn" href="{{.ExportHref}}">
+      <svg class="hist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>
+      <span>{{call .T "history.export_csv"}}</span>
+    </a>
   </header>
 
-  <section class="ov-panel" aria-label="{{call .T "history.filters.label"}}">
-    <form class="hist-filters" method="get" action="/history">
-      <label class="hist-field">
-        <span class="ov-muted ov-small">{{call .T "history.filter.q"}}</span>
-        <input class="hist-input" type="search" name="q" value="{{.Query}}" maxlength="100" placeholder="{{call .T "history.filter.q_placeholder"}}">
-      </label>
-      <label class="hist-field">
-        <span class="ov-muted ov-small">{{call .T "history.col.status"}}</span>
-        <select class="hist-select" name="status">
-          {{range .Statuses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-        </select>
-      </label>
-      <label class="hist-field">
-        <span class="ov-muted ov-small">{{call .T "history.col.type"}}</span>
-        <select class="hist-select" name="type">
-          {{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-        </select>
-      </label>
-      <label class="hist-field">
-        <span class="ov-muted ov-small">{{call .T "history.col.project"}}</span>
-        <select class="hist-select" name="project">
-          {{range .Projects}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
-        </select>
-      </label>
-      <div class="hist-actions">
-        <button type="submit" class="qw-nav-btn">{{call .T "history.filter.apply"}}</button>
-        {{if .HasFilters}}<a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>{{end}}
-      </div>
-    </form>
-  </section>
+  <form class="hist-filters" id="hist-filter-form" method="get" action="/history" aria-label="{{call .T "history.filters.label"}}">
+    <label class="hist-search">
+      <svg class="hist-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <span class="hist-sr-only">{{call .T "history.filter.q"}}</span>
+      <input class="hist-search-input" type="search" name="q" value="{{.Query}}" maxlength="100" placeholder="{{call .T "history.filter.q_placeholder"}}">
+    </label>
+    <div class="hist-select-group">
+      <select class="hist-select" name="status" aria-label="{{call .T "history.filter.status_prefix"}}">
+        {{range .Statuses}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      <select class="hist-select" name="type" aria-label="{{call .T "history.filter.type_prefix"}}">
+        {{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      <select class="hist-select" name="model" aria-label="{{call .T "history.filter.model_prefix"}}">
+        {{range .Models}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      <select class="hist-select" name="source" aria-label="{{call .T "history.filter.source_prefix"}}">
+        {{range .Sources}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      <select class="hist-select" name="project" aria-label="{{call .T "history.filter.project_prefix"}}">
+        {{range .Projects}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+      </select>
+      <button type="submit" class="qw-nav-btn hist-apply-btn">{{call .T "history.filter.apply"}}</button>
+      {{if .HasFilters}}<a class="hist-clear-link" href="/history">{{call .T "history.filter.clear"}}</a>{{end}}
+    </div>
+  </form>
 
-  <section class="ov-panel" aria-labelledby="hist-table-h">
-    <div class="ov-section-head">
-      <h2 id="hist-table-h" class="qw-panel-title">{{call .T "history.heading"}}</h2>
-      <span class="ov-muted ov-small">{{call .T "history.count" .TotalMatched .TotalKnown}}</span>
-    </div>
-    {{if .Rows}}
-    <div class="table-scroll">
-      <table class="ov-table hist-table">
-        <thead>
-          <tr>
-            <th scope="col">{{call .T "history.col.agent"}}</th>
-            <th scope="col">{{call .T "history.col.model"}}</th>
-            <th scope="col">{{call .T "history.col.task"}}</th>
-            <th scope="col">{{call .T "history.col.project"}}</th>
-            <th scope="col" class="hist-col-hide">{{call .T "history.col.source"}}</th>
-            <th scope="col">{{call .T "history.col.status"}}</th>
-            <th scope="col">{{call .T "history.col.last_activity"}}</th>
-            <th scope="col" class="ov-num hist-col-hide">{{call .T "history.col.duration"}}</th>
-            <th scope="col" class="ov-num">{{call .T "history.col.tokens"}}</th>
-            <th scope="col" class="ov-num">{{call .T "history.col.cost"}}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .Rows}}
-          <tr>
-            <td class="ov-strong hist-cell-agent">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-            <td class="hist-cell-model" title="{{.ModelID}}">{{.Model}}</td>
-            <td class="hist-cell-task" title="{{.Task}}">{{.Task}}</td>
-            <td class="hist-cell-project">{{.Project}}</td>
-            <td class="hist-col-hide">{{.Source}}</td>
-            <td class="hist-cell-status"><span class="{{.StatusClass}}">{{.Status}}</span></td>
-            <td class="hist-cell-activity">{{.LastActivity}}</td>
-            <td class="ov-num hist-col-hide">{{.Duration}}</td>
-            <td class="ov-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
-            <td class="ov-num hist-cell-cost">{{.Cost}}</td>
-          </tr>
+  <div id="live" class="hist-workspace{{if .Inspector}} has-inspector{{end}}">
+    <section class="hist-main" aria-label="{{call .T "history.heading"}}">
+      {{if .Groups}}
+      <div class="hist-table-card" data-scroll-key="hist-table">
+        <table class="hist-table">
+          <thead>
+            <tr>
+              <th scope="col">{{call .T "history.col.task_project"}}</th>
+              <th scope="col">{{call .T "history.col.agent_model"}}</th>
+              <th scope="col">{{call .T "history.col.source"}}</th>
+              <th scope="col">{{call .T "history.col.status"}}</th>
+              <th scope="col" class="hist-num">{{call .T "history.col.duration"}}</th>
+              <th scope="col" class="hist-num">{{call .T "history.col.tokens"}}</th>
+              <th scope="col" class="hist-num">{{call .T "history.col.cost"}}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {{range .Groups}}
+            {{$groupOpen := .Open}}
+            <tr class="hist-row{{if .Selected}} is-selected{{end}}{{if .IsGroup}} is-group{{end}}" data-group-id="{{.ID}}" data-select-href="{{.SelectHref}}">
+              <td class="hist-cell-task" data-label="{{call $.T "history.col.task_project"}}">
+                <div class="hist-task-wrap">
+                  {{if .IsGroup}}
+                  <a class="hist-expand-btn" href="{{.ToggleHref}}" data-group-toggle="{{.ID}}" data-focus-key="toggle:{{.ID}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}" aria-label="{{if .Open}}{{call $.T "history.group.collapse"}}{{else}}{{call $.T "history.group.expand"}}{{end}}">
+                    <svg class="hist-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
+                  </a>
+                  {{end}}
+                  <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="row:{{.ID}}">
+                    <span class="hist-task-title" title="{{.Task}}">{{.Task}}</span>
+                    {{if .Subline}}<span class="hist-task-sub" title="{{.Subline}}">{{.Subline}}</span>{{end}}
+                  </a>
+                </div>
+              </td>
+              <td class="hist-cell-agent" title="{{.ModelTitle}}" data-label="{{call $.T "history.col.agent_model"}}">{{.AgentModel}}</td>
+              <td class="hist-cell-source" data-label="{{call $.T "history.col.source"}}">{{.Source}}</td>
+              <td class="hist-cell-status" data-label="{{call $.T "history.col.status"}}"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+              <td class="hist-num hist-cell-duration" data-label="{{call $.T "history.col.duration"}}">{{.Duration}}</td>
+              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}" data-label="{{call $.T "history.col.tokens"}}">{{.Tokens}}</td>
+              <td class="hist-num hist-cell-cost" data-label="{{call $.T "history.col.cost"}}">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
+            </tr>
+            {{if .IsGroup}}
+            {{range .Agents}}
+            <tr class="hist-child-row{{if .Selected}} is-selected{{end}}{{if .Matched}} is-matched{{end}}" data-parent-group="{{.ParentGroupID}}" data-select-href="{{.SelectHref}}"{{if not $groupOpen}} hidden{{end}}>
+              <td class="hist-cell-task hist-child-task" data-label="{{call $.T "history.col.task_project"}}">
+                <div class="hist-task-wrap hist-child-wrap">
+                  <span class="hist-tree-branch" aria-hidden="true"></span>
+                  <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="agent:{{.ID}}">
+                    <span class="hist-task-title" title="{{.Task}}">{{.Task}}{{if .Matched}} <span class="hist-match-badge">{{call $.T "history.group.matched"}}</span>{{end}}</span>
+                    {{if .Project}}<span class="hist-task-sub">{{.Project}}</span>{{end}}
+                  </a>
+                  <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  </a>
+                </div>
+              </td>
+              <td class="hist-cell-agent" title="{{.ModelTitle}}" data-label="{{call $.T "history.col.agent_model"}}">{{.AgentModel}}</td>
+              <td class="hist-cell-source" data-label="{{call $.T "history.col.source"}}">{{.Source}}</td>
+              <td class="hist-cell-status" data-label="{{call $.T "history.col.status"}}"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+              <td class="hist-num hist-cell-duration" data-label="{{call $.T "history.col.duration"}}">{{.Duration}}</td>
+              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}" data-label="{{call $.T "history.col.tokens"}}">{{.Tokens}}</td>
+              <td class="hist-num hist-cell-cost" data-label="{{call $.T "history.col.cost"}}">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
+            </tr>
+            {{end}}
+            {{end}}
+            {{end}}
+          </tbody>
+        </table>
+      </div>
+      <div class="hist-footer">
+        <span class="hist-showing">{{.ShowingLabel}}</span>
+        {{if .HasMore}}<a class="qw-nav-btn hist-more-btn" href="{{.ShowMoreHref}}">{{call .T "history.show_more"}}</a>{{end}}
+      </div>
+      {{else if eq .TotalSessions 0}}
+      <div class="hist-empty-card qw-empty">{{template "empty_icon"}}<p>{{call .T "history.empty.none"}}</p></div>
+      {{else}}
+      <div class="hist-empty-card qw-empty">
+        {{template "empty_icon"}}
+        <p>{{call .T "history.empty.no_match"}}</p>
+        <a class="hist-clear-link" href="/history">{{call .T "history.filter.clear"}}</a>
+      </div>
+      {{end}}
+    </section>
+
+    {{with .Inspector}}
+    <div class="hist-inspector-backdrop" data-inspector-close="{{.CloseHref}}"{{if not .Explicit}} data-auto-selected="true"{{end}}></div>
+    <aside class="hist-inspector" aria-label="{{.Heading}}" data-close-href="{{.CloseHref}}"{{if not .Explicit}} data-auto-selected="true"{{end}}>
+      <div class="hist-inspector-head">
+        <h2 class="hist-inspector-title">{{.Heading}}</h2>
+        <a class="qw-icon-btn hist-inspector-close" href="{{.CloseHref}}" aria-label="{{call $.T "history.inspector.close"}}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </a>
+      </div>
+
+      <div class="hist-inspector-body" data-scroll-key="hist-inspector">
+        <div class="hist-inspector-subject">
+          <div class="hist-inspector-subject-text">
+            <h3 class="hist-inspector-task">{{.Task}}</h3>
+            {{if .Project}}<p class="hist-inspector-proj">{{.Project}}</p>{{end}}
+          </div>
+          <span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span>
+        </div>
+
+        <dl class="hist-meta-grid">
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.agent"}}</dt>
+            <dd>{{.Agent}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.model"}}</dt>
+            <dd title="{{.ModelTitle}}">{{.Model}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.project"}}</dt>
+            <dd>{{if .Project}}{{.Project}}{{else}}—{{end}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.source"}}</dt>
+            <dd>{{.Source}}</dd>
+          </div>
+          {{if or .Branch .Ticket}}
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.branch"}}</dt>
+            <dd class="hist-mono">{{if .Branch}}{{.Branch}}{{else}}—{{end}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.ticket"}}</dt>
+            <dd class="hist-mono">{{if .Ticket}}{{.Ticket}}{{else}}—{{end}}</dd>
+          </div>
           {{end}}
-        </tbody>
-      </table>
-    </div>
-    {{if gt .TotalPages 1}}
-    <nav class="hist-pager" aria-label="{{call .T "history.pager.label"}}">
-      {{if .PrevHref}}<a class="qw-nav-btn hist-page-link" href="{{.PrevHref}}">{{call .T "history.pager.prev"}}</a>{{end}}
-      <span class="ov-muted ov-small">{{call .T "history.pager.page" .PageNum .TotalPages}}</span>
-      {{if .NextHref}}<a class="qw-nav-btn hist-page-link" href="{{.NextHref}}">{{call .T "history.pager.next"}}</a>{{end}}
-    </nav>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.last_activity"}}</dt>
+            <dd>{{if .LastActivity}}{{.LastActivity}}{{else}}—{{end}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.duration"}}</dt>
+            <dd>{{.Duration}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.tokens"}}</dt>
+            <dd title="{{.TokensTotalTitle}}">{{.TokensTotal}}</dd>
+          </div>
+          <div class="hist-meta-item">
+            <dt>{{call $.T "history.inspector.cost"}}</dt>
+            <dd>
+              {{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}
+              {{if .PricedPartNote}}<span class="hist-priced-note">{{.PricedPartNote}}</span>{{end}}
+            </dd>
+          </div>
+        </dl>
+
+        <div class="hist-token-breakdown">
+          <div class="hist-token-stat">
+            <span class="hist-token-label">{{call $.T "history.inspector.tokens_input"}}</span>
+            <span class="hist-token-val" title="{{.TokensInputTitle}}">{{.TokensInput}}</span>
+          </div>
+          <div class="hist-token-stat">
+            <span class="hist-token-label">{{call $.T "history.inspector.tokens_output"}}</span>
+            <span class="hist-token-val" title="{{.TokensOutputTitle}}">{{.TokensOutput}}</span>
+          </div>
+          <div class="hist-token-stat">
+            <span class="hist-token-label">{{call $.T "history.inspector.tokens_cache"}}</span>
+            <span class="hist-token-val" title="{{.TokensCacheTitle}}">{{.TokensCache}}</span>
+          </div>
+        </div>
+
+        {{if .IsGroup}}
+        <div class="hist-inspector-section">
+          <h4 class="hist-inspector-subhead">{{call $.T "history.inspector.agents"}}</h4>
+          <ul class="hist-agent-list">
+            {{range .Agents}}
+            <li class="hist-agent-row">
+              <a class="hist-agent-item" href="{{.SelectHref}}">
+                <div class="hist-agent-item-top">
+                  <span class="hist-agent-item-name">{{.Type}} · {{.Model}}</span>
+                  <span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span>
+                </div>
+                <div class="hist-agent-item-meta">
+                  <span>{{.Tokens}}</span>
+                  <span>{{if .Unpriced}}<span class="hist-unpriced">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</span>
+                </div>
+              </a>
+              <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              </a>
+            </li>
+            {{end}}
+          </ul>
+        </div>
+        {{end}}
+      </div>
+
+      <div class="hist-inspector-actions">
+        <a class="hist-btn-primary" href="{{.ChatHref}}">{{call $.T "history.inspector.open_chat"}}</a>
+        <button type="button" class="hist-btn-ghost" data-copy-id="{{.SessionID}}" data-copied-label="{{call $.T "history.inspector.copied"}}">{{call $.T "history.inspector.copy_id"}}</button>
+      </div>
+    </aside>
     {{end}}
-    {{else if eq .TotalKnown 0}}
-    <div class="qw-empty">{{template "empty_icon"}}<p>{{call .T "history.empty.none"}}</p></div>
-    {{else}}
-    <div class="qw-empty">
-      {{template "empty_icon"}}
-      <p>{{call .T "history.empty.no_match"}}</p>
-      <a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>
-    </div>
-    {{end}}
-  </section>
+  </div>
 </main>
 {{end}}
