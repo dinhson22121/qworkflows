@@ -127,3 +127,43 @@ func TestIsWeakKeyMatchesOnlyTokensPassOrAuth(t *testing.T) {
 		})
 	}
 }
+
+func TestIsStrongKeyNeedsASecretWord(t *testing.T) {
+	tests := []struct {
+		key  string
+		want bool
+	}{
+		{key: "password", want: true},
+		{key: "passwd", want: true},
+		{key: "token", want: true},
+		{key: "accessToken", want: true},
+		{key: "oauth_token", want: true},
+		{key: "api_key", want: true},
+		{key: "client_secret", want: true},
+		{key: "private_key", want: true},
+		{key: "connection_string", want: true},
+		{key: "credentials", want: true},
+		{key: "Authorization", want: true},
+		{key: "bearer", want: true},
+		{key: "pwd", want: true},
+		{key: "key", want: false},
+		{key: "primary_key", want: false},
+		{key: "session", want: false},
+		{key: "cookie", want: false},
+		{key: "auth", want: false},
+		{key: "DB_PASS", want: false},
+		{key: "tokens", want: false},
+		{key: "token_count", want: false},
+		{key: "cookie_name", want: false},
+		{key: "session_id", want: false},
+		{key: "password_hint_count", want: false},
+		{key: "author", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			if got := IsStrongKey(tt.key); got != tt.want {
+				t.Fatalf("IsStrongKey(%q) = %v, want %v", tt.key, got, tt.want)
+			}
+		})
+	}
+}

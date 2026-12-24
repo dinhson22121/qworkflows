@@ -2,7 +2,6 @@ package domain
 
 import (
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/shared/sensitive"
@@ -11,15 +10,16 @@ import (
 const RedactedMarker = "[REDACTED]"
 
 const (
+	literalLookBehind = 256
+	literalStops      = ",;)]}"
+)
+
+const (
 	equalsValueStops = " \t\r\n&"
 	lineBreaks       = "\r\n"
 	escapeChar       = '\\'
 	quoteChars       = "\"'\x60"
 )
-
-const maxVisibleDigits = 9
-
-var plainSwitches = []string{"true", "false", "enabled", "disabled", "on", "off", "yes", "no", "none", "null"}
 
 var authorizationSchemes = []string{"basic", "digest", "bearer", "negotiate", "ntlm", "token", "oauth", "hawk"}
 
@@ -55,7 +55,8 @@ var (
 	equalsKeyPattern       = regexp.MustCompile(keyPattern + `[ \t]*=[ \t]*([` + quoteChars + `]?)`)
 	colonKeyPattern        = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*([` + quoteChars + `]?)`)
 	blockScalarPattern     = regexp.MustCompile(`(?m)^([ \t]*(?:-[ \t]+)?)` + keyPattern + `([ \t]*:[ \t]*)[|>][-+0-9]*[ \t\r]*$`)
-	urlPasswordPattern     = regexp.MustCompile(urlPasswordStart + `[^/\s@]+(@)`)
+	urlPasswordPattern     = regexp.MustCompile(urlPasswordStart + `[^/?#\s"'\x60,;<>]+(@)`)
+	cliSecretPattern       = regexp.MustCompile(`(\b(?:curl\b[^\n]{0,300}?[ \t](?:-u|--user)[ \t]+[^\s:'"\x60]*:|(?:docker|podman)[ \t]+login\b[^\n]{0,300}?[ \t]-p[ \t]+|redis-cli\b[^\n]{0,300}?[ \t]-a[ \t]+))[^\s'"\x60-][^\s'"\x60]*`)
 	optionPattern          = regexp.MustCompile(`--` + keyPattern + `[ \t]+([` + quoteChars + `]?)`)
 	mysqlPasswordPattern   = regexp.MustCompile(`(\b(?:mysql|mysqldump|mysqladmin)\b[^\n]{0,200}?[ \t]-p)[^\s` + quoteChars + `-][^\s]*`)
 )
@@ -91,8 +92,8 @@ var keyedPasses = []keyedPass{
 }
 
 var (
-	prefixedTokenPattern = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}|\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|\bwhsec_[A-Za-z0-9]{16,}|\bglpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{30,}|\bpypi-[A-Za-z0-9_-]{16,}|\bhf_[A-Za-z0-9]{20,}`)
-	prefixedTokenHints   = []string{"AKIA", "ASIA", "_live_", "_test_", "whsec_", "glpat-", "npm_", "pypi-", "hf_"}
+	prefixedTokenPattern = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}|\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|\bwhsec_[A-Za-z0-9]{16,}|\bglpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{30,}|\bpypi-[A-Za-z0-9_-]{16,}|\bhf_[A-Za-z0-9]{20,}|\bya29\.[A-Za-z0-9_-]{20,}|\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}|\bdop_v1_[a-f0-9]{32,}|\bbot\d{5,}:[A-Za-z0-9_-]{30,}`)
+	prefixedTokenHints   = []string{"AKIA", "ASIA", "_live_", "_test_", "whsec_", "glpat-", "npm_", "pypi-", "hf_", "ya29.", "SG.", "dop_v1_", "bot"}
 )
 
 func applyTokenRules(text string) string {
@@ -118,6 +119,7 @@ func Redact(text string) string {
 	text = applyTokenRules(text)
 	text = redactURLPasswords(text)
 	text = redactMysqlPasswords(text)
+	text = redactCLISecrets(text)
 	text = redactBlockScalars(text)
 	for _, pass := range keyedPasses {
 		if pass.needs != "" && !strings.Contains(text, pass.needs) {
@@ -133,6 +135,13 @@ func redactURLPasswords(text string) string {
 		return text
 	}
 	return urlPasswordPattern.ReplaceAllString(text, "${1}"+RedactedMarker+"${2}")
+}
+
+func redactCLISecrets(text string) string {
+	if !containsAny(text, []string{"curl", "login", "redis-cli"}) {
+		return text
+	}
+	return cliSecretPattern.ReplaceAllString(text, "${1}"+RedactedMarker)
 }
 
 func redactMysqlPasswords(text string) string {
@@ -204,7 +213,7 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 		if quote == 0 && m[0] > 0 && isQuoteByte(text[m[0]-1]) {
 			end = closingQuoteFrom(text, start, end, text[m[0]-1])
 		}
-		if end == start || (sensitive.IsWeakKey(key) && isVisibleWeakValue(text[start:end])) {
+		if end == start || (sensitive.IsWeakKey(key) && !weakValueIsSecret(text[start:end], quote != 0)) {
 			continue
 		}
 		b.WriteString(text[last:start])
@@ -226,28 +235,18 @@ func closingQuoteFrom(text string, start, end int, quote byte) int {
 	return end
 }
 
-func isVisibleWeakValue(value string) bool {
-	word, _, _ := strings.Cut(value, " ")
-	word = strings.TrimRight(word, ",;\t\r\n")
-	if slices.Contains(plainSwitches, strings.ToLower(word)) {
-		return true
+func weakValueIsSecret(value string, quoted bool) bool {
+	if quoted {
+		return sensitive.LooksLikeSecret(value)
 	}
-	return isPlainNumber(word)
+	return sensitive.LooksLikeSecret(firstWord(value))
 }
 
-func isPlainNumber(word string) bool {
-	digits := 0
-	for i := 0; i < len(word); i++ {
-		c := word[i]
-		switch {
-		case c >= '0' && c <= '9':
-			digits++
-		case (c == ',' || c == '.' || c == '_') && i > 0:
-		default:
-			return false
-		}
+func firstWord(value string) string {
+	if i := strings.IndexAny(value, " \t\r\n,;)]}"); i >= 0 {
+		return value[:i]
 	}
-	return digits > 0 && digits <= maxVisibleDigits && word[0] >= '0' && word[0] <= '9'
+	return value
 }
 
 func quoteOf(text string, m []int) byte {
@@ -302,9 +301,32 @@ func colonValueEnd(text string, start int, quote byte) int {
 	}
 	lineEnd := strings.IndexAny(text[start:], lineBreaks)
 	if lineEnd < 0 {
-		return len(text)
+		lineEnd = len(text) - start
+	}
+	if insideLiteral(text, start) {
+		if stop := strings.IndexAny(text[start:start+lineEnd], literalStops); stop >= 0 {
+			return start + stop
+		}
 	}
 	return start + lineEnd
+}
+
+func insideLiteral(text string, start int) bool {
+	depth := 0
+	for i := start - 1; i >= 0 && i >= start-literalLookBehind; i-- {
+		switch text[i] {
+		case '\n', '\r':
+			return false
+		case ')', ']', '}':
+			depth++
+		case '(', '[', '{':
+			if depth == 0 {
+				return true
+			}
+			depth--
+		}
+	}
+	return false
 }
 
 func skipAuthorizationScheme(text string, start int) int {

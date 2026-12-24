@@ -7,7 +7,7 @@ var optionSecretCases = []redactCase{
 	{name: "double dash token option with space value", input: "--token abc123", want: "--token " + RedactedMarker},
 	{name: "double dash api key option with space value", input: "--api-key abc123 --x", want: "--api-key " + RedactedMarker + " --x"},
 	{name: "quoted option value is redacted as a whole", input: `--client-secret "x y" --z`, want: `--client-secret "` + RedactedMarker + `" --z`},
-	{name: "key file option value is hidden", input: "--key-file ./id.pem", want: "--key-file " + RedactedMarker},
+	{name: "key file path stays readable", input: "--key-file ./id.pem", want: "--key-file ./id.pem"},
 	{name: "single quoted curl header keeps the rest of the line", input: "curl -H 'X-Api-Key: abc123' https://x", want: "curl -H 'X-Api-Key: " + RedactedMarker + "' https://x"},
 	{name: "mysql dash p value is redacted", input: "mysql -u root -pcorgi42 db", want: "mysql -u root -p" + RedactedMarker + " db"},
 	{name: "mysqldump dash p value is redacted", input: "mysqldump -pcorgi42 app", want: "mysqldump -p" + RedactedMarker + " app"},
@@ -34,11 +34,11 @@ var weakNumberCases = []redactCase{
 	{name: "auth switch is visible", input: "auth: enabled", want: "auth: enabled"},
 	{name: "tokens switch is visible", input: "tokens: none", want: "tokens: none"},
 	{name: "pass switch is visible", input: "pass=off", want: "pass=off"},
-	{name: "long number under tokens is hidden", input: "tokens: 1234567890", want: "tokens: " + RedactedMarker},
+	{name: "long number under tokens stays readable", input: "tokens: 1234567890", want: "tokens: 1234567890"},
 	{name: "singular token number is hidden", input: "token: 1200", want: "token: " + RedactedMarker},
 	{name: "password switch is hidden", input: "password: none", want: "password: " + RedactedMarker},
 	{name: "password number is hidden", input: "password: 12345", want: "password: " + RedactedMarker},
-	{name: "auth word value is hidden", input: "auth=abc123", want: "auth=" + RedactedMarker},
+	{name: "auth word value is hidden when secret-like", input: "auth=Xk9fQ2mZr7Lp4Wd8", want: "auth=" + RedactedMarker},
 }
 
 var prosePinnedCases = []redactCase{

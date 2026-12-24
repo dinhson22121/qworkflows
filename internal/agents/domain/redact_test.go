@@ -110,7 +110,7 @@ var secretCases = []redactCase{
 	},
 	{
 		name:  "auth segment key is redacted",
-		input: "auth=abc123",
+		input: "auth=Xk9fQ2mZr7Lp4Wd8",
 		want:  "auth=" + RedactedMarker,
 	},
 	{
@@ -125,12 +125,12 @@ var secretCases = []redactCase{
 	},
 	{
 		name:  "cookie header value is redacted",
-		input: "Cookie: sid=abc123",
+		input: "Cookie: sid=Xk9fQ2mZr7Lp4Wd8",
 		want:  "Cookie: " + RedactedMarker,
 	},
 	{
 		name:  "session identifier key is redacted",
-		input: "session_id=abc123",
+		input: "session_id=Xk9fQ2mZr7Lp4Wd8",
 		want:  "session_id=" + RedactedMarker,
 	},
 	{
@@ -140,7 +140,7 @@ var secretCases = []redactCase{
 	},
 	{
 		name:  "json key containing session word is redacted",
-		input: `{"x_session_id": "abc123"}`,
+		input: `{"x_session_id": "Xk9fQ2mZr7Lp4Wd8"}`,
 		want:  `{"x_session_id": "` + RedactedMarker + `"}`,
 	},
 	{
@@ -193,12 +193,12 @@ var secretCases = []redactCase{
 		input: "token=aaa123 password: bbb456",
 		want:  "token=" + RedactedMarker + " password: " + RedactedMarker,
 	},
-	{name: "db pass env var segment is redacted", input: "DB_PASS=hunter", want: "DB_PASS=" + RedactedMarker},
+	{name: "db pass env var segment is redacted", input: "DB_PASS=Xk9fQ2mZr7Lp4Wd8", want: "DB_PASS=" + RedactedMarker},
 	{name: "mysql pwd env var segment is redacted", input: "MYSQL_PWD=hunter", want: "MYSQL_PWD=" + RedactedMarker},
 	{name: "hyphenated pw segment is redacted", input: "db-pw: hunter", want: "db-pw: " + RedactedMarker},
-	{name: "bare pass key is redacted", input: "pass=hunter", want: "pass=" + RedactedMarker},
-	{name: "camel case pass segment is redacted", input: "dbPass=hunter", want: "dbPass=" + RedactedMarker},
-	{name: "password hint count is over redacted by design", input: "password_hint_count=3", want: "password_hint_count=" + RedactedMarker},
+	{name: "bare pass key is redacted", input: "pass=Xk9fQ2mZr7Lp4Wd8", want: "pass=" + RedactedMarker},
+	{name: "camel case pass segment is redacted", input: "dbPass=Xk9fQ2mZr7Lp4Wd8", want: "dbPass=" + RedactedMarker},
+	{name: "password hint count stays readable", input: "password_hint_count=3", want: "password_hint_count=3"},
 	{
 		name:  "unterminated json string value is redacted to end of line",
 		input: `{"password": "abc def` + "\n" + `"next": 1}`,
@@ -303,7 +303,7 @@ func TestRedactJSONKeysWithNonStringValues(t *testing.T) {
 		{name: "number", input: `{"password": 12345, "n": 1}`, want: `{"password": ` + RedactedMarker + `, "n": 1}`},
 		{name: "boolean", input: `{"secret":true}`, want: `{"secret":` + RedactedMarker + `}`},
 		{name: "null", input: `{"api_key": null}`, want: `{"api_key": ` + RedactedMarker + `}`},
-		{name: "array", input: `{"tokens": ["a","b"], "ok": 1}`, want: `{"tokens": ` + RedactedMarker + `, "ok": 1}`},
+		{name: "array", input: `{"token": ["a","b"], "ok": 1}`, want: `{"token": ` + RedactedMarker + `, "ok": 1}`},
 		{name: "nested object with brackets in strings", input: `{"credentials": {"u": "x]}", "p": [1,2]}, "after": 2}`, want: `{"credentials": ` + RedactedMarker + `, "after": 2}`},
 		{name: "unterminated array runs to end", input: `{"secret": [1, 2`, want: `{"secret": ` + RedactedMarker},
 		{name: "non sensitive key untouched", input: `{"count": [1,2], "n": 3}`, want: `{"count": [1,2], "n": 3}`},

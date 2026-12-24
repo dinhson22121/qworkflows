@@ -25,11 +25,11 @@ var formSecretCases = []redactCase{
 	{name: "single quoted key with raw value", input: `'token': abc`, want: `'token': ` + RedactedMarker},
 	{name: "backtick value after equals is redacted", input: "password = `abc def`", want: "password = `" + RedactedMarker + "`"},
 	{name: "backtick value after colon is redacted", input: "token: `abc def`", want: "token: `" + RedactedMarker + "`"},
-	{name: "acronym db pass key is redacted", input: "DBPass=hunter", want: "DBPass=" + RedactedMarker},
-	{name: "acronym ssh key is redacted", input: "SSHKey: abc", want: "SSHKey: " + RedactedMarker},
-	{name: "acronym tls key is redacted", input: "TLSKey=abc", want: "TLSKey=" + RedactedMarker},
-	{name: "acronym aws auth is redacted", input: "AWSAuth=abc", want: "AWSAuth=" + RedactedMarker},
-	{name: "acronym jwt key is redacted", input: "JWTKey: abc", want: "JWTKey: " + RedactedMarker},
+	{name: "acronym db pass key is redacted", input: "DBPass=Xk9fQ2mZr7Lp4Wd8", want: "DBPass=" + RedactedMarker},
+	{name: "acronym ssh key is redacted", input: "SSHKey: Xk9fQ2mZr7Lp4Wd8", want: "SSHKey: " + RedactedMarker},
+	{name: "acronym tls key is redacted", input: "TLSKey=Xk9fQ2mZr7Lp4Wd8", want: "TLSKey=" + RedactedMarker},
+	{name: "acronym aws auth is redacted", input: "AWSAuth=Xk9fQ2mZr7Lp4Wd8", want: "AWSAuth=" + RedactedMarker},
+	{name: "acronym jwt key is redacted", input: "JWTKey: Xk9fQ2mZr7Lp4Wd8", want: "JWTKey: " + RedactedMarker},
 	{name: "url password keeps scheme user and host", input: "https://user:SECRET@host.io/x", want: "https://user:" + RedactedMarker + "@host.io/x"},
 	{name: "url password without user keeps host", input: "https://:SECRET@host.io/x", want: "https://:" + RedactedMarker + "@host.io/x"},
 	{name: "url password with port keeps port", input: "postgres://app:p4ss@db:5432/app", want: "postgres://app:" + RedactedMarker + "@db:5432/app"},
@@ -53,7 +53,7 @@ var formSecretCases = []redactCase{
 	{name: "pypi token is redacted", input: fakePyPIToken, want: RedactedMarker},
 	{name: "hugging face token is redacted", input: fakeHFToken, want: RedactedMarker},
 	{name: "aws session key id is redacted", input: fakeAWSSession, want: RedactedMarker},
-	{name: "azure account key value is redacted up to whitespace", input: "AccountKey=abc==;x=1 next", want: "AccountKey=" + RedactedMarker + " next"},
+	{name: "azure account key value is redacted up to whitespace", input: "AccountKey=dGVzdGtleTEyMzQ1Njc4OTA=;x=1 next", want: "AccountKey=" + RedactedMarker + " next"},
 	{name: "pgp private key block is redacted across lines", input: "key\n" + fakePGPBlock + "\nend", want: "key\n" + RedactedMarker + "\nend"},
 }
 
@@ -131,6 +131,9 @@ func TestRedactHostileInputsStayFast(t *testing.T) {
 		"repeated json key":  `"password":` + "\n",
 		"repeated option":    "--password ",
 		"repeated mysql":     "mysql x ",
+		"repeated curl user": "curl -u a:",
+		"repeated literal":   "{ key: a, ",
+		"repeated url auth":  "https://u:p@",
 	}
 	for name, unit := range units {
 		input := strings.Repeat(unit, size/len(unit))
