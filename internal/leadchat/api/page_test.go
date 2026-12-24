@@ -116,6 +116,17 @@ func TestPanelSelectionOrderWaitingThenNewestThenFallback(t *testing.T) {
 		t.Fatalf("newest selection = %+v, want lead-new", res.SelectedLeadID)
 	}
 
+	stopped := application.SessionInfo{ID: "lead-stop", Project: "d", State: domain.StateStopped, StartedAt: testNow}
+	envStopped := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{stopped}}
+	})
+	if res = renderPanelFor(t, envStopped, "en", "", false); res.HasSelectedLead {
+		t.Fatalf("a stopped lead was opened by default: %q", res.SelectedLeadID)
+	}
+	if res = renderPanelFor(t, envStopped, "en", "lead-stop", false); res.SelectedLeadID != "lead-stop" {
+		t.Fatalf("a stopped lead cannot be opened by its link")
+	}
+
 	resForced := renderPanelFor(t, envNewest, "en", "", true)
 	if resForced.HasSelectedLead || resForced.HeadHTML == "" {
 		t.Fatalf("forceAgent should return HeadHTML without selected lead")

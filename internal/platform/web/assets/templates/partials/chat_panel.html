@@ -1,60 +1,40 @@
+{{define "chat_bar"}}
+<div class="ws-panel-head chat-bar">
+  <nav class="chat-chips" aria-label="{{call .T "chat.leads.title"}}">
+    {{range .Leads}}
+    <a class="chat-lead chat-chip-link{{if .Selected}} is-selected{{end}}" data-lead-id="{{.ID}}" href="/workspace?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
+      <span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>
+      <span>{{.Project}}</span>
+    </a>
+    {{end}}
+  </nav>
+  <button id="chat-new-toggle" type="button" class="chat-btn-primary chat-new-btn" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>
+</div>
+<form id="chat-start" class="chat-start" action="/api/leads" method="post" hidden>
+  {{if .Projects}}
+  <label class="chat-field" for="chat-start-project">{{call .T "chat.new.project"}}
+    <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+  </label>
+  <label class="chat-field" for="chat-start-model">{{call .T "chat.new.model"}}
+    <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+  </label>
+  <button type="submit" class="chat-btn-primary">{{call .T "chat.new.submit"}}</button>
+  {{else}}
+  <p class="chat-empty">{{call .T "chat.new.no_projects"}}</p>
+  {{end}}
+  <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
+</form>
+{{end}}
+
 {{define "chat_panel_head"}}
 <div id="chat-root" class="chat-panel-head-wrap" data-lead-id="" data-labels="{{.Labels}}">
-  <div class="ws-panel-head chat-bar">
-    <nav class="chat-chips" aria-label="{{call .T "chat.leads.title"}}">
-      {{range .Leads}}
-      <a class="chat-lead chat-chip-link{{if .Selected}} is-selected{{end}}" data-lead-id="{{.ID}}" href="/workspace?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
-        <span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>
-        <span>{{.Project}}</span>
-      </a>
-      {{end}}
-    </nav>
-    <button id="chat-new-toggle" type="button" class="chat-btn-primary chat-new-btn" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>
-  </div>
-  <form id="chat-start" class="chat-start" action="/api/leads" method="post" hidden>
-    {{if .Projects}}
-    <label class="chat-field" for="chat-start-project">{{call .T "chat.new.project"}}
-      <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
-    </label>
-    <label class="chat-field" for="chat-start-model">{{call .T "chat.new.model"}}
-      <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
-    </label>
-    <button type="submit" class="chat-btn-primary">{{call .T "chat.new.submit"}}</button>
-    {{else}}
-    <p class="chat-empty">{{call .T "chat.new.no_projects"}}</p>
-    {{end}}
-    <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
-  </form>
+  {{template "chat_bar" .}}
 </div>
 {{end}}
 
 {{define "chat_panel"}}
 <div id="chat-root" class="chat-panel" data-lead-id="{{with .Selected}}{{.ID}}{{end}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-stop-url="{{.StopURL}}" data-decision-base="{{.DecisionBase}}" data-labels="{{.Labels}}">
-  <div class="ws-panel-head chat-bar">
-    <nav class="chat-chips" aria-label="{{call .T "chat.leads.title"}}">
-      {{range .Leads}}
-      <a class="chat-lead chat-chip-link{{if .Selected}} is-selected{{end}}" data-lead-id="{{.ID}}" href="/workspace?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
-        <span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>
-        <span>{{.Project}}</span>
-      </a>
-      {{end}}
-    </nav>
-    <button id="chat-new-toggle" type="button" class="chat-btn-primary chat-new-btn" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>
-  </div>
-  <form id="chat-start" class="chat-start" action="/api/leads" method="post" hidden>
-    {{if .Projects}}
-    <label class="chat-field" for="chat-start-project">{{call .T "chat.new.project"}}
-      <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
-    </label>
-    <label class="chat-field" for="chat-start-model">{{call .T "chat.new.model"}}
-      <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
-    </label>
-    <button type="submit" class="chat-btn-primary">{{call .T "chat.new.submit"}}</button>
-    {{else}}
-    <p class="chat-empty">{{call .T "chat.new.no_projects"}}</p>
-    {{end}}
-    <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
-  </form>
+  {{template "chat_bar" .}}
   {{with .Selected}}
   <header class="chat-head">
     <h2 id="h-chat" class="qw-panel-title chat-title">{{call $.T "chat.main.heading" .Project}}</h2>
