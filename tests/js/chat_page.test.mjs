@@ -79,3 +79,63 @@ describe('chat page throttle', () => {
     assert.equal(scheduled.length, 2);
   });
 });
+
+describe('companion card below the wide layout', () => {
+  function setup({ wide = false } = {}) {
+    const attrs = new Set(['data-companion-card']);
+    const card = { hasAttribute: (n) => attrs.has(n), setAttribute: (n) => attrs.add(n), removeAttribute: (n) => attrs.delete(n) };
+    const media = { matches: wide, listeners: [], addEventListener(type, fn) { this.listeners.push(fn); } };
+    const mounted = [];
+    const previous = globalThis.QWCompanion;
+    globalThis.QWCompanion = { mountCard: (env, node) => mounted.push(node) };
+    const win = { matchMedia: () => media, addEventListener() {} };
+    const mount = page.gateCompanion({ querySelector: () => card }, win);
+    return { attrs, media, mounted, mount, restore: () => { globalThis.QWCompanion = previous; } };
+  }
+
+  test('mounts once when the drawer opens, and not again when the window widens', (t) => {
+    const s = setup();
+    t.after(s.restore);
+    assert.equal(s.attrs.has('data-companion-card'), false);
+    assert.equal(s.mounted.length, 0);
+
+    s.mount();
+    s.mount();
+    s.media.matches = true;
+    s.media.listeners.forEach((fn) => fn());
+
+    assert.equal(s.mounted.length, 1);
+  });
+
+  test('mounts when the window widens', (t) => {
+    const s = setup();
+    t.after(s.restore);
+    s.media.listeners.forEach((fn) => fn());
+    assert.equal(s.mounted.length, 0);
+    s.media.matches = true;
+    s.media.listeners.forEach((fn) => fn());
+    assert.equal(s.mounted.length, 1);
+  });
+
+  test('leaves the card to the companion script on a wide window', (t) => {
+    const s = setup({ wide: true });
+    t.after(s.restore);
+    s.mount();
+    assert.equal(s.attrs.has('data-companion-card'), true);
+    assert.equal(s.mounted.length, 0);
+  });
+
+  test('the drawer toggle tells its caller when the drawer opens', () => {
+    let click;
+    const classes = new Set();
+    const toggle = { addEventListener: (type, fn) => { click = fn; }, setAttribute() {}, focus() {} };
+    const shell = { classList: { contains: (n) => classes.has(n), toggle: (n, on) => (on ? classes.add(n) : classes.delete(n)) } };
+    let opened = 0;
+    page.bindContextToggle({ getElementById: () => toggle, querySelector: () => shell, addEventListener() {} }, () => { opened += 1; });
+
+    click();
+    click();
+
+    assert.equal(opened, 1);
+  });
+});
