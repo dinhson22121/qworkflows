@@ -16,7 +16,7 @@ const (
 	statusLineFallback  = "Claude"
 	statusLineSeparator = " · "
 	maxUsedPercent      = 100
-	maxResetSeconds     = 1 << 40
+	maxResetSeconds     = 253402300799
 )
 
 type LimitsRecorder interface {
