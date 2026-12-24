@@ -1,0 +1,159 @@
+(function (root) {
+  const LIVE_ID = 'live';
+  const FORM_ID = 'hist-filter-form';
+  const COPIED_RESET_MS = 1800;
+
+  function createHistoryController(env) {
+    const doc = env.document;
+    const expanded = new Set();
+    const collapsed = new Set();
+
+    function applyGroupState(container) {
+      if (!container || typeof container.querySelectorAll !== 'function') {
+        return;
+      }
+      container.querySelectorAll('[data-group-toggle]').forEach((btn) => {
+        const id = btn.getAttribute('data-group-toggle');
+        if (!id) return;
+        let isOpen = btn.getAttribute('aria-expanded') === 'true';
+        if (expanded.has(id)) isOpen = true;
+        if (collapsed.has(id)) isOpen = false;
+        setGroupOpen(container, btn, id, isOpen);
+      });
+    }
+
+    function setGroupOpen(container, btn, id, isOpen) {
+      btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      container.querySelectorAll('[data-parent-group]').forEach((row) => {
+        if (row.getAttribute('data-parent-group') === id) {
+          row.hidden = !isOpen;
+        }
+      });
+    }
+
+    function toggleGroup(btn) {
+      const id = btn.getAttribute('data-group-toggle');
+      if (!id) return;
+      const container = doc.getElementById(LIVE_ID) || doc;
+      const nextOpen = btn.getAttribute('aria-expanded') !== 'true';
+      if (nextOpen) {
+        expanded.add(id);
+        collapsed.delete(id);
+      } else {
+        collapsed.add(id);
+        expanded.delete(id);
+      }
+      setGroupOpen(container, btn, id, nextOpen);
+    }
+
+    function handleCopy(btn) {
+      const id = btn.getAttribute('data-copy-id');
+      if (!id) return;
+      const original = btn.dataset.originalLabel || btn.textContent;
+      btn.dataset.originalLabel = original;
+      const copiedLabel = btn.getAttribute('data-copied-label') || 'Copied!';
+      const clipboard = env.navigator?.clipboard;
+      const finish = () => {
+        btn.textContent = copiedLabel;
+        (env.setTimeout ?? setTimeout)(() => {
+          btn.textContent = original;
+        }, COPIED_RESET_MS);
+      };
+      if (clipboard && typeof clipboard.writeText === 'function') {
+        Promise.resolve(clipboard.writeText(id)).then(finish, () => {});
+      }
+    }
+
+    function navigateTo(href) {
+      if (!href) return;
+      if (env.location && typeof env.location.assign === 'function') {
+        env.location.assign(href);
+      }
+    }
+
+    function onClick(event) {
+      const target = event.target;
+      if (!target || typeof target.closest !== 'function') return;
+
+      const toggleBtn = target.closest('[data-group-toggle]');
+      if (toggleBtn) {
+        event.preventDefault();
+        toggleGroup(toggleBtn);
+        return;
+      }
+
+      const copyBtn = target.closest('[data-copy-id]');
+      if (copyBtn) {
+        event.preventDefault();
+        handleCopy(copyBtn);
+        return;
+      }
+
+      const backdrop = target.closest('[data-inspector-close]');
+      if (backdrop) {
+        event.preventDefault();
+        navigateTo(backdrop.getAttribute('data-inspector-close'));
+        return;
+      }
+
+      if (target.closest('a, button, input, select')) {
+        return;
+      }
+      const row = target.closest('[data-select-href]');
+      if (row) {
+        navigateTo(row.getAttribute('data-select-href'));
+      }
+    }
+
+    function onKeyDown(event) {
+      if (event.key !== 'Escape') return;
+      const inspector = doc.querySelector('.hist-inspector[data-close-href]');
+      if (!inspector) return;
+      const closeHref = inspector.getAttribute('data-close-href');
+      if (closeHref) {
+        navigateTo(closeHref);
+      }
+    }
+
+    function bindFilters() {
+      const form = doc.getElementById(FORM_ID);
+      if (!form || typeof form.addEventListener !== 'function') return;
+      form.addEventListener('change', (event) => {
+        if (event.target && event.target.tagName === 'SELECT') {
+          if (typeof form.requestSubmit === 'function') {
+            form.requestSubmit();
+          } else if (typeof form.submit === 'function') {
+            form.submit();
+          }
+        }
+      });
+    }
+
+    function observeLive() {
+      const live = doc.getElementById(LIVE_ID);
+      if (!live || typeof env.MutationObserver !== 'function') return null;
+      const observer = new env.MutationObserver(() => applyGroupState(live));
+      observer.observe(live, { childList: true });
+      return observer;
+    }
+
+    function start() {
+      if (typeof doc.addEventListener === 'function') {
+        doc.addEventListener('click', onClick);
+        doc.addEventListener('keydown', onKeyDown);
+      }
+      bindFilters();
+      observeLive();
+    }
+
+    return { start, toggleGroup, applyGroupState, handleCopy, onKeyDown };
+  }
+
+  const api = { createHistoryController };
+  root.QWHistory = api;
+  if (typeof module !== 'undefined') {
+    module.exports = api;
+  } else if (typeof document !== 'undefined') {
+    createHistoryController(root).start();
+  }
+})(globalThis);

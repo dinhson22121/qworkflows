@@ -1,6 +1,8 @@
 package application
 
 import (
+	"bytes"
+	"encoding/csv"
 	"fmt"
 	"strings"
 	"testing"
@@ -10,80 +12,225 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
-func TestBuildHistoryOrdersNewestFirstAndPaginates(t *testing.T) {
-	agents := make([]agentsapp.Summary, 0, 30)
-	for i := range 30 {
+func TestBuildHistoryGroupsByTicketAndComputesMetrics(t *testing.T) {
+	lead := runningAgent("lead-1", "lead")
+	lead.Kind = agentsapp.KindLead
+	lead.Project = "qworkflows"
+	lead.Branch = "feat/QES-147-history"
+	lead.Description = "implement history groups"
+	lead.FirstSeen = testNow.Add(-2 * time.Hour)
+	lead.LastActivity = testNow.Add(-10 * time.Minute)
+	lead.Duration = 30 * time.Minute
+	lead.Status = agentsapp.StatusFinished
+	lead.Model = "claude-opus-5-6"
+	lead.ModelFamily = "opus"
+	lead.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{
+		{Model: "claude-opus-5-6"}: {Input: 100_000, Output: 20_000},
+	}
+	lead.Tokens = agentsapp.TokenUsage{Input: 100_000, Output: 20_000}
+
+	sub := runningAgent("sub-1", "general-purpose")
+	sub.Kind = agentsapp.KindSubagent
+	sub.ParentID = "lead-1"
+	sub.Project = "qworkflows"
+	sub.Branch = "feat/QES-147-history"
+	sub.Description = "write tests"
+	sub.FirstSeen = testNow.Add(-40 * time.Minute)
+	sub.LastActivity = testNow.Add(-1 * time.Minute)
+	sub.Duration = 20 * time.Minute
+	sub.Status = agentsapp.StatusRunning
+	sub.Model = "gemini-4-neon"
+	sub.ModelFamily = "gemini"
+	sub.Usage = map[agentsapp.UsageRate]agentsapp.TokenUsage{
+		{Model: "gemini-4-neon"}: {Input: 1000, Output: 500},
+	}
+	sub.Tokens = agentsapp.TokenUsage{Input: 1000, Output: 500}
+
+	solo := finishedAgent(runningAgent("solo-1", "code-reviewer"), testNow.Add(-3*time.Hour))
+	solo.Project = "qgate"
+	solo.Branch = ""
+	solo.Duration = 12 * time.Minute
+
+	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{sub, lead, solo}}, Prices: domain.APIListPrices()}
+	page := uc.Execute(HistoryFilter{}, testNow)
+
+	if page.TotalSessions != 3 || page.TotalGroups != 2 {
+		t.Fatalf("counts = %d sessions, %d groups; want 3, 2", page.TotalSessions, page.TotalGroups)
+	}
+	g := page.Groups[0]
+	if g.AgentCount != 2 || g.Ticket != "QES-147" {
+		t.Fatalf("group = %+v", g)
+	}
+	if g.Status != agentsapp.StatusRunning {
+		t.Fatalf("group status = %q, want running when any member runs", g.Status)
+	}
+	wantSpan := (2 * time.Hour) - time.Minute
+	if g.Duration != wantSpan {
+		t.Fatalf("group span = %v, want %v", g.Duration, wantSpan)
+	}
+	if !g.Unpriced || g.Cost <= 0 {
+		t.Fatalf("expected unpriced=true with positive priced part, got unpriced=%v cost=%v", g.Unpriced, g.Cost)
+	}
+	if !g.Agents[0].IsLead || g.Agents[0].ID != "lead-1" {
+		t.Fatalf("expected lead first in group, got %+v", g.Agents)
+	}
+	if page.Groups[1].ID != "solo-1" || page.Groups[1].Duration != 12*time.Minute {
+		t.Fatalf("solo group = %+v", page.Groups[1])
+	}
+}
+
+func TestBuildHistoryLimitAndShowMore(t *testing.T) {
+	agents := make([]agentsapp.Summary, 0, 60)
+	for i := range 60 {
 		a := runningAgent(fmt.Sprintf("ag-%02d", i), "dev")
+		a.Branch = ""
 		a.LastActivity = testNow.Add(-time.Duration(i) * time.Minute)
 		agents = append(agents, a)
 	}
 	uc := BuildHistory{Agents: fakeAgents{agents: agents}, Prices: domain.APIListPrices()}
 
-	page1 := uc.Execute(HistoryFilter{Page: 0}, testNow)
-	if page1.Page != 1 || page1.TotalPages != 2 || len(page1.Rows) != HistoryPageSize {
-		t.Fatalf("page1 = (%d/%d, %d rows)", page1.Page, page1.TotalPages, len(page1.Rows))
+	first := uc.Execute(HistoryFilter{}, testNow)
+	if first.ShownGroups != HistoryDefaultLimit || !first.HasMore || first.NextLimit != 100 {
+		t.Fatalf("first = (shown %d, hasMore %v, next %d)", first.ShownGroups, first.HasMore, first.NextLimit)
 	}
-	if page1.Rows[0].ID != "ag-00" || page1.Rows[24].ID != "ag-24" {
-		t.Fatalf("unexpected ordering: first=%s last=%s", page1.Rows[0].ID, page1.Rows[24].ID)
+	if first.Groups[0].ID != "ag-00" || first.Groups[49].ID != "ag-49" {
+		t.Fatalf("unexpected ordering: first=%s last=%s", first.Groups[0].ID, first.Groups[49].ID)
 	}
 
-	clamped := uc.Execute(HistoryFilter{Page: 99}, testNow)
-	if clamped.Page != 2 || len(clamped.Rows) != 5 || clamped.Rows[0].ID != "ag-25" {
-		t.Fatalf("clamped = (page %d, %d rows, first %s)", clamped.Page, len(clamped.Rows), clamped.Rows[0].ID)
+	more := uc.Execute(HistoryFilter{Limit: 100}, testNow)
+	if more.ShownGroups != 60 || more.HasMore {
+		t.Fatalf("more = (shown %d, hasMore %v)", more.ShownGroups, more.HasMore)
 	}
 }
 
-func TestBuildHistoryFiltersAndFallsBackOnInvalidValues(t *testing.T) {
-	a := runningAgent("id-alpha", "dev")
-	a.Project = "qgate"
-	a.Branch = "feat/auth"
-	a.Description = "fix token refresh"
-	b := finishedAgent(runningAgent("id-beta", "qa"), testNow.Add(-time.Minute))
-	b.Project = "qworkflows"
-	b.AgentType = "security-reviewer"
-	b.Description = "scan with sk-ant-api03-secretvalue1234567890"
+func TestBuildHistoryFiltersAutoOpenAndMarkMatchingAgents(t *testing.T) {
+	lead := runningAgent("lead-a", "lead")
+	lead.Kind = agentsapp.KindLead
+	lead.Project = "qgate"
+	lead.Branch = "feat/QES-200-auth"
+	lead.Model = "claude-opus-5-6"
+	lead.Description = "auth lead"
+	lead.Status = agentsapp.StatusFinished
 
-	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{a, b}}, Prices: domain.APIListPrices()}
+	sub := runningAgent("sub-a", "security-reviewer")
+	sub.Kind = agentsapp.KindSubagent
+	sub.ParentID = "lead-a"
+	sub.Project = "qgate"
+	sub.Branch = "feat/QES-200-auth"
+	sub.Model = "claude-haiku-5-5"
+	sub.Tool = "agy"
+	sub.Description = "scan with sk-ant-api03-secretvalue1234567890"
+	sub.Status = agentsapp.StatusRunning
 
-	byStatus := uc.Execute(HistoryFilter{Status: "finished"}, testNow)
-	if len(byStatus.Rows) != 1 || byStatus.Rows[0].ID != "id-beta" {
-		t.Fatalf("byStatus = %+v", byStatus.Rows)
+	other := finishedAgent(runningAgent("other-1", "dev"), testNow.Add(-time.Hour))
+	other.Project = "other"
+	other.Branch = ""
+
+	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{lead, sub, other}}, Prices: domain.APIListPrices()}
+
+	byModel := uc.Execute(HistoryFilter{Model: "claude-haiku-5-5", Source: "agy"}, testNow)
+	if len(byModel.Groups) != 1 || !byModel.Groups[0].AutoOpen {
+		t.Fatalf("expected 1 auto-opened group, got %+v", byModel.Groups)
 	}
-	if strings.Contains(byStatus.Rows[0].Task, "sk-ant-api03-secretvalue") {
-		t.Fatalf("secret leaked in history task: %q", byStatus.Rows[0].Task)
+	if byModel.Groups[0].Agents[0].Matched || !byModel.Groups[0].Agents[1].Matched {
+		t.Fatalf("expected only matching subagent marked, got %+v", byModel.Groups[0].Agents)
+	}
+	if strings.Contains(byModel.Groups[0].Agents[1].Task, "sk-ant-api03-secretvalue") {
+		t.Fatalf("secret leaked in history task: %q", byModel.Groups[0].Agents[1].Task)
 	}
 
-	byBranch := uc.Execute(HistoryFilter{Query: "FEAT/AUTH"}, testNow)
-	if len(byBranch.Rows) != 1 || byBranch.Rows[0].ID != "id-alpha" {
-		t.Fatalf("byBranch = %+v", byBranch.Rows)
+	byTicket := uc.Execute(HistoryFilter{Query: "qes-200"}, testNow)
+	if len(byTicket.Groups) != 1 {
+		t.Fatalf("expected ticket search match, got %d groups", len(byTicket.Groups))
 	}
 
-	invalid := uc.Execute(HistoryFilter{Status: "bogus", Type: "nope", Project: "missing", Page: -3}, testNow)
-	if invalid.Filter.Status != "" || invalid.Filter.Type != "" || invalid.Filter.Project != "" || invalid.Page != 1 {
+	invalid := uc.Execute(HistoryFilter{Status: "bogus", Type: "nope", Model: "nope", Source: "nope", Project: "missing", Limit: -3}, testNow)
+	if invalid.Filter.Status != "" || invalid.Filter.Type != "" || invalid.Filter.Model != "" || invalid.Filter.Source != "" || invalid.Filter.Project != "" || invalid.Filter.Limit != HistoryDefaultLimit {
 		t.Fatalf("invalid filter not defaulted: %+v", invalid.Filter)
 	}
-	if len(invalid.Rows) != 2 {
-		t.Fatalf("expected all 2 rows after invalid filter fallback, got %d", len(invalid.Rows))
-	}
-
 	longQuery := strings.Repeat("a", MaxHistoryQueryRunes+20)
 	capped := uc.Execute(HistoryFilter{Query: longQuery}, testNow)
 	if len([]rune(capped.Filter.Query)) != MaxHistoryQueryRunes {
 		t.Fatalf("query length = %d, want %d", len([]rune(capped.Filter.Query)), MaxHistoryQueryRunes)
 	}
-	if capped.TotalKnown != 2 || capped.TotalMatched != 0 {
-		t.Fatalf("expected TotalKnown=2 TotalMatched=0, got %d/%d", capped.TotalKnown, capped.TotalMatched)
+}
+
+func TestBuildHistorySelectionForGroupChildAndNone(t *testing.T) {
+	lead := runningAgent("lead-s", "lead")
+	lead.Kind = agentsapp.KindLead
+	lead.Branch = "feat/QES-300"
+	sub := runningAgent("sub-s", "dev")
+	sub.Kind = agentsapp.KindSubagent
+	sub.ParentID = "lead-s"
+	sub.Branch = "feat/QES-300"
+
+	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{lead, sub}}, Prices: domain.APIListPrices()}
+
+	auto := uc.Execute(HistoryFilter{}, testNow)
+	if auto.Selected == nil || auto.Selected.Explicit || !auto.Selected.IsGroup {
+		t.Fatalf("expected auto-selected group, got %+v", auto.Selected)
+	}
+
+	closed := uc.Execute(HistoryFilter{Selected: HistorySelectedNone}, testNow)
+	if closed.Selected != nil {
+		t.Fatalf("expected nil selection when selected=none, got %+v", closed.Selected)
+	}
+
+	child := uc.Execute(HistoryFilter{Selected: "sub-s"}, testNow)
+	if child.Selected == nil || !child.Selected.Explicit || child.Selected.IsGroup || child.Selected.Agent.ID != "sub-s" {
+		t.Fatalf("expected explicit child selection, got %+v", child.Selected)
+	}
+	if !child.Groups[0].AutoOpen {
+		t.Fatalf("expected parent group auto-opened when child is selected")
 	}
 }
 
-func TestBuildHistoryMatchesTypeAndProjectWhenMatching(t *testing.T) {
-	agent := runningAgent("padded", " dev ")
-	agent.Project = " demo "
-	agent.LastActivity = testNow
-	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{agent}}, Prices: domain.APIListPrices()}
+func TestSanitizeCSVCellFormulaInjectionGuard(t *testing.T) {
+	cases := []struct {
+		in   string
+		want string
+	}{
+		{"", ""},
+		{"normal text", "normal text"},
+		{"=CMD|' /C calc'!A0", "'=CMD|' /C calc'!A0"},
+		{"+1+1", "'+1+1"},
+		{"-2+3", "'-2+3"},
+		{"@SUM(A1:A2)", "'@SUM(A1:A2)"},
+		{"\t=1+1", "'\t=1+1"},
+		{"\r=1+1", "'\r=1+1"},
+	}
+	for _, tc := range cases {
+		if got := SanitizeCSVCell(tc.in); got != tc.want {
+			t.Errorf("SanitizeCSVCell(%q) = %q, want %q", tc.in, got, tc.want)
+		}
+	}
+}
 
-	page := uc.Execute(HistoryFilter{Type: "dev", Project: "demo"}, testNow)
-	if len(page.Rows) != 1 || page.Rows[0].ID != "padded" {
-		t.Fatalf("rows = %+v, want padded agent matched after trimming", page.Rows)
+func TestBuildHistoryExportCSVSanitizesAndAppliesFilters(t *testing.T) {
+	a := runningAgent("ag-csv-1", "dev")
+	a.Project = "qworkflows"
+	a.Branch = "feat/QES-147"
+	a.Description = "=HYPERLINK(\"http://evil\",\"click\")"
+	b := finishedAgent(runningAgent("ag-csv-2", "qa"), testNow.Add(-time.Hour))
+	b.Project = "other"
+	b.Description = "normal"
+
+	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{a, b}}, Prices: domain.APIListPrices()}
+	var buf bytes.Buffer
+	if err := uc.ExportCSV(&buf, HistoryFilter{Project: "qworkflows"}, testNow); err != nil {
+		t.Fatalf("ExportCSV error: %v", err)
+	}
+	rows, err := csv.NewReader(&buf).ReadAll()
+	if err != nil {
+		t.Fatalf("parse CSV: %v", err)
+	}
+	if len(rows) != 2 {
+		t.Fatalf("expected header + 1 row, got %d rows: %v", len(rows), rows)
+	}
+	if rows[1][0] != "ag-csv-1" {
+		t.Fatalf("id = %q, want ag-csv-1", rows[1][0])
+	}
+	if !strings.HasPrefix(rows[1][2], "'=HYPERLINK") {
+		t.Fatalf("expected formula cell prefixed with apostrophe, got %q", rows[1][2])
 	}
 }
