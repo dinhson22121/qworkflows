@@ -20,6 +20,7 @@ const (
 	keyDetailTruncated  = "chat.detail.truncated_warning"
 	keyDetailDenied     = "chat.detail.truncated_denied"
 	keyStreamClosed     = "chat.stream.closed"
+	keyReplayCut        = "chat.replay.cut"
 	prefixDecision      = "chat.decision."
 	prefixState         = "chat.state."
 	prefixError         = "chat.error."
@@ -44,7 +45,7 @@ var (
 )
 
 func chatLabelKeys() []string {
-	keys := []string{keyPermAria, keyPermNotice, keyPermQuestion, keyPermAllow, keyPermDeny, keyDetailShowFull, keyDetailMustExpand, keyDetailTruncated, keyDetailDenied, keyStreamClosed, keyErrorGeneric, keyErrorNetwork, keyLeadTitle}
+	keys := []string{keyPermAria, keyPermNotice, keyPermQuestion, keyPermAllow, keyPermDeny, keyDetailShowFull, keyDetailMustExpand, keyDetailTruncated, keyDetailDenied, keyStreamClosed, keyReplayCut, keyErrorGeneric, keyErrorNetwork, keyLeadTitle}
 	keys = appendPrefixed(keys, prefixDecision, decisionNames)
 	keys = appendPrefixed(keys, prefixState, leadStates)
 	keys = appendPrefixed(keys, prefixError, errorCodes)

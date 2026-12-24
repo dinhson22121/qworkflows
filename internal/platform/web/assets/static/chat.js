@@ -12,9 +12,11 @@
   const DECISION_PREFIX = 'chat.decision.';
   const STATE_PREFIX = 'chat.state.';
   const patch = root.QWPatch ?? (typeof require === 'function' ? require('./patch.js') : null);
+  const QWSession = root.QWSession ?? (typeof require === 'function' ? require('./session.js') : null);
   const ERROR_PREFIX = 'chat.error.';
   const EVENT_LABEL_PREFIX = 'chat.event.';
   const KEY_ERROR_GENERIC = 'chat.error.generic';
+  const KEY_REPLAY_CUT = 'chat.replay.cut';
   const KEY_ERROR_NETWORK = 'chat.error.network';
   const KEY_PERM_ARIA = 'chat.perm.aria';
   const KEY_PERM_NOTICE = 'chat.perm.notice';
@@ -509,6 +511,7 @@
     syncLeadChips,
     replaceKeepingDetails,
     createRequestGate,
+    focusAfterRedraw,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -685,6 +688,16 @@
     return node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_BOTTOM_PX;
   }
 
+  function focusAfterRedraw(doc, log) {
+    const input = doc.getElementById('chat-input');
+    if (input && !input.disabled) {
+      input.focus();
+      return;
+    }
+    log.tabIndex = -1;
+    log.focus();
+  }
+
   function createLogRenderer(log, ctx) {
     const nodes = new Map();
     return (rows) => {
@@ -697,7 +710,9 @@
         const node = buildRow(row, ctx);
         if (cached) {
           if (cached.node.open === true) node.open = true;
+          const hadFocus = cached.node.contains(ctx.doc.activeElement);
           cached.node.replaceWith(node);
+          if (hadFocus) focusAfterRedraw(ctx.doc, log);
         } else {
           log.appendChild(node);
         }
@@ -743,9 +758,12 @@
     }
     let response;
     try {
-      response = await fetch(url, init);
+      response = await QWSession.fetchWithTimeout(fetch, url, init);
     } catch {
       throw new RequestError('network');
+    }
+    if (QWSession.redirectIfSignedOut(response, globalThis)) {
+      throw new RequestError('signed_out');
     }
     if (!response.ok) {
       throw new RequestError(await errorCodeOf(response));
@@ -853,28 +871,62 @@
     });
   }
 
+  function markCutReplay(ctx, config, firstSeq) {
+    if (Number(firstSeq) <= 1) return;
+    const log = ctx.doc?.getElementById?.('chat-log');
+    if (!log) return;
+    const note = ctx.doc.createElement('p');
+    note.className = 'chat-note';
+    note.textContent = labelOf(config.labels, KEY_REPLAY_CUT);
+    log.appendChild(note);
+  }
+
+  function streamUrlAfter(url, seq) {
+    return seq > 0 ? `${url}${url.includes('?') ? '&' : '?'}after=${seq}` : url;
+  }
+
   function bindStream(config, ctx) {
-    const stream = new EventSource(config.streamUrl);
-    stream.addEventListener(EVENT_INFO, (event) => {
-      const info = parseJson(event.data);
-      if (info) {
-        ctx.setState(info.state);
-      }
-    });
-    stream.addEventListener(EVENT_CHAT, (event) => {
-      const payload = parseJson(event.data);
-      if (payload) {
-        ctx.dispatch(payload);
-      }
-    });
-    stream.addEventListener(EVENT_END, () => {
-      stream.close();
-    });
-    stream.addEventListener('error', () => {
-      if (stream.readyState === EVENT_SOURCE_CLOSED) {
+    const state = { source: null, lastSeq: 0, finished: false, paused: false, headChecked: false };
+    const open = () => {
+      if (state.source || state.finished) return;
+      state.paused = false;
+      const stream = new EventSource(streamUrlAfter(config.streamUrl, state.lastSeq));
+      state.source = stream;
+      stream.addEventListener(EVENT_INFO, (event) => {
+        const info = parseJson(event.data);
+        if (info) {
+          ctx.setState(info.state);
+        }
+      });
+      stream.addEventListener(EVENT_CHAT, (event) => {
+        const payload = parseJson(event.data);
+        if (payload) {
+          if (!state.headChecked) markCutReplay(ctx, config, payload.seq);
+          state.headChecked = true;
+          state.lastSeq = Math.max(state.lastSeq, Number(payload.seq) || 0);
+          ctx.dispatch(payload);
+        }
+      });
+      stream.addEventListener(EVENT_END, () => {
+        state.finished = true;
+        state.source = null;
+        stream.close();
+      });
+      stream.addEventListener('error', () => {
+        if (stream.readyState !== EVENT_SOURCE_CLOSED || state.paused) return;
+        state.source = null;
         showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
-      }
-    });
+        QWSession.probeSession(globalThis.fetch, config.messagesUrl, globalThis);
+      });
+    };
+    const pause = () => {
+      if (!state.source) return;
+      state.paused = true;
+      state.source.close();
+      state.source = null;
+    };
+    QWSession.pauseWhenHidden({ doc: ctx.doc, pause, resume: () => { if (state.paused) open(); } });
+    open();
   }
 
   function bindLead(doc, config, win) {
