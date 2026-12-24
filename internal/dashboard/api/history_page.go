@@ -55,7 +55,7 @@ func RegisterHistory(mux *http.ServeMux, deps HistoryDeps) {
 func (h historyHandler) history(w http.ResponseWriter, r *http.Request) {
 	filter := parseHistoryFilter(r.URL.Query())
 	result := h.deps.History.Execute(filter, h.deps.Now())
-	page := web.NewPage(h.deps.Bundle, r, historyTitleKey, historyBodyClass, liveScript, historyScript).WithNav("history")
+	page := web.NewPage(h.deps.Bundle, r, historyTitleKey, historyBodyClass, patchScript, liveScript, historyScript).WithNav("history")
 	h.deps.Renderer.Render(w, http.StatusOK, historyTemplate, newHistoryView(page, result))
 }
 

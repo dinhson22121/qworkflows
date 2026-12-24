@@ -1,6 +1,7 @@
 (function (root) {
   const SEARCH_ID = 'agent-search';
   const LIVE_ID = 'live';
+  const REFRESHED_EVENT = 'qw:refreshed';
   const ROW_SELECTOR = '.ws-agent';
   const HIDDEN_CLASS = 'is-hidden';
   const TOGGLE_ID = 'ws-filter-toggle';
@@ -135,10 +136,9 @@
       kbd.textContent = shortcutLabel(env.navigator?.platform, { mac: kbd.dataset.labelMac, other: kbd.dataset.labelOther });
     }
     bindNewLeadParam(env, doc);
-    const observer = new env.MutationObserver(apply);
-    observer.observe(live, { childList: true, subtree: true });
+    doc.addEventListener(REFRESHED_EVENT, apply);
     apply();
-    return observer;
+    return live;
   }
 
   function nextWave(previous, current) {
@@ -158,7 +158,6 @@
   } else if (typeof document !== 'undefined') {
     bind({
       document,
-      MutationObserver: root.MutationObserver,
       localStorage: root.localStorage,
       matchMedia: root.matchMedia?.bind(root),
       navigator: root.navigator,

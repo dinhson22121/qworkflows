@@ -12,6 +12,7 @@
   const MOUNTED_CLASS = 'is-mounted';
   const TALK_MS = 1800;
   const WAVE_SITUATIONS = ['waiting', 'finished'];
+  const REFRESHED_EVENT = 'qw:refreshed';
 
   function nextPaused(stored, reduced) {
     if (stored === '1') return true;
@@ -76,7 +77,7 @@
   function watchCard(env, card, companion) {
     const subtitle = card.querySelector(SUBTITLE_SELECTOR);
     const bubble = card.querySelector(BUBBLE_SELECTOR);
-    if (!subtitle || !bubble || !env.MutationObserver) return null;
+    if (!subtitle || !bubble || !env.document?.addEventListener) return null;
     let situation = situationOf(subtitle);
     let text = bubble.textContent.trim();
     let talkTimer = null;
@@ -91,10 +92,8 @@
       clearTimeout(talkTimer);
       talkTimer = setTimeout(() => companion?.talk(false), TALK_MS);
     };
-    const observer = new env.MutationObserver(react);
-    observer.observe(subtitle, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-situation'] });
-    observer.observe(bubble, { childList: true, subtree: true, characterData: true });
-    return observer;
+    env.document.addEventListener(REFRESHED_EVENT, react);
+    return react;
   }
 
   function mountCard(env, card) {
@@ -124,8 +123,8 @@
       ? createMount(env, figure, toggle, labels, reduced, () => paused, setPaused)
       : null;
     if (companion) companion.mount();
-    const observer = watchCard(env, card, companion);
-    return { companion, observer };
+    const watcher = watchCard(env, card, companion);
+    return { companion, watcher };
   }
 
   function bindAll(env) {
@@ -146,7 +145,6 @@
   } else if (typeof document !== 'undefined') {
     bindAll({
       document,
-      MutationObserver: root.MutationObserver,
       localStorage: root.localStorage,
       matchMedia: root.matchMedia?.bind(root),
       addEventListener: root.addEventListener?.bind(root),

@@ -4,8 +4,12 @@
   const REQUIRED_LABELS = Object.freeze(['zoomIn', 'zoomOut', 'reset', 'play', 'pause', 'stage']);
 
   const DEFAULTS = Object.freeze({
-  maxFps: 30,
-  maxDpr: 2,
+  maxFps: 20,
+  idleFps: 12,
+  activeFps: 30,
+  maxDpr: 1.5,
+  resizeMinDeltaPx: 2,
+  resizeIntervalMs: 200,
   minZoom: 0.75,
   maxZoom: 1.65,
   zoomStep: 0.15,
@@ -47,12 +51,10 @@
   }
 
   function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
-  const fps = maxFps > 0 ? maxFps : DEFAULTS.maxFps;
-  const minIntervalMs = 1000 / fps;
   let lastMs = -Infinity;
   return {
-    minIntervalMs,
-    shouldRender(nowMs) {
+    shouldRender(nowMs, fps = maxFps) {
+      const minIntervalMs = 1000 / (fps > 0 ? fps : maxFps);
       if (nowMs - lastMs + 0.5 < minIntervalMs) {
         return false;
       }
@@ -64,6 +66,30 @@
     },
   };
   }
+
+  function frameRateFor(interactive, talking) {
+  if (interactive) {
+    return DEFAULTS.activeFps;
+  }
+  return talking ? DEFAULTS.maxFps : DEFAULTS.idleFps;
+  }
+
+  function sizeChanged(prev, next, minDeltaPx = DEFAULTS.resizeMinDeltaPx) {
+  return Math.abs(next.width - prev.width) >= minDeltaPx || Math.abs(next.height - prev.height) >= minDeltaPx;
+  }
+
+  const NO_WAVE = Object.freeze({
+  active: false,
+  blend: 0,
+  upperArmX: 0,
+  upperArmY: 0,
+  upperArmZ: 0,
+  lowerArmX: 0,
+  lowerArmY: 0,
+  lowerArmZ: 0,
+  handX: 0,
+  handZ: 0,
+  });
 
   function computeIdlePose(timeSec) {
   const t = Number.isFinite(timeSec) ? timeSec : 0;
@@ -290,20 +316,7 @@
 
   function applyPose(vrm, elapsedSec, waveStartSec, talking) {
   const idle = computeIdlePose(elapsedSec);
-  const wave = waveStartSec === null
-    ? {
-        active: false,
-        blend: 0,
-        upperArmX: 0,
-        upperArmY: 0,
-        upperArmZ: 0,
-        lowerArmX: 0,
-        lowerArmY: 0,
-        lowerArmZ: 0,
-        handX: 0,
-        handZ: 0,
-      }
-    : computeWavePose(elapsedSec - waveStartSec);
+  const wave = waveStartSec === null ? NO_WAVE : computeWavePose(elapsedSec - waveStartSec);
   setBoneRot(vrm, 'spine', 0, 0, idle.spineSwayZ);
   setBoneRot(vrm, 'chest', idle.chestPitch, 0, 0);
   setBoneRot(vrm, 'head', idle.headPitch, idle.headYaw, 0);
@@ -431,6 +444,9 @@
   let dragging = false;
   let dragX = 0;
   let dragY = 0;
+  let appliedSize = { width: 0, height: 0 };
+  let lastResizeMs = -Infinity;
+  let resizeTimer = null;
   const limiter = createFrameLimiter(DEFAULTS.maxFps);
 
   const controls = buildControls(doc, labels, {
@@ -486,18 +502,42 @@
     pivot.rotation.x = pitch;
   }
 
-  function resize() {
+  function applyResize() {
+    resizeTimer = null;
     if (!renderer || !camera || disposed) {
       return;
     }
-    const w = Math.max(1, stage.clientWidth);
-    const h = Math.max(1, stage.clientHeight);
-    renderer.setPixelRatio(Math.min(win.devicePixelRatio || 1, DEFAULTS.maxDpr));
-    renderer.setSize(w, h, false);
-    camera.aspect = w / h;
+    lastResizeMs = win.performance.now();
+    const dpr = Math.min(win.devicePixelRatio || 1, DEFAULTS.maxDpr);
+    const next = { width: Math.max(1, stage.clientWidth), height: Math.max(1, stage.clientHeight) };
+    const dprChanged = dpr !== renderer.getPixelRatio();
+    const sizeDiffers = sizeChanged(appliedSize, next);
+    if (!dprChanged && !sizeDiffers) {
+      return;
+    }
+    if (dprChanged) {
+      renderer.setPixelRatio(dpr);
+    }
+    if (sizeDiffers) {
+      appliedSize = next;
+      renderer.setSize(next.width, next.height, false);
+    }
+    camera.aspect = appliedSize.width / appliedSize.height;
     camera.updateProjectionMatrix();
     applyCamera();
     renderOnce();
+  }
+
+  function scheduleResize() {
+    if (disposed || resizeTimer !== null) {
+      return;
+    }
+    const waitMs = DEFAULTS.resizeIntervalMs - (win.performance.now() - lastResizeMs);
+    if (waitMs <= 0) {
+      applyResize();
+      return;
+    }
+    resizeTimer = win.setTimeout(applyResize, waitMs);
   }
 
   function renderOnce() {
@@ -505,6 +545,10 @@
       return;
     }
     renderer.render(scene, camera);
+  }
+
+  function isInteractive() {
+    return waveStartSec !== null || dragging;
   }
 
   function shouldAnimate() {
@@ -525,7 +569,7 @@
       return;
     }
     rafId = win.requestAnimationFrame(tick);
-    if (!limiter.shouldRender(nowMs)) {
+    if (!limiter.shouldRender(nowMs, frameRateFor(isInteractive(), talking))) {
       return;
     }
     const dt = lastTickMs === null ? 0 : Math.min((nowMs - lastTickMs) / 1000, 0.1);
@@ -690,6 +734,10 @@
       stage.removeEventListener('pointerup', onPointerUp);
       stage.removeEventListener('pointercancel', onPointerUp);
       stage.removeEventListener('keydown', onKeyDown);
+      if (resizeTimer !== null) {
+        win.clearTimeout(resizeTimer);
+        resizeTimer = null;
+      }
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       if (vrm) {
@@ -766,7 +814,7 @@
       stage.addEventListener('keydown', onKeyDown);
 
       if (typeof win.ResizeObserver === 'function') {
-        resizeObserver = new win.ResizeObserver(() => resize());
+        resizeObserver = new win.ResizeObserver(() => scheduleResize());
         resizeObserver.observe(stage);
       }
       if (typeof win.IntersectionObserver === 'function') {
@@ -784,7 +832,7 @@
       framing = frameCompanion(engine, vrm, camera);
       applyOrbit();
       applyCamera();
-      resize();
+      applyResize();
       onReady(controller);
       updateLoopState();
     })
@@ -811,6 +859,8 @@
     computeTalkingWeight,
     validateLabels,
     hasCommandModifier,
+    frameRateFor,
+    sizeChanged,
     mountCompanion,
   };
 

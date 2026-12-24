@@ -1,7 +1,12 @@
 /* Layout tokens that app.css does not define. */
 :root {
+  --ws-console-height: 116px;
   --ws-card-radius: 8px;
   --ws-control-radius: 7px;
+  --ws-row-top: 400px;
+  --ws-row-bottom: 440px;
+  --ws-companion-width: 340px;
+  --ws-companion-stage: 300px;
 }
 
 .workspace-body {
@@ -180,10 +185,13 @@
 
 .ws-agents {
   grid-area: agents;
+  height: var(--ws-row-top);
+  container-type: inline-size;
 }
 
 .ws-graph {
   grid-area: graph;
+  height: var(--ws-row-bottom);
 }
 
 .ws-companion {
@@ -192,6 +200,7 @@
 
 .ws-side {
   grid-area: side;
+  height: var(--ws-row-bottom);
 }
 
 .ws-conversation {
@@ -274,26 +283,76 @@
 }
 
 .ws-side .ws-console-lines {
+  flex: none;
+  box-sizing: border-box;
+  height: var(--ws-console-height);
   margin: 12px 16px 14px;
+  overflow: auto;
 }
 
-@media (min-width: 1320px) {
+.ws-side .ws-side-part {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ws-side .ws-side-part:first-child {
+  flex: 1 1 0;
+}
+
+.ws-side .ws-side-part + .ws-side-part {
+  flex: none;
+}
+
+.ws-agents-list,
+.ws-graph-scroll,
+.ws-timeline,
+.ws-side .ws-console-lines {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  contain: layout paint;
+}
+
+.ws-companion .qw-companion-head {
+  flex: none;
+}
+
+.ws-companion .qw-companion-sub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-companion .qw-companion-stage {
+  flex: none;
+  height: var(--ws-companion-stage);
+  min-height: 0;
+}
+
+@media (min-width: 1024px) {
   .ws-body {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: calc(50% - 8px) minmax(0, 1fr) var(--ws-companion-width);
     grid-template-areas:
-      "agents companion"
-      "graph side";
+      "agents agents companion"
+      "graph side side";
   }
 
   .ws-body.is-panel {
-    grid-template-columns: 1fr 1.4fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
     grid-template-areas:
       "agents conversation"
       "graph conversation";
   }
 
-  .ws-body.is-panel .ws-agents {
-    align-self: start;
+  .ws-companion {
+    height: var(--ws-row-top);
+  }
+
+  .ws-companion .qw-companion-stage {
+    flex: 1 1 0;
+    height: auto;
   }
 }
 
@@ -451,13 +510,24 @@
 
 .ws-agents-list {
   display: grid;
+  flex: 1 1 0;
+  align-content: start;
   gap: 10px;
+  min-height: 0;
   padding: 12px;
   overflow: auto;
 }
 
+@container (min-width: 560px) {
+  .ws-agents-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .ws-agent {
   display: grid;
+  grid-template-rows: 22px 18px 16px 30px;
+  align-content: start;
   gap: 4px;
   padding: 12px;
   background: var(--surface-2);
@@ -482,15 +552,20 @@
 
 .ws-agent-top {
   display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
+  flex-wrap: nowrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 8px;
+  min-width: 0;
+  height: 22px;
 }
 
 .ws-agent-name {
+  display: block;
   min-width: 0;
-  overflow-wrap: anywhere;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ws-agent-type {
@@ -500,26 +575,39 @@
 
 .ws-agent-model {
   color: var(--ink-muted);
-  white-space: normal;
 }
 
 .ws-agent-task {
+  display: block;
+  height: 18px;
   color: var(--ink-muted);
   font-size: 12px;
-  overflow-wrap: anywhere;
+  line-height: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ws-agent-meta {
+  height: 16px;
   font-size: 12px;
+  line-height: 16px;
   color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ws-cmd {
   display: block;
+  box-sizing: border-box;
+  height: 30px;
   padding: 6px 8px;
   background: var(--bg);
   border-radius: 6px;
   font-size: 12px;
+  line-height: 16px;
   color: var(--ink-soft);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -528,10 +616,13 @@
 
 .ws-chip {
   flex: none;
+  min-width: 96px;
   padding: 2px 9px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
+  line-height: 16px;
+  text-align: center;
   white-space: nowrap;
 }
 
@@ -551,9 +642,8 @@
 }
 
 .ws-graph-scroll {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
-  max-height: 460px;
   overflow: auto;
   padding: 8px 12px 12px;
 }
@@ -633,9 +723,8 @@
 }
 
 .ws-timeline {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
-  max-height: 240px;
   margin: 0;
   padding: 10px 16px 12px;
   list-style: none;

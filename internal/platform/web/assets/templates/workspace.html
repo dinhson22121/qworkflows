@@ -66,9 +66,9 @@
               <span class="ws-agent-name"><strong class="ws-agent-type">{{.Type}}</strong> <span class="ws-agent-model" title="{{.ModelID}}">{{.ModelLabel}}</span></span>
               <span class="ws-chip ws-chip-{{.Tone}}">{{.Activity.Label}}</span>
             </span>
-            <span class="ws-agent-task">{{.Task}}</span>
+            <span class="ws-agent-task" title="{{.Task}}">{{.Task}}</span>
             <span class="ws-agent-meta ws-mono" title="{{.TokensTitle}}">{{.Tokens}}</span>
-            {{if .Activity.Detail}}<span class="ws-cmd ws-mono" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>{{end}}
+            <span class="ws-cmd ws-mono" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>
           </a>
           {{else}}
           <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
@@ -162,7 +162,7 @@
     <section class="ws-card ws-conversation" aria-labelledby="h-chat">
       <a class="ws-panel-close" href="/workspace" aria-label="{{call .T "ws.panel.close"}}" title="{{call .T "ws.panel.close"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
       <div class="ws-conv-body">
-        <div class="chat-panel">
+        <div class="ws-terminal-wrap">
           <div class="ws-panel-head ws-chat-head">
             <h2 id="h-chat" class="ws-card-title">{{.Terminal.Title}}</h2>
             <span class="ws-mono ws-muted ws-small" title="{{.Terminal.ModelID}}">{{.Terminal.Family}}</span>
