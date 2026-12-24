@@ -182,7 +182,7 @@
   "chat.audit.outcome.delivery_failed": "Delivery failed",
   "chat.audit.outcome.cancelled": "Cancelled",
   "chat.audit.partial": "Showing part of the history. Older entries may be missing.",
-  "chat.stream.closed": "Lost connection to the lead. Reload the page to continue.",
+  "chat.stream.closed": "Lost connection to the lead. Reconnecting…",
   "chat.replay.cut": "The beginning is no longer shown",
   "chat.error.generic": "Something went wrong. Try again.",
   "chat.error.network": "Could not reach the server.",

@@ -41,6 +41,13 @@
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
   const LEADS_EVENT = 'qw:leads';
+  const LEADS_URL = '/api/leads';
+  const LOOKUP_PRESENT = 'present';
+  const LOOKUP_GONE = 'gone';
+  const LOOKUP_UNKNOWN = 'unknown';
+  const RETRY_MIN_MS = 1000;
+  const RETRY_MAX_MS = 30000;
+  const ERROR_NOT_FOUND = 'not_found';
   const CARD_SELECTOR = '.chat-perm';
   const PENDING_SELECTOR = '.chat-perm-deny, .chat-question-skip';
   const CHIP_BAR_SELECTOR = '.chat-thread-list[data-group="leads"]';
@@ -1060,53 +1067,116 @@
     }
   }
 
-  function bindStream(config, ctx) {
-    const state = { source: null, lastSeq: 0, finished: false, paused: false };
-    const open = () => {
-      if (state.source || state.finished) return;
-      state.paused = false;
-      const resumedAfter = state.lastSeq;
-      const stream = new EventSource(streamUrlAfter(config.streamUrl, resumedAfter));
-      state.source = stream;
-      let missed = false;
-      let firstChat = true;
-      stream.addEventListener(EVENT_INFO, (event) => {
-        const info = parseJson(event.data);
-        if (info) {
-          missed = info.missed === true;
-          clearStreamClosedBanner(ctx, config);
-          ctx.setState(info.state);
-        }
-      });
-      stream.addEventListener(EVENT_CHAT, (event) => {
-        const payload = parseJson(event.data);
-        if (!payload) return;
-        const seq = Number(payload.seq) || 0;
-        if (firstChat && missed && seq > resumedAfter + 1) markCutReplay(ctx, config);
-        firstChat = false;
-        state.lastSeq = Math.max(state.lastSeq, seq);
-        ctx.dispatch(payload);
-      });
-      stream.addEventListener(EVENT_END, () => {
-        state.finished = true;
-        state.source = null;
-        stream.close();
-      });
-      stream.addEventListener('error', () => {
-        if (stream.readyState !== EVENT_SOURCE_CLOSED || state.paused) return;
-        state.source = null;
-        showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
-        QWSession.probeSession(globalThis.fetch, globalThis);
-      });
-    };
-    const pause = () => {
-      if (!state.source) return;
-      state.paused = true;
-      state.source.close();
+  async function lookupLead(leadId) {
+    try {
+      const init = { credentials: 'same-origin', cache: 'no-store' };
+      const response = await QWSession.fetchWithTimeout(globalThis.fetch, LEADS_URL, init);
+      if (QWSession.redirectIfSignedOut(response, globalThis) || !response.ok) return LOOKUP_UNKNOWN;
+      const { leads } = await response.json();
+      if (!Array.isArray(leads)) return LOOKUP_UNKNOWN;
+      return listsLead(leads, leadId) ? LOOKUP_PRESENT : LOOKUP_GONE;
+    } catch {
+      return LOOKUP_UNKNOWN;
+    }
+  }
+
+  function listsLead(leads, leadId) {
+    return leads.some((lead) => lead?.id === leadId);
+  }
+
+  function listenStream(stream, config, ctx, state) {
+    const resumedAfter = state.lastSeq;
+    let missed = false;
+    let firstChat = true;
+    stream.addEventListener(EVENT_INFO, (event) => {
+      const info = parseJson(event.data);
+      if (info) {
+        missed = info.missed === true;
+        state.delay = RETRY_MIN_MS;
+        clearStreamClosedBanner(ctx, config);
+        ctx.setState(info.state);
+      }
+    });
+    stream.addEventListener(EVENT_CHAT, (event) => {
+      const payload = parseJson(event.data);
+      if (!payload) return;
+      const seq = Number(payload.seq) || 0;
+      if (firstChat && missed && seq > resumedAfter + 1) markCutReplay(ctx, config);
+      firstChat = false;
+      state.lastSeq = Math.max(state.lastSeq, seq);
+      ctx.dispatch(payload);
+    });
+  }
+
+  function createStreamLink(config, ctx) {
+    const state = { source: null, lastSeq: 0, finished: false, gone: false, timer: null, delay: RETRY_MIN_MS };
+    const halt = () => {
+      clearTimeout(state.timer);
+      state.timer = null;
+      state.source?.close();
       state.source = null;
     };
-    QWSession.pauseWhenHidden({ doc: ctx.doc, pause, resume: open });
-    open();
+    const showClosed = () => showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
+    const lose = () => {
+      if (state.gone) return;
+      halt();
+      state.gone = true;
+      state.finished = true;
+      ctx.setState(STOPPED_STATE);
+      showBanner(ctx.banner, errorLabel(config.labels, ERROR_NOT_FOUND));
+    };
+    const schedule = () => {
+      if (state.timer !== null || state.finished) return;
+      state.timer = setTimeout(retry, state.delay);
+      state.delay = Math.min(state.delay * 2, RETRY_MAX_MS);
+    };
+    const idle = () => state.finished || state.source !== null || ctx.doc?.hidden === true;
+    const retry = async () => {
+      state.timer = null;
+      if (idle()) return;
+      const found = await lookupLead(config.leadId);
+      if (found === LOOKUP_GONE) return lose();
+      if (idle()) return;
+      if (found === LOOKUP_PRESENT) return open();
+      showClosed();
+      schedule();
+    };
+    const fail = (stream) => {
+      if (state.source !== stream) return;
+      const refused = stream.readyState === EVENT_SOURCE_CLOSED;
+      halt();
+      if (refused) {
+        showClosed();
+        QWSession.probeSession(globalThis.fetch, globalThis);
+      }
+      schedule();
+    };
+    const open = () => {
+      if (state.source || state.finished) return;
+      halt();
+      const stream = new EventSource(streamUrlAfter(config.streamUrl, state.lastSeq));
+      state.source = stream;
+      listenStream(stream, config, ctx, state);
+      stream.addEventListener(EVENT_END, () => {
+        state.finished = true;
+        halt();
+      });
+      stream.addEventListener('error', () => fail(stream));
+    };
+    const resume = () => {
+      state.delay = RETRY_MIN_MS;
+      open();
+    };
+    return { open, resume, pause: halt, lose };
+  }
+
+  function bindStream(config, ctx) {
+    const link = createStreamLink(config, ctx);
+    ctx.doc?.addEventListener?.(LEADS_EVENT, (event) => {
+      if (config.leadId && Array.isArray(event.detail) && !listsLead(event.detail, config.leadId)) link.lose();
+    });
+    QWSession.pauseWhenHidden({ doc: ctx.doc, pause: link.pause, resume: link.resume });
+    link.open();
   }
 
   function bindLead(doc, config, win) {

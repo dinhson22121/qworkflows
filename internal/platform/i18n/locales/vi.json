@@ -182,7 +182,7 @@
   "chat.audit.outcome.delivery_failed": "Gửi quyết định thất bại",
   "chat.audit.outcome.cancelled": "Đã huỷ",
   "chat.audit.partial": "Chỉ hiển thị một phần lịch sử. Có thể thiếu các mục cũ hơn.",
-  "chat.stream.closed": "Mất kết nối với lead. Tải lại trang để tiếp tục.",
+  "chat.stream.closed": "Mất kết nối với lead. Đang kết nối lại…",
   "chat.replay.cut": "Phần đầu không còn hiển thị",
   "chat.error.generic": "Có lỗi, thử lại sau.",
   "chat.error.network": "Không kết nối được tới máy chủ.",
