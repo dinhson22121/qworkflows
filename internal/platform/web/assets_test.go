@@ -23,6 +23,30 @@ func TestStaticHandlerServesStylesheetWithoutCacheHeader(t *testing.T) {
 	}
 }
 
+func TestStaticHandlerServesVRMModelWithContentTypeAndCache(t *testing.T) {
+	model := serveStatic(t, "/static/models/companion.vrm")
+	if model.Code != http.StatusOK {
+		t.Fatalf("model: code %d", model.Code)
+	}
+	if ct := model.Header().Get("Content-Type"); ct != "model/gltf-binary" {
+		t.Fatalf("model content-type = %q, want model/gltf-binary", ct)
+	}
+	if cc := model.Header().Get("Cache-Control"); cc != modelCacheControl {
+		t.Fatalf("model cache = %q, want %q", cc, modelCacheControl)
+	}
+	engine := serveStatic(t, "/static/vendor/companion3d-engine.min.mjs")
+	if engine.Code != http.StatusOK {
+		t.Fatalf("engine: code %d", engine.Code)
+	}
+	if ct := engine.Header().Get("Content-Type"); !strings.Contains(ct, "javascript") {
+		t.Fatalf("engine content-type = %q, want javascript", ct)
+	}
+	missing := serveStatic(t, "/static/models/missing.vrm")
+	if missing.Code != http.StatusNotFound || missing.Header().Get("Cache-Control") != "" {
+		t.Fatalf("missing model: code %d, cache %q", missing.Code, missing.Header().Get("Cache-Control"))
+	}
+}
+
 func TestStylesUseKnownTokensAndEmbeddedAssets(t *testing.T) {
 	files, err := fs.Glob(assets, "assets/static/*.css")
 	if err != nil {

@@ -299,5 +299,11 @@
   "overview.agent.tokens": "%s tokens",
   "overview.table.activity": "Now",
   "history.filter.all_types": "All types",
-  "history.col.type": "Type"
+  "history.col.type": "Type",
+  "companion.stage": "3D companion",
+  "companion.zoom_in": "Zoom in",
+  "companion.zoom_out": "Zoom out",
+  "companion.reset": "Reset view",
+  "companion.play": "Play animation",
+  "companion.pause": "Pause animation"
 }

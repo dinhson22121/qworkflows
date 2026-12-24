@@ -299,5 +299,11 @@
   "overview.agent.tokens": "%s token",
   "overview.table.activity": "Lúc này",
   "history.filter.all_types": "Mọi loại",
-  "history.col.type": "Loại"
+  "history.col.type": "Loại",
+  "companion.stage": "Nhân vật 3D",
+  "companion.zoom_in": "Phóng to",
+  "companion.zoom_out": "Thu nhỏ",
+  "companion.reset": "Đặt lại góc nhìn",
+  "companion.play": "Chạy chuyển động",
+  "companion.pause": "Tạm dừng chuyển động"
 }
