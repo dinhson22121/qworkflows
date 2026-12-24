@@ -20,6 +20,13 @@
   const KEY_PERM_QUESTION = 'chat.perm.question';
   const KEY_PERM_ALLOW = 'chat.perm.allow';
   const KEY_PERM_DENY = 'chat.perm.deny';
+  const KEY_QUESTION_ARIA = 'chat.question.aria';
+  const KEY_QUESTION_ANSWER = 'chat.question.answer';
+  const KEY_QUESTION_SKIP = 'chat.question.skip';
+  const KEY_QUESTION_OTHER = 'chat.question.other';
+  const KEY_QUESTION_HINT = 'chat.question.placeholder';
+  const KEY_QUESTION_MULTI = 'chat.question.multi';
+  const KEY_QUESTION_NOTICE = 'chat.question.notice';
   const KEY_DETAIL_SHOW_FULL = 'chat.detail.show_full';
   const KEY_DETAIL_MUST_EXPAND = 'chat.detail.must_expand';
   const KEY_DETAIL_TRUNCATED = 'chat.detail.truncated_warning';
@@ -27,6 +34,7 @@
   const KEY_STREAM_CLOSED = 'chat.stream.closed';
   const DECISION_ALLOW = 'allow';
   const DECISION_DENY = 'deny';
+  const DECISION_ANSWER = 'answer';
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
   const LEADS_EVENT = 'qw:leads';
@@ -156,6 +164,7 @@
       summary: event.summary || event.text || '',
       detail: String(event.detail ?? ''),
       detailTruncated: event.detailTruncated === true,
+      questions: Array.isArray(event.questions) ? event.questions : [],
     };
   }
 
@@ -180,6 +189,7 @@
         summary: '',
         detail: '',
         detailTruncated: false,
+        questions: [],
         decision,
       };
       return appendRow(rows, makeRow(event, orphan));
@@ -500,6 +510,11 @@
     syncSidebarLead,
     syncLeadChips,
     replaceKeepingDetails,
+    toggleOption,
+    composeAnswer,
+    answersReady,
+    questionDecisionBody,
+    updateAnswers,
     createRequestGate,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
@@ -579,6 +594,109 @@
     return tool;
   }
 
+  function toggleOption(selected, label, multi) {
+    if (selected.includes(label)) {
+      return selected.filter((item) => item !== label);
+    }
+    return multi ? [...selected, label] : [label];
+  }
+
+  function composeAnswer(selected, text) {
+    return [...selected, text.trim()].filter((part) => part !== '').join(', ');
+  }
+
+  function answersReady(answers) {
+    return answers.every((answer) => answer !== '');
+  }
+
+  function questionDecisionBody(answers) {
+    return { decision: DECISION_ANSWER, answers };
+  }
+
+  function applyAnswerChange(state, change) {
+    if (change.pick !== undefined) {
+      return { ...state, selected: toggleOption(state.selected, change.pick, change.multi) };
+    }
+    return { ...state, text: change.text };
+  }
+
+  function updateAnswers(states, index, change) {
+    return states.map((state, position) => (position === index ? applyAnswerChange(state, change) : state));
+  }
+
+  function composedAnswers(states) {
+    return states.map((state) => composeAnswer(state.selected, state.text));
+  }
+
+  function buildOptionButton(option, onPick) {
+    const button = el('button', 'chat-question-option');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', 'false');
+    button.append(el('span', 'chat-question-option-label', option.label));
+    if (option.description) {
+      button.append(el('span', 'chat-question-option-desc', option.description));
+    }
+    button.addEventListener('click', () => onPick(option.label));
+    return button;
+  }
+
+  function buildQuestionBlock(question, index, ctx, onChange) {
+    const block = el('div', 'chat-question-block');
+    if (question.header) {
+      block.append(el('span', 'chat-question-header', question.header));
+    }
+    block.append(el('span', 'chat-question-text', question.question));
+    if (question.multiSelect) {
+      block.append(el('span', 'chat-question-multi', labelOf(ctx.labels, KEY_QUESTION_MULTI)));
+    }
+    const choices = question.options ?? [];
+    const buttons = choices.map((option) => buildOptionButton(option, (label) => {
+      onChange(index, { pick: label, multi: question.multiSelect === true });
+    }));
+    const input = el('input', 'chat-question-other');
+    input.type = 'text';
+    input.placeholder = labelOf(ctx.labels, KEY_QUESTION_HINT);
+    input.setAttribute('aria-label', labelOf(ctx.labels, KEY_QUESTION_OTHER));
+    input.addEventListener('input', () => onChange(index, { text: input.value }));
+    const optionsNode = el('div', 'chat-question-options', '');
+    optionsNode.append(...buttons);
+    block.append(optionsNode, input);
+    const refresh = (state) => {
+      buttons.forEach((button, j) => {
+        button.setAttribute('aria-pressed', String(state.selected.includes(choices[j].label)));
+      });
+    };
+    return { node: block, refresh };
+  }
+
+  function buildQuestionCard(row, ctx) {
+    const card = el('div', 'chat-perm chat-question-card');
+    card.setAttribute('role', 'group');
+    card.setAttribute('aria-label', labelOf(ctx.labels, KEY_QUESTION_ARIA));
+    let states = row.questions.map(() => ({ selected: [], text: '' }));
+    const answer = el('button', 'chat-question-answer', labelOf(ctx.labels, KEY_QUESTION_ANSWER));
+    const skip = el('button', 'chat-question-skip', labelOf(ctx.labels, KEY_QUESTION_SKIP));
+    answer.type = 'button';
+    skip.type = 'button';
+    answer.disabled = true;
+    const controls = [answer, skip];
+    const blocks = row.questions.map((question, index) => buildQuestionBlock(question, index, ctx, (position, change) => {
+      states = updateAnswers(states, position, change);
+      blocks[position].refresh(states[position]);
+      answer.disabled = !answersReady(composedAnswers(states));
+    }));
+    answer.addEventListener('click', () => ctx.answer(row.requestId, composedAnswers(states), controls));
+    skip.addEventListener('click', () => ctx.decide(row.requestId, DECISION_DENY, controls));
+    card.append(
+      el('span', 'chat-perm-title', labelOf(ctx.labels, KEY_QUESTION_ARIA)),
+      ...blocks.map((block) => block.node),
+      el('span', 'chat-perm-notice', labelOf(ctx.labels, KEY_QUESTION_NOTICE)),
+      answer,
+      skip
+    );
+    return card;
+  }
+
   function buildDecisionButtons(row, ctx) {
     const allow = el('button', 'chat-perm-allow', labelOf(ctx.labels, KEY_PERM_ALLOW));
     const deny = el('button', 'chat-perm-deny', labelOf(ctx.labels, KEY_PERM_DENY));
@@ -635,6 +753,9 @@
   }
 
   function buildPermissionRow(row, ctx) {
+    if (row.questions.length > 0 && row.decision === null) {
+      return buildQuestionCard(row, ctx);
+    }
     const card = el('div', 'chat-perm');
     card.setAttribute('role', 'group');
     card.setAttribute('aria-label', labelOf(ctx.labels, KEY_PERM_ARIA));
@@ -867,6 +988,7 @@
       leadState: '',
       sending: false,
       decide: (requestId, decision, buttons) => decide(config, ctx, requestId, decision, buttons),
+      answer: (requestId, answers, buttons) => answerQuestion(config, ctx, requestId, answers, buttons),
       setState: (state) => setLeadState(ctx, stateChip, state),
       setSending: (sending) => {
         ctx.sending = sending;
@@ -945,12 +1067,20 @@
   }
 
   function decide(config, ctx, requestId, decision, buttons) {
+    submitDecision(config, ctx, requestId, { decision }, buttons);
+  }
+
+  function answerQuestion(config, ctx, requestId, answers, buttons) {
+    submitDecision(config, ctx, requestId, questionDecisionBody(answers), buttons);
+  }
+
+  function submitDecision(config, ctx, requestId, body, buttons) {
     const previous = buttons.map((button) => button.disabled);
     buttons.forEach((button) => {
       button.disabled = true;
     });
     const url = `${config.decisionBase}/permissions/${encodeURIComponent(requestId)}`;
-    postJson(url, { decision }).catch((error) => {
+    postJson(url, body).catch((error) => {
       buttons.forEach((button, index) => {
         button.disabled = previous[index];
       });

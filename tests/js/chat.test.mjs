@@ -673,3 +673,51 @@ describe('live lead chips', () => {
   });
 });
 
+describe('AskUserQuestion answers', () => {
+  test('updateAnswers changes only the question that was touched', () => {
+    const states = [{ selected: [], text: '' }, { selected: [], text: '' }];
+
+    const next = chat.updateAnswers(states, 1, { pick: 'E2E', multi: true });
+
+    assert.deepEqual(next[0], { selected: [], text: '' });
+    assert.deepEqual(next[1], { selected: ['E2E'], text: '' });
+    assert.deepEqual(states[1], { selected: [], text: '' });
+  });
+
+  test('toggleOption replaces the choice for single select and adds or removes it for multi select', () => {
+    assert.deepEqual(chat.toggleOption(['Yes'], 'No', false), ['No']);
+    assert.deepEqual(chat.toggleOption(['No'], 'No', false), []);
+    assert.deepEqual(chat.toggleOption(['Yes'], 'No', true), ['Yes', 'No']);
+    assert.deepEqual(chat.toggleOption(['Yes', 'No'], 'Yes', true), ['No']);
+  });
+
+  test('composeAnswer joins the chosen labels with the trimmed free text', () => {
+    assert.equal(chat.composeAnswer(['Yes'], ' staging first '), 'Yes, staging first');
+    assert.equal(chat.composeAnswer([], 'free answer'), 'free answer');
+    assert.equal(chat.composeAnswer([], '   '), '');
+  });
+
+  test('answersReady needs a non-empty answer for every question', () => {
+    assert.equal(chat.answersReady(['Yes', '']), false);
+    assert.equal(chat.answersReady(['Yes', 'No']), true);
+  });
+
+  test('questionDecisionBody sends the answers with the answer decision', () => {
+    assert.deepEqual(chat.questionDecisionBody(['Yes']), { decision: 'answer', answers: ['Yes'] });
+  });
+
+  test('a permission event carries its questions into the row', () => {
+    const questions = [{ question: 'Deploy?', options: [{ label: 'Yes' }, { label: 'No' }], multiSelect: false }];
+    const state = reduceEvents([ev(1, 'permission', { requestId: 'r1', toolName: 'AskUserQuestion', questions })]);
+
+    assert.equal(state.rows[0].questions.length, 1);
+    assert.equal(state.rows[0].questions[0].question, 'Deploy?');
+    assert.equal(state.rows[0].questions[0].options.length, 2);
+  });
+
+  test('a permission event without questions has an empty question list', () => {
+    const state = reduceEvents([ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', summary: 'ls' })]);
+
+    assert.deepEqual(state.rows[0].questions, []);
+  });
+});
