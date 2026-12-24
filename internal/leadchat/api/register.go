@@ -54,7 +54,7 @@ type userHandler func(w http.ResponseWriter, r *http.Request, user string)
 
 func Register(mux *http.ServeMux, deps Deps) {
 	h := handler{deps: withDefaults(deps)}
-	mux.HandleFunc(routeChatPage, h.guard(h.page))
+	mux.HandleFunc(routeChatPage, h.guard(h.redirectToWorkspace))
 	mux.HandleFunc(routeListLeads, h.guard(h.listLeads))
 	mux.HandleFunc(routeStartLead, h.guard(h.startLead))
 	mux.HandleFunc(routeAudit, h.guard(h.auditLog))

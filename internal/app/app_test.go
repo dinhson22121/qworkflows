@@ -266,7 +266,12 @@ func TestLeadChatRoutesRequireAuthenticationAndRenderForUser(t *testing.T) {
 	page := httptest.NewRecorder()
 	handler.ServeHTTP(page, authedRequest(t, "/chat"))
 
-	if anon.Code == http.StatusOK || authed.Code != http.StatusOK || page.Code != http.StatusOK {
-		t.Fatalf("anon=%d authed=%d page=%d", anon.Code, authed.Code, page.Code)
+	if anon.Code == http.StatusOK || authed.Code != http.StatusOK || page.Code != http.StatusSeeOther || page.Header().Get("Location") != "/workspace" {
+		t.Fatalf("anon=%d authed=%d page=%d loc=%q", anon.Code, authed.Code, page.Code, page.Header().Get("Location"))
+	}
+	ws := httptest.NewRecorder()
+	handler.ServeHTTP(ws, authedRequest(t, "/workspace"))
+	if ws.Code != http.StatusOK || !strings.Contains(ws.Body.String(), `id="chat-root"`) {
+		t.Fatalf("workspace status=%d missing chat-root", ws.Code)
 	}
 }

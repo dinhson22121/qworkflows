@@ -10,28 +10,18 @@ import (
 )
 
 const (
-	recentAuditRows      = 10
-	recentAuditFetch     = recentAuditRows * 3
-	maxRecentTerminals   = 5
-	terminalStatusActive = "running"
-	prefixAgentType      = "agent.type."
-	chipOpus             = "chip-opus"
-	chipSonnet           = "chip-sonnet"
-	chipHaiku            = "chip-haiku"
-	chipFable            = "chip-fable"
-	chipMythos           = "chip-mythos"
-	chipOther            = "chip-other"
-	dotIdle              = "is-idle"
-	dotBusy              = "is-busy"
-	dotWaiting           = "is-waiting"
-	dotStopped           = "is-stopped"
-	dotStarting          = "is-starting"
-	dotUnknown           = "is-unknown"
+	recentAuditRows  = 10
+	recentAuditFetch = recentAuditRows * 3
+	dotIdle          = "is-idle"
+	dotBusy          = "is-busy"
+	dotWaiting       = "is-waiting"
+	dotStopped       = "is-stopped"
+	dotStarting      = "is-starting"
+	dotUnknown       = "is-unknown"
 )
 
 type pageData struct {
 	sessions   []application.SessionInfo
-	terminals  []TerminalSession
 	projects   []domain.Project
 	models     []string
 	audit      application.AuditPage
@@ -45,15 +35,6 @@ type leadLinkView struct {
 	StateClass string
 	StateLabel string
 	Selected   bool
-}
-
-type agentLinkView struct {
-	ID        string
-	Title     string
-	Model     string
-	Status    string
-	TypeLabel string
-	ChipClass string
 }
 
 type selectedLeadView struct {
@@ -80,11 +61,9 @@ type modelOption struct {
 type chatPageView struct {
 	web.Page
 	Leads        []leadLinkView
-	Terminals    []agentLinkView
 	Projects     []string
 	Models       []modelOption
 	Selected     *selectedLeadView
-	Subagents    []agentLinkView
 	Audit        []auditRowView
 	AuditPartial bool
 	Labels       string
@@ -99,7 +78,6 @@ func newChatPageView(page web.Page, redact func(string) string, data pageData) c
 	view := chatPageView{
 		Page:         page,
 		Leads:        leadLinks(page, data.sessions, data.selectedID),
-		Terminals:    agentLinks(page, data.terminals),
 		Projects:     projectNames(data.projects),
 		Models:       modelOptions(data.models),
 		Audit:        auditRows(page, redact, recentAuditEntries(dedupeAuditByRequest(data.audit.Entries), recentAuditRows)),
@@ -108,12 +86,12 @@ func newChatPageView(page web.Page, redact func(string) string, data pageData) c
 		Labels:       chatLabelsJSON(page),
 	}
 	if info, ok := findSession(data.sessions, data.selectedID); ok {
-		view.selectLead(page, info, data.terminals)
+		view.selectLead(page, info)
 	}
 	return view
 }
 
-func (v *chatPageView) selectLead(page web.Page, info application.SessionInfo, terminals []TerminalSession) {
+func (v *chatPageView) selectLead(page web.Page, info application.SessionInfo) {
 	base := "/api/leads/" + info.ID
 	v.Selected = &selectedLeadView{
 		ID:         info.ID,
@@ -127,7 +105,6 @@ func (v *chatPageView) selectLead(page web.Page, info application.SessionInfo, t
 	v.StreamURL = base + "/events"
 	v.StopURL = base + "/stop"
 	v.DecisionBase = base
-	v.Subagents = subagentLinks(page, terminals, info.CLISessionID)
 }
 
 func findSession(sessions []application.SessionInfo, id string) (application.SessionInfo, bool) {
@@ -157,34 +134,6 @@ func leadLinks(page web.Page, sessions []application.SessionInfo, selectedID str
 	return out
 }
 
-func agentLinks(page web.Page, sessions []TerminalSession) []agentLinkView {
-	var running []agentLinkView
-	var recent []agentLinkView
-	for _, s := range sessions {
-		if !validAgentID(s.ID) {
-			continue
-		}
-		link := agentLink(page, s, s.Project)
-		if s.Status == terminalStatusActive {
-			running = append(running, link)
-		} else if len(recent) < maxRecentTerminals {
-			recent = append(recent, link)
-		}
-	}
-	return append(running, recent...)
-}
-
-func agentLink(page web.Page, s TerminalSession, title string) agentLinkView {
-	return agentLinkView{
-		ID:        s.ID,
-		Title:     title,
-		Model:     modelOrStarting(page, s.Model),
-		Status:    labelOr(page.T, prefixTerminalStatus, s.Status),
-		TypeLabel: labelOr(page.T, prefixAgentType, s.Type),
-		ChipClass: "chat-chip " + chipClass(s.Model),
-	}
-}
-
 func modelOrStarting(page web.Page, model string) string {
 	if label := capitalizeModel(model); label != "" {
 		return label
@@ -199,19 +148,6 @@ func capitalizeModel(model string) string {
 	}
 	runes[0] = unicode.ToUpper(runes[0])
 	return string(runes)
-}
-
-func subagentLinks(page web.Page, sessions []TerminalSession, cliSessionID string) []agentLinkView {
-	if cliSessionID == "" {
-		return nil
-	}
-	var out []agentLinkView
-	for _, s := range sessions {
-		if s.ParentID == cliSessionID && validAgentID(s.ID) {
-			out = append(out, agentLink(page, s, s.Type))
-		}
-	}
-	return out
 }
 
 func projectNames(projects []domain.Project) []string {
@@ -270,23 +206,6 @@ func labelOr(translate func(string, ...any) string, prefix, value string) string
 		return label
 	}
 	return value
-}
-
-func chipClass(model string) string {
-	lower := strings.ToLower(model)
-	switch {
-	case strings.Contains(lower, "opus"):
-		return chipOpus
-	case strings.Contains(lower, "sonnet"):
-		return chipSonnet
-	case strings.Contains(lower, "haiku"):
-		return chipHaiku
-	case strings.Contains(lower, "fable"):
-		return chipFable
-	case strings.Contains(lower, "mythos"):
-		return chipMythos
-	}
-	return chipOther
 }
 
 func stateDotClass(state string) string {

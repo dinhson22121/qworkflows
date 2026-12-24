@@ -72,16 +72,16 @@ func New(cfg config.Config) (*App, error) {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		web.RenderNotFound(renderer, bundle, w, r)
 	})
-	requireAuth := registerAccounts(mux, accountsDeps)
-	agentsapi.Register(mux, agents.apiDeps)
-	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle))
-	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle))
-	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
-	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	chat, err := newLeadchatModule(cfg, agents.list, renderer, bundle)
 	if err != nil {
 		return nil, err
 	}
+	requireAuth := registerAccounts(mux, accountsDeps)
+	agentsapi.Register(mux, agents.apiDeps)
+	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle))
+	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle, chatPanelAdapter{panel: leadchatapi.NewPanel(chat.deps)}))
+	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
+	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)

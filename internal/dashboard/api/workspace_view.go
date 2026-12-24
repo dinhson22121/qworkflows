@@ -1,6 +1,7 @@
 package api
 
 import (
+	"html/template"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -21,6 +22,18 @@ type workspaceView struct {
 	TotalTokensTitle string
 	TotalCost        string
 	Terminal         workspaceTerminalView
+	Chat             workspaceChatView
+}
+
+type workspaceChatView struct {
+	Enabled       bool
+	Active        bool
+	HasLeads      bool
+	HTML          template.HTML
+	HeadHTML      template.HTML
+	NewButtonHTML template.HTML
+	StartFormHTML template.HTML
+	Labels        string
 }
 
 type workspaceTerminalView struct {
@@ -35,13 +48,17 @@ type workspaceTerminalView struct {
 	LabelResultError string
 }
 
-func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time) workspaceView {
+func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, chat ChatPanelResult) workspaceView {
+	var terminal workspaceTerminalView
+	if !chat.HasSelectedLead {
+		terminal = workspaceTerminalFor(page, ws)
+	}
 	return workspaceView{
 		Page:             page,
 		Languages:        languageOptions(page),
 		KPIs:             workspaceKPIViews(page, ws),
 		RunningNote:      page.T(wsKeyKPIRunningNote, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
-		Agents:           workspaceAgentViews(page, ws.Agents, now),
+		Agents:           workspaceAgentViews(page, ws.Agents, now, chat.LeadByCLISession, chat.SelectedLeadID),
 		Graph:            workspaceGraphViews(page, ws.Graph),
 		Legend:           workspaceLegend(ws.Models),
 		Feed:             feedViews(page, ws.Feed, now),
@@ -49,7 +66,17 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time) wo
 		TotalTokens:      page.Compact(ws.TotalTokens),
 		TotalTokensTitle: page.Num(ws.TotalTokens),
 		TotalCost:        page.Money(ws.TotalCost),
-		Terminal:         workspaceTerminalFor(page, ws),
+		Terminal:         terminal,
+		Chat: workspaceChatView{
+			Enabled:       chat.HasSelectedLead || chat.HeadHTML != "" || chat.NewButtonHTML != "",
+			Active:        chat.HasSelectedLead,
+			HasLeads:      chat.HasLeads,
+			HTML:          chat.HTML,
+			HeadHTML:      chat.HeadHTML,
+			NewButtonHTML: chat.NewButtonHTML,
+			StartFormHTML: chat.StartFormHTML,
+			Labels:        chat.Labels,
+		},
 	}
 }
 
