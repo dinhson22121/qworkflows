@@ -32,7 +32,7 @@ func TestOverviewRendersVietnameseByDefault(t *testing.T) {
 	assertContains(t, body, "Xem hội thoại →")
 	assertContains(t, body, "73.200")
 	assertContains(t, body, "● Trực tiếp (stream)")
-	assertContains(t, body, "Kiến trúc đang trống")
+	assertContains(t, body, "Việc đang làm")
 	assertContains(t, body, `<html lang="vi" data-theme="system">`)
 }
 
