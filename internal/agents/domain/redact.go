@@ -121,9 +121,13 @@ func containsAny(text string, needles []string) bool {
 }
 
 func Redact(text string) string {
+	return redactWith(LineState{}, text)
+}
+
+func redactWith(before LineState, text string) string {
 	text = applyTokenRules(text)
 	text = redactURLPasswords(text)
-	text = redactCommandSecrets(text)
+	text = before.redactCommands(text)
 	text = redactBlockScalars(text)
 	for _, pass := range keyedPasses {
 		if pass.needs != "" && !strings.Contains(text, pass.needs) {

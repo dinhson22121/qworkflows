@@ -10,11 +10,8 @@ type listCommand struct {
 }
 
 func listCommandAt(text string, hit commandHit, enclosing byte) (listCommand, bool) {
-	start := hit.start
-	for start > 0 && (isNameByte(text[start-1]) || text[start-1] == '/' || text[start-1] == '.') {
-		start--
-	}
-	if start == 0 || (text[start-1] != '"' && text[start-1] != '\'') {
+	start := pathStart(text, hit.start)
+	if start == 0 || !isQuoteByte(text[start-1]) {
 		return listCommand{}, false
 	}
 	quote, rest := text[start-1], text[hit.end:]
@@ -75,7 +72,7 @@ func (l *wordLexer) skipLine() {
 func (l *wordLexer) element(word *commandWord, first commandUnit) {
 	word.reset()
 	switch {
-	case first.c == '"' || first.c == '\'':
+	case isQuoteByte(first.c):
 		l.quoteUntil(word, first, false)
 	case first.c == escapeChar:
 		if next, ok := l.unit(first.end); ok && isQuoteByte(next.c) {
@@ -86,7 +83,7 @@ func (l *wordLexer) element(word *commandWord, first commandUnit) {
 	default:
 		l.skipBareElement(first)
 	}
-	word.quoted, word.complete = false, true
+	word.literal, word.quoted, word.complete = word.quoted, false, true
 }
 
 func (l *wordLexer) skipBareElement(u commandUnit) {

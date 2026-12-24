@@ -84,13 +84,13 @@ func TestLeadStreamSecretAfterEarlierMentionIsNeverEmittedRaw(t *testing.T) {
 
 func TestGeneratedStreamsMatchCompleteRedaction(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
-	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List}
+	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List, commandgen.Harmless}
 	for range generatedStreams {
 		template := generators[rng.Intn(len(generators))](rng)
 		if rng.Intn(2) == 0 {
 			template = strings.Repeat("prose word ", rng.Intn(14)) + template
 		}
-		text := strings.ReplaceAll(template, commandgen.SecretSlot, streamCommandSecret)
+		text, _ := commandgen.Fill(template, streamCommandSecret)
 		assertCommandStream(t, text, randomPieces(rng, text))
 		if t.Failed() {
 			return
@@ -110,7 +110,7 @@ func randomPieces(rng *rand.Rand, text string) []string {
 
 func TestLeadStreamSecretInsideLongEncodedScriptIsNeverEmittedRaw(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
-	text := `{"command":"` + strings.Repeat(`echo step one\n`, 20) + `docker login -p \\\n  ` + streamCommandSecret + ` ghcr.io"}`
+	text := `{"command":"` + strings.Repeat(`echo step one\n`, 400) + `docker login\t-p\t` + streamCommandSecret + ` ghcr.io"}`
 	for range longScriptSplits {
 		assertCommandStream(t, text, randomPieces(rng, text))
 	}

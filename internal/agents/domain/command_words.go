@@ -5,6 +5,7 @@ type commandWord struct {
 	from     []int
 	to       []int
 	quoted   bool
+	literal  bool
 	complete bool
 }
 
@@ -61,6 +62,10 @@ func (l *wordLexer) next(word *commandWord) bool {
 	}
 	for more && !isBlankByte(u.c) && !l.separates(u) {
 		switch {
+		case u.c == '`':
+			l.tickSpan(word, u)
+		case l.opensSubstitution(u):
+			l.substitution(word, u)
 		case u.c == escapeChar:
 			l.escapedRune(word, u)
 		case u.c == '"' || u.c == '\'':
@@ -106,16 +111,12 @@ func opensQuote(word *commandWord) bool {
 }
 
 func (l *wordLexer) quote(word *commandWord, u commandUnit) {
-	if u.c == '\'' && len(word.value) > 0 && word.value[0] != '-' && l.betweenLetters(u) {
+	if u.c == '\'' && len(word.value) > 0 && word.value[0] != '-' && isApostrophe(l.text, u.start, true) {
 		word.add(u)
 		l.pos = u.end
 		return
 	}
 	l.quoteUntil(word, u, false)
-}
-
-func (l *wordLexer) betweenLetters(u commandUnit) bool {
-	return u.start > 0 && u.end < len(l.text) && isASCIILetter(l.text[u.start-1]) && isASCIILetter(l.text[u.end])
 }
 
 func isASCIILetter(c byte) bool {
@@ -130,11 +131,18 @@ func (l *wordLexer) quoteUntil(word *commandWord, open commandUnit, escaped bool
 		if !ok {
 			return
 		}
+		if u.c == '\n' && l.blankLineAfter(u.end) {
+			return
+		}
+		if open.c == '"' && l.opensSubstitution(u) {
+			l.substitution(word, u)
+			continue
+		}
 		l.pos = u.end
 		if !escaped && u.c == open.c {
 			return
 		}
-		if u.c != escapeChar || (!escaped && open.c == '\'') {
+		if u.c != escapeChar || (!escaped && open.c != '"') {
 			word.add(u)
 			continue
 		}

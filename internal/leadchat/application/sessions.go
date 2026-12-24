@@ -12,7 +12,11 @@ import (
 
 type Redactor func(string) string
 
-type CommandProbe func(string) (start int, unfinished bool)
+type CommandLine interface {
+	Redact(text string) string
+	Open(text string) (start int, unfinished bool)
+	After(released string) CommandLine
+}
 
 type IDGenerator func() string
 
@@ -22,7 +26,7 @@ type Sessions struct {
 	catalog         domain.Catalog
 	audit           AuditLog
 	redact          Redactor
-	openCommand     CommandProbe
+	line            CommandLine
 	newID           IDGenerator
 	clock           Clock
 	approvalTimeout time.Duration
@@ -35,7 +39,7 @@ type Sessions struct {
 	listSignature string
 }
 
-func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, openCommand CommandProbe, newID IDGenerator, clock Clock) *Sessions {
+func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, line CommandLine, newID IDGenerator, clock Clock) *Sessions {
 	if clock == nil {
 		clock = time.Now
 	}
@@ -45,7 +49,7 @@ func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog
 		catalog:         catalog,
 		audit:           audit,
 		redact:          redact,
-		openCommand:     openCommand,
+		line:            line,
 		newID:           newID,
 		clock:           clock,
 		approvalTimeout: ApprovalTimeout,

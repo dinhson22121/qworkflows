@@ -25,12 +25,10 @@ type commandScan struct {
 }
 
 func OpenCommand(text string) (int, bool) {
-	scan := scanCommands(text)
-	return scan.openStart, scan.open
+	return LineState{}.Open(text)
 }
 
-func redactCommandSecrets(text string) string {
-	spans := scanCommands(text).spans
+func redactSpans(text string, spans []textSpan) string {
 	if len(spans) == 0 {
 		return text
 	}
@@ -50,65 +48,82 @@ func redactCommandSecrets(text string) string {
 }
 
 type commandSite struct {
-	hit       commandHit
-	enclosing byte
-	quoteAt   int
-	list      listCommand
-	isList    bool
+	hit     commandHit
+	source  commandSource
+	quoteAt int
+	list    listCommand
+	isList  bool
 }
 
-func scanCommands(text string) commandScan {
+type siteKey struct {
+	end  int
+	tool *commandTool
+}
+
+type commandReading struct {
+	sites    map[siteKey]bool
+	nextList int
+}
+
+func scanCommands(before LineState, text string) commandScan {
 	var scan commandScan
-	sites := commandSites(text)
-	nextList := len(text) + maxCommandBytes + maxWordOverrun
+	sites := commandSites(before, text)
+	reading := commandReading{sites: make(map[siteKey]bool, len(sites)), nextList: len(text) + maxCommandBytes + maxWordOverrun}
+	for _, site := range sites {
+		reading.sites[siteKey{site.hit.end, site.hit.tool}] = true
+	}
 	for i := len(sites) - 1; i >= 0; i-- {
-		spans, start, open := readSite(text, sites[i], nextList)
+		spans, start, open := reading.read(sites[i])
 		scan.spans = append(scan.spans, spans...)
 		if open && (!scan.open || start < scan.openStart) {
 			scan.open, scan.openStart = true, start
 		}
 		if sites[i].list.confirmed {
-			nextList = sites[i].list.start
+			reading.nextList = sites[i].list.start
 		}
 	}
 	return scan
 }
 
-func commandSites(text string) []commandSite {
-	quotes := quoteTracker{text: text}
-	hits := commandHits(text)
-	sites := make([]commandSite, len(hits))
-	for i, hit := range hits {
+func commandSites(before LineState, text string) []commandSite {
+	quotes := before.tracker(text)
+	var sites []commandSite
+	for _, hit := range commandHits(text) {
+		if !inCommandPosition(text, hit) {
+			continue
+		}
 		enclosing, quoteAt := quotes.advance(hit.start)
 		list, isList := listCommandAt(text, hit, enclosing)
-		sites[i] = commandSite{hit, enclosing, quoteAt, list, isList}
+		source := commandSource{text: text, enclosing: enclosing, inTicks: quotes.ticks, inParens: quotes.parens > 0}
+		sites = append(sites, commandSite{hit, source, quoteAt, list, isList})
 	}
 	return sites
 }
 
-func readSite(text string, site commandSite, stop int) (spans []textSpan, start int, open bool) {
+func (r commandReading) read(site commandSite) (spans []textSpan, start int, open bool) {
 	if site.isList {
 		spans, open = readList(site.list, site.hit)
 		return spans, site.list.start, open
 	}
-	hit, enclosing := site.hit, site.enclosing
-	if enclosing != 0 && hit.end < len(text) && text[hit.end] == enclosing {
-		enclosing, hit.end = 0, hit.end+1
+	hit, source, text := site.hit, site.source, site.source.text
+	if source.enclosing != 0 && hit.end < len(text) && text[hit.end] == source.enclosing {
+		source.enclosing, hit.end = 0, hit.end+1
 	}
-	spans, open = readCommand(commandSource{text, enclosing}, hit, stop)
+	spans, open = r.readCommand(source, hit)
 	start = hit.start
-	if enclosing != 0 && start-site.quoteAt <= maxCommandBytes {
+	if source.enclosing != 0 && start-site.quoteAt <= maxCommandBytes {
 		start = site.quoteAt
 	}
 	return spans, start, open
 }
 
-func readCommand(source commandSource, hit commandHit, stop int) ([]textSpan, bool) {
+func (r commandReading) readCommand(source commandSource, hit commandHit) ([]textSpan, bool) {
+	stop := r.nextList
 	soft := hit.start + maxCommandBytes
 	lexer := wordLexer{commandSource: source, pos: hit.end, soft: min(soft, stop), hard: min(soft+maxWordOverrun, stop)}
 	args := commandArgs{tool: hit.tool, text: source.text}
 	var word commandWord
-	prose, repeats := 0, repeatGuard{tool: hit.tool}
+	prose, repeats := 0, repeatGuard{tool: hit.tool, sites: r.sites}
 	for {
 		if !lexer.next(&word) {
 			return args.spans, lexer.reachedEnd()
@@ -129,26 +144,17 @@ func readCommand(source commandSource, hit commandHit, stop int) ([]textSpan, bo
 
 type repeatGuard struct {
 	tool      *commandTool
-	afterDash bool
+	sites     map[siteKey]bool
 	afterName bool
-	asValue   int
 }
 
 func (g *repeatGuard) restarts(word commandWord, loggedIn bool, text string) bool {
-	afterDash, afterName := g.afterDash, g.afterName
-	g.afterDash = len(word.value) > 0 && word.value[0] == '-'
+	afterName := g.afterName
 	g.afterName = endsUnquotedName(word, text) && g.tool.named(word.value)
 	if loggedIn {
 		return afterName && string(word.value) == g.tool.subcommand
 	}
-	if !g.afterName {
-		return false
-	}
-	if !afterDash {
-		return true
-	}
-	g.asValue++
-	return g.asValue > 1
+	return g.afterName && g.sites[siteKey{word.to[len(word.to)-1], g.tool}]
 }
 
 func endsUnquotedName(word commandWord, text string) bool {
@@ -200,7 +206,7 @@ func startsWord(text string, start int) bool {
 }
 
 func endsWord(text string, end int) bool {
-	return end >= len(text) || containsByte(" \t\r\n\\\"'", text[end])
+	return end >= len(text) || containsByte(" \t\r\n\\\"'`", text[end])
 }
 
 func isNameByte(c byte) bool {
@@ -212,26 +218,33 @@ type quoteTracker struct {
 	pos       int
 	enclosing byte
 	openedAt  int
+	ticks     bool
+	parens    int
 }
 
 func (q *quoteTracker) advance(to int) (byte, int) {
 	for ; q.pos < to; q.pos++ {
 		switch c := q.text[q.pos]; c {
 		case '\n':
-			q.enclosing = 0
+			q.enclosing, q.ticks, q.parens = 0, false, 0
 		case escapeChar:
 			q.pos++
 		case '"', '\'':
 			q.toggle(c)
+		case '`':
+			q.ticks = q.ticks != (q.enclosing != '\'')
+		case '(':
+			q.parens++
+		case ')':
+			q.parens = max(q.parens-1, 0)
 		}
 	}
 	return q.enclosing, q.openedAt
 }
 
 func (q *quoteTracker) toggle(c byte) {
-	apostrophe := c == '\'' && q.pos > 0 && q.pos+1 < len(q.text) && isASCIILetter(q.text[q.pos-1]) && isASCIILetter(q.text[q.pos+1])
 	switch {
-	case apostrophe:
+	case c == '\'' && isApostrophe(q.text, q.pos, q.enclosing != '\''):
 	case q.enclosing == 0:
 		q.enclosing, q.openedAt = c, q.pos
 	case q.enclosing == c:

@@ -21,7 +21,7 @@ const (
 func (s *Sessions) holdDelta(sess *session, text string) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	release, keep, failedAt, openPem := splitHeldFrom(s.reanchorPemLocked(sess, text), s.redacted, s.openCommand, sess.forcedAttemptLen)
+	release, keep, failedAt, openPem := splitHeldFrom(s.reanchorPemLocked(sess, text), s.lineOf(sess), sess.forcedAttemptLen)
 	sess.held = keep
 	sess.forcedAttemptLen = failedAt
 	switch {
@@ -31,6 +31,14 @@ func (s *Sessions) holdDelta(sess *session, text string) {
 		sess.openPem = ""
 	}
 	s.emitDeltaLocked(sess, release)
+	sess.line = s.lineOf(sess).After(release)
+}
+
+func (s *Sessions) lineOf(sess *session) CommandLine {
+	if sess.line == nil {
+		return s.line
+	}
+	return sess.line
 }
 
 func (s *Sessions) reanchorPemLocked(sess *session, text string) string {
@@ -54,58 +62,59 @@ func (s *Sessions) flushHeld(sess *session) {
 	sess.forcedAttemptLen = 0
 	sess.openPem = ""
 	s.emitDeltaLocked(sess, release)
+	sess.line = nil
 }
 
 func (s *Sessions) emitDeltaLocked(sess *session, text string) {
 	if text == "" {
 		return
 	}
-	sess.emitLocked(domain.ChatEvent{Kind: domain.EventAssistantDelta, Text: s.redacted(text)})
+	sess.emitLocked(domain.ChatEvent{Kind: domain.EventAssistantDelta, Text: s.lineOf(sess).Redact(text)})
 }
 
-func splitHeld(held string, redact func(string) string, openCommand CommandProbe) (release, keep string) {
-	release, keep, _, _ = splitHeldFrom(held, redact, openCommand, 0)
+func splitHeld(held string, line CommandLine) (release, keep string) {
+	release, keep, _, _ = splitHeldFrom(held, line, 0)
 	return release, keep
 }
 
-func splitHeldFrom(held string, redact func(string) string, openCommand CommandProbe, lastAttempt int) (release, keep string, failedAt int, openPem string) {
+func splitHeldFrom(held string, line CommandLine, lastAttempt int) (release, keep string, failedAt int, openPem string) {
 	if begin := strings.Index(held, pemBegin); begin >= 0 {
 		release, keep, openPem = splitPemHeld(held, begin)
 		return release, keep, 0, openPem
 	}
-	if start, ok := openCommand(held); ok {
-		release, keep = splitAtCommand(held, start, redact)
+	if start, ok := line.Open(held); ok {
+		release, keep = splitAtCommand(held, start, line)
 		return release, keep, 0, ""
 	}
 	limit := holdStart(held)
 	if limit == 0 {
 		return "", held, 0, ""
 	}
-	if cut := consistentBoundaryCut(held, limit, redact); cut > 0 {
+	if cut := consistentBoundaryCut(held, limit, line); cut > 0 {
 		return held[:cut], held[cut:], 0, ""
 	}
 	if runes := utf8.RuneCountInString(held); runes > maxHoldRunes {
-		return splitForced(held, limit, runes, lastAttempt, redact)
+		return splitForced(held, limit, runes, lastAttempt, line)
 	}
 	return "", held, 0, ""
 }
 
-func splitAtCommand(held string, start int, redact func(string) string) (string, string) {
-	if start > 0 && redactsConsistently(held, start, redact) {
+func splitAtCommand(held string, start int, line CommandLine) (string, string) {
+	if start > 0 && redactsConsistently(held, start, line) {
 		return held[:start], held[start:]
 	}
 	return "", held
 }
 
-func splitForced(held string, limit, runes, lastAttempt int, redact func(string) string) (string, string, int, string) {
+func splitForced(held string, limit, runes, lastAttempt int, line CommandLine) (string, string, int, string) {
 	if lastAttempt > 0 && runes < lastAttempt+maxHoldRunes {
 		return "", held, lastAttempt, ""
 	}
 	cut := limit
-	for step := 0; step < maxBackoffSteps && cut > 0 && !redactsConsistently(held, cut, redact); step++ {
+	for step := 0; step < maxBackoffSteps && cut > 0 && !redactsConsistently(held, cut, line); step++ {
 		cut = stepBack(held, cut, holdBackRunes)
 	}
-	if cut == 0 || !redactsConsistently(held, cut, redact) {
+	if cut == 0 || !redactsConsistently(held, cut, line) {
 		if runes > maxPemRunes {
 			return releaseOverCap(held, limit)
 		}
@@ -155,10 +164,10 @@ func holdStart(text string) int {
 	return stepBack(text, len(text), holdBackRunes)
 }
 
-func consistentBoundaryCut(held string, limit int, redact func(string) string) int {
+func consistentBoundaryCut(held string, limit int, line CommandLine) int {
 	prefix := held[:limit]
 	for _, cut := range []int{boundaryCut(prefix), lineCut(prefix)} {
-		if cut > 0 && redactsConsistently(held, cut, redact) {
+		if cut > 0 && redactsConsistently(held, cut, line) {
 			return cut
 		}
 	}
@@ -178,8 +187,8 @@ func boundaryCut(prefix string) int {
 	return index + width
 }
 
-func redactsConsistently(held string, cut int, redact func(string) string) bool {
-	return redact(held) == redact(held[:cut])+redact(held[cut:])
+func redactsConsistently(held string, cut int, line CommandLine) bool {
+	return line.Redact(held) == line.Redact(held[:cut])+line.After(held[:cut]).Redact(held[cut:])
 }
 
 func stepBack(text string, from, runes int) int {

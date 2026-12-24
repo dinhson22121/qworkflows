@@ -22,7 +22,7 @@ func (a *commandArgs) take(word commandWord) bool {
 	dashed := len(word.value) > 0 && word.value[0] == '-'
 	if a.pending {
 		a.pending = false
-		if !dashed || word.quoted {
+		if !dashed || word.quoted || word.literal {
 			if a.secretNext {
 				a.hide(word, 0)
 			}
@@ -49,6 +49,7 @@ func (a *commandArgs) option(word commandWord) {
 	}
 	name, _, glued := bytes.Cut(word.value, []byte("="))
 	switch {
+	case slices.Contains(a.tool.longWords, string(name)):
 	case slices.Contains(a.tool.secretLong, string(name)):
 		a.longOption(word, len(name), glued)
 	case len(word.value) > 1 && word.value[1] != '-':
@@ -81,6 +82,8 @@ func (a *commandArgs) shortOptions(word commandWord) {
 			return
 		case containsByte(a.tool.valuedShort, letter):
 			a.pending, a.secretNext = rest == len(value), false
+			return
+		case !containsByte(a.tool.flags, letter):
 			return
 		}
 	}

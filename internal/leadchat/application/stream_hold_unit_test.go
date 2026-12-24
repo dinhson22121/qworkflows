@@ -25,7 +25,7 @@ func TestSplitHeldBoundaries(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			release, keep := splitHeld(tc.held, identityRedact, noOpenCommand)
+			release, keep := splitHeld(tc.held, plainLine(identityRedact))
 
 			if release != tc.wantRelease || keep != tc.wantKeep {
 				t.Fatalf("splitHeld() = (%q, %q), want (%q, %q)", release, keep, tc.wantRelease, tc.wantKeep)
@@ -36,7 +36,18 @@ func TestSplitHeldBoundaries(t *testing.T) {
 
 func identityRedact(text string) string { return text }
 
-func noOpenCommand(string) (int, bool) { return 0, false }
+type plainLine func(string) string
+
+func (p plainLine) Redact(text string) string {
+	if p == nil {
+		return text
+	}
+	return p(text)
+}
+
+func (p plainLine) Open(string) (int, bool) { return 0, false }
+
+func (p plainLine) After(string) CommandLine { return p }
 
 var runPattern = regexp.MustCompile("tok" + "en=A+")
 
@@ -52,7 +63,7 @@ func TestForcedReleaseRetriesOnlyAfterBufferGrowsAndBoundsRedactorCalls(t *testi
 	failedAt := 0
 	for range 100 {
 		var release string
-		release, held, failedAt, _ = splitHeldFrom(held+delta, redact, noOpenCommand, failedAt)
+		release, held, failedAt, _ = splitHeldFrom(held+delta, plainLine(redact), failedAt)
 		if release != "" {
 			t.Fatalf("released %d bytes of an unbroken run with no consistent cut", len(release))
 		}
@@ -65,7 +76,7 @@ func TestForcedReleaseRetriesOnlyAfterBufferGrowsAndBoundsRedactorCalls(t *testi
 
 func TestForcedReleaseKeepsHoldBackTailInsteadOfReleasingWholeBuffer(t *testing.T) {
 	held := strings.Repeat("A", maxPemRunes+1)
-	release, keep, failedAt, openPem := splitHeldFrom(held, identityRedact, noOpenCommand, 5000)
+	release, keep, failedAt, openPem := splitHeldFrom(held, plainLine(identityRedact), 5000)
 	if release != held[:len(held)-holdBackRunes] || keep != held[len(held)-holdBackRunes:] || failedAt != 0 || openPem != "" {
 		t.Fatalf("forced release = %d bytes, keep %d, failedAt %d, openPem %q", len(release), len(keep), failedAt, openPem)
 	}
@@ -75,7 +86,7 @@ func TestForcedReleaseBoundsHeldBufferPastHardCap(t *testing.T) {
 	redact := func(text string) string { return runPattern.ReplaceAllString(text, "[R]") }
 	held := "tok" + "en=" + strings.Repeat("A", maxPemRunes+1)
 
-	release, keep, failedAt, _ := splitHeldFrom(held, redact, noOpenCommand, 0)
+	release, keep, failedAt, _ := splitHeldFrom(held, plainLine(redact), 0)
 
 	if release == "" || release+keep != held {
 		t.Fatalf("release %d bytes, keep %d bytes of %d", len(release), len(keep), len(held))
