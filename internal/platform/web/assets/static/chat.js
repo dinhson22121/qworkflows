@@ -35,6 +35,7 @@
   const CHAT_HREF = '/chat?lead=';
   const EMPTY_CLASS = 'chat-empty';
   const STATE_WAITING = 'waiting_approval';
+  const REFRESH_TIMEOUT_MS = 10000;
 
   const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
 
@@ -307,13 +308,46 @@
     replaceKeepingDetails(currentDoc.getElementById(AUDIT_REGION_ID), nextDoc.getElementById(AUDIT_REGION_ID));
   }
 
+  function detailsKeyOf(details) {
+    return details.getAttribute('data-details-key') || details.id || '';
+  }
+
+  function openDetailsKeys(node) {
+    return new Set(
+      Array.from(node.querySelectorAll('details'))
+        .filter((details) => details.open === true && detailsKeyOf(details) !== '')
+        .map(detailsKeyOf),
+    );
+  }
+
   function replaceKeepingDetails(current, next) {
     if (!current || !next || current.isEqualNode(next)) return;
-    const openFlags = Array.from(current.querySelectorAll('details'), (details) => details.open === true);
+    const openKeys = openDetailsKeys(current);
     current.replaceChildren(...Array.from(next.childNodes));
-    Array.from(current.querySelectorAll('details'), (details, index) => {
-      if (openFlags[index]) details.open = true;
-    });
+    Array.from(current.querySelectorAll('details'))
+      .filter((details) => openKeys.has(detailsKeyOf(details)))
+      .forEach((details) => { details.open = true; });
+  }
+
+  function createRequestGate(task) {
+    let running = false;
+    let queued = false;
+    const run = () => {
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
+      queued = false;
+      Promise.resolve()
+        .then(task)
+        .catch(() => {})
+        .finally(() => {
+          running = false;
+          if (queued) run();
+        });
+    };
+    return run;
   }
 
   function syncSidebarLead(doc, leadId, stateName, stateLabel) {
@@ -339,6 +373,7 @@
   }
 
   function formatStarted(iso, lang) {
+    if (!iso) return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
     return date.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
@@ -478,6 +513,8 @@
     syncSidebarLead,
     syncLeadChips,
     replaceKeepingDetails,
+    createRequestGate,
+    REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
     formatStarted,
@@ -848,7 +885,7 @@
         ctx.sending = sending;
         applyControls(ctx);
       },
-      refreshContext: () => refreshContext(doc, win),
+      refreshContext: createRequestGate(() => refreshContext(doc, win)),
       dispatch: null,
     };
     const render = createLogRenderer(log, ctx);
@@ -906,6 +943,7 @@
       const response = await win.fetch(win.location.href, {
         credentials: 'same-origin',
         headers: { Accept: 'text/html' },
+        signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
       });
       if (!response.ok) {
         return;

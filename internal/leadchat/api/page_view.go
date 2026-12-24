@@ -149,7 +149,7 @@ func agentTitle(page web.Page, agent application.RecordedAgent) string {
 	if strings.TrimSpace(agent.Description) != "" {
 		return agent.Description
 	}
-	return page.T(keyLeadTitle, agent.Project)
+	return page.T(keyLeadProjectTitle, agent.Project)
 }
 
 func sourceText(page web.Page, source string) string {

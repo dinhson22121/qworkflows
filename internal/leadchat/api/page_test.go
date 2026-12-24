@@ -362,7 +362,7 @@ func TestLeadThreadsKeepFiveNewestStoppedAndNameLeadsByFirstMessage(t *testing.T
 	body := chatBody(t, env, "/chat?threads=1")
 
 	visible := body
-	if i := strings.Index(body, `<details class="chat-more">`); i >= 0 {
+	if i := strings.Index(body, `<details class="chat-more"`); i >= 0 {
 		visible = body[:i]
 	}
 	if got := strings.Count(visible, `class="chat-thread chat-lead`); got != 6 {

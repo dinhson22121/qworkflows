@@ -405,5 +405,6 @@
   "chat.context.history": "View in History →",
   "chat.context.toggle": "Context",
   "chat.open_workspace": "Open in Workspace ↗",
-  "chat.threads.more": "Show more (%d)"
+  "chat.threads.more": "Show more (%d)",
+  "chat.page.lead_project_title": "Lead · %s"
 }

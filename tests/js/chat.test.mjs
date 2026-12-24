@@ -437,7 +437,7 @@ describe('B11 live sidebar state and context refresh', () => {
   test('replaceContext swaps only chat-context children and preserves details open state', () => {
     const current = {
       childNodes: [],
-      details: [{ open: true }],
+      details: [keyed('audit', true)],
       isEqualNode: () => false,
       querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
       replaceChildren(...nodes) {
@@ -445,7 +445,7 @@ describe('B11 live sidebar state and context refresh', () => {
         current.details = nodes.flatMap((node) => node.details ?? []);
       },
     };
-    const next = { childNodes: [{ details: [{ open: false }] }, 'sub-1'] };
+    const next = { childNodes: [{ details: [keyed('audit', false)] }, 'sub-1'] };
     const ok = chat.replaceContext(
       { getElementById: (id) => (id === 'chat-context' ? current : null) },
       { getElementById: (id) => (id === 'chat-context' ? next : null) },
@@ -461,6 +461,39 @@ describe('B11 live sidebar state and context refresh', () => {
     assert.equal(chat.eventLabel(labels, 'turn_complete'), 'Hoàn tất lượt');
     assert.equal(chat.eventLabel(labels, 'turn complete'), 'Hoàn tất lượt');
     assert.equal(chat.eventLabel(labels, 'custom note'), 'custom note');
+  });
+});
+
+function keyed(key, open) {
+  return { open, getAttribute: (name) => (name === 'data-details-key' ? key : null), id: '' };
+}
+
+describe('request gate and keyed details', () => {
+  test('a refresh never overlaps another and one queued event triggers exactly one more run', async () => {
+    let runs = 0;
+    let finish = null;
+    const run = chat.createRequestGate(() => new Promise((resolve) => { runs += 1; finish = resolve; }));
+
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    run();
+    run();
+    run();
+    await tick();
+    assert.equal(runs, 1);
+
+    finish();
+    await tick();
+    assert.equal(runs, 2);
+
+    finish();
+    await tick();
+    assert.equal(runs, 2);
+  });
+
+  test('formatStarted returns an empty string for a missing time', () => {
+    assert.equal(chat.formatStarted(null, 'en'), '');
+    assert.equal(chat.formatStarted('', 'vi'), '');
   });
 });
 
@@ -569,7 +602,7 @@ describe('live lead chips', () => {
   test('replaceKeepingDetails keeps the details the user opened open after the refresh', () => {
     const current = {
       childNodes: [],
-      details: [{ open: true }, { open: false }],
+      details: [keyed('audit', true), keyed('more-leads', false)],
       isEqualNode: () => false,
       querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
       replaceChildren(...nodes) {
@@ -577,11 +610,11 @@ describe('live lead chips', () => {
         current.details = nodes.flatMap((node) => node.details);
       },
     };
-    const next = { childNodes: [{ details: [{ open: false }, { open: false }] }] };
+    const next = { childNodes: [{ details: [keyed('more-leads', false), keyed('audit', false)] }] };
 
     chat.replaceKeepingDetails(current, next);
 
-    assert.deepEqual(current.details.map((details) => details.open), [true, false]);
+    assert.deepEqual(current.details.map((details) => [details.getAttribute('data-details-key'), details.open]), [['more-leads', false], ['audit', true]]);
   });
 
   test('keeps two waiting leads in order over repeated events without moving them again', () => {

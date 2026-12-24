@@ -28,6 +28,7 @@ const (
 	keyErrorGeneric     = "chat.error.generic"
 	keyErrorNetwork     = "chat.error.network"
 	keyLeadTitle        = "chat.page.lead_title"
+	keyLeadProjectTitle = "chat.page.lead_project_title"
 )
 
 var (

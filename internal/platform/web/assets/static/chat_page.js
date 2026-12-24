@@ -85,7 +85,11 @@
 
   async function refreshThreads(doc, win) {
     if (doc.hidden || !win.fetch || !win.DOMParser) return;
-    const response = await win.fetch(win.location.href, { credentials: 'same-origin', headers: { Accept: HTML_ACCEPT } });
+    const response = await win.fetch(win.location.href, {
+      credentials: 'same-origin',
+      headers: { Accept: HTML_ACCEPT },
+      signal: AbortSignal.timeout(root.QWChat.REFRESH_TIMEOUT_MS),
+    });
     if (!response.ok) return;
     const nextDoc = new win.DOMParser().parseFromString(await response.text(), HTML_ACCEPT);
     replaceRecent(doc, nextDoc);
@@ -115,7 +119,8 @@
   function bindRefresh(doc, win) {
     const stream = typeof win.QWStream?.shared === 'function' ? win.QWStream.shared() : null;
     if (!stream) return;
-    const schedule = createThrottle(() => refreshThreads(doc, win).catch(() => {}), win);
+    const gated = root.QWChat.createRequestGate(() => refreshThreads(doc, win));
+    const schedule = createThrottle(gated, win);
     REFRESH_EVENTS.forEach((type) => stream.addEventListener(type, schedule));
   }
 

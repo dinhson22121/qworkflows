@@ -405,5 +405,6 @@
   "chat.context.history": "Xem trong Lịch sử →",
   "chat.context.toggle": "Ngữ cảnh",
   "chat.open_workspace": "Mở trong Workspace ↗",
-  "chat.threads.more": "Xem thêm (%d)"
+  "chat.threads.more": "Xem thêm (%d)",
+  "chat.page.lead_project_title": "Lead · %s"
 }

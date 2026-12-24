@@ -30,7 +30,7 @@
             <p class="chat-empty">{{.Empty}}</p>
             {{end}}
             {{if .More}}
-            <details class="chat-more">
+            <details class="chat-more" data-details-key="more-leads">
               <summary>{{.MoreLabel}}</summary>
               {{range .More}}{{template "chat_thread" .}}{{end}}
             </details>

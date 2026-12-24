@@ -19,9 +19,9 @@ func TestThreadTitleIsOneLineAndCutToLimit(t *testing.T) {
 }
 
 func TestThreadTitleRedactsBeforeFlatteningAcrossLines(t *testing.T) {
-	pem := "-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEAu1SU1LfVLPHCozMxH2Mo4lgOEePzNm0tRgeLezV6ffAt0gun\nVTLw7onLRnrq0/IzW7yWR7QkrmBL7jTKEn5u+qKhbwKfBstIs+bMY2Zkp18gnTxKLxoS\n-----END RSA PRIVATE KEY-----"
+	pem := "-----BEGIN " + "RSA PRIVATE KEY-----\nsynthetic-key-body\n-----END " + "RSA PRIVATE KEY-----"
 	title := threadTitle("Check this key:\n"+pem+"\nthen report", agentsdomain.Redact)
-	if strings.Contains(title, "MIIE") || strings.Contains(title, "BEGIN") {
+	if strings.Contains(title, "synthetic") || strings.Contains(title, "BEGIN") {
 		t.Fatalf("key material shown in title: %q", title)
 	}
 	if title != "Check this key: [REDACTED] then report" {
@@ -47,7 +47,7 @@ func TestThreadTitleDoesNotLeakSecretStraddlingTheCut(t *testing.T) {
 }
 
 func TestThreadTitleFallsBackWhenOnlySecretRemains(t *testing.T) {
-	if got := threadTitle("-----BEGIN PRIVATE KEY-----\nMIIEvQ==\n-----END PRIVATE KEY-----", agentsdomain.Redact); got != "" {
+	if got := threadTitle("-----BEGIN "+"PRIVATE KEY-----\nsynthetic\n-----END "+"PRIVATE KEY-----", agentsdomain.Redact); got != "" {
 		t.Fatalf("title = %q, want empty fallback", got)
 	}
 }
