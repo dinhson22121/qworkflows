@@ -2,6 +2,7 @@
 <link rel="stylesheet" href="/static/overview.css">
 <link rel="stylesheet" href="/static/terminal.css">
 <link rel="stylesheet" href="/static/workspace.css">
+<link rel="stylesheet" href="/static/companion3d.css">
 {{template "nav" .}}
 <div class="ov-page ws-page">
   <header class="qw-page-head ws-head">
@@ -165,7 +166,7 @@
           <p>{{.Companion.Bubble}}</p>
           {{if .Companion.BubbleHref}}<a class="ws-bubble-link" href="{{.Companion.BubbleHref}}">{{.Companion.BubbleLink}}</a>{{end}}
         </div>
-        <div class="ws-companion-figure">
+        <div class="ws-companion-figure" data-labels="{{.Companion.Labels}}" data-model-url="/static/models/companion.vrm">
           <img class="ws-art ws-art-light" src="/static/art/companion-light.png" width="150" height="216" alt="">
           <img class="ws-art ws-art-dark" src="/static/art/companion-dark.png" width="150" height="216" alt="">
         </div>

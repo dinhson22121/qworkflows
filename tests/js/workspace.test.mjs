@@ -161,3 +161,22 @@ describe('bind', () => {
     assert.equal(input.focused && input.selected, true);
   });
 });
+
+describe('nextWave', () => {
+  test('waves when an agent starts waiting for approval', () => {
+    assert.equal(workspace.nextWave('working', 'waiting'), true);
+  });
+
+  test('waves when an agent finishes', () => {
+    assert.equal(workspace.nextWave('working', 'finished'), true);
+  });
+
+  test('does not wave when the situation is unchanged', () => {
+    assert.equal(workspace.nextWave('waiting', 'waiting'), false);
+  });
+
+  test('does not wave for working or idle situations', () => {
+    assert.equal(workspace.nextWave('idle', 'working'), false);
+    assert.equal(workspace.nextWave('working', 'idle'), false);
+  });
+});

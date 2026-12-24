@@ -21,7 +21,7 @@ const (
 	panelChat          = "chat"
 )
 
-var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js", "workspace.js"}
+var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js", "companion3d.js", "workspace.js"}
 
 type ChatPanelResult struct {
 	HTML             template.HTML

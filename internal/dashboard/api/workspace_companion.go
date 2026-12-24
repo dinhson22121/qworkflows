@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/url"
 	"sort"
 	"strconv"
@@ -18,6 +19,7 @@ type companionView struct {
 	BubbleLink string
 	Name       string
 	Watching   string
+	Labels     string
 }
 
 func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
@@ -26,6 +28,7 @@ func companionViewFor(page web.Page, companion application.Companion, chat ChatP
 		Situation:  string(companion.Situation),
 		Name:       page.T(wsKeyCompanionName),
 		Watching:   page.Count(companion.Watching, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other"),
+		Labels:     companionLabelsJSON(page),
 	}
 	if leadID, ok := waitingLead(chat); ok {
 		view.StateLabel = page.T(wsKeyCompanionState + string(application.CompanionNeeds))
@@ -41,6 +44,24 @@ func companionViewFor(page web.Page, companion application.Companion, chat ChatP
 		view.BubbleLink = page.T(wsKeyCompanionOpen)
 	}
 	return view
+}
+
+var companionLabelKeys = map[string]string{
+	"zoomIn":  "companion.zoom_in",
+	"zoomOut": "companion.zoom_out",
+	"reset":   "companion.reset",
+	"play":    "companion.play",
+	"pause":   "companion.pause",
+	"stage":   "companion.stage",
+}
+
+func companionLabelsJSON(page web.Page) string {
+	labels := make(map[string]string, len(companionLabelKeys))
+	for name, key := range companionLabelKeys {
+		labels[name] = page.T(key)
+	}
+	data, _ := json.Marshal(labels)
+	return string(data)
 }
 
 func waitingLead(chat ChatPanelResult) (string, bool) {

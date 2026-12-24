@@ -404,7 +404,7 @@ function mountCompanion(element, options = {}) {
   stage.setAttribute('aria-label', labels.stage);
 
   let disposed = false;
-  let paused = reducedMotion;
+  let paused = typeof options.paused === 'boolean' ? options.paused : reducedMotion;
   let visible = !doc.hidden;
   let inView = true;
   let talking = false;
@@ -638,12 +638,14 @@ function mountCompanion(element, options = {}) {
       if (disposed) return;
       paused = false;
       syncPlayButton();
+      options.onPausedChange?.(paused);
       updateLoopState();
     },
     pause() {
       if (disposed) return;
       paused = true;
       syncPlayButton();
+      options.onPausedChange?.(paused);
       stopLoop();
     },
     wave() {
