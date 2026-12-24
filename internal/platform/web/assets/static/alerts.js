@@ -2,6 +2,7 @@
   'use strict';
 
   const POLL_MS = 5000;
+  const STREAM_THROTTLE_MS = 1000;
   const ENABLED_KEY = 'qw_alerts_enabled';
   const SEEN_KEY = 'qw_alerts_seen';
   const DEDUP_LOCK = 'qw_alerts_dedup';
@@ -190,7 +191,7 @@
   }
 
   function createController(env) {
-    const { win, doc, fetchFn, storage, NotificationCtor, nowFn, locks } = env;
+    const { win, doc, fetchFn, storage, NotificationCtor, nowFn, locks, stream } = env;
     const badge = doc.getElementById(BADGE_ID);
     const btn = doc.getElementById(BUTTON_ID);
     const label = doc.getElementById(LABEL_ID) || btn;
@@ -200,6 +201,8 @@
     let snapshot = null;
     let inFlight = false;
     let timer = null;
+    let streamTimer = null;
+    let lastStreamPollAt = -Infinity;
 
     function permission() {
       return supported ? NotificationCtor.permission : 'unsupported';
@@ -294,6 +297,23 @@
       renderButton();
     }
 
+    function onAgentChanged() {
+      const now = nowFn();
+      const wait = Math.max(0, lastStreamPollAt + STREAM_THROTTLE_MS - now);
+      if (wait === 0) {
+        lastStreamPollAt = now;
+        poll();
+        return;
+      }
+      if (streamTimer === null && typeof win.setTimeout === 'function') {
+        streamTimer = win.setTimeout(() => {
+          streamTimer = null;
+          lastStreamPollAt = nowFn();
+          poll();
+        }, wait);
+      }
+    }
+
     function start() {
       renderButton();
       if (btn) btn.addEventListener('click', toggle);
@@ -306,12 +326,22 @@
           renderButton();
         }
       });
+      if (stream && typeof stream.addEventListener === 'function') {
+        stream.addEventListener('agent_changed', onAgentChanged);
+      }
       poll();
       timer = win.setInterval(poll, POLL_MS);
     }
 
     function stop() {
       if (timer != null) win.clearInterval(timer);
+      if (streamTimer != null && typeof win.clearTimeout === 'function') {
+        win.clearTimeout(streamTimer);
+        streamTimer = null;
+      }
+      if (stream && typeof stream.close === 'function') {
+        stream.close();
+      }
     }
 
     return { start, stop, poll, toggle, renderButton };
@@ -342,6 +372,7 @@
       NotificationCtor: typeof window.Notification === 'function' ? window.Notification : undefined,
       nowFn: Date.now,
       locks: typeof navigator !== 'undefined' ? navigator.locks : undefined,
+      stream: typeof globalThis.QWStream !== 'undefined' ? globalThis.QWStream.shared() : undefined,
     });
     ctrl.start();
   }

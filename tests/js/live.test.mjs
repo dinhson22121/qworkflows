@@ -50,75 +50,6 @@ function fakeTimers() {
   };
 }
 
-describe('createDebouncer', () => {
-  test('runs the task once after the delay when scheduled repeatedly', () => {
-    const timers = fakeTimers();
-    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 1500);
-    let runs = 0;
-
-    debouncer.schedule(() => { runs += 1; });
-    debouncer.schedule(() => { runs += 1; });
-    debouncer.schedule(() => { runs += 1; });
-
-    assert.equal(timers.pending().length, 1);
-    assert.equal(timers.pending()[0].ms, 1500);
-    timers.pending()[0].task();
-    assert.equal(runs, 1);
-  });
-
-  test('caps the total wait under a steady stream of events', () => {
-    const timers = fakeTimers();
-    let clock = 0;
-    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 1500, 5000, () => clock);
-    let runs = 0;
-
-    for (clock = 0; clock <= 4000; clock += 1000) {
-      debouncer.schedule(() => { runs += 1; });
-    }
-    clock = 4500;
-    debouncer.schedule(() => { runs += 1; });
-
-    assert.equal(timers.pending().length, 1);
-    assert.equal(timers.pending()[0].ms, 500);
-    timers.pending()[0].task();
-    assert.equal(runs, 1);
-  });
-
-  test('a new burst after firing starts a fresh max wait window', () => {
-    const timers = fakeTimers();
-    let clock = 0;
-    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 1500, 5000, () => clock);
-
-    debouncer.schedule(() => {});
-    timers.pending()[0].task();
-    clock = 20000;
-    debouncer.schedule(() => {});
-
-    assert.equal(timers.pending()[0].ms, 1500);
-  });
-
-  test('cancel clears the pending timer so nothing runs', () => {
-    const timers = fakeTimers();
-    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 10);
-    let runs = 0;
-
-    debouncer.schedule(() => { runs += 1; });
-    debouncer.cancel();
-
-    assert.equal(timers.pending().length, 0);
-    assert.equal(runs, 0);
-  });
-
-  test('cancel without a pending timer is a no-op', () => {
-    const timers = fakeTimers();
-    const debouncer = live.createDebouncer(timers.setTimeoutFn, timers.clearTimeoutFn, 10);
-
-    debouncer.cancel();
-
-    assert.equal(timers.queue.length, 0);
-  });
-});
-
 describe('refreshRequest', () => {
   test('requests the current page as same-origin HTML', () => {
     const [url, init] = live.refreshRequest('/?range=today');
@@ -304,10 +235,12 @@ describe('start', () => {
     assert.equal(opened, false);
   });
 
-  test('debounces refresh events into a single refresh and marks offline on errors', async () => {
+  test('refreshes immediately on first event, throttles following events to 300ms, and marks offline on errors', async () => {
     const stream = fakeStream();
     const timers = fakeTimers();
     const env = fakeEnv();
+    let clock = 1000;
+    env.nowFn = () => clock;
     let fetches = 0;
     env.fetch = async () => {
       fetches += 1;
@@ -326,14 +259,19 @@ describe('start', () => {
     assert.equal(source.url, '/api/events');
 
     stream.emit('agent_changed');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 1);
+
+    clock = 1100;
     stream.emit('message');
     stream.emit('tokens');
     assert.equal(timers.pending().length, 1);
-    assert.equal(timers.pending()[0].ms, 1500);
+    assert.equal(timers.pending()[0].ms, 200);
 
+    clock = 1300;
     timers.pending()[0].task();
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(fetches, 1);
+    assert.equal(fetches, 2);
 
     stream.emit('error');
     assert.equal(env.indicator.classes.has('is-offline'), true);
@@ -383,10 +321,144 @@ describe('start', () => {
 
     live.start(env);
     stream.emit('message');
-    timers.pending()[0].task();
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.equal(env.indicator.classes.has('is-offline'), true);
+  });
+
+  test('never runs two refreshes in flight and runs exactly one more for events during a fetch', async () => {
+    const stream = fakeStream();
+    const timers = fakeTimers();
+    const env = fakeEnv();
+    let clock = 1000;
+    env.nowFn = () => clock;
+    const resolvers = [];
+    env.fetch = () => new Promise((resolve) => {
+      resolvers.push(() => resolve({ ok: true, status: 200, text: async () => '<main id="live"></main>' }));
+    });
+    env.stream = stream;
+    env.setTimeout = timers.setTimeoutFn;
+    env.clearTimeout = timers.clearTimeoutFn;
+
+    live.start(env);
+    stream.emit('agent_changed');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(resolvers.length, 1);
+
+    stream.emit('message');
+    stream.emit('tokens');
+    stream.emit('agent_changed');
+    assert.equal(resolvers.length, 1);
+
+    clock = 1500;
+    resolvers[0]();
+    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(resolvers.length, 2);
+
+    resolvers[1]();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(resolvers.length, 2);
+  });
+
+  test('does not refresh while hidden and refreshes once when becoming visible', async () => {
+    const stream = fakeStream();
+    const env = fakeEnv();
+    let visHandler = null;
+    env.document.hidden = true;
+    env.document.addEventListener = (type, fn) => {
+      if (type === 'visibilitychange') visHandler = fn;
+    };
+    let fetches = 0;
+    env.fetch = async () => {
+      fetches += 1;
+      return { ok: true, status: 200, text: async () => '<main id="live"></main>' };
+    };
+    env.stream = stream;
+    env.setTimeout = fakeTimers().setTimeoutFn;
+    env.clearTimeout = fakeTimers().clearTimeoutFn;
+
+    live.start(env);
+    stream.emit('agent_changed');
+    stream.emit('message');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 0);
+
+    env.document.hidden = false;
+    visHandler();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 1);
+  });
+});
+
+describe('replaceLive focus and scroll preservation', () => {
+  test('restores scroll position and keyboard focus inside #live across refreshes', () => {
+    let focused = false;
+    const oldBtn = { id: 'filter-btn', tagName: 'BUTTON', getAttribute: () => null };
+    const newBtn = {
+      id: 'filter-btn',
+      tagName: 'BUTTON',
+      getAttribute: () => null,
+      focus(opts) { focused = opts?.preventScroll === true; },
+    };
+    const currentLive = {
+      ...fakeElement('live'),
+      scrollTop: 240,
+      scrollLeft: 12,
+      contains: (el) => el === oldBtn || el === newBtn,
+      querySelectorAll: () => [],
+    };
+    const nextLive = {
+      ...fakeElement('live', { children: [newBtn] }),
+      querySelectorAll: () => [],
+    };
+    let swapped = false;
+    currentLive.replaceChildren = (...nodes) => {
+      currentLive.replaced = nodes;
+      swapped = true;
+    };
+    const currentDoc = {
+      activeElement: oldBtn,
+      getElementById: (id) => {
+        if (id === 'live') return currentLive;
+        if (id === 'filter-btn') return swapped ? newBtn : oldBtn;
+        return null;
+      },
+    };
+
+    const ok = live.replaceLive(currentDoc, fakeDocument({ live: nextLive }));
+
+    assert.equal(ok, true);
+    assert.equal(currentLive.scrollTop, 240);
+    assert.equal(currentLive.scrollLeft, 12);
+    assert.equal(focused, true);
+  });
+});
+
+describe('duration ticker format', () => {
+  test('formats hours, minutes, and seconds matching Go i18n Duration', () => {
+    const en = { hours: '%dh %dm', minutes: '%dm', seconds: '%ds' };
+    const vi = { hours: '%dg %dp', minutes: '%dp', seconds: '%ds' };
+
+    assert.equal(live.formatDuration(-5000, en), '0s');
+    assert.equal(live.formatDuration(45000, en), '45s');
+    assert.equal(live.formatDuration(5 * 60 * 1000 + 30 * 1000, en), '5m');
+    assert.equal(live.formatDuration(2 * 3600 * 1000 + 15 * 60 * 1000 + 9000, en), '2h 15m');
+    assert.equal(live.formatDuration(2 * 3600 * 1000 + 15 * 60 * 1000, vi), '2g 15p');
+  });
+
+  test('updates [data-since] elements and leaves text alone when body patterns are missing', () => {
+    const node = { textContent: 'initial', getAttribute: () => '10000' };
+    const docNoPatterns = { body: { dataset: {} }, querySelectorAll: () => [node] };
+    live.tickDurations(docNoPatterns, 75000);
+    assert.equal(node.textContent, 'initial');
+
+    const docWithPatterns = {
+      body: { dataset: { durationHours: '%dh %dm', durationMinutes: '%dm', durationSeconds: '%ds' } },
+      querySelectorAll: () => [node],
+    };
+    live.tickDurations(docWithPatterns, 75000);
+    assert.equal(node.textContent, '1m');
   });
 });
 
