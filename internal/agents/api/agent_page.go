@@ -48,7 +48,7 @@ func (h handler) agentPage(w http.ResponseWriter, r *http.Request) {
 		web.RenderNotFound(h.deps.Renderer, h.deps.Bundle, w, r)
 		return
 	}
-	page := web.NewPage(h.deps.Bundle, r, agentTitleKey, agentBodyClass, streamScript, typingScript, terminalScript)
+	page := web.NewPage(h.deps.Bundle, r, agentTitleKey, agentBodyClass, streamScript, typingScript, terminalScript).WithNav("")
 	h.deps.Renderer.Render(w, http.StatusOK, agentTemplate, newAgentPageView(page, detail.Summary))
 }
 

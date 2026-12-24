@@ -40,6 +40,7 @@
   "agent.delegated_by": "Được giao bởi",
   "terminal.lines": "%d dòng (bấm để mở)",
   "terminal.running": "đang chạy…",
+  "terminal.jump_latest": "Tới cuối",
   "terminal.error": "lỗi",
   "terminal.reconnecting": "đang kết nối lại…",
   "status.running": "Đang chạy",
