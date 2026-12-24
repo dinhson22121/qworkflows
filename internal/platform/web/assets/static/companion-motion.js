@@ -55,8 +55,11 @@
     return { pitch: 0, roll: bump * TILT_ROLL };
   }
 
-  const PEBBLE_REST = Object.freeze({ lift: 0, sway: 0, tilt: 0, squash: 1, eyeOpen: 1, fps: 12 });
+  const PEBBLE_REST = Object.freeze({ lift: 0, sway: 0, tilt: 0, squash: 1, width: 1, eyeOpen: 1, fps: 12 });
   const PEBBLE_ASLEEP = Object.freeze({ ...PEBBLE_REST, eyeOpen: 0 });
+  const PEBBLE_HOP_SQUASH = 0.14;
+  const PEBBLE_TILT_PERIOD_SEC = 11;
+  const PEBBLE_TILT_AMOUNT = 0.07;
   const PEBBLE_HOP_SEC = 0.5;
   const PEBBLE_HOP_HEIGHT = 0.55;
   const PEBBLE_WAIT_PERIOD_SEC = 2;
@@ -85,8 +88,14 @@
     return 1 - Math.sin(((phase - closeAt) / PEBBLE_BLINK_SEC) * Math.PI);
   }
 
-  function hopPose(lift, eyeOpen) {
-    return { lift, sway: 0, tilt: 0, squash: 1, eyeOpen, fps: lift > 0 ? 30 : 12 };
+  function hopPose(lift, eyeOpen, progress) {
+    const squash = lift > 0 ? 1 + PEBBLE_HOP_SQUASH * Math.sin(Math.PI * progress) : 1;
+    return { lift, sway: 0, tilt: 0, squash, width: 2 - squash, eyeOpen, fps: lift > 0 ? 30 : 12 };
+  }
+
+  function occasionalTilt(elapsedSec) {
+    const wave = Math.max(0, Math.sin((elapsedSec / PEBBLE_TILT_PERIOD_SEC) * Math.PI * 2));
+    return PEBBLE_TILT_AMOUNT * wave ** 6;
   }
 
   function workingPose(elapsedSec) {
@@ -96,6 +105,7 @@
       sway: Math.sin(phase) * 0.04,
       tilt: Math.sin(phase) * PEBBLE_WOBBLE_TILT,
       squash: 1,
+      width: 1,
       eyeOpen: blinkOpen(elapsedSec),
       fps: 20,
     };
@@ -103,21 +113,22 @@
 
   function waitingPose(elapsedSec) {
     const phase = elapsedSec % PEBBLE_WAIT_PERIOD_SEC;
-    return hopPose(hopLift(phase, PEBBLE_HOP_SEC, PEBBLE_HOP_HEIGHT), blinkOpen(elapsedSec));
+    return hopPose(hopLift(phase, PEBBLE_HOP_SEC, PEBBLE_HOP_HEIGHT), blinkOpen(elapsedSec), phase / PEBBLE_HOP_SEC);
   }
 
   function finishedPose(elapsedSec, sinceChangeSec) {
     const hopsSec = PEBBLE_FINISH_HOP_SEC * PEBBLE_FINISH_HOPS;
     if (sinceChangeSec >= hopsSec) {
-      return { ...PEBBLE_REST, eyeOpen: blinkOpen(elapsedSec) };
+      return { ...PEBBLE_REST, eyeOpen: blinkOpen(elapsedSec), tilt: occasionalTilt(elapsedSec) };
     }
     const phase = sinceChangeSec % PEBBLE_FINISH_HOP_SEC;
-    return hopPose(hopLift(phase, PEBBLE_FINISH_HOP_SEC * 0.7, PEBBLE_HOP_HEIGHT), 1);
+    const hopSec = PEBBLE_FINISH_HOP_SEC * 0.7;
+    return hopPose(hopLift(phase, hopSec, PEBBLE_HOP_HEIGHT), 1, phase / hopSec);
   }
 
   function idlePose(elapsedSec) {
     const breath = Math.sin((elapsedSec / PEBBLE_BREATH_SEC) * Math.PI * 2);
-    return { ...PEBBLE_ASLEEP, squash: 1 + breath * PEBBLE_BREATH_AMOUNT };
+    return { ...PEBBLE_ASLEEP, squash: 1 + breath * PEBBLE_BREATH_AMOUNT, tilt: occasionalTilt(elapsedSec) };
   }
 
   function computePebblePose(state, elapsedSec, sinceChangeSec) {

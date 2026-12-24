@@ -941,6 +941,10 @@
   font-size: 12px;
 }
 
+.chat-side .qw-companion {
+  --c3d-head-top: 60px;
+}
+
 .chat-side .qw-companion-figure,
 .chat-side .qw-companion-figure.is-mounted {
   top: 0;

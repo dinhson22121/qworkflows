@@ -72,7 +72,9 @@ describe('companion3d frame limiter', () => {
 describe('companion3d idle, blink, wave, and talking poses', () => {
   test('computeIdlePose keeps arms slightly away from the body with a clear elbow bend and a slow weight shift', () => {
     const p0 = computeIdlePose(0);
-    assert.ok(p0.leftArmZ > -1.2 && p0.leftArmZ < -0.9);
+    assert.ok(p0.leftArmZ > -1.4 && p0.leftArmZ < -1.25);
+    assert.ok(p0.rightArmZ < 1.4 && p0.rightArmZ > 1.25);
+    assert.ok(Math.abs(p0.leftLowerArmY) >= 0.4 && Math.abs(p0.leftLowerArmY) <= 0.6);
     assert.ok(Math.abs(p0.leftLowerArmY) >= 0.4 && Math.abs(p0.rightLowerArmY) >= 0.4);
     assert.notEqual(computeIdlePose(0).weightX, computeIdlePose(2).weightX);
   });
@@ -226,5 +228,23 @@ describe('companion3d pebble frame rate', () => {
     assert.equal(companion3d.frameRateFor(false, false, 12), 12);
     assert.equal(companion3d.frameRateFor(true, false, 12), 30);
     assert.equal(companion3d.frameRateFor(false, true, 12), 20);
+  });
+});
+
+describe('companion3d relaxed rest pose and head clearance', () => {
+  test('blends the alternative rest pose in for a few seconds every 30 seconds and back out', () => {
+    assert.equal(companion3d.computeRestWeight(0), 0);
+    assert.equal(companion3d.computeRestWeight(15), 0);
+    assert.equal(companion3d.computeRestWeight(26), 1);
+    assert.equal(companion3d.computeRestWeight(30), 0);
+    const ramp = companion3d.computeRestWeight(21.75);
+    assert.ok(ramp > 0 && ramp < 1);
+  });
+
+  test('places the head top at the requested pixel distance below the top of the stage', () => {
+    const fov = DEFAULTS.cameraFov;
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300, headTopPx: 60, reservePx: 44 });
+    const visibleH = 2 * framing.baseDistance * Math.tan((fov * Math.PI) / 360);
+    assert.ok(Math.abs((framing.targetY + visibleH / 2 - 1.6) / visibleH - 60 / 300) < 0.005);
   });
 });

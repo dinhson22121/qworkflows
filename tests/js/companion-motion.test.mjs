@@ -114,7 +114,7 @@ describe('pebble pose by situation', () => {
   });
 
   test('the rest pose stands still with eyes open, used for paused or reduced motion', () => {
-    assert.deepEqual(motion.PEBBLE_REST, { lift: 0, sway: 0, tilt: 0, squash: 1, eyeOpen: 1, fps: 12 });
+    assert.deepEqual(motion.PEBBLE_REST, { lift: 0, sway: 0, tilt: 0, squash: 1, width: 1, eyeOpen: 1, fps: 12 });
   });
 });
 
@@ -162,5 +162,20 @@ describe('pointer look', () => {
 
   test('registers its pointer listener as passive', () => {
     assert.deepEqual(motion.LOOK_LISTENER_OPTIONS, { passive: true });
+  });
+});
+
+describe('pebble liveliness', () => {
+  test('stretches tall in the air and squashes flat on landing during a hop', () => {
+    const rising = motion.computePebblePose('waiting', 0.25, 0.25);
+    assert.ok(rising.squash > 1 && rising.width < 1);
+    assert.equal(motion.computePebblePose('waiting', 1.0, 1.0).squash, 1);
+  });
+
+  test('tilts only now and then while idle and stays flat most of the time', () => {
+    const tilts = Array.from({ length: 220 }, (_, i) => motion.computePebblePose('idle', i * 0.1, 0).tilt);
+    const tilted = tilts.filter((v) => Math.abs(v) > 0.01).length;
+    assert.ok(tilted > 0 && tilted < tilts.length * 0.4);
+    assert.ok(tilts.every((v) => Math.abs(v) <= 0.07 + 1e-9));
   });
 });

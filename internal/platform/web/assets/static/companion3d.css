@@ -1,10 +1,12 @@
 :root {
+  --c3d-pebble-glow: 0.16;
   --c3d-stage-glow: rgba(255, 246, 228, 0.85);
   --c3d-stage-base: var(--surface-2);
   --c3d-floor-line: rgba(38, 34, 29, 0.05);
 }
 
 :root[data-theme="dark"] {
+  --c3d-pebble-glow: 0.35;
   --c3d-stage-glow: rgba(208, 122, 91, 0.22);
   --c3d-stage-base: #0c0a09;
   --c3d-floor-line: rgba(243, 239, 232, 0.04);
@@ -12,6 +14,7 @@
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
+    --c3d-pebble-glow: 0.35;
     --c3d-stage-glow: rgba(208, 122, 91, 0.22);
     --c3d-stage-base: #0c0a09;
     --c3d-floor-line: rgba(243, 239, 232, 0.04);
@@ -19,6 +22,7 @@
 }
 
 .qw-companion {
+  --c3d-head-top: 72px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -103,6 +107,10 @@
   color: var(--ink);
 }
 
+.qw-companion.is-compact {
+  --c3d-head-top: 60px;
+}
+
 .qw-companion.is-compact .qw-companion-bubble {
   top: 10px;
   max-width: 66%;
@@ -111,11 +119,10 @@
 }
 
 .qw-companion-bubble p {
-  display: -webkit-box;
   margin: 0;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .qw-companion-bubble::after {
@@ -434,4 +441,18 @@
   border-top: 1.5px solid currentColor;
   border-right: 1.5px solid currentColor;
   transform: rotate(45deg);
+}
+
+.c3d-shadow {
+  position: absolute;
+  width: 56px;
+  height: 12px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(38, 34, 29, 0.42), transparent);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+}
+
+:root[data-theme="dark"] .c3d-shadow {
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent);
 }
