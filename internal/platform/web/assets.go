@@ -15,6 +15,7 @@ const (
 )
 
 func init() {
+	_ = mime.AddExtensionType(".mjs", "text/javascript; charset=utf-8")
 	_ = mime.AddExtensionType(".vrm", "model/gltf-binary")
 }
 

@@ -45,6 +45,13 @@ func TestStaticHandlerServesVRMModelWithContentTypeAndCache(t *testing.T) {
 	if cc := model.Header().Get("Cache-Control"); cc != artCacheControl {
 		t.Fatalf("model cache = %q, want %q", cc, artCacheControl)
 	}
+	engine := serveStatic(t, "/static/vendor/companion3d-engine.min.mjs")
+	if engine.Code != http.StatusOK {
+		t.Fatalf("engine: code %d", engine.Code)
+	}
+	if ct := engine.Header().Get("Content-Type"); !strings.Contains(ct, "javascript") {
+		t.Fatalf("engine content-type = %q, want javascript", ct)
+	}
 	missing := serveStatic(t, "/static/models/missing.vrm")
 	if missing.Code != http.StatusNotFound || missing.Header().Get("Cache-Control") != "" {
 		t.Fatalf("missing model: code %d, cache %q", missing.Code, missing.Header().Get("Cache-Control"))

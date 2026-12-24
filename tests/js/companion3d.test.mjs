@@ -1,7 +1,12 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const companion3d = require('../../internal/platform/web/assets/static/companion3d.js');
+const {
   DEFAULTS,
+  REQUIRED_LABELS,
   clampZoom,
   stepZoom,
   clampOrbit,
@@ -10,8 +15,25 @@ import {
   computeBlinkWeight,
   computeWavePose,
   computeTalkingWeight,
+  validateLabels,
   mountCompanion,
-} from '../../internal/platform/web/assets/static/companion3d.js';
+} = companion3d;
+
+const VALID_LABELS = Object.freeze({
+  zoomIn: 'Zoom in',
+  zoomOut: 'Zoom out',
+  reset: 'Reset view',
+  play: 'Play animation',
+  pause: 'Pause animation',
+  stage: '3D companion',
+});
+
+describe('companion3d classic script exposure', () => {
+  test('attaches QWCompanion3D on globalThis and exports via module.exports', () => {
+    assert.equal(globalThis.QWCompanion3D, companion3d);
+    assert.equal(typeof globalThis.QWCompanion3D.mountCompanion, 'function');
+  });
+});
 
 describe('companion3d zoom and orbit limits', () => {
   test('clampZoom bounds zoom within min and max and handles non-finite input', () => {
@@ -81,11 +103,22 @@ describe('companion3d idle, blink, wave, and talking poses', () => {
   });
 });
 
-describe('companion3d graceful fallback without WebGL', () => {
+describe('companion3d required labels and graceful fallback', () => {
+  test('throws synchronously when options.labels is missing or incomplete', () => {
+    assert.throws(() => mountCompanion(null, { modelUrl: '/static/models/companion.vrm' }), TypeError);
+    for (const key of REQUIRED_LABELS) {
+      const partial = { ...VALID_LABELS };
+      delete partial[key];
+      assert.throws(() => validateLabels(partial), TypeError);
+      assert.throws(() => mountCompanion(null, { modelUrl: '/static/models/companion.vrm', labels: { ...VALID_LABELS, [key]: '   ' } }), TypeError);
+    }
+  });
+
   test('calls onError when element or WebGL is missing', async () => {
     let err = null;
     const ctrl = mountCompanion(null, {
-      modelUrl: '/static/missing.vrm',
+      modelUrl: '/static/models/companion.vrm',
+      labels: VALID_LABELS,
       onError(e) { err = e; },
     });
     await new Promise((r) => setImmediate(r));
