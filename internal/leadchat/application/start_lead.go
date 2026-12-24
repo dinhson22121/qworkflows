@@ -13,6 +13,7 @@ type StartLead struct {
 
 func (c StartLead) Execute(ctx context.Context, user, project, model string) (SessionInfo, error) {
 	s := c.Sessions
+	defer s.notifyListChanged()
 	if err := ctx.Err(); err != nil {
 		return SessionInfo{}, err
 	}

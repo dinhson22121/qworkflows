@@ -72,7 +72,7 @@ func New(cfg config.Config) (*App, error) {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		web.RenderNotFound(renderer, bundle, w, r)
 	})
-	chat, err := newLeadchatModule(cfg, agents.list, renderer, bundle)
+	chat, err := newLeadchatModule(cfg, agents.list, agents.publisher, renderer, bundle)
 	if err != nil {
 		return nil, err
 	}
