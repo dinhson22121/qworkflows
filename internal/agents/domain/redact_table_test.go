@@ -45,6 +45,7 @@ var tableHideCases = []redactCase{
 	{name: "schema words listed together are not a type", input: "password: string, required", want: "password: " + RedactedMarker},
 	{name: "sshpass dash p value", input: "sshpass -p hunter2 ssh host", want: "sshpass -p " + RedactedMarker + " ssh host"},
 	{name: "aws secret access key", input: "AWS_SECRET_ACCESS_KEY=abc123", want: "AWS_SECRET_ACCESS_KEY=" + RedactedMarker},
+	{name: "weak yaml block with secret-like body", input: "session: |\n  " + tableMixed + "\nnext: 1", want: "session: " + RedactedMarker + "\nnext: 1"},
 }
 
 var tableKeepCases = []redactCase{
@@ -83,6 +84,11 @@ var tableKeepCases = []redactCase{
 	{name: "uuid after session key", input: "session_id: 90300815-ce78-40cf-aa38-392e4200faf7"},
 	{name: "word hex id after session key", input: "session: agent-a2dd12e5a322df872"},
 	{name: "compound key that is not secret", input: "primary_pass_count: 3"},
+	{name: "arrow function with token parameter", input: "items.map(token => token.id)"},
+	{name: "rust scope path after secret key", input: "secret::Manager::new()"},
+	{name: "tokenizer assignment", input: `tokenizer = "cl100k_base"`},
+	{name: "tokenize call", input: "tokenize(text)"},
+	{name: "yaml block under vague key", input: "session_name: |\n  daily standup notes\nnext: 1"},
 }
 
 func TestTableHidesSecrets(t *testing.T) {

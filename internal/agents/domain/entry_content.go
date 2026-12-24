@@ -26,7 +26,7 @@ type rawBlock struct {
 func parseContent(raw json.RawMessage) []Block {
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
-		return []Block{{Kind: BlockText, Text: truncateRunes(text, MaxContentRunes)}}
+		return []Block{{Kind: BlockText, Text: truncateRedacted(text, MaxContentRunes)}}
 	}
 	var items []json.RawMessage
 	if json.Unmarshal(raw, &items) != nil {
@@ -48,7 +48,7 @@ func parseBlock(raw json.RawMessage) (Block, bool) {
 	}
 	switch item.Type {
 	case rawTypeText:
-		return Block{Kind: BlockText, Text: truncateRunes(item.Text, MaxContentRunes)}, true
+		return Block{Kind: BlockText, Text: truncateRedacted(item.Text, MaxContentRunes)}, true
 	case rawTypeToolUse:
 		return parseToolUse(item), true
 	case rawTypeToolResult:
@@ -56,7 +56,7 @@ func parseBlock(raw json.RawMessage) (Block, bool) {
 			Kind:      BlockToolResult,
 			ToolUseID: item.ToolUseID,
 			IsError:   item.IsError,
-			Text:      truncateRunes(resultText(item.Content), MaxContentRunes),
+			Text:      truncateRedacted(resultText(item.Content), MaxContentRunes),
 		}, true
 	default:
 		return Block{}, false

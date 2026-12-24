@@ -11,6 +11,7 @@ const (
 	MaxContentRunes = 20000
 	MaxSummaryRunes = 300
 	MaxDetailRunes  = 120
+	redactSpanRunes = 4096
 )
 
 var summaryFields = []string{"command", "file_path", "path", "pattern", "url", "description", "prompt", "query"}
@@ -35,10 +36,10 @@ func summarizeInput(raw json.RawMessage) string {
 	var fields map[string]json.RawMessage
 	if err := json.Unmarshal(raw, &fields); err == nil {
 		if value := firstSummaryField(fields); value != "" {
-			return truncateRunes(value, MaxSummaryRunes)
+			return truncateRedacted(value, MaxSummaryRunes)
 		}
 	}
-	return truncateRunes(compactJSON(raw), MaxSummaryRunes)
+	return truncateRedacted(compactJSON(raw), MaxSummaryRunes)
 }
 
 func describeInput(tool string, raw json.RawMessage) string {
@@ -55,6 +56,11 @@ func describeInput(tool string, raw json.RawMessage) string {
 	}
 	firstLine, _, _ := strings.Cut(strings.TrimSpace(Redact(detail)), "\n")
 	return truncateRunes(firstLine, MaxDetailRunes)
+}
+
+func truncateRedacted(s string, limit int) string {
+	window := truncateRunes(s, limit+redactSpanRunes)
+	return truncateRunes(Redact(window), limit)
 }
 
 func firstSummaryField(fields map[string]json.RawMessage) string {

@@ -105,9 +105,9 @@ func (s *Sessions) questionsOf(ev ProcessEvent) []domain.Question {
 
 func (s *Sessions) summaryOf(req domain.ToolRequest, questions []domain.Question) string {
 	if len(questions) == 0 {
-		return s.redacted(domain.Summarize(req))
+		return domain.SummarizeRedacted(req, s.redacted)
 	}
-	return domain.SummarizeText(s.redacted(questions[0].Text))
+	return domain.SummarizeTextRedacted(questions[0].Text, s.redacted)
 }
 
 func (s *Sessions) displayQuestions(questions []domain.Question) []domain.Question {
