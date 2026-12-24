@@ -17,6 +17,15 @@ func TestIsKeyMatchesSegmentsOnly(t *testing.T) {
 		{key: "author", want: false},
 		{key: "authority", want: false},
 		{key: "OAUTH_CLIENT", want: true},
+		{key: "DBPass", want: true},
+		{key: "SSHKey", want: true},
+		{key: "TLSKey", want: true},
+		{key: "AWSAuth", want: true},
+		{key: "JWTKey", want: true},
+		{key: "APIKeyID", want: true},
+		{key: "HTTPServer", want: false},
+		{key: "IDKeys", want: false},
+		{key: "KEYBOARD", want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.key, func(t *testing.T) {
@@ -88,5 +97,33 @@ func TestIsKeyMatchesPassphrasesAndNumberedKeys(t *testing.T) {
 		if IsKey(key) {
 			t.Errorf("IsKey(%q) = true, want false", key)
 		}
+	}
+}
+
+func TestIsWeakKeyMatchesOnlyTokensPassOrAuth(t *testing.T) {
+	tests := []struct {
+		key  string
+		want bool
+	}{
+		{key: "tokens", want: true},
+		{key: "max_tokens", want: true},
+		{key: "tokens_input", want: true},
+		{key: "DB_PASS", want: true},
+		{key: "auth", want: true},
+		{key: "password", want: false},
+		{key: "token", want: false},
+		{key: "accessToken", want: false},
+		{key: "oauth_token", want: false},
+		{key: "api_key", want: false},
+		{key: "password_tokens", want: false},
+		{key: "passkey", want: false},
+		{key: "author", want: false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			if got := IsWeakKey(tt.key); got != tt.want {
+				t.Fatalf("IsWeakKey(%q) = %v, want %v", tt.key, got, tt.want)
+			}
+		})
 	}
 }

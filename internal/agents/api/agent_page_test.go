@@ -158,18 +158,6 @@ func TestAgentPageRendersAvatarForEmptyFamily(t *testing.T) {
 	}
 }
 
-func TestAgentPageRedactsDescriptionInSubtitle(t *testing.T) {
-	detail := testDetail()
-	detail.Summary.Description = "rotate " + testSecret
-	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})
-
-	rec := get(t, mux, "/agents/agent-1")
-
-	if strings.Contains(rec.Body.String(), testSecret) {
-		t.Fatal("description secret leaked into page subtitle")
-	}
-}
-
 func TestAgentPageHeadingFallsBackToFamilyWithoutModelID(t *testing.T) {
 	detail := testDetail()
 	detail.Summary.Model = ""

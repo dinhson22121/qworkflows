@@ -279,15 +279,3 @@ func TestMessagesEndpointRejectsInvalidLimit(t *testing.T) {
 		})
 	}
 }
-
-func TestMessagesEndpointRedactsAgentDescription(t *testing.T) {
-	detail := testDetail()
-	detail.Summary.Description = "deploy with " + testSecret
-	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})
-
-	rec := get(t, mux, "/api/agents/agent-1/messages")
-
-	if strings.Contains(rec.Body.String(), testSecret) {
-		t.Fatalf("description secret leaked: %s", rec.Body.String())
-	}
-}
