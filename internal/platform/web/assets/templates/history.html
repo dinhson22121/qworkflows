@@ -130,107 +130,144 @@
     <div class="hist-inspector-backdrop" data-inspector-close="{{.CloseHref}}"{{if not .Explicit}} data-auto-selected="true"{{end}}></div>
     <aside class="hist-inspector" aria-label="{{.Heading}}" data-close-href="{{.CloseHref}}"{{if not .Explicit}} data-auto-selected="true"{{end}}>
       <div class="hist-inspector-head">
-        <h2 class="hist-inspector-title">{{.Heading}}</h2>
-        <a class="qw-icon-btn hist-inspector-close" href="{{.CloseHref}}" aria-label="{{call $.T "history.inspector.close"}}">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-        </a>
+        <div class="hist-inspector-head-main">
+          {{if .Eyebrow}}<span class="hist-inspector-eyebrow hist-mono" title="{{.EyebrowTitle}}">{{.Eyebrow}}</span>{{end}}
+          <h2 class="hist-inspector-task">{{.Task}}</h2>
+        </div>
+        <div class="hist-inspector-head-right">
+          <span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span>
+          <a class="qw-icon-btn hist-inspector-close" href="{{.CloseHref}}" aria-label="{{call $.T "history.inspector.close"}}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </a>
+        </div>
       </div>
 
       <div class="hist-inspector-body" data-scroll-key="hist-inspector">
-        <div class="hist-inspector-subject">
-          <div class="hist-inspector-subject-text">
-            <h3 class="hist-inspector-task">{{.Task}}</h3>
-            {{if .Project}}<p class="hist-inspector-proj">{{.Project}}</p>{{end}}
+        <dl class="hist-kv-list">
+          <div class="hist-kv-row">
+            <dt>{{call $.T "history.inspector.status"}}</dt>
+            <dd><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></dd>
           </div>
-          <span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span>
-        </div>
-
-        <dl class="hist-meta-grid">
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.agent"}}</dt>
-            <dd>{{.Agent}}</dd>
-          </div>
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.model"}}</dt>
-            <dd title="{{.ModelTitle}}">{{.Model}}</dd>
-          </div>
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.project"}}</dt>
-            <dd>{{if .Project}}{{.Project}}{{else}}—{{end}}</dd>
-          </div>
-          <div class="hist-meta-item">
+          <div class="hist-kv-row">
             <dt>{{call $.T "history.inspector.source"}}</dt>
             <dd>{{.Source}}</dd>
           </div>
-          {{if or .Branch .Ticket}}
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.branch"}}</dt>
-            <dd class="hist-mono">{{if .Branch}}{{.Branch}}{{else}}—{{end}}</dd>
+          <div class="hist-kv-row">
+            <dt>{{call $.T "history.inspector.project"}}</dt>
+            <dd>{{if .Project}}{{.Project}}{{else}}—{{end}}</dd>
           </div>
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.ticket"}}</dt>
-            <dd class="hist-mono">{{if .Ticket}}{{.Ticket}}{{else}}—{{end}}</dd>
+          {{if .Branch}}
+          <div class="hist-kv-row">
+            <dt>{{call $.T "history.inspector.branch"}}</dt>
+            <dd class="hist-mono">{{.Branch}}</dd>
           </div>
           {{end}}
-          <div class="hist-meta-item">
+          {{if .Folder}}
+          <div class="hist-kv-row">
+            <dt>{{call $.T "history.inspector.folder"}}</dt>
+            <dd class="hist-mono hist-folder-val" title="{{.FolderTitle}}">{{.Folder}}</dd>
+          </div>
+          {{end}}
+          <div class="hist-kv-row">
             <dt>{{call $.T "history.inspector.last_activity"}}</dt>
-            <dd>{{if .LastActivity}}{{.LastActivity}}{{else}}—{{end}}</dd>
+            <dd{{if .LastActivityExact}} title="{{.LastActivityExact}}"{{end}}>{{if .LastActivityRel}}{{.LastActivityRel}}{{else}}—{{end}}</dd>
           </div>
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.duration"}}</dt>
-            <dd>{{.Duration}}</dd>
+          {{if .Started}}
+          <div class="hist-kv-row">
+            <dt>{{call $.T "history.inspector.started"}}</dt>
+            <dd>{{.Started}}</dd>
           </div>
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.tokens"}}</dt>
-            <dd title="{{.TokensTotalTitle}}">{{.TokensTotal}}</dd>
-          </div>
-          <div class="hist-meta-item">
-            <dt>{{call $.T "history.inspector.cost"}}</dt>
-            <dd>
-              {{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}
-              {{if .PricedPartNote}}<span class="hist-priced-note">{{.PricedPartNote}}</span>{{end}}
-            </dd>
-          </div>
+          {{end}}
         </dl>
 
-        <div class="hist-token-breakdown">
-          <div class="hist-token-stat">
-            <span class="hist-token-label">{{call $.T "history.inspector.tokens_input"}}</span>
-            <span class="hist-token-val" title="{{.TokensInputTitle}}">{{.TokensInput}}</span>
-          </div>
-          <div class="hist-token-stat">
-            <span class="hist-token-label">{{call $.T "history.inspector.tokens_output"}}</span>
-            <span class="hist-token-val" title="{{.TokensOutputTitle}}">{{.TokensOutput}}</span>
-          </div>
-          <div class="hist-token-stat">
-            <span class="hist-token-label">{{call $.T "history.inspector.tokens_cache"}}</span>
-            <span class="hist-token-val" title="{{.TokensCacheTitle}}">{{.TokensCache}}</span>
-          </div>
-        </div>
+        <details class="hist-cost-block" open data-details-key="hist-cost:{{.Key}}">
+          <summary class="hist-cost-summary">
+            <span class="hist-cost-summary-line">
+              <strong title="{{.SummaryTokensFull}}">{{.SummaryTokens}}</strong>
+              <span class="hist-sep" aria-hidden="true">·</span>
+              <span class="{{if .SummaryUnpriced}}hist-unpriced-inline{{else}}hist-cost-strong{{end}}"{{if .SummaryCostTitle}} title="{{.SummaryCostTitle}}"{{end}}>{{.SummaryCost}}</span>
+              <span class="hist-sep" aria-hidden="true">·</span>
+              <span>{{.SummaryAgents}}</span>
+              <span class="hist-sep" aria-hidden="true">·</span>
+              <span title="{{.SummaryDurTitle}}">{{.SummaryDuration}}</span>
+            </span>
+            <svg class="hist-cost-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 6 4 4 4-4"/></svg>
+          </summary>
 
-        {{if .IsGroup}}
-        <div class="hist-inspector-section">
-          <h4 class="hist-inspector-subhead">{{call $.T "history.inspector.agents"}}</h4>
-          <ul class="hist-agent-list">
-            {{range .Agents}}
-            <li class="hist-agent-row">
-              <a class="hist-agent-item" href="{{.SelectHref}}">
-                <div class="hist-agent-item-top">
-                  <span class="hist-agent-item-name">{{.Type}} · {{.Model}}</span>
-                  <span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span>
-                </div>
-                <div class="hist-agent-item-meta">
-                  <span>{{.Tokens}}</span>
-                  <span>{{if .Unpriced}}<span class="hist-unpriced">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</span>
-                </div>
-              </a>
-              <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-              </a>
-            </li>
+          <div class="hist-cost-body">
+            {{if .ModelShares}}
+            <div class="hist-model-bar" role="img" aria-label="{{call $.T "history.inspector.model_bar_label"}}">
+              {{range .ModelShares}}
+              <span class="hist-model-seg {{.FamilyClass}} {{.PctClass}}" title="{{.AriaLabel}}"></span>
+              {{end}}
+            </div>
+            <ul class="hist-model-list">
+              {{range .ModelShares}}
+              <li class="hist-model-row">
+                <span class="hist-fam-dot {{.FamilyClass}}" aria-hidden="true"></span>
+                <span class="hist-model-name" title="{{.RawName}}">{{.Name}}</span>
+                <span class="hist-model-tokens" title="{{.TokensTitle}}">{{.Tokens}}</span>
+                <span class="hist-model-pct">{{.Percent}}%</span>
+                <span class="hist-model-cost{{if .Unpriced}} is-unpriced{{end}}"{{if .CostTitle}} title="{{.CostTitle}}"{{end}}>{{.Cost}}</span>
+              </li>
+              {{end}}
+            </ul>
             {{end}}
-          </ul>
-        </div>
+
+            {{if .PricedPartNote}}<p class="hist-priced-note">{{.PricedPartNote}}</p>{{end}}
+
+            <div class="hist-token-split">
+              <span title="{{.TokensInputTitle}}">{{call $.T "history.inspector.tokens_input"}}: <strong>{{.TokensInput}}</strong></span>
+              <span title="{{.TokensOutputTitle}}">{{call $.T "history.inspector.tokens_output"}}: <strong>{{.TokensOutput}}</strong></span>
+              <span title="{{.TokensCacheTitle}}">{{call $.T "history.inspector.tokens_cache"}}: <strong>{{.TokensCache}}</strong></span>
+            </div>
+
+            {{if .Agents}}
+            <ul class="hist-agent-lines">
+              {{range .Agents}}
+              <li class="hist-agent-line">
+                <span class="hist-role-chip {{.FamilyClass}}"><span class="hist-fam-dot {{.FamilyClass}}" aria-hidden="true"></span>{{.Role}}</span>
+                <span class="hist-agent-model" title="{{.ModelTitle}}">{{.Model}}</span>
+                <span class="hist-agent-tok" title="{{.TokensTitle}}">{{.Tokens}}</span>
+                <span class="hist-agent-cost{{if .Unpriced}} is-unpriced{{end}}">{{.Cost}}</span>
+                <span class="hist-agent-dur">{{.Duration}}</span>
+                <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                </a>
+              </li>
+              {{end}}
+            </ul>
+            {{if .ExtraAgents}}
+            <details class="hist-more-agents" data-details-key="hist-more-agents:{{.Key}}">
+              <summary class="hist-more-summary">{{.ExtraAgentsLabel}}</summary>
+              <ul class="hist-agent-lines">
+                {{range .ExtraAgents}}
+                <li class="hist-agent-line">
+                  <span class="hist-role-chip {{.FamilyClass}}"><span class="hist-fam-dot {{.FamilyClass}}" aria-hidden="true"></span>{{.Role}}</span>
+                  <span class="hist-agent-model" title="{{.ModelTitle}}">{{.Model}}</span>
+                  <span class="hist-agent-tok" title="{{.TokensTitle}}">{{.Tokens}}</span>
+                  <span class="hist-agent-cost{{if .Unpriced}} is-unpriced{{end}}">{{.Cost}}</span>
+                  <span class="hist-agent-dur">{{.Duration}}</span>
+                  <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  </a>
+                </li>
+                {{end}}
+              </ul>
+            </details>
+            {{end}}
+            {{end}}
+          </div>
+        </details>
+
+        {{if .Description}}
+        <section class="hist-desc-section" aria-label="{{call $.T "history.inspector.description"}}">
+          <h3 class="hist-inspector-subhead">{{call $.T "history.inspector.description"}}</h3>
+          <p class="hist-desc-text{{if .DescriptionLong}} is-clamped{{end}}">{{.Description}}</p>
+          {{if .DescriptionLong}}
+          <button type="button" class="hist-desc-toggle" data-desc-toggle aria-expanded="false" data-more-label="{{call $.T "history.inspector.show_more_desc"}}" data-less-label="{{call $.T "history.inspector.show_less_desc"}}">{{call $.T "history.inspector.show_more_desc"}}</button>
+          {{end}}
+        </section>
         {{end}}
       </div>
 

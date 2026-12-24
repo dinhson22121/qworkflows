@@ -121,6 +121,21 @@
         return;
       }
 
+      const descBtn = target.closest('[data-desc-toggle]');
+      if (descBtn) {
+        event.preventDefault();
+        const section = descBtn.closest('.hist-desc-section');
+        const text = section && section.querySelector('.hist-desc-text');
+        if (text) {
+          const expanded = text.classList.toggle('is-clamped') === false;
+          descBtn.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          descBtn.textContent = expanded
+            ? (descBtn.getAttribute('data-less-label') || '')
+            : (descBtn.getAttribute('data-more-label') || '');
+        }
+        return;
+      }
+
       const backdrop = target.closest('[data-inspector-close]');
       if (backdrop) {
         event.preventDefault();

@@ -166,3 +166,43 @@ test('an open group stays open when a refresh re-renders its rows', () => {
   assert.equal(btn.getAttribute('aria-expanded'), 'true');
   assert.equal(child.hidden, false);
 });
+
+test('onClick toggles description clamp and button label', () => {
+  let clamped = true;
+  const textEl = {
+    classList: {
+      toggle(cls) {
+        if (cls === 'is-clamped') clamped = !clamped;
+        return clamped;
+      },
+    },
+  };
+  const section = {
+    querySelector(sel) { return sel === '.hist-desc-text' ? textEl : null; },
+  };
+  const btn = fakeElement({
+    'data-desc-toggle': '',
+    'data-more-label': 'Show more',
+    'data-less-label': 'Show less',
+    'aria-expanded': 'false',
+    textContent: 'Show more',
+  });
+  btn.closest = (sel) => {
+    if (sel === '[data-desc-toggle]') return btn;
+    if (sel === '.hist-desc-section') return section;
+    return null;
+  };
+  const ctrl = createHistoryController({
+    document: { getElementById() { return null; }, addEventListener() {} },
+  });
+
+  ctrl.onClick({ target: btn, preventDefault() {} });
+  assert.equal(clamped, false);
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  assert.equal(btn.textContent, 'Show less');
+
+  ctrl.onClick({ target: btn, preventDefault() {} });
+  assert.equal(clamped, true);
+  assert.equal(btn.getAttribute('aria-expanded'), 'false');
+  assert.equal(btn.textContent, 'Show more');
+});

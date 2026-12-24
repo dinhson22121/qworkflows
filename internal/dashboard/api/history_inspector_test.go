@@ -1,0 +1,119 @@
+package api
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+)
+
+func TestFormatFolderPathAndMiddleEllipsis(t *testing.T) {
+	home := "/Users/dinhson"
+	short := formatFolderPath("/Users/dinhson/Projects/qgate", home)
+	if short != "~/Projects/qgate" {
+		t.Fatalf("short = %q", short)
+	}
+	long := formatFolderPath("/Users/dinhson/Projects/linhtinh/qworkflows-wt/QES-157-very-long-folder-name", home)
+	if !strings.HasPrefix(long, "~/Projects/") || !strings.Contains(long, "…") || !strings.HasSuffix(long, "folder-name") {
+		t.Fatalf("long = %q", long)
+	}
+	if formatFolderPath("/Users/dinhson", home) != "~" {
+		t.Fatalf("home itself did not collapse to ~")
+	}
+}
+
+func TestHistoryInspectorRendersRichDetailsAndExtraAgents(t *testing.T) {
+	agents := make([]application.HistoryAgent, 0, 14)
+	for i := range 14 {
+		role := "general-purpose"
+		isLead := false
+		cost := 0.004
+		unpriced := false
+		if i == 0 {
+			role = "lead"
+			isLead = true
+			cost = 3.20
+		}
+		if i == 1 {
+			cost = 0
+			unpriced = true
+		}
+		agents = append(agents, application.HistoryAgent{
+			ID:           fmt.Sprintf("ag-%02d", i),
+			Type:         role,
+			Family:       "opus",
+			Model:        "claude-opus-5-6",
+			Task:         "task",
+			Description:  strings.Repeat("Detailed task description line.\n", 8),
+			Project:      "qworkflows",
+			Cwd:          "/Users/dev/Projects/linhtinh/qworkflows-wt/QES-157",
+			Branch:       "feat/QES-157-history-details",
+			Ticket:       "QES-157",
+			Source:       "claude_code",
+			Status:       "finished",
+			FirstSeen:    testNow.Add(-90 * time.Minute),
+			LastActivity: testNow.Add(-1 * time.Minute),
+			Duration:     5 * time.Minute,
+			Tokens:       application.HistoryTokens{Input: 1000, Output: 500, CacheRead: 200, Total: 1700},
+			Cost:         cost,
+			Unpriced:     unpriced,
+			IsLead:       isLead,
+		})
+	}
+	group := application.HistoryGroup{
+		ID:              "group:QES-157",
+		Task:            "QES-157 richer details",
+		Description:     agents[0].Description,
+		Project:         "qworkflows",
+		Cwd:             agents[0].Cwd,
+		Branch:          "feat/QES-157-history-details",
+		Ticket:          "QES-157",
+		Sources:         []string{"claude_code"},
+		Status:          "finished",
+		FirstSeen:       testNow.Add(-90 * time.Minute),
+		LastActivity:    testNow.Add(-1 * time.Minute),
+		Duration:        89 * time.Minute,
+		WorkingDuration: 70 * time.Minute,
+		Tokens:          application.HistoryTokens{Input: 14000, Output: 7000, CacheRead: 2800, Total: 23800},
+		Cost:            3.25,
+		Unpriced:        false,
+		AgentCount:      14,
+		LeadID:          "ag-00",
+		ModelBreakdown: []application.HistoryModelShare{
+			{Model: "claude-opus-5-6", Family: "opus", Tokens: 20000, Percent: 84, Cost: 3.25},
+			{Model: "gemini-4-neon", Family: "gemini", Tokens: 3800, Percent: 16, Unpriced: true},
+		},
+		Agents: agents,
+	}
+	uc := &fakeHistory{page: application.HistoryPage{
+		Groups:   []application.HistoryGroup{group},
+		Selected: &application.HistorySelection{IsGroup: true, Explicit: true, Group: group},
+	}}
+
+	rec := get(t, newHistoryHandler(t, uc), "/history", map[string]string{"Accept-Language": "vi"})
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	for _, want := range []string{
+		`data-details-key="hist-cost:group:QES-157"`,
+		`data-details-key="hist-more-agents:group:QES-157"`,
+		`1 phút trước`,
+		`Tổng thời gian làm việc của các agent`,
+		`hist-model-bar`,
+		`pct-84`,
+		`pct-16`,
+		`Chưa có giá`,
+		`≈&lt;$0.01`,
+		`n/a`,
+		`Xem thêm (2)`,
+		`data-desc-toggle`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("missing %q in rendered inspector HTML", want)
+		}
+	}
+}
