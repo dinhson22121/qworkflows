@@ -24,6 +24,10 @@ var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js"
 type ChatPanelResult struct {
 	HTML             template.HTML
 	HeadHTML         template.HTML
+	NewButtonHTML    template.HTML
+	StartFormHTML    template.HTML
+	Labels           string
+	HasLeads         bool
 	HasSelectedLead  bool
 	SelectedLeadID   string
 	LeadByCLISession map[string]string

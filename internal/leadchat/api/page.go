@@ -11,15 +11,21 @@ import (
 )
 
 const (
-	queryLead         = "lead"
-	workspaceRedirect = "/workspace"
-	chatPanelFragment = "chat_panel"
-	chatHeadFragment  = "chat_panel_head"
+	queryLead             = "lead"
+	workspaceRedirect     = "/workspace"
+	chatPanelFragment     = "chat_panel"
+	chatHeadFragment      = "chat_panel_head"
+	chatNewButtonFragment = "chat_new_button"
+	chatStartFormFragment = "chat_start_form"
 )
 
 type PanelResult struct {
 	HTML             template.HTML
 	HeadHTML         template.HTML
+	NewButtonHTML    template.HTML
+	StartFormHTML    template.HTML
+	Labels           string
+	HasLeads         bool
 	HasSelectedLead  bool
 	SelectedLeadID   string
 	LeadByCLISession map[string]string
@@ -57,18 +63,37 @@ func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceA
 		}
 		return PanelResult{
 			HTML:             html,
+			HasLeads:         len(sessions) > 0,
 			HasSelectedLead:  true,
 			SelectedLeadID:   selectedID,
 			LeadByCLISession: leadByCLI,
 		}, nil
 	}
 	view := newChatPageView(page, p.h.deps.Redact, data)
-	headHTML, err := p.h.deps.Renderer.RenderFragment(chatHeadFragment, view)
+	if len(sessions) > 0 {
+		headHTML, err := p.h.deps.Renderer.RenderFragment(chatHeadFragment, view)
+		if err != nil {
+			return PanelResult{}, err
+		}
+		return PanelResult{
+			HeadHTML:         headHTML,
+			Labels:           view.Labels,
+			HasLeads:         true,
+			LeadByCLISession: leadByCLI,
+		}, nil
+	}
+	buttonHTML, err := p.h.deps.Renderer.RenderFragment(chatNewButtonFragment, view)
+	if err != nil {
+		return PanelResult{}, err
+	}
+	formHTML, err := p.h.deps.Renderer.RenderFragment(chatStartFormFragment, view)
 	if err != nil {
 		return PanelResult{}, err
 	}
 	return PanelResult{
-		HeadHTML:         headHTML,
+		NewButtonHTML:    buttonHTML,
+		StartFormHTML:    formHTML,
+		Labels:           view.Labels,
 		LeadByCLISession: leadByCLI,
 	}, nil
 }

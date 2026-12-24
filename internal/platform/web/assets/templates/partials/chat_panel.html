@@ -1,15 +1,6 @@
-{{define "chat_bar"}}
-<div class="ws-panel-head chat-bar">
-  <nav class="chat-chips" aria-label="{{call .T "chat.leads.title"}}">
-    {{range .Leads}}
-    <a class="chat-lead chat-chip-link{{if .Selected}} is-selected{{end}}" data-lead-id="{{.ID}}" href="/workspace?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
-      <span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>
-      <span>{{.Project}}</span>
-    </a>
-    {{end}}
-  </nav>
-  <button id="chat-new-toggle" type="button" class="chat-btn-primary chat-new-btn" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>
-</div>
+{{define "chat_new_button"}}<button id="chat-new-toggle" type="button" class="chat-btn-primary chat-new-btn" aria-expanded="false" aria-controls="chat-start">{{call .T "chat.new.toggle"}}</button>{{end}}
+
+{{define "chat_start_form"}}
 <form id="chat-start" class="chat-start" action="/api/leads" method="post" hidden>
   {{if .Projects}}
   <label class="chat-field" for="chat-start-project">{{call .T "chat.new.project"}}
@@ -26,8 +17,23 @@
 </form>
 {{end}}
 
+{{define "chat_bar"}}
+<div class="ws-panel-head chat-bar">
+  <nav class="chat-chips" aria-label="{{call .T "chat.leads.title"}}">
+    {{range .Leads}}
+    <a class="chat-lead chat-chip-link{{if .Selected}} is-selected{{end}}" data-lead-id="{{.ID}}" href="/workspace?lead={{.ID}}"{{if .Selected}} aria-current="true"{{end}}>
+      <span class="chat-dot {{.StateClass}}" aria-hidden="true"></span>
+      <span>{{.Project}}</span>
+    </a>
+    {{end}}
+  </nav>
+  {{template "chat_new_button" .}}
+</div>
+{{template "chat_start_form" .}}
+{{end}}
+
 {{define "chat_panel_head"}}
-<div id="chat-root" class="chat-panel-head-wrap" data-lead-id="" data-labels="{{.Labels}}">
+<div class="chat-panel-head-wrap">
   {{template "chat_bar" .}}
 </div>
 {{end}}

@@ -53,6 +53,10 @@ func (a chatPanelAdapter) RenderPanel(r *http.Request, page web.Page, leadID str
 	return dashboardapi.ChatPanelResult{
 		HTML:             res.HTML,
 		HeadHTML:         res.HeadHTML,
+		NewButtonHTML:    res.NewButtonHTML,
+		StartFormHTML:    res.StartFormHTML,
+		Labels:           res.Labels,
+		HasLeads:         res.HasLeads,
 		HasSelectedLead:  res.HasSelectedLead,
 		SelectedLeadID:   res.SelectedLeadID,
 		LeadByCLISession: res.LeadByCLISession,
