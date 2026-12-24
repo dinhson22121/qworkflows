@@ -9,9 +9,8 @@ import (
 )
 
 const (
-	artPathPrefix   = "/static/art/"
-	modelPathPrefix = "/static/models/"
-	artCacheControl = "public, max-age=604800"
+	modelPathPrefix   = "/static/models/"
+	modelCacheControl = "public, max-age=604800"
 )
 
 func init() {
@@ -29,8 +28,8 @@ func StaticHandler() http.Handler {
 	}
 	files := http.StripPrefix("/static/", http.FileServerFS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, artPathPrefix) || strings.HasPrefix(r.URL.Path, modelPathPrefix) {
-			w.Header().Set("Cache-Control", artCacheControl)
+		if strings.HasPrefix(r.URL.Path, modelPathPrefix) {
+			w.Header().Set("Cache-Control", modelCacheControl)
 		}
 		files.ServeHTTP(w, r)
 	})

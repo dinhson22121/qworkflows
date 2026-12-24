@@ -23,13 +23,6 @@ func TestStaticHandlerServesStylesheetWithoutCacheHeader(t *testing.T) {
 	}
 }
 
-func TestStaticHandlerDoesNotCacheMissingArt(t *testing.T) {
-	missing := serveStatic(t, "/static/art/missing.png")
-	if missing.Code != http.StatusNotFound || missing.Header().Get("Cache-Control") != "" {
-		t.Fatalf("missing art: code %d, cache %q", missing.Code, missing.Header().Get("Cache-Control"))
-	}
-}
-
 func TestStaticHandlerServesVRMModelWithContentTypeAndCache(t *testing.T) {
 	model := serveStatic(t, "/static/models/companion.vrm")
 	if model.Code != http.StatusOK {
@@ -38,8 +31,8 @@ func TestStaticHandlerServesVRMModelWithContentTypeAndCache(t *testing.T) {
 	if ct := model.Header().Get("Content-Type"); ct != "model/gltf-binary" {
 		t.Fatalf("model content-type = %q, want model/gltf-binary", ct)
 	}
-	if cc := model.Header().Get("Cache-Control"); cc != artCacheControl {
-		t.Fatalf("model cache = %q, want %q", cc, artCacheControl)
+	if cc := model.Header().Get("Cache-Control"); cc != modelCacheControl {
+		t.Fatalf("model cache = %q, want %q", cc, modelCacheControl)
 	}
 	engine := serveStatic(t, "/static/vendor/companion3d-engine.min.mjs")
 	if engine.Code != http.StatusOK {
