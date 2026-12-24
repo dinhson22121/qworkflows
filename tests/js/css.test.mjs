@@ -38,3 +38,11 @@ describe('own stylesheets', () => {
     });
   }
 });
+
+describe('history cards on a phone', () => {
+  test('the task cell is as wide as the card', () => {
+    const css = readFileSync(new URL('history.css', STATIC), 'utf8');
+    const mobile = css.slice(css.indexOf('@media (max-width: 720px)'));
+    assert.match(mobile, /\.hist-cell-task \{[^}]*max-width: none;/);
+  });
+});

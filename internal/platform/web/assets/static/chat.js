@@ -49,6 +49,7 @@
   const RETRY_MIN_MS = 1000;
   const RETRY_MAX_MS = 30000;
   const ERROR_NOT_FOUND = 'not_found';
+  const ERROR_UNKNOWN_REQUEST = 'unknown_request';
   const CARD_SELECTOR = '.chat-perm';
   const PENDING_SELECTOR = '.chat-perm-deny, .chat-question-skip';
   const CHIP_BAR_SELECTOR = '.chat-thread-list[data-group="leads"]';
@@ -1171,6 +1172,7 @@
       stream.addEventListener(EVENT_END, () => {
         state.finished = true;
         halt();
+        ctx.settle?.();
       });
       stream.addEventListener('error', () => fail(stream));
     };
@@ -1308,6 +1310,7 @@
     });
     const url = `${config.decisionBase}/permissions/${encodeURIComponent(requestId)}`;
     postJson(url, body).catch((error) => {
+      if (error.code === ERROR_UNKNOWN_REQUEST) return;
       buttons.forEach((button, index) => {
         button.disabled = previous[index];
       });

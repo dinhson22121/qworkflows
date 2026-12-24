@@ -169,3 +169,36 @@ func TestInspectorHeadTextAvoidsDuplicateTicket(t *testing.T) {
 		t.Fatalf("got eyebrow=%q title=%q, want empty eyebrow when title equals ticket", eb2, title2)
 	}
 }
+
+func TestHistoryRowsCarryNoUnusedCellLabels(t *testing.T) {
+	uc := &fakeHistory{page: application.HistoryPage{Groups: []application.HistoryGroup{{
+		ID:         "group:QES-1",
+		AgentCount: 2,
+		AutoOpen:   true,
+		Agents:     []application.HistoryAgent{{ID: "a1"}, {ID: "a2"}},
+	}}}}
+
+	rec := get(t, newHistoryHandler(t, uc), "/history", nil)
+
+	if body := rec.Body.String(); !strings.Contains(body, "hist-child-row") || strings.Contains(body, "data-label=") {
+		t.Fatalf("child rows missing or cells still labelled")
+	}
+}
+
+func TestHistoryRendersAgentRowsOnlyForOpenGroups(t *testing.T) {
+	for _, open := range []bool{false, true} {
+		uc := &fakeHistory{page: application.HistoryPage{Groups: []application.HistoryGroup{{ID: "g1", AgentCount: 2, AutoOpen: open, Agents: []application.HistoryAgent{{ID: "a1"}, {ID: "a2"}}}}}}
+
+		body := get(t, newHistoryHandler(t, uc), "/history", nil).Body.String()
+
+		if got := strings.Count(body, `data-agent-id="a`); (got == 2) != open || (!open && strings.Contains(body, "hist-child-row")) {
+			t.Fatalf("open=%v rendered %d agent rows:\n%s", open, got, body)
+		}
+		if !strings.Contains(body, `data-group-toggle="g1"`) || !strings.Contains(body, `href="/history?open=g1"`) {
+			t.Fatalf("toggle link missing: %s", body)
+		}
+		if !strings.Contains(body, `id="live-indicator"`) {
+			t.Fatalf("no load error indicator: %s", body)
+		}
+	}
+}

@@ -18,4 +18,6 @@ type Message struct {
 	HasResult bool
 	IsError   bool
 	Time      time.Time
+
+	Unterminated bool
 }

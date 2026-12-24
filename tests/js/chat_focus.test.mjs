@@ -89,12 +89,13 @@ function fixture(t, respond) {
   const ctx = { doc, labels: {}, banner: { textContent: '', hidden: true }, answer() {} };
   ctx.decide = (requestId, decision, buttons) => chat.submitDecision({ labels: {}, decisionBase: '/api/leads/l' }, ctx, requestId, { decision }, buttons);
   ctx.labels['chat.state.stopped'] = 'Stopped';
-  return { doc, log, render: chat.createLogRenderer(log, ctx) };
+  return { doc, log, ctx, render: chat.createLogRenderer(log, ctx) };
 }
 
 const pending = (id) => ({ key: id, kind: 'permission', requestId: id, toolName: 'Write', summary: 's', detail: '', detailTruncated: false, decision: null, questions: [] });
 const accepted = () => ({ ok: true, status: 200, text: async () => '', headers: { get: () => '' } });
 const refused = () => ({ ok: false, status: 500, json: async () => ({}), headers: { get: () => '' } });
+const decidedElsewhere = () => ({ ok: false, status: 409, json: async () => ({ error: 'unknown_request' }), headers: { get: () => '' } });
 
 function press(doc, log, selector) {
   const button = log.querySelectorAll(selector)[0];
@@ -150,4 +151,20 @@ describe('keyboard focus while a decision is submitted', () => {
     await flush();
     assert.equal(doc.activeElement, deny);
   });
+});
+
+describe('a decision another tab made first', () => {
+  for (const selector of ['.chat-perm-allow', '.chat-question-skip']) {
+    test(`shows no error and keeps ${selector} waiting for the outcome`, async (t) => {
+      const { doc, log, ctx, render } = fixture(t, decidedElsewhere);
+      const row = pending('a');
+      render([selector === '.chat-perm-allow' ? row : { ...row, questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] }]);
+
+      const button = press(doc, log, selector);
+      await flush();
+
+      assert.equal(ctx.banner.hidden, true);
+      assert.equal(button.disabled, true);
+    });
+  }
 });

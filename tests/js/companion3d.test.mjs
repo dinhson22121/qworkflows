@@ -212,3 +212,22 @@ describe('companion3d context and click', () => {
     assert.equal(companion3d.isClickOnCharacter({ x: 120, y: 90 }, { x: 120, y: 90 }, box), false);
   });
 });
+
+describe('companion3d Space on something focused inside the stage', () => {
+  function press(target) {
+    const calls = [];
+    const s = { stage: {}, paused: false, controller: { pause: () => calls.push('pause'), play: () => calls.push('play') } };
+    let prevented = false;
+    companion3d.createInput(s, {}, {}).onKeyDown({ key: ' ', target: target ?? s.stage, preventDefault: () => { prevented = true; } });
+    return { calls, prevented };
+  }
+
+  test('pauses when the stage itself has focus', () => {
+    assert.deepEqual(press(), { calls: ['pause'], prevented: true });
+  });
+
+  test('is left to the focused button or link', () => {
+    assert.deepEqual(press({ tagName: 'BUTTON' }), { calls: [], prevented: false });
+    assert.deepEqual(press({ tagName: 'A' }), { calls: [], prevented: false });
+  });
+});

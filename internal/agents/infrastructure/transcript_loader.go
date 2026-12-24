@@ -21,15 +21,26 @@ func (l FileTranscriptLoader) LoadMessages(sandbox, path string) ([]domain.Messa
 	}
 	defer file.Close()
 	tmp := domain.NewLead("", "")
-	_, err = streamLines(file, 0, func(line []byte, _ int64) {
+	apply := func(line []byte) {
 		if entry, ok := domain.ParseEntry(line); ok {
 			tmp.ApplyEntry(entry)
 		}
-	})
+	}
+	_, err = streamLines(file, 0, func(line []byte) {
+		terminated := tmp.LastSeq()
+		apply(line)
+		markUnterminated(tmp.Messages, terminated)
+	}, func(line []byte, _ int64) { apply(line) })
 	if err != nil {
 		return nil, err
 	}
 	return tmp.Messages, nil
+}
+
+func markUnterminated(messages []domain.Message, afterSeq int64) {
+	for i := len(messages) - 1; i >= 0 && messages[i].Seq > afterSeq; i-- {
+		messages[i].Unterminated = true
+	}
 }
 
 func (l FileTranscriptLoader) stat(sandbox, path string) (fileStamp, error) {
