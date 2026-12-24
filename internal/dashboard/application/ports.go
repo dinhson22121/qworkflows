@@ -1,7 +1,6 @@
 package application
 
 import (
-	"context"
 	"errors"
 	"time"
 
@@ -11,29 +10,6 @@ import (
 
 type AgentLister interface {
 	Execute(now time.Time) []agentsapp.Summary
-}
-
-type CIState string
-
-const (
-	CIUnknown CIState = "unknown"
-	CIPassing CIState = "passing"
-	CIFailing CIState = "failing"
-	CIPending CIState = "pending"
-	CISkipped CIState = "skipped"
-)
-
-type BranchStatus struct {
-	Worktree     bool
-	WorktreePath string
-	PRNumber     int
-	Merged       bool
-	CI           CIState
-}
-
-type BranchInspector interface {
-	Inspect(ctx context.Context, cwd, branch string) BranchStatus
-	CurrentBranch(ctx context.Context, cwd string) string
 }
 
 type LimitsReader interface {
