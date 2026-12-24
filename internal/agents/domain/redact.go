@@ -183,9 +183,13 @@ func redactBlockScalars(text string) string {
 		if m[0] < last || !sensitive.IsKey(text[m[4]:m[5]]) {
 			continue
 		}
+		end := blockBodyEnd(text, m[1], m[3]-m[2])
+		if sensitive.IsWeakKey(text[m[4]:m[5]]) && !weakValueIsSecret(strings.TrimSpace(text[m[1]:end]), false) {
+			continue
+		}
 		b.WriteString(text[last:m[7]])
 		b.WriteString(RedactedMarker)
-		last = blockBodyEnd(text, m[1], m[3]-m[2])
+		last = end
 	}
 	b.WriteString(text[last:])
 	return b.String()
@@ -330,7 +334,7 @@ func escapedValueEnd(text string, start int, _ byte) int {
 }
 
 func equalsValueEnd(text string, start int, quote byte) int {
-	if quote == 0 && start < len(text) && (text[start] == '=' || text[start] == '~') {
+	if quote == 0 && start < len(text) && strings.ContainsRune("=~>", rune(text[start])) {
 		return start
 	}
 	if quote != 0 {
@@ -347,7 +351,7 @@ func colonValueEnd(text string, start int, quote byte) int {
 	if quote != 0 {
 		return quotedValueEnd(text, start, quote)
 	}
-	if strings.HasPrefix(text[start:], "=") {
+	if strings.HasPrefix(text[start:], "=") || strings.HasPrefix(text[start:], ":") {
 		return start
 	}
 	lineEnd := strings.IndexAny(text[start:], lineBreaks)

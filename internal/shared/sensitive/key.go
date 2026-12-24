@@ -11,7 +11,7 @@ var strongFragments = []string{
 	"credential", "authorization", "connectionstring",
 }
 
-var keyFragments = append([]string{"token", "session", "cookie"}, strongFragments...)
+var keyFragments = append([]string{"session", "cookie"}, strongFragments...)
 
 var wholeSegments = []string{"auth", "oauth", "pass", "pwd", "pw", "key", "bearer"}
 
@@ -39,9 +39,17 @@ func IsKey(key string) bool {
 	}) {
 		return true
 	}
-	return slices.ContainsFunc(keySegments(key), func(segment string) bool {
+	segments := keySegments(key)
+	if namesWord(segments, normalized, "token") || namesWord(segments, normalized, "tokens") {
+		return true
+	}
+	return slices.ContainsFunc(segments, func(segment string) bool {
 		return slices.Contains(wholeSegments, segment)
 	})
+}
+
+func namesWord(segments []string, normalized, word string) bool {
+	return slices.Contains(segments, word) || strings.HasSuffix(normalized, word)
 }
 
 func IsStrongKey(key string) bool {
@@ -50,7 +58,7 @@ func IsStrongKey(key string) bool {
 		return false
 	}
 	normalized := keySeparators.Replace(strings.ToLower(key))
-	if strings.Contains(strings.ReplaceAll(normalized, "tokens", ""), "token") {
+	if namesWord(segments, normalized, "token") {
 		return true
 	}
 	if slices.ContainsFunc(strongFragments, func(fragment string) bool {
