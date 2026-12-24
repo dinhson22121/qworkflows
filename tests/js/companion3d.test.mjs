@@ -11,10 +11,6 @@ const {
   stepZoom,
   clampOrbit,
   createFrameLimiter,
-  computeIdlePose,
-  computeBlinkWeight,
-  computeWavePose,
-  computeTalkingWeight,
   validateLabels,
   mountCompanion,
 } = companion3d;
@@ -66,49 +62,6 @@ describe('companion3d frame limiter', () => {
     assert.equal(limiter.shouldRender(50), false);
     limiter.reset();
     assert.equal(limiter.shouldRender(50), true);
-  });
-});
-
-describe('companion3d idle, blink, wave, and talking poses', () => {
-  test('computeIdlePose keeps arms slightly away from the body with a clear elbow bend and a slow weight shift', () => {
-    const p0 = computeIdlePose(0);
-    assert.ok(p0.leftArmZ > -1.4 && p0.leftArmZ < -1.25);
-    assert.ok(p0.rightArmZ < 1.4 && p0.rightArmZ > 1.25);
-    assert.ok(Math.abs(p0.leftLowerArmY) >= 0.4 && Math.abs(p0.leftLowerArmY) <= 0.6);
-    assert.ok(Math.abs(p0.leftLowerArmY) >= 0.4 && Math.abs(p0.rightLowerArmY) >= 0.4);
-    assert.notEqual(computeIdlePose(0).weightX, computeIdlePose(2).weightX);
-  });
-
-  test('computeIdlePose returns bounded breathing, sway, lowered arms, and slight elbow bend', () => {
-    const p0 = computeIdlePose(0);
-    const p1 = computeIdlePose(0.8);
-    assert.ok(p0.leftArmZ < -1.0 && p0.rightArmZ > 1.0);
-    assert.ok(p0.leftLowerArmY < 0 && p0.rightLowerArmY > 0);
-    assert.notEqual(p0.breathY, p1.breathY);
-    assert.ok(Math.abs(p1.headYaw) <= 0.061);
-  });
-
-  test('computeBlinkWeight stays zero outside blink window and peaks near 1 inside it', () => {
-    assert.equal(computeBlinkWeight(0.5, 4.0, 0.2), 0);
-    assert.equal(computeBlinkWeight(3.7, 4.0, 0.2), 0);
-    const peak = computeBlinkWeight(3.9, 4.0, 0.2);
-    assert.ok(peak > 0.99 && peak <= 1.0);
-    assert.equal(computeBlinkWeight(4.1, 4.0, 0.2), 0);
-  });
-
-  test('computeWavePose activates smoothly, raises right forearm beside shoulder, and ends after duration', () => {
-    assert.equal(computeWavePose(-0.1).active, false);
-    const mid = computeWavePose(0.7, 1.4);
-    assert.equal(mid.active, true);
-    assert.equal(mid.blend, 1);
-    assert.ok(mid.lowerArmZ < -1.5 && mid.lowerArmY > 1.0);
-    assert.equal(computeWavePose(1.5, 1.4).active, false);
-  });
-
-  test('computeTalkingWeight is zero when silent and bounded when talking', () => {
-    assert.equal(computeTalkingWeight(1.0, false), 0);
-    const w = computeTalkingWeight(0.1, true);
-    assert.ok(w >= 0 && w <= 0.55);
   });
 });
 
@@ -221,9 +174,8 @@ describe('companion3d centred framing', () => {
   });
 });
 
-describe('companion3d pebble frame rate', () => {
-  test('raises the frame rate for the pebble only while it hops or wobbles', () => {
-    assert.equal(companion3d.frameRateFor(false, false, 30), 30);
+describe('companion3d pointer look frame rate', () => {
+  test('raises the frame rate only while the head is still turning', () => {
     assert.equal(companion3d.frameRateFor(false, false, 20), 20);
     assert.equal(companion3d.frameRateFor(false, false, 12), 12);
     assert.equal(companion3d.frameRateFor(true, false, 12), 30);
@@ -231,16 +183,7 @@ describe('companion3d pebble frame rate', () => {
   });
 });
 
-describe('companion3d relaxed rest pose and head clearance', () => {
-  test('blends the alternative rest pose in for a few seconds every 30 seconds and back out', () => {
-    assert.equal(companion3d.computeRestWeight(0), 0);
-    assert.equal(companion3d.computeRestWeight(15), 0);
-    assert.equal(companion3d.computeRestWeight(26), 1);
-    assert.equal(companion3d.computeRestWeight(30), 0);
-    const ramp = companion3d.computeRestWeight(21.75);
-    assert.ok(ramp > 0 && ramp < 1);
-  });
-
+describe('companion3d head clearance', () => {
   test('places the head top at the requested pixel distance below the top of the stage', () => {
     const fov = DEFAULTS.cameraFov;
     const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300, headTopPx: 60, reservePx: 44 });

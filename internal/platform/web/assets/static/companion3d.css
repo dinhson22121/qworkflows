@@ -1,12 +1,10 @@
 :root {
-  --c3d-pebble-glow: 0.16;
   --c3d-stage-glow: rgba(255, 246, 228, 0.85);
   --c3d-stage-base: var(--surface-2);
   --c3d-floor-line: rgba(38, 34, 29, 0.05);
 }
 
 :root[data-theme="dark"] {
-  --c3d-pebble-glow: 0.35;
   --c3d-stage-glow: rgba(208, 122, 91, 0.22);
   --c3d-stage-base: #0c0a09;
   --c3d-floor-line: rgba(243, 239, 232, 0.04);
@@ -14,7 +12,6 @@
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
-    --c3d-pebble-glow: 0.35;
     --c3d-stage-glow: rgba(208, 122, 91, 0.22);
     --c3d-stage-base: #0c0a09;
     --c3d-floor-line: rgba(243, 239, 232, 0.04);
@@ -22,7 +19,7 @@
 }
 
 .qw-companion {
-  --c3d-head-top: 72px;
+  --c3d-head-top: 80px;
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -89,40 +86,42 @@
 
 .qw-companion-bubble {
   position: absolute;
-  top: 14px;
+  top: 8px;
   left: 50%;
   z-index: 2;
   width: max-content;
-  max-width: 66%;
+  max-width: calc(100% - 84px);
   margin: 0;
-  padding: 10px 12px;
+  padding: 7px 12px;
   transform: translateX(-50%);
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--surface);
   box-shadow: var(--shadow-soft);
   font-size: 13px;
-  line-height: 1.45;
+  line-height: 1.4;
   text-align: center;
   color: var(--ink);
 }
 
 .qw-companion.is-compact {
-  --c3d-head-top: 60px;
+  --c3d-head-top: 64px;
 }
 
 .qw-companion.is-compact .qw-companion-bubble {
-  top: 10px;
-  max-width: 66%;
-  padding: 8px 10px;
+  top: 6px;
+  padding: 6px 10px;
   font-size: 12px;
 }
 
 .qw-companion-bubble p {
   margin: 0;
-  white-space: nowrap;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .qw-companion-bubble::after {
@@ -141,7 +140,7 @@
 
 .qw-companion-link {
   display: inline-block;
-  margin-top: 6px;
+  margin-top: 2px;
   color: var(--accent-ink);
   font-weight: 600;
 }
@@ -269,7 +268,6 @@
 
 @media (max-width: 720px) {
   .qw-companion-bubble {
-    max-width: 66%;
     font-size: 12px;
   }
 
@@ -441,18 +439,4 @@
   border-top: 1.5px solid currentColor;
   border-right: 1.5px solid currentColor;
   transform: rotate(45deg);
-}
-
-.c3d-shadow {
-  position: absolute;
-  width: 56px;
-  height: 12px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(38, 34, 29, 0.42), transparent);
-  pointer-events: none;
-  transform: translate(-50%, -50%);
-}
-
-:root[data-theme="dark"] .c3d-shadow {
-  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.7), transparent);
 }

@@ -24,13 +24,6 @@
   frameHeadTopRatio: 0.36,
   cameraFov: 26,
   lookReach: 1,
-  pebbleSideRatio: 0.34,
-  pebbleLift: 0.62,
-  pebbleDepth: 0.1,
-  waveDurationSec: 1.4,
-  blinkPeriodSec: 4.2,
-  blinkDurationSec: 0.16,
-  smileWeight: 0.2,
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
   });
 
@@ -72,103 +65,15 @@
   };
   }
 
-  function frameRateFor(interactive, talking, pebbleFps = DEFAULTS.idleFps) {
+  function frameRateFor(interactive, talking, lookFps = DEFAULTS.idleFps) {
   if (interactive) {
     return DEFAULTS.activeFps;
   }
-  return Math.max(talking ? DEFAULTS.maxFps : DEFAULTS.idleFps, pebbleFps);
+  return Math.max(talking ? DEFAULTS.maxFps : DEFAULTS.idleFps, lookFps);
   }
 
   function sizeChanged(prev, next, minDeltaPx = DEFAULTS.resizeMinDeltaPx) {
   return Math.abs(next.width - prev.width) >= minDeltaPx || Math.abs(next.height - prev.height) >= minDeltaPx;
-  }
-
-  const NO_WAVE = Object.freeze({
-  active: false,
-  blend: 0,
-  upperArmX: 0,
-  upperArmY: 0,
-  upperArmZ: 0,
-  lowerArmX: 0,
-  lowerArmY: 0,
-  lowerArmZ: 0,
-  handX: 0,
-  handZ: 0,
-  });
-
-  function computeIdlePose(timeSec) {
-  const t = Number.isFinite(timeSec) ? timeSec : 0;
-  return {
-    breathY: Math.sin(t * 1.9) * 0.005,
-    chestPitch: Math.sin(t * 1.9) * 0.022,
-    spineSwayZ: Math.sin(t * 0.85) * 0.02,
-    headYaw: Math.sin(t * 0.55) * 0.055,
-    headPitch: Math.sin(t * 1.1) * 0.02,
-    leftArmZ: -1.33 - Math.sin(t * 0.9) * 0.02,
-    rightArmZ: 1.3 + Math.sin(t * 0.9) * 0.02,
-    leftLowerArmY: -0.5,
-    rightLowerArmY: 0.42,
-    headRoll: 0.04,
-    weightX: Math.sin(t * 0.45) * 0.01,
-  };
-  }
-
-  function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durationSec = DEFAULTS.blinkDurationSec) {
-  if (!Number.isFinite(timeSec) || periodSec <= 0 || durationSec <= 0) {
-    return 0;
-  }
-  const phase = ((timeSec % periodSec) + periodSec) % periodSec;
-  const windowStart = periodSec - durationSec;
-  if (phase < windowStart) {
-    return 0;
-  }
-  const u = (phase - windowStart) / durationSec;
-  return Math.sin(u * Math.PI);
-  }
-
-  function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
-  if (!Number.isFinite(elapsedSec) || elapsedSec < 0 || elapsedSec >= durationSec || durationSec <= 0) {
-    return {
-      active: false,
-      blend: 0,
-      upperArmX: 0,
-      upperArmY: 0,
-      upperArmZ: 0,
-      lowerArmX: 0,
-      lowerArmY: 0,
-      lowerArmZ: 0,
-      handX: 0,
-      handZ: 0,
-    };
-  }
-  const progress = elapsedSec / durationSec;
-  const edge = 0.2;
-  let blend = 1;
-  if (progress < edge) {
-    blend = progress / edge;
-  } else if (progress > 1 - edge) {
-    blend = (1 - progress) / edge;
-  }
-  const osc = Math.sin(progress * Math.PI * 6);
-  return {
-    active: true,
-    blend,
-    upperArmX: 0,
-    upperArmY: -0.2,
-    upperArmZ: 0.72,
-    lowerArmX: 0,
-    lowerArmY: 1.45,
-    lowerArmZ: -2.22 + osc * 0.16,
-    handX: 0,
-    handZ: osc * 0.18,
-  };
-  }
-
-  function computeTalkingWeight(timeSec, talking) {
-  if (!talking || !Number.isFinite(timeSec)) {
-    return 0;
-  }
-  return (0.5 + 0.5 * Math.sin(timeSec * 14)) * 0.55;
   }
 
   function createNoopController() {
@@ -177,7 +82,6 @@
     pause() {},
     wave() {},
     setTalking() {},
-    setSituation() {},
     resetView() {},
     dispose() {},
   };
@@ -328,97 +232,23 @@
   bone.rotation.set(x, y, z);
   }
 
-  const REST_B_DELTA = Object.freeze({
-  leftArmZ: -0.12,
-  rightArmZ: 0.12,
-  leftLowerArmY: -1.8,
-  rightLowerArmY: 1.85,
-  leftArmX: 0.25,
-  rightArmX: 0.25,
-  });
-  const REST_PERIOD_SEC = 30;
-  const REST_WINDOW = Object.freeze({ start: 21, end: 30, ramp: 1.5 });
-  const FINGER_CURL = 0.7;
-  const FINGERS = Object.freeze(['Index', 'Middle', 'Ring', 'Little']);
-
-  function smoothStep(x) {
-  const u = Math.min(Math.max(x, 0), 1);
-  return u * u * (3 - 2 * u);
-  }
-
-  function computeRestWeight(timeSec) {
-  if (!Number.isFinite(timeSec)) {
-    return 0;
-  }
-  const phase = ((timeSec % REST_PERIOD_SEC) + REST_PERIOD_SEC) % REST_PERIOD_SEC;
-  const { start, end, ramp } = REST_WINDOW;
-  if (phase < start || phase >= end) {
-    return 0;
-  }
-  const inRamp = smoothStep((phase - start) / ramp);
-  const outRamp = smoothStep((end - phase) / ramp);
-  return Math.min(inRamp, outRamp);
-  }
-
-  function blendRest(weight) {
-  return {
-    leftArmZ: REST_B_DELTA.leftArmZ * weight,
-    rightArmZ: REST_B_DELTA.rightArmZ * weight,
-    leftLowerArmY: REST_B_DELTA.leftLowerArmY * weight,
-    rightLowerArmY: REST_B_DELTA.rightLowerArmY * weight,
-    leftArmX: REST_B_DELTA.leftArmX * weight,
-    rightArmX: REST_B_DELTA.rightArmX * weight,
-  };
-  }
-
-  function setFingers(vrm, side, curl) {
-  for (const finger of FINGERS) {
-    setBoneRot(vrm, `${side}${finger}Proximal`, 0, 0, side === 'left' ? curl : -curl);
-    setBoneRot(vrm, `${side}${finger}Intermediate`, 0, 0, side === 'left' ? curl : -curl);
+  function applyFace(vrm, weights) {
+  for (const [name, weight] of Object.entries(weights)) {
+    vrm.expressionManager?.setValue(name, weight);
   }
   }
 
-  function applyPose(vrm, elapsedSec, waveStartSec, talking, headPose = NO_GESTURE) {
-  const idle = computeIdlePose(elapsedSec);
-  const wave = waveStartSec === null ? NO_WAVE : computeWavePose(elapsedSec - waveStartSec);
-  setBoneRot(vrm, 'spine', 0, 0, idle.spineSwayZ);
-  setBoneRot(vrm, 'chest', idle.chestPitch, 0, 0);
-  const rest = blendRest(computeRestWeight(elapsedSec));
-  setBoneRot(vrm, 'head', idle.headPitch + headPose.pitch, idle.headYaw + headPose.yaw, idle.headRoll + headPose.roll);
-  setBoneRot(vrm, 'leftUpperArm', rest.leftArmX, 0, idle.leftArmZ + rest.leftArmZ);
-  setBoneRot(vrm, 'leftLowerArm', 0, idle.leftLowerArmY + rest.leftLowerArmY, 0);
-  setFingers(vrm, 'left', FINGER_CURL);
-  if (wave.active) {
-    const b = wave.blend;
-    setBoneRot(
-      vrm,
-      'rightUpperArm',
-      wave.upperArmX * b,
-      wave.upperArmY * b,
-      (idle.rightArmZ + rest.rightArmZ) * (1 - b) + wave.upperArmZ * b,
-    );
-    setBoneRot(
-      vrm,
-      'rightLowerArm',
-      wave.lowerArmX * b,
-      idle.rightLowerArmY * (1 - b) + wave.lowerArmY * b,
-      wave.lowerArmZ * b,
-    );
-    setBoneRot(vrm, 'rightHand', wave.handX * b, 0, wave.handZ * b);
-  } else {
-    setBoneRot(vrm, 'rightUpperArm', rest.rightArmX, 0, idle.rightArmZ + rest.rightArmZ);
-    setBoneRot(vrm, 'rightLowerArm', 0, idle.rightLowerArmY + rest.rightLowerArmY, 0);
-    setBoneRot(vrm, 'rightHand', 0, 0, 0);
+  function applyPose(vrm, { timeSec, waveStartSec, talking, still = false, head = NO_GESTURE }) {
+  const pose = root.QWCompanionPose;
+  const waveElapsedSec = waveStartSec === null ? null : timeSec - waveStartSec;
+  const body = pose.composeBody({ timeSec, waveElapsedSec, head });
+  for (const [name, [x, y, z]] of Object.entries(body.bones)) {
+    setBoneRot(vrm, name, x, y, z);
   }
-  vrm.scene.position.y = idle.breathY;
-  vrm.scene.position.x = idle.weightX;
-  const em = vrm.expressionManager;
-  if (em) {
-    em.setValue('happy', DEFAULTS.smileWeight);
-    em.setValue('blink', computeBlinkWeight(elapsedSec));
-    em.setValue('aa', computeTalkingWeight(elapsedSec, talking));
-  }
-  return wave.active;
+  vrm.scene.position.x = body.offset.x;
+  vrm.scene.position.y = body.offset.y;
+  applyFace(vrm, pose.composeFace({ timeSec, talking, still }));
+  return body.waving;
   }
 
   function disposeObject(root) {
@@ -491,10 +321,6 @@
     gesture: motion.initialGesture(),
     look: motion.initialLook(),
     pendingPoint: null,
-    situation: '',
-    situationSinceSec: 0,
-    pebble: null,
-    pebbleFps: DEFAULTS.idleFps,
     random: typeof options.random === 'function' ? options.random : Math.random,
     alignX: typeof options.alignX === 'number' && Number.isFinite(options.alignX) ? options.alignX : DEFAULTS.alignX,
     rafId: null,
@@ -559,15 +385,14 @@
     ));
   }
 
-  function updatePebble() {
-    const pose = motionStill()
-      ? motion().PEBBLE_REST
-      : motion().computePebblePose(s.situation, s.elapsedSec, s.elapsedSec - s.situationSinceSec);
-    s.pebbleFps = pose.fps;
-    s.pebble?.apply(pose);
-    if (s.shadow) {
-      s.shadow.style.transform = `translate(-50%, -50%) scale(${1 - pose.lift * 0.9})`;
-    }
+  function poseNow(still) {
+    return applyPose(s.vrm, {
+      timeSec: s.elapsedSec,
+      waveStartSec: s.waveStartSec,
+      talking: s.talking,
+      still,
+      head: currentHeadPose(),
+    });
   }
 
   function renderOnce() {
@@ -611,7 +436,7 @@
       return;
     }
     s.rafId = s.win.requestAnimationFrame(tick);
-    if (!s.limiter.shouldRender(nowMs, frameRateFor(isInteractive(), s.talking, Math.max(s.pebbleFps, lookFps())))) {
+    if (!s.limiter.shouldRender(nowMs, frameRateFor(isInteractive(), s.talking, lookFps()))) {
       return;
     }
     const dt = s.lastTickMs === null ? 0 : Math.min((nowMs - s.lastTickMs) / 1000, 0.1);
@@ -619,11 +444,10 @@
     s.elapsedSec += dt;
     advanceMotion(dt);
     aimEyes();
-    const stillWaving = applyPose(s.vrm, s.elapsedSec, s.waveStartSec, s.talking, currentHeadPose());
+    const stillWaving = poseNow(false);
     if (!stillWaving && s.waveStartSec !== null) {
       s.waveStartSec = null;
     }
-    updatePebble();
     s.vrm.update(dt);
     s.renderer.render(s.scene, s.camera);
   }
@@ -642,9 +466,8 @@
 
   return {
     motionStill,
-    currentHeadPose,
+    poseNow,
     aimEyes,
-    updatePebble,
     renderOnce,
     stopLoop,
     updateLoopState,
@@ -663,38 +486,6 @@
     return Number.isFinite(parsed) ? parsed : null;
   }
 
-  function reserveRatio() {
-    return Math.min(Math.max(reservePx() / Math.max(s.stage.clientHeight, 1), 0), 0.4);
-  }
-
-  function glowValue() {
-    const value = s.win.getComputedStyle?.(s.stage).getPropertyValue('--c3d-pebble-glow');
-    return Number.parseFloat(value) || 0;
-  }
-
-  function placeShadow(anchor) {
-    if (!s.shadow || !s.engine || !s.camera) {
-      return;
-    }
-    const point = new s.engine.Vector3(anchor.x, anchor.y - root.QWCompanionPebble.RADIUS_M * DEFAULTS.pebbleLift, anchor.z);
-    s.camera.updateMatrixWorld();
-    point.project(s.camera);
-    s.shadow.style.left = `${((point.x + 1) / 2) * s.stage.clientWidth}px`;
-    s.shadow.style.top = `${((1 - point.y) / 2) * s.stage.clientHeight}px`;
-  }
-
-  function placePebble(frame, visH, visW, shiftX) {
-    const floorY = frame.targetY - visH / 2 + visH * reserveRatio();
-    const anchor = {
-      x: frame.targetX + shiftX - visW * DEFAULTS.pebbleSideRatio,
-      y: floorY + root.QWCompanionPebble.RADIUS_M * DEFAULTS.pebbleLift,
-      z: frame.targetZ + DEFAULTS.pebbleDepth,
-    };
-    s.pebble?.setAnchor(anchor);
-    s.pebble?.setGlow(glowValue());
-    placeShadow(anchor);
-  }
-
   function applyCamera() {
     if (!s.camera || !s.body) {
       return;
@@ -708,12 +499,9 @@
     });
     const dist = frame.baseDistance / s.zoom;
     const visH = 2 * dist * Math.tan((s.camera.fov * Math.PI) / 360);
-    const visW = visH * (s.camera.aspect || 1);
-    const shiftX = -visW * s.alignX;
+    const shiftX = -visH * (s.camera.aspect || 1) * s.alignX;
     s.camera.position.set(frame.targetX + shiftX, frame.targetY, frame.targetZ + dist);
     s.camera.lookAt(frame.targetX + shiftX, frame.targetY, frame.targetZ);
-    placePebble(frame, visH, visW, shiftX);
-    loop.updatePebble();
   }
 
   function applyOrbit() {
@@ -889,20 +677,10 @@
       s.look = motion().initialLook();
       s.pendingPoint = null;
       if (s.vrm) {
-        applyPose(s.vrm, s.elapsedSec, s.waveStartSec, s.talking, loop.currentHeadPose());
+        loop.poseNow(true);
         loop.aimEyes();
         s.vrm.update(0);
       }
-      loop.updatePebble();
-      loop.renderOnce();
-    },
-    setSituation(name) {
-      if (s.disposed) return;
-      const next = typeof name === 'string' ? name : '';
-      if (next === s.situation) return;
-      s.situation = next;
-      s.situationSinceSec = s.elapsedSec;
-      loop.updatePebble();
       loop.renderOnce();
     },
   };
@@ -915,7 +693,12 @@
       if (s.disposed || !s.vrm) return;
       s.waveStartSec = s.elapsedSec;
       if (s.paused) {
-        applyPose(s.vrm, s.elapsedSec + DEFAULTS.waveDurationSec * 0.45, s.waveStartSec, s.talking);
+        applyPose(s.vrm, {
+          timeSec: s.elapsedSec + root.QWCompanionPose.WAVE_DURATION_SEC * 0.45,
+          waveStartSec: s.waveStartSec,
+          talking: s.talking,
+          still: true,
+        });
         for (let i = 0; i < 10; i++) {
           s.vrm.update(0.016);
         }
@@ -925,7 +708,7 @@
     setTalking(active) {
       s.talking = Boolean(active);
       if (s.vrm && s.paused) {
-        applyPose(s.vrm, s.elapsedSec, s.waveStartSec, s.talking);
+        loop.poseNow(true);
         s.vrm.update(0);
         loop.renderOnce();
       }
@@ -975,26 +758,10 @@
     s.renderer.forceContextLoss?.();
     s.renderer = null;
   }
-  s.pebble?.dispose();
-  s.pebble = null;
   s.scene = null;
   s.camera = null;
   s.pivot = null;
   s.stage.remove();
-  }
-
-  function attachPebble(s) {
-  root.QWCompanionPebble?.attachPebble(s.engine, s.scene).then((handle) => {
-    if (!handle) return;
-    if (s.disposed) {
-      handle.dispose();
-      return;
-    }
-    s.pebble = handle;
-    s.shadow.hidden = false;
-    s.cameraRig.applyCamera();
-    s.loop.renderOnce();
-  });
   }
 
   function addLights(engine, scene) {
@@ -1027,7 +794,6 @@
   s.stage.appendChild(s.renderer.domElement);
   s.stage.appendChild(s.controls.topWrap);
   s.stage.appendChild(s.controls.bottomWrap);
-  s.stage.appendChild(s.shadow);
   s.element.appendChild(s.stage);
   s.doc.addEventListener('visibilitychange', input.onVisibilityChange);
   s.doc.addEventListener('pointermove', input.onDocPointerMove, root.QWCompanionMotion.LOOK_LISTENER_OPTIONS);
@@ -1090,18 +856,9 @@
   s.cameraRig = camera;
   s.controller = createController(s, camera, loop);
   s.controls = buildControls(doc, labels, createControlHandlers(s, camera, loop));
-  s.shadow = createShadow(doc);
   syncPlayButton(s);
   loadScene(s, camera, loop, input, { onReady, onError });
   return s.controller;
-  }
-
-  function createShadow(doc) {
-  const shadow = doc.createElement('div');
-  shadow.className = 'c3d-shadow';
-  shadow.hidden = true;
-  shadow.setAttribute('aria-hidden', 'true');
-  return shadow;
   }
 
   function createControlHandlers(s, camera, loop) {
@@ -1146,7 +903,7 @@
       s.pivot.add(s.vrm.scene);
       attachDom(s, input);
       observeStage(s, camera, loop);
-      applyPose(s.vrm, 0, null, false);
+      applyPose(s.vrm, { timeSec: 0, waveStartSec: null, talking: false, still: true });
       for (let i = 0; i < 12; i++) {
         s.vrm.update(0.016);
       }
@@ -1156,9 +913,6 @@
       camera.applyResize();
       onReady(s.controller);
       loop.updateLoopState();
-      if (s.options.pebble !== false) {
-        attachPebble(s);
-      }
     })
     .catch((err) => {
       if (!s.disposed) {
@@ -1175,11 +929,6 @@
     stepZoom,
     clampOrbit,
     createFrameLimiter,
-    computeIdlePose,
-    computeBlinkWeight,
-    computeWavePose,
-    computeTalkingWeight,
-    computeRestWeight,
     validateLabels,
     hasCommandModifier,
     frameRateFor,
