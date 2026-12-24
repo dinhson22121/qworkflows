@@ -178,6 +178,13 @@ func (sess *session) markRequestSeen(id string) bool {
 	return false
 }
 
+func (sess *session) pendingQuestion(id string) (*permissionRequest, bool) {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	req, ok := sess.pending[id]
+	return req, ok && len(req.questions) > 0
+}
+
 func (sess *session) claimPending(id string) (*permissionRequest, bool) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()

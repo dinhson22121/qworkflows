@@ -11,6 +11,7 @@ const (
 	reasonApprovalTimeout = "approval timed out"
 	reasonDeniedByUser    = "denied by user"
 	reasonDuplicateID     = "duplicate permission request id"
+	reasonQuestionSkipped = "The user did not answer the question."
 	reasonInputTooLarge   = "input too large to review"
 	deliveryFailedEvent   = "failed to deliver permission decision"
 )
@@ -23,6 +24,7 @@ type permissionRequest struct {
 	detail          string
 	detailTruncated bool
 	input           map[string]any
+	questions       []domain.Question
 	resolved        chan struct{}
 }
 
@@ -47,6 +49,7 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 		toolUseID: ev.ToolUseID,
 		summary:   s.redacted(domain.Summarize(req)),
 		input:     ev.Input,
+		questions: s.questionsOf(ev),
 		resolved:  make(chan struct{}),
 	}
 	verdict := domain.Classify(req, sess.dir)
@@ -58,6 +61,20 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 	default:
 		s.reviewOrAsk(sess, req, &pending)
 	}
+}
+
+func (s *Sessions) questionsOf(ev ProcessEvent) []domain.Question {
+	if ev.ToolName != domain.QuestionTool {
+		return nil
+	}
+	questions, ok := domain.ParseQuestions(ev.Input)
+	if !ok {
+		return nil
+	}
+	for i := range questions {
+		questions[i].Text = s.redacted(questions[i].Text)
+	}
+	return questions
 }
 
 func (s *Sessions) reviewOrAsk(sess *session, req domain.ToolRequest, pending *permissionRequest) {
@@ -94,6 +111,7 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		Summary:         req.summary,
 		Detail:          req.detail,
 		DetailTruncated: req.detailTruncated,
+		Questions:       req.questions,
 	})
 	sess.mu.Unlock()
 	s.notifyListChanged()
@@ -124,9 +142,16 @@ func (s *Sessions) awaitDecision(sess *session, req *permissionRequest) {
 func (s *Sessions) decidePending(sess *session, req *permissionRequest, allow bool, user string) error {
 	d := decision{allow: allow, outcome: domain.AuditAllow, user: user, by: byUser}
 	if !allow {
-		d = decision{message: reasonDeniedByUser, outcome: domain.AuditDeny, user: user, by: byUser}
+		d = decision{message: deniedMessage(req), outcome: domain.AuditDeny, user: user, by: byUser}
 	}
 	return s.settlePending(sess, req, d)
+}
+
+func deniedMessage(req *permissionRequest) string {
+	if len(req.questions) > 0 {
+		return reasonQuestionSkipped
+	}
+	return reasonDeniedByUser
 }
 
 func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decision) error {

@@ -68,6 +68,18 @@ func (f fakeDecide) Execute(user, id, requestID string, allow bool) error {
 	return f.err
 }
 
+type fakeAnswer struct {
+	calls   *fakeCalls
+	answers *[]string
+	err     error
+}
+
+func (f fakeAnswer) Execute(user, id, requestID string, answers []string) error {
+	f.calls.user, f.calls.id, f.calls.requestID = user, id, requestID
+	*f.answers = answers
+	return f.err
+}
+
 type fakeStop struct {
 	calls *fakeCalls
 	err   error
@@ -165,6 +177,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 		Start:     fakeStart{calls: calls, info: baseSession()},
 		Send:      fakeSend{calls: calls},
 		Decide:    fakeDecide{calls: calls},
+		Answer:    fakeAnswer{calls: calls, answers: &[]string{}},
 		Stop:      fakeStop{calls: calls},
 		List:      fakeList{calls: calls, sessions: []application.SessionInfo{baseSession()}},
 		Subscribe: fakeSubscribe{calls: calls, sub: application.Subscription{Info: baseSession()}},

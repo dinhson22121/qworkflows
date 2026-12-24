@@ -169,6 +169,29 @@ func TestDecideMapsUnknownRequestToConflict(t *testing.T) {
 	assertStatus(t, rec, http.StatusConflict, codeUnknownRequest)
 }
 
+func TestDecideAnswerForwardsAnswers(t *testing.T) {
+	answers := []string{}
+	env := newEnv(t, func(d *Deps) {
+		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &answers}
+	})
+
+	assertStatus(t, env.postJSON(t, pathPermission, `{"decision":"answer","answers":["Yes","staging"]}`), http.StatusNoContent, "")
+
+	if len(answers) != 2 || answers[0] != "Yes" || answers[1] != "staging" {
+		t.Fatalf("answers forwarded = %v", answers)
+	}
+}
+
+func TestDecideAnswerMapsInvalidAnswersToBadRequest(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &[]string{}, err: application.ErrInvalidAnswers}
+	})
+
+	rec := env.postJSON(t, pathPermission, `{"decision":"answer","answers":[]}`)
+
+	assertStatus(t, rec, http.StatusBadRequest, codeInvalidAnswers)
+}
+
 func TestStopForwardsUser(t *testing.T) {
 	env := newEnv(t, nil)
 	rec := env.do(t, http.MethodPost, pathStop, "", "")

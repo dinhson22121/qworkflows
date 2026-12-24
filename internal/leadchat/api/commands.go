@@ -5,8 +5,9 @@ import (
 )
 
 const (
-	decisionAllow = "allow"
-	decisionDeny  = "deny"
+	decisionAllow  = "allow"
+	decisionDeny   = "deny"
+	decisionAnswer = "answer"
 )
 
 type messageRequest struct {
@@ -14,7 +15,8 @@ type messageRequest struct {
 }
 
 type decisionRequest struct {
-	Decision string `json:"decision"`
+	Decision string   `json:"decision"`
+	Answers  []string `json:"answers"`
 }
 
 func (h handler) sendMessage(w http.ResponseWriter, r *http.Request, user string) {
@@ -49,12 +51,24 @@ func (h handler) decide(w http.ResponseWriter, r *http.Request, user string) {
 	if !decodeJSON(w, r, &req) {
 		return
 	}
+	if req.Decision == decisionAnswer {
+		h.answer(w, user, id, requestID, req.Answers)
+		return
+	}
 	allow, ok := parseDecision(req.Decision)
 	if !ok {
 		writeError(w, http.StatusBadRequest, codeInvalidDecision)
 		return
 	}
 	if err := h.deps.Decide.Execute(user, id, requestID, allow); err != nil {
+		writeUseCaseError(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h handler) answer(w http.ResponseWriter, user, id, requestID string, answers []string) {
+	if err := h.deps.Answer.Execute(user, id, requestID, answers); err != nil {
 		writeUseCaseError(w, err)
 		return
 	}

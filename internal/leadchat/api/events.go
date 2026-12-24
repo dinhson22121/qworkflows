@@ -107,6 +107,19 @@ func (h handler) chatFrame(ev domain.ChatEvent) (string, error) {
 		Decision:        ev.Decision,
 		IsError:         ev.IsError,
 		State:           string(ev.State),
+		Questions:       questionsJSON(ev.Questions),
 	}
 	return eventFrame(strconv.FormatInt(ev.Seq, 10), eventNameChat, payload)
+}
+
+func questionsJSON(questions []domain.Question) []questionJSON {
+	out := make([]questionJSON, 0, len(questions))
+	for _, q := range questions {
+		options := make([]optionJSON, 0, len(q.Options))
+		for _, o := range q.Options {
+			options = append(options, optionJSON{Label: o.Label, Description: o.Description})
+		}
+		out = append(out, questionJSON{Question: q.Text, Header: q.Header, Options: options, MultiSelect: q.MultiSelect})
+	}
+	return out
 }
