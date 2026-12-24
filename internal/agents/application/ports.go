@@ -8,6 +8,7 @@ const (
 	EventAgentChanged EventKind = "agent_changed"
 	EventMessage      EventKind = "message"
 	EventTokens       EventKind = "tokens"
+	EventLeadsChanged EventKind = "leads_changed"
 )
 
 type Event struct {

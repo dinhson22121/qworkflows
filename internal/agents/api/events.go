@@ -27,6 +27,8 @@ type agentChangedJSON struct {
 	Epoch       int    `json:"epoch"`
 }
 
+type leadsChangedJSON struct{}
+
 type tokensJSON struct {
 	AgentID string `json:"agentId"`
 	Total   int64  `json:"total"`
@@ -139,6 +141,8 @@ func payloadFor(ev application.Event, filter string) (any, bool) {
 		return agentChangedPayload(ev.Summary)
 	case application.EventTokens:
 		return tokensPayload(ev.Summary)
+	case application.EventLeadsChanged:
+		return leadsChangedJSON{}, filter == ""
 	}
 	return nil, false
 }
