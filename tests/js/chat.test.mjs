@@ -676,3 +676,74 @@ describe('live lead chips', () => {
   });
 });
 
+describe('bindStart', () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  function startFixture() {
+    const handlers = {};
+    const submit = {
+      disabled: false,
+      attrs: {},
+      setAttribute(name, value) { this.attrs[name] = String(value); },
+      removeAttribute(name) { delete this.attrs[name]; },
+    };
+    const banner = { textContent: '', hidden: true };
+    const form = {
+      elements: { project: { value: 'proj' }, model: { value: 'opus' } },
+      getAttribute: () => '/api/leads',
+      addEventListener: (type, fn) => { handlers[type] = fn; },
+      querySelector: () => submit,
+    };
+    const elements = { 'chat-start': form, 'chat-start-error': banner };
+    const win = { location: { assigned: '', assign(href) { this.assigned = href; } } };
+    const doc = { getElementById: (id) => elements[id] ?? null };
+    return { doc, win, submit, banner, submitForm: () => handlers.submit({ preventDefault() {} }) };
+  }
+
+  function stubFetch(t, respond) {
+    const calls = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (url, init) => { calls.push({ url, init }); return respond(); };
+    t.after(() => { globalThis.fetch = original; });
+    return calls;
+  }
+
+  const created = () => ({
+    ok: true,
+    text: async () => '{"id":"lead-1"}',
+    headers: { get: () => 'application/json' },
+  });
+
+  test('a double submit starts one lead and marks the button busy while in flight', async (t) => {
+    const calls = stubFetch(t, created);
+    const fixture = startFixture();
+    chat.bindStart(fixture.doc, fixture.win, {});
+
+    fixture.submitForm();
+    fixture.submitForm();
+    await flush();
+
+    assert.equal(calls.length, 1);
+    assert.equal(fixture.submit.disabled, true);
+    assert.equal(fixture.submit.attrs['aria-busy'], 'true');
+    assert.equal(fixture.win.location.assigned, '/chat?lead=lead-1');
+  });
+
+  test('re-enables the button after a failed start so the user can retry', async (t) => {
+    const calls = stubFetch(t, async () => { throw new TypeError('offline'); });
+    const fixture = startFixture();
+    chat.bindStart(fixture.doc, fixture.win, {});
+
+    fixture.submitForm();
+    await flush();
+
+    assert.equal(fixture.submit.disabled, false);
+    assert.equal(fixture.submit.attrs['aria-busy'], undefined);
+    assert.equal(fixture.banner.hidden, false);
+
+    fixture.submitForm();
+    await flush();
+    assert.equal(calls.length, 2);
+  });
+});
+

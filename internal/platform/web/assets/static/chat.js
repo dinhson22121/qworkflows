@@ -499,6 +499,7 @@
     shouldRefreshContext,
     replaceContext,
     syncSidebarLead,
+    bindStart,
     syncLeadChips,
     replaceKeepingDetails,
     createRequestGate,
@@ -763,13 +764,36 @@
     if (!form || !banner) {
       return;
     }
+    let starting = false;
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      if (starting) {
+        return;
+      }
+      starting = true;
+      const submit = form.querySelector('button[type="submit"]');
+      setBusy(submit, true);
       const body = { project: form.elements.project.value, model: form.elements.model.value };
       postJson(form.getAttribute('action'), body)
         .then((session) => win.location.assign(`${CHAT_HREF}${encodeURIComponent(session.id)}`))
-        .catch((error) => showBanner(banner, errorLabel(labels, error.code)));
+        .catch((error) => {
+          starting = false;
+          setBusy(submit, false);
+          showBanner(banner, errorLabel(labels, error.code));
+        });
     });
+  }
+
+  function setBusy(button, busy) {
+    if (!button) {
+      return;
+    }
+    button.disabled = busy;
+    if (busy) {
+      button.setAttribute('aria-busy', 'true');
+    } else {
+      button.removeAttribute('aria-busy');
+    }
   }
 
   function bindStop(config, ctx) {
