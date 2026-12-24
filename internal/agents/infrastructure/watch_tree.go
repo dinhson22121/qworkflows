@@ -16,20 +16,20 @@ type fileEntry struct {
 	modTime time.Time
 }
 
-func watchDirTree(fsw *fsnotify.Watcher, dir string) error {
+func (w *Watcher) watchDirTree(fsw *fsnotify.Watcher, dir string) error {
 	if err := fsw.Add(dir); err != nil {
 		return fmt.Errorf("watch %s: %w", dir, err)
 	}
-	return walkSkippingToolResults(dir, func(path string, entry fs.DirEntry) {
+	return w.walk(dir, func(path string, entry fs.DirEntry) {
 		if entry.IsDir() && path != dir {
 			_ = fsw.Add(path)
 		}
 	})
 }
 
-func listFiles(dir string) []fileEntry {
+func (w *Watcher) listFiles(dir string) []fileEntry {
 	var files []fileEntry
-	_ = walkSkippingToolResults(dir, func(path string, entry fs.DirEntry) {
+	_ = w.walk(dir, func(path string, entry fs.DirEntry) {
 		if entry.IsDir() {
 			return
 		}
@@ -53,7 +53,14 @@ func splitByAge(files []fileEntry, cutoff time.Time) (recent, stale []string) {
 	return recent, stale
 }
 
-func walkSkippingToolResults(root string, visit func(path string, entry fs.DirEntry)) error {
+func (w *Watcher) isSkipped(dir string) bool {
+	if filepath.Base(dir) == toolResultsDir {
+		return true
+	}
+	return w.WatchDir != nil && !w.WatchDir(w.Root, dir)
+}
+
+func (w *Watcher) walk(root string, visit func(path string, entry fs.DirEntry)) error {
 	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			if path == root {
@@ -61,7 +68,7 @@ func walkSkippingToolResults(root string, visit func(path string, entry fs.DirEn
 			}
 			return nil
 		}
-		if entry.IsDir() && path != root && entry.Name() == toolResultsDir {
+		if entry.IsDir() && path != root && w.isSkipped(path) {
 			return filepath.SkipDir
 		}
 		visit(path, entry)

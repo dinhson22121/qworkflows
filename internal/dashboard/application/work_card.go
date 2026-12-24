@@ -23,7 +23,7 @@ func buildClaudeCard(group workGroup, status BranchStatus, prices domain.PriceLi
 	return WorkCard{
 		Key:        firstNonEmpty(ticket, group.Branch, group.Project),
 		Project:    group.Project,
-		Source:     firstNonEmpty(group.Sandbox, SourceClaudeCode),
+		Sources:    sourcesOf(group.Agents),
 		Title:      firstNonEmpty(group.Branch, group.Project),
 		Branch:     group.Branch,
 		Running:    true,

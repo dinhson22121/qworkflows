@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"path"
 	"time"
 )
@@ -14,6 +15,7 @@ func (a *Agent) ApplyMeta(meta SubagentMeta) {
 	a.AgentType = meta.AgentType
 	a.Description = meta.Description
 	a.Finished = meta.Finished
+	a.AdoptWorkspace(meta.Workspace)
 	if meta.Model == "" {
 		return
 	}
@@ -65,6 +67,24 @@ func knownBranch(name string) string {
 	return name
 }
 
+func (a *Agent) KnowsProject() bool { return a.projectFromCwd }
+
+func (a *Agent) AdoptWorkspace(dir string) {
+	if dir == "" {
+		return
+	}
+	if a.Cwd == "" {
+		a.Cwd = dir
+	}
+	a.Project = path.Base(dir)
+	a.projectFromCwd = true
+}
+
+func (a *Agent) AttachTo(parentID string) {
+	a.Kind = KindSubagent
+	a.ParentID = parentID
+}
+
 func (a *Agent) adoptProjectFromCwd(cwd string) {
 	if a.projectFromCwd {
 		return
@@ -79,6 +99,7 @@ func (a *Agent) applyUsage(entry Entry) {
 	}
 	a.hasUsage = true
 	usage := *entry.Usage
+	entry.Model = cmp.Or(entry.Model, a.Model)
 	record := messageUsage{Model: entry.Model, Usage: usage, Fast: entry.Fast, At: entry.Timestamp}
 	if entry.MessageID == "" {
 		a.Tokens[entry.Model] = a.Tokens[entry.Model].Add(usage)

@@ -64,7 +64,7 @@ func richOverview() application.Overview {
 		TotalTokens: 73200,
 		Work: []application.WorkCard{
 			{
-				Key: "TM-17", Project: "thiepmoi", Source: "claude_code", Title: xssPayload,
+				Key: "TM-17", Project: "thiepmoi", Sources: []string{"claude_code"}, Title: xssPayload,
 				Branch: xssPayload, Running: true,
 				Stages: []application.Stage{
 					{Key: "code", State: application.StageDone},
@@ -83,7 +83,7 @@ func richOverview() application.Overview {
 				},
 			},
 			{
-				Key: "TM-18", Project: "thiepmoi", Source: "claude_code", Title: "TM-18-x",
+				Key: "TM-18", Project: "thiepmoi", Sources: []string{"claude_code"}, Title: "TM-18-x",
 				Stages: []application.Stage{
 					{Key: "code", State: application.StageDone},
 					{Key: "ci", State: application.StageFailed},

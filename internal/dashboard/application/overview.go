@@ -63,7 +63,7 @@ type Room struct {
 	Name    string
 	Branch  string
 	Project string
-	Source  string
+	Sources []string
 	Agents  []AgentCard
 }
 
@@ -116,7 +116,7 @@ type Role struct {
 type WorkCard struct {
 	Key        string
 	Project    string
-	Source     string
+	Sources    []string
 	Title      string
 	Branch     string
 	Running    bool
@@ -149,4 +149,4 @@ type AgentRow struct {
 
 type Activity = agentsapp.Activity
 
-const SourceClaudeCode = "claude_code"
+const SourceClaudeCode = agentsapp.ToolClaudeCode

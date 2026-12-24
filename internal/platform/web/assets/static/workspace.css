@@ -222,6 +222,11 @@
   background: var(--chip-mythos-bg);
 }
 
+.chip-gemini {
+  border-color: var(--fam-gemini);
+  background: var(--chip-gemini-bg);
+}
+
 .chip-other {
   border-color: var(--ink-muted);
   background: var(--chip-other-bg);
@@ -267,6 +272,10 @@
 
 .bg-mythos {
   background: var(--fam-mythos);
+}
+
+.bg-gemini {
+  background: var(--fam-gemini);
 }
 
 .bg-other {
@@ -335,6 +344,10 @@
 
 .stroke-mythos {
   stroke: var(--fam-mythos);
+}
+
+.stroke-gemini {
+  stroke: var(--fam-gemini);
 }
 
 .stroke-other {

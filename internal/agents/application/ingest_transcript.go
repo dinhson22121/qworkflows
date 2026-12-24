@@ -19,6 +19,7 @@ type IngestTranscript struct {
 	Publisher    EventPublisher
 	Now          func() time.Time
 	CompactAfter time.Duration
+	Workspaces   WorkspaceLocator
 }
 
 type appliedBatch struct {
@@ -41,6 +42,7 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 			return domain.NewAgent(in.Source)
 		},
 		func(agent *domain.Agent) {
+			uc.locateProject(agent)
 			batch = applyInput(agent, in)
 			changed = created || in.Reset || batch.parsed > 0
 			if !in.More && uc.shouldCompact(agent) {
@@ -53,6 +55,12 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 		},
 	)
 	publishTranscript(uc.Publisher, id, changed, batch, summary)
+}
+
+func (uc IngestTranscript) locateProject(agent *domain.Agent) {
+	if uc.Workspaces != nil && !agent.KnowsProject() {
+		agent.AdoptWorkspace(uc.Workspaces.Workspace(agent.ID))
+	}
 }
 
 func isTranscriptSource(source domain.Source) bool {

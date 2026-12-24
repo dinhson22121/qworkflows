@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -99,7 +100,7 @@ func TestSandboxAgentsAreNotLookedUpAndKeepTheirOwnCards(t *testing.T) {
 
 	cards := workOf([]agentsapp.Summary{one, two}, inspector)
 
-	if len(cards) != 2 || cards[0].Source != "box" || len(inspector.lookups) != 0 {
+	if len(cards) != 2 || !slices.Equal(cards[0].Sources, []string{"box"}) || len(inspector.lookups) != 0 {
 		t.Errorf("cards = %+v, lookups = %v", cards, inspector.lookups)
 	}
 }

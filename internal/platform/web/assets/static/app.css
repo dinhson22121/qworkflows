@@ -43,6 +43,8 @@
   --fam-fable-ink: #ffffff;
   --fam-mythos: #775a9c;
   --fam-mythos-ink: #ffffff;
+  --fam-gemini: #2f8f8b;
+  --fam-gemini-ink: #ffffff;
   --fam-other: #bdb29b;
   --fam-other-ink: #26333a;
   --chip-opus-bg: rgba(63, 111, 143, 0.14);
@@ -50,6 +52,7 @@
   --chip-haiku-bg: rgba(117, 168, 149, 0.2);
   --chip-fable-bg: rgba(169, 79, 116, 0.14);
   --chip-mythos-bg: rgba(119, 90, 156, 0.14);
+  --chip-gemini-bg: rgba(47, 143, 139, 0.14);
   --chip-other-bg: rgba(189, 178, 155, 0.24);
   --shadow-soft: 0 1px 0 rgba(120, 95, 60, 0.06), 0 10px 24px -18px rgba(90, 70, 40, 0.4);
   --art-hero: url(/static/art/hero.jpg);
@@ -109,6 +112,8 @@
   --fam-fable-ink: #16201c;
   --fam-mythos: #b9a0da;
   --fam-mythos-ink: #16201c;
+  --fam-gemini: #6cc5c0;
+  --fam-gemini-ink: #16201c;
   --fam-other: #9a9486;
   --fam-other-ink: #16201c;
   --chip-opus-bg: rgba(134, 179, 209, 0.16);
@@ -116,6 +121,7 @@
   --chip-haiku-bg: rgba(143, 208, 179, 0.16);
   --chip-fable-bg: rgba(221, 147, 180, 0.16);
   --chip-mythos-bg: rgba(185, 160, 218, 0.16);
+  --chip-gemini-bg: rgba(108, 197, 192, 0.16);
   --chip-other-bg: rgba(154, 148, 134, 0.18);
   --shadow-soft: 0 1px 0 rgba(0, 0, 0, 0.2), 0 12px 26px -18px rgba(0, 0, 0, 0.7);
   --art-hero: url(/static/art/hero-night.jpg);
@@ -168,6 +174,8 @@
     --fam-fable-ink: #16201c;
     --fam-mythos: #b9a0da;
     --fam-mythos-ink: #16201c;
+    --fam-gemini: #6cc5c0;
+    --fam-gemini-ink: #16201c;
     --fam-other: #9a9486;
     --fam-other-ink: #16201c;
     --chip-opus-bg: rgba(134, 179, 209, 0.16);
@@ -175,6 +183,7 @@
     --chip-haiku-bg: rgba(143, 208, 179, 0.16);
     --chip-fable-bg: rgba(221, 147, 180, 0.16);
     --chip-mythos-bg: rgba(185, 160, 218, 0.16);
+    --chip-gemini-bg: rgba(108, 197, 192, 0.16);
     --chip-other-bg: rgba(154, 148, 134, 0.18);
     --shadow-soft: 0 1px 0 rgba(0, 0, 0, 0.2), 0 12px 26px -18px rgba(0, 0, 0, 0.7);
     --art-hero: url(/static/art/hero-night.jpg);

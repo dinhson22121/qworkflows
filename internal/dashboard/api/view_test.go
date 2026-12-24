@@ -30,7 +30,7 @@ func TestWorkCardDedupesProjectTitleAndCollapsesExtraRoles(t *testing.T) {
 		Key:     "linhtinh",
 		Project: "linhtinh",
 		Title:   "linhtinh",
-		Source:  "claude_code",
+		Sources: []string{"claude_code"},
 		Roles:   roles,
 	})
 	if card.Heading != "linhtinh · Claude Code" {
@@ -65,7 +65,7 @@ func TestCostOrEmptyHidesCostWithoutTokens(t *testing.T) {
 	if got := costOrEmpty(page, application.Role{Tokens: 0, Cost: 2}); got != "" {
 		t.Errorf("cost without tokens = %q", got)
 	}
-	if got := costOrEmpty(page, application.Role{Tokens: 10, Cost: 2}); got != "$2.00" {
+	if got := costOrEmpty(page, application.Role{Tokens: 10, Cost: 2}); got != "≈$2.00" {
 		t.Errorf("cost = %q", got)
 	}
 }
@@ -150,5 +150,17 @@ func TestRoomViewShowsWorkAndLiveActivity(t *testing.T) {
 	want := activityView{Label: "Running tests", Detail: "go test ./...", Class: "act-testing", Since: sinceMillis(testNow.Add(-40 * time.Second)), Age: "40s"}
 	if got.Activity != want || got.Since != sinceMillis(started) || got.Task != "" {
 		t.Errorf("card = %+v, want activity %+v", got, want)
+	}
+}
+
+func TestCostWithoutAKnownPriceIsNotShownAsZero(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	for name, got := range map[string]string{"table": costLabel(page, 10, 0), "approx": approxCost(page, 10, 0)} {
+		if got != page.T(keyCostUnknown) || got == keyCostUnknown {
+			t.Errorf("%s cost = %q", name, got)
+		}
+	}
+	if got := costLabel(page, 0, 0); got != page.Money(0) {
+		t.Errorf("cost without tokens = %q", got)
 	}
 }

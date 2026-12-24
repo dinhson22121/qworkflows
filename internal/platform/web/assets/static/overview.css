@@ -910,6 +910,11 @@
   color: var(--fam-mythos-ink);
 }
 
+.fam-gemini {
+  background: var(--fam-gemini);
+  color: var(--fam-gemini-ink);
+}
+
 .fam-other {
   background: var(--fam-other);
   color: var(--fam-other-ink);

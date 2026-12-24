@@ -32,6 +32,11 @@ type TranscriptLoader interface {
 	LoadMessages(sandbox, path string) ([]domain.Message, error)
 }
 
+// WorkspaceLocator tells where a session was started when its transcript does not say so.
+type WorkspaceLocator interface {
+	Workspace(sessionID string) string
+}
+
 type SequencedEvent struct {
 	ID int64
 	Event

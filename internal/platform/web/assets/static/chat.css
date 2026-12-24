@@ -555,6 +555,11 @@
   background: var(--chip-mythos-bg);
 }
 
+.chip-gemini {
+  border-color: var(--fam-gemini);
+  background: var(--chip-gemini-bg);
+}
+
 .chip-other {
   border-color: var(--ink-muted);
   background: var(--chip-other-bg);
