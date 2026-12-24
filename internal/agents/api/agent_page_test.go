@@ -29,7 +29,7 @@ func TestAgentPageRendersForKnownAgentInLanguage(t *testing.T) {
 				`data-label-lines="%d dòng (bấm để mở)"`,
 				`href="/static/terminal.css"`,
 				`src="/static/terminal.js"`,
-				`<h1 class="agent-title">Opus · qa-scan</h1>`,
+				`<h1 class="agent-title" title="claude-opus-4">Opus 4 · qa-scan</h1>`,
 				`Được giao bởi session-1`,
 			},
 		},
@@ -93,7 +93,7 @@ func TestAgentPageHeadingFallsBackToLead(t *testing.T) {
 	rec := get(t, mux, "/agents/agent-1", "Accept-Language", "en")
 
 	body := rec.Body.String()
-	if !strings.Contains(body, "Opus · lead") || !strings.Contains(body, `>Finished</span>`) {
+	if !strings.Contains(body, "Opus 4 · lead") || !strings.Contains(body, `>Finished</span>`) {
 		t.Fatalf("lead heading or finished status missing in body")
 	}
 	if strings.Contains(body, "agent-parent") {
@@ -167,5 +167,17 @@ func TestAgentPageRedactsDescriptionInSubtitle(t *testing.T) {
 
 	if strings.Contains(rec.Body.String(), testSecret) {
 		t.Fatal("description secret leaked into page subtitle")
+	}
+}
+
+func TestAgentPageHeadingFallsBackToFamilyWithoutModelID(t *testing.T) {
+	detail := testDetail()
+	detail.Summary.Model = ""
+	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})
+
+	rec := get(t, mux, "/agents/agent-1")
+
+	if !strings.Contains(rec.Body.String(), `<h1 class="agent-title" title="">Opus · qa-scan</h1>`) {
+		t.Fatal("heading did not fall back to the family name")
 	}
 }

@@ -25,6 +25,7 @@ type agentPageView struct {
 	Avatar        string
 	FamilyClass   string
 	Heading       string
+	HeadingID     string
 	Subtitle      string
 	Status        string
 	StatusLabel   string
@@ -51,15 +52,24 @@ func (h handler) agentPage(w http.ResponseWriter, r *http.Request) {
 	h.deps.Renderer.Render(w, http.StatusOK, agentTemplate, newAgentPageView(page, detail.Summary))
 }
 
+func agentModelName(s application.Summary, family string) string {
+	if name := domain.ModelDisplayName(s.Model); name != s.Model {
+		return name
+	}
+	return family
+}
+
 func newAgentPageView(page web.Page, s application.Summary) agentPageView {
 	translate := page.T
 	family := capitalize(s.ModelFamily)
+	model := agentModelName(s, family)
 	return agentPageView{
 		Page:          page,
 		ID:            s.ID,
 		Avatar:        avatarLetter(family),
 		FamilyClass:   familyClass(s.ModelFamily),
-		Heading:       family + " · " + headingType(s),
+		Heading:       model + " · " + headingType(s),
+		HeadingID:     s.Model,
 		Subtitle:      joinNonEmpty(domain.Redact(s.Description), s.Project),
 		Status:        s.Status,
 		StatusLabel:   translate(agentStatusKey(s.Status)),

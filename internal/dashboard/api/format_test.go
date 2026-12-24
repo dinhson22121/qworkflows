@@ -123,23 +123,29 @@ func TestStageClassAndPrefixes(t *testing.T) {
 	}
 }
 
-func TestModelFamilyLabelShowsStartingOnlyWhenModelIsEmpty(t *testing.T) {
+func TestAgentModelLabelShowsStartingOnlyWhenModelIsEmpty(t *testing.T) {
 	en := testPage(t, i18n.EN)
 	vi := testPage(t, i18n.VI)
 
-	if got := modelFamilyLabel(en, "", "other"); got != "Starting" {
+	if got := agentModelLabel(en, "", "other"); got != "Starting" {
 		t.Errorf("empty model EN = %q, want Starting", got)
 	}
-	if got := modelFamilyLabel(vi, "", "other"); got != "Đang khởi động" {
+	if got := agentModelLabel(vi, "", "other"); got != "Đang khởi động" {
 		t.Errorf("empty model VI = %q, want Đang khởi động", got)
 	}
-	if got := modelFamilyLabel(en, "", ""); got != "Starting" {
+	if got := agentModelLabel(en, "", ""); got != "Starting" {
 		t.Errorf("empty model & family EN = %q, want Starting", got)
 	}
-	if got := modelFamilyLabel(en, "custom-llm", "other"); got != "Other" {
+	if got := agentModelLabel(en, "custom-llm", "other"); got != "Other" {
 		t.Errorf("unknown non-empty model = %q, want Other", got)
 	}
-	if got := modelFamilyLabel(en, "claude-opus-4-6", "opus"); got != "Opus" {
-		t.Errorf("known model = %q, want Opus", got)
+	if got := agentModelLabel(en, "claude-opus-4-6", "opus"); got != "Opus 4.6" {
+		t.Errorf("known model = %q, want Opus 4.6", got)
+	}
+	if got := agentModelLabel(en, "gemini-4-neon-medium", "gemini"); got != "Gemini 4 Neon" {
+		t.Errorf("gemini codename = %q, want Gemini 4 Neon", got)
+	}
+	if got := agentModelLabel(en, "claude-opus-4-6-thinking", "opus"); got != "Opus" {
+		t.Errorf("unrecognized suffix = %q, want family Opus", got)
 	}
 }

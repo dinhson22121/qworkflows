@@ -44,7 +44,7 @@
         <a class="ws-agent-row{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{if .Selected}} aria-current="true"{{end}}>
           <span class="ws-chip {{.ChipClass}}">{{.Activity.Label}}</span>
           <span class="ws-agent-body">
-            <span class="ws-agent-line"><span class="ws-strong">{{.Type}}</span><span class="ws-muted ws-small">{{.Family}}</span></span>
+            <span class="ws-agent-line"><span class="ws-strong">{{.Type}}</span><span class="ws-muted ws-small" title="{{.ModelID}}">{{.Family}}</span></span>
             <span class="ws-muted ws-small ws-ellipsis">{{.Task}}</span>
             {{if .Activity.Detail}}<span class="ws-soft ws-small ws-ellipsis" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>{{end}}
           </span>
@@ -132,7 +132,7 @@
         {{if .Terminal.Active}}
         <div class="ws-panel-head ws-chat-head">
           <h2 id="h-chat" class="qw-panel-title">{{.Terminal.Title}}</h2>
-          <span class="ws-mono ws-muted ws-small">{{.Terminal.Family}}</span>
+          <span class="ws-mono ws-muted ws-small" title="{{.Terminal.ModelID}}">{{.Terminal.Family}}</span>
           <span class="ws-mono ws-muted ws-small ws-push-end">{{.Terminal.ID}}</span>
           {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.NewButtonHTML}}{{end}}
         </div>
