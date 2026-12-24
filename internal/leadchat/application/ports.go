@@ -113,6 +113,7 @@ type Subscription struct {
 	Replay   []domain.ChatEvent
 	Live     <-chan domain.ChatEvent
 	Finished bool
+	Missed   bool
 	Cancel   func()
 }
 

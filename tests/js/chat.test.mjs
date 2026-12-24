@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+process.env.TZ = 'UTC';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -856,3 +858,354 @@ describe('bindStream end of stream', () => {
   });
 });
 
+
+describe('date format shared with the server', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/date_format.json', import.meta.url), 'utf8'));
+  test('formatStarted matches the server format for vi and en on ten dates', () => {
+    assert.equal(fixture.length, 10);
+    for (const row of fixture) {
+      assert.equal(chat.formatStarted(row.at, 'vi'), row.vi, `vi ${row.at}`);
+      assert.equal(chat.formatStarted(row.at, 'en'), row.en, `en ${row.at}`);
+    }
+  });
+});
+
+describe('bindStream while the tab is hidden', () => {
+  test('a hidden tab closes its lead stream and reopens after the last sequence when shown', (t) => {
+    const created = [];
+    const originalEventSource = globalThis.EventSource;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
+    const timers = new Map();
+    let nextId = 1;
+    globalThis.EventSource = class {
+      constructor(url) {
+        this.url = url;
+        this.readyState = 1;
+        this.listeners = {};
+        this.closed = 0;
+        created.push(this);
+      }
+      addEventListener(type, fn) { this.listeners[type] = fn; }
+      close() { this.closed += 1; this.readyState = 2; }
+    };
+    globalThis.setTimeout = (fn) => { const id = nextId++; timers.set(id, fn); return id; };
+    globalThis.clearTimeout = (id) => timers.delete(id);
+    t.after(() => {
+      globalThis.EventSource = originalEventSource;
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
+    });
+    const listeners = [];
+    const doc = {
+      hidden: false,
+      addEventListener: (type, fn) => listeners.push(fn),
+      removeEventListener: () => {},
+    };
+    const setVisibility = (hidden) => { doc.hidden = hidden; for (const fn of listeners) fn(); };
+    const ctx = {
+      doc,
+      leadState: 'busy',
+      banner: { textContent: '', hidden: true },
+      dispatch: () => {},
+      setState: () => {},
+    };
+
+    chat.bindStream({ streamUrl: '/s', messagesUrl: '/m', labels: {} }, ctx);
+    created[0].listeners.chat({ data: JSON.stringify({ seq: 3, kind: 'assistant_delta', text: 'x' }) });
+    setVisibility(true);
+    for (const [id, fn] of [...timers]) { timers.delete(id); fn(); }
+    setVisibility(false);
+
+    assert.equal(created[0].closed >= 1, true);
+    assert.equal(created.length, 2);
+    assert.equal(created[1].url, '/s?after=3');
+    assert.equal(ctx.banner.hidden, true);
+  });
+});
+
+describe('focus after a redraw that replaced the focused card', () => {
+  test('moves focus to the message box when it is free', () => {
+    const input = { disabled: false, focused: false, focus() { this.focused = true; } };
+    const log = { focused: false, focus() { this.focused = true; } };
+    chat.focusAfterRedraw({ getElementById: (id) => (id === 'chat-input' ? input : null) }, log);
+    assert.equal(input.focused, true);
+    assert.equal(log.focused, false);
+  });
+
+  test('moves focus to the conversation log, never to the body, when the message box is busy', () => {
+    const input = { disabled: true, focused: false, focus() { this.focused = true; } };
+    const log = { focused: false, tabIndex: undefined, focus() { this.focused = true; } };
+    chat.focusAfterRedraw({ getElementById: (id) => (id === 'chat-input' ? input : null) }, log);
+    assert.equal(input.focused, false);
+    assert.equal(log.focused, true);
+    assert.equal(log.tabIndex, -1);
+  });
+});
+
+function streamHarness(t, { hidden = false } = {}) {
+  const originalEventSource = globalThis.EventSource;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const timers = new Map();
+  let nextId = 1;
+  const created = [];
+  globalThis.EventSource = class {
+    constructor(url) { this.url = url; this.listeners = {}; this.readyState = 1; this.closed = 0; created.push(this); }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    close() { this.closed += 1; this.readyState = 2; }
+  };
+  globalThis.setTimeout = (fn) => { const id = nextId++; timers.set(id, fn); return id; };
+  globalThis.clearTimeout = (id) => timers.delete(id);
+  t.after(() => {
+    globalThis.EventSource = originalEventSource;
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  });
+  const visibility = new Set();
+  const log = { children: [], appendChild(node) { this.children.push(node); } };
+  const doc = {
+    hidden,
+    getElementById: (id) => (id === 'chat-log' ? log : null),
+    createElement: () => ({ className: '', textContent: '' }),
+    addEventListener: (type, fn) => { if (type === 'visibilitychange') visibility.add(fn); },
+    removeEventListener: (type, fn) => visibility.delete(fn),
+  };
+  const dispatched = [];
+  const banner = { textContent: '', hidden: true };
+  const ctx = { doc, banner, dispatch: (payload) => dispatched.push(payload), setState: () => {} };
+  chat.bindStream({ streamUrl: '/s', messagesUrl: '/m', labels: { 'chat.replay.cut': 'CUT', 'chat.replay.gap': 'GAP' } }, ctx);
+  return {
+    created,
+    log,
+    dispatched,
+    banner,
+    current: () => created[created.length - 1],
+    setHidden(value) {
+      doc.hidden = value;
+      for (const fn of [...visibility]) fn();
+    },
+    runTimers() {
+      for (const [id, fn] of [...timers]) {
+        timers.delete(id);
+        fn();
+      }
+    },
+  };
+}
+
+function sendInfo(stream, missed) {
+  stream.listeners.info({ data: JSON.stringify({ missed, state: 'busy' }) });
+}
+
+function sendChat(stream, seq) {
+  stream.listeners.chat({ data: JSON.stringify({ seq, kind: 'assistant_delta', text: 'x' }) });
+}
+
+describe('bindStream marks a cut replay only when events were lost', () => {
+  test('a first replay that lost events shows one muted line', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), true);
+    sendChat(h.current(), 1001);
+    assert.equal(h.log.children.length, 1);
+    assert.equal(h.log.children[0].className, 'chat-note');
+    assert.equal(h.log.children[0].textContent, 'CUT');
+  });
+
+  test('a first replay that starts at the first event shows no line', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 1);
+    assert.equal(h.log.children.length, 0);
+  });
+
+  test('a first replay with a sequence jump but no lost events shows no line', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 7);
+    assert.equal(h.log.children.length, 0);
+  });
+});
+
+describe('bindStream resumes after the tab was hidden', () => {
+  test('a tab opened in the background opens its stream only when shown', (t) => {
+    const h = streamHarness(t, { hidden: true });
+    h.runTimers();
+    assert.equal(h.created.length, 0);
+    h.setHidden(false);
+    assert.equal(h.created.length, 1);
+  });
+
+  test('a resume that lost events shows the cut line once, at the resumed point', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 1);
+    sendChat(h.current(), 2);
+    sendChat(h.current(), 3);
+    h.setHidden(true);
+    h.runTimers();
+    h.setHidden(false);
+
+    assert.equal(h.created.length, 2);
+    assert.equal(h.created[1].url, '/s?after=3');
+    sendInfo(h.current(), true);
+    sendChat(h.current(), 1004);
+    sendChat(h.current(), 1005);
+    assert.equal(h.log.children.length, 1);
+    assert.equal(h.log.children[0].className, 'chat-note');
+    assert.equal(h.log.children[0].textContent, 'GAP');
+  });
+
+  test('a resume without lost events shows no cut line, even when the sequence jumps', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 3);
+    h.setHidden(true);
+    h.runTimers();
+    h.setHidden(false);
+
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 9);
+    assert.equal(h.log.children.length, 0);
+  });
+
+  test('a stream that closed for good reconnects when the tab is shown again', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 3);
+    h.current().readyState = 2;
+    h.current().listeners.error();
+    assert.equal(h.banner.hidden, false);
+
+    h.setHidden(false);
+
+    assert.equal(h.created.length, 2);
+    assert.equal(h.created[1].url, '/s?after=3');
+    sendInfo(h.current(), false);
+    assert.equal(h.banner.hidden, true);
+  });
+
+  test('a finished lead does not reconnect when the tab is shown again', (t) => {
+    const h = streamHarness(t);
+    h.current().listeners.end({ data: '{}' });
+
+    h.setHidden(false);
+
+    assert.equal(h.created.length, 1);
+  });
+});
+
+describe('focus when the question card is redrawn', () => {
+  const questionRow = {
+    key: 'perm-1',
+    kind: 'permission',
+    requestId: 'req-1',
+    toolName: 'AskUserQuestion',
+    summary: '',
+    detail: '',
+    detailTruncated: false,
+    decision: null,
+    questions: [{ question: 'Which branch?', header: 'Branch', options: [{ label: 'main' }], multiSelect: false }],
+  };
+
+  class StubNode {
+    constructor(doc, tagName) {
+      this.doc = doc;
+      this.tagName = tagName;
+      this.childNodes = [];
+      this.parentNode = null;
+      this.className = '';
+      this.textContent = '';
+      this.disabled = false;
+      this.hidden = false;
+      this.open = false;
+      this.listeners = {};
+      this.classList = { add() {}, remove() {}, toggle() {}, contains: () => false };
+    }
+
+    appendChild(node) {
+      node.parentNode = this;
+      this.childNodes.push(node);
+      return node;
+    }
+
+    append(...nodes) {
+      nodes.forEach((node) => this.appendChild(node));
+    }
+
+    replaceWith(node) {
+      const siblings = this.parentNode.childNodes;
+      siblings[siblings.indexOf(this)] = node;
+      node.parentNode = this.parentNode;
+      this.parentNode = null;
+    }
+
+    contains(node) {
+      for (let current = node; current; current = current.parentNode) {
+        if (current === this) return true;
+      }
+      return false;
+    }
+
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    }
+
+    setAttribute(name, value) {
+      this[name] = value;
+    }
+
+    focus() {
+      this.doc.activeElement = this;
+    }
+  }
+
+  function stubDocument() {
+    const doc = {
+      activeElement: null,
+      createElement: (tag) => new StubNode(doc, tag),
+      getElementById: (id) => (id === 'chat-input' ? doc.input : null),
+    };
+    doc.body = new StubNode(doc, 'BODY');
+    return doc;
+  }
+
+  function findWithClass(node, className) {
+    if (String(node.className ?? '').split(' ').includes(className)) return node;
+    for (const child of node.childNodes) {
+      const found = findWithClass(child, className);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function questionFixture(t, inputDisabled) {
+    const doc = stubDocument();
+    const previous = globalThis.document;
+    globalThis.document = doc;
+    t.after(() => { globalThis.document = previous; });
+    const log = doc.createElement('div');
+    doc.input = doc.createElement('textarea');
+    doc.input.disabled = inputDisabled;
+    doc.body.append(log, doc.input);
+    const ctx = { doc, labels: {}, answer() {}, decide() {} };
+    const render = chat.createLogRenderer(log, ctx);
+    render([questionRow]);
+    doc.activeElement = findWithClass(log, 'chat-question-answer');
+    assert.ok(doc.activeElement, 'answer button is rendered');
+    return { doc, log, render };
+  }
+
+  test('moves focus to the message box after the card is replaced when the box is free', (t) => {
+    const { doc, render } = questionFixture(t, false);
+    render([{ ...questionRow }]);
+    assert.equal(doc.activeElement, doc.input);
+  });
+
+  test('moves focus to the log, never to the body, when the message box is busy', (t) => {
+    const { doc, log, render } = questionFixture(t, true);
+    render([{ ...questionRow }]);
+    assert.equal(doc.activeElement, log);
+    assert.equal(log.tabIndex, -1);
+  });
+});

@@ -22,6 +22,11 @@ type sessionDetailJSON struct {
 	Dir string `json:"dir"`
 }
 
+type streamInfoJSON struct {
+	sessionDetailJSON
+	Missed bool `json:"missed"`
+}
+
 type terminalJSON struct {
 	ID              string `json:"id"`
 	Project         string `json:"project"`

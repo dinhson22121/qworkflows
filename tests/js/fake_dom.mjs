@@ -53,6 +53,10 @@ export class FakeNode {
     node.parentNode = null;
   }
 
+  get firstChild() {
+    return this.childNodes[0] ?? null;
+  }
+
   insertBefore(node, reference) {
     this.detach(node);
     const index = reference ? this.childNodes.indexOf(reference) : this.childNodes.length;

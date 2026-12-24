@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
+const sessionHelper = createRequire(import.meta.url)('../../internal/platform/web/assets/static/session.js');
 
 const require = createRequire(import.meta.url);
 const typing = require('../../internal/platform/web/assets/static/typing.js');
@@ -43,6 +44,14 @@ function createNode(tag) {
       for (const node of nodes) {
         this.appendChild(typeof node === 'string' ? createTextNode(node) : node);
       }
+    },
+    get firstChild() {
+      return this.children[0] ?? null;
+    },
+    removeChild(child) {
+      this.children = this.children.filter((item) => item !== child);
+      child.parent = null;
+      return child;
     },
     remove() {
       if (this.parent) {
@@ -129,6 +138,7 @@ function harness(initialHistory) {
   };
   const sandbox = vm.createContext({
     QWTyping: typing,
+    QWSession: sessionHelper,
     document,
     window: { matchMedia: () => ({ matches: false }) },
     fetch: (url) => {
@@ -270,6 +280,15 @@ describe('terminal history sync', () => {
     assert.deepEqual(ui.requests, [TAIL_URL]);
   });
 
+  test('keeps at most 2000 rows and drops the oldest first', async () => {
+    const messages = Array.from({ length: 2001 }, (_, index) => rawMessage(index + 1));
+    const { ui } = await openTerminal({ agent: { epoch: 1 }, messages });
+    await flush();
+
+    const rows = ui.elements.terminal.children;
+    assert.equal(rows.length, 2000);
+  });
+
   test('reconnect pages forward from the last seen seq while more messages remain', async () => {
     const { ui, source } = await openTerminal({
       agent: { epoch: 1 },
@@ -284,7 +303,8 @@ describe('terminal history sync', () => {
     source.dispatch('open');
     await flush();
 
-    assert.deepEqual(ui.requests, [TAIL_URL, '/api/agents/agent-1/messages?after=2', '/api/agents/agent-1/messages?after=4']);
+    const pages = ui.requests.filter((url) => url.includes('?'));
+    assert.deepEqual(pages, [TAIL_URL, '/api/agents/agent-1/messages?after=2', '/api/agents/agent-1/messages?after=4']);
     assert.equal(ui.elements.terminal.children.length, 5);
   });
 

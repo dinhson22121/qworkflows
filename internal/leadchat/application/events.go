@@ -81,14 +81,15 @@ func (sess *session) record(ev domain.ChatEvent) {
 	case domain.EventAssistant, domain.EventUser:
 		sess.partial.reset()
 	}
-	sess.events = appendCapped(sess.events, ev)
+	sess.keep(ev)
 }
 
-func appendCapped(events []domain.ChatEvent, ev domain.ChatEvent) []domain.ChatEvent {
-	if len(events) == EventHistory {
-		events = events[1:]
+func (sess *session) keep(ev domain.ChatEvent) {
+	if len(sess.events) == EventHistory {
+		sess.evictedThrough = sess.events[0].Seq
+		sess.events = sess.events[1:]
 	}
-	return append(events, ev)
+	sess.events = append(sess.events, ev)
 }
 
 func (sess *session) subscribe(afterSeq int64) Subscription {
@@ -104,6 +105,7 @@ func (sess *session) subscribe(afterSeq int64) Subscription {
 	return Subscription{
 		Info:     sess.infoLocked(),
 		Replay:   sess.replayLocked(afterSeq),
+		Missed:   sess.evictedThrough > afterSeq,
 		Live:     sub.ch,
 		Finished: finished,
 		Cancel:   func() { sess.unsubscribe(sub) },

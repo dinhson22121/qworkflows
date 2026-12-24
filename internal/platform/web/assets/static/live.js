@@ -1,4 +1,5 @@
 (function (root) {
+  const session = root.QWSession ?? (typeof require === 'function' ? require('./session.js') : null);
   const THROTTLE_MS = 1000;
   const TICKER_MS = 1000;
   const REFRESH_TIMEOUT_MS = 10000;
@@ -8,7 +9,6 @@
   const SYNCED_REGION_IDS = ['ws-head-live', 'ov-state-wrap', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
-  const LOGIN_PATH = '/login';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];
   const patch = root.QWPatch ?? (typeof require === 'function' ? require('./patch.js') : null);
 
@@ -234,8 +234,7 @@
     if (!response.ok) {
       throw new Error(`refresh failed: ${response.status}`);
     }
-    if (isLoginRedirect(response)) {
-      env.location.assign(LOGIN_PATH);
+    if (session.redirectIfSignedOut(response, env)) {
       throw new Error('refresh redirected to login');
     }
     const nextDoc = parseHtml(new env.DOMParser(), await response.text());
@@ -257,16 +256,6 @@
     return true;
   }
 
-  function isLoginRedirect(response) {
-    if (response.redirected !== true || typeof response.url !== 'string') {
-      return false;
-    }
-    try {
-      return new URL(response.url).pathname === LOGIN_PATH;
-    } catch {
-      return false;
-    }
-  }
 
   function openStream(env) {
     if (env.stream) {
@@ -309,7 +298,10 @@
       }
       hasOpened = true;
     });
-    source.addEventListener('error', () => setOffline(indicator(), true));
+    source.addEventListener('error', () => {
+      setOffline(indicator(), true);
+      session.probeSession(env.fetch ?? globalThis.fetch, env);
+    });
     REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => scheduler.trigger()));
     if (typeof doc.addEventListener === 'function') {
       doc.addEventListener('visibilitychange', () => {

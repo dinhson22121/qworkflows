@@ -49,7 +49,7 @@ func resumeAfter(r *http.Request) int64 {
 }
 
 func (h handler) stream(ctx context.Context, sse sseWriter, sub application.Subscription) error {
-	info, err := eventFrame("", eventNameInfo, newSessionDetail(sub.Info))
+	info, err := eventFrame("", eventNameInfo, streamInfoJSON{sessionDetailJSON: newSessionDetail(sub.Info), Missed: sub.Missed})
 	if err != nil {
 		return err
 	}
