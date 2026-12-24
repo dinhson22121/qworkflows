@@ -72,7 +72,7 @@ func accumulateAgentModels(byModel map[string]*modelAgg, a agentsapp.Summary, pr
 			if tok <= 0 {
 				continue
 			}
-			modelName := firstNonEmpty(strings.TrimSpace(rate.Model), strings.TrimSpace(a.Model))
+			modelName := usageModelName(rate.Model, a.Model)
 			agg := getModelAgg(byModel, modelName, a.ModelFamily)
 			agg.tokens += tok
 			agg.cost += usageCost(rate, usage, prices)
@@ -93,6 +93,10 @@ func accumulateAgentModels(byModel map[string]*modelAgg, a agentsapp.Summary, pr
 	if modelName != "" && !prices.Has(modelName) {
 		agg.unpriced = true
 	}
+}
+
+func usageModelName(rateModel, agentModel string) string {
+	return firstNonEmpty(strings.TrimSpace(rateModel), strings.TrimSpace(agentModel))
 }
 
 func getModelAgg(byModel map[string]*modelAgg, modelName, fallbackFamily string) *modelAgg {

@@ -91,6 +91,23 @@ describe('replaceLive', () => {
   });
 });
 
+describe('replaceLive attributes of the live region', () => {
+  const page = (classes) => {
+    const doc = docWithRegions({ live: ['same'] });
+    doc.getElementById('live').setAttribute('class', classes);
+    return doc;
+  };
+
+  for (const [name, from, to] of [['drops', 'hist has-inspector', 'hist'], ['adds', 'hist', 'hist has-inspector']]) {
+    test(`${name} a class that the refreshed page changed`, () => {
+      const current = page(from);
+
+      assert.equal(live.replaceLive(current, page(to)), true);
+      assert.equal(current.getElementById('live').getAttribute('class'), to);
+    });
+  }
+});
+
 describe('leads_changed', () => {
   test('a leads_changed event refreshes the live region at once', async () => {
     const stream = fakeStream();

@@ -954,7 +954,16 @@
   --c3d-head-top: 64px;
 }
 
-.chat-side .qw-companion-figure,
+.chat-side .qw-companion .qw-companion-figure:not(.is-mounted) {
+  top: 82px;
+  height: auto;
+}
+
+.chat-side .qw-companion .qw-companion-figure:not(.is-mounted) .qw-companion-art {
+  height: 100%;
+  object-fit: contain;
+}
+
 .chat-side .qw-companion-figure.is-mounted {
   top: 0;
   right: 0;
@@ -1004,6 +1013,8 @@
   text-align: center;
   font-size: 0.85em;
   opacity: 0.7;
+}
+
 .chat-question-card {
   display: flex;
   flex-direction: column;

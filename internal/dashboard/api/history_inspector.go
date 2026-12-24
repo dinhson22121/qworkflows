@@ -361,7 +361,7 @@ func inspectorSummaryCost(page web.Page, tokens int64, cost float64, unpriced bo
 		}
 		return page.T("history.cost.unpriced"), page.T("history.cost.unpriced_note")
 	}
-	return approxCost(page, tokens, cost, false, "history.cost.unpriced"), ""
+	return approxCost(page, tokens, cost, false, "history.cost.na"), ""
 }
 
 func approxCost(page web.Page, tokens int64, cost float64, unpriced bool, unknownKey string) string {
@@ -398,8 +398,7 @@ func formatFolderPath(cwd, homeDir string) string {
 	if p == "" {
 		return ""
 	}
-	if homeDir != "" {
-		home := strings.TrimRight(homeDir, "/")
+	if home := strings.TrimRight(homeDir, "/"); home != "" {
 		if p == home {
 			p = "~"
 		} else if strings.HasPrefix(p, home+"/") {

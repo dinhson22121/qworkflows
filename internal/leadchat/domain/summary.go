@@ -15,7 +15,11 @@ const (
 )
 
 func Summarize(req ToolRequest) string {
-	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(summaryText(req)), " ")), maxSummaryRunes)
+	return SummarizeText(summaryText(req))
+}
+
+func SummarizeText(text string) string {
+	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(text), " ")), maxSummaryRunes)
 }
 
 func Truncate(text string, limit int) string {

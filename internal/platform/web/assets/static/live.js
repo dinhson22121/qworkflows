@@ -182,7 +182,8 @@
       return false;
     }
     const focus = captureFocus(currentDoc, current);
-    const operations = patch.patchChildren(current, next);
+    const attributes = current.attributes ? patch.syncAttributes(current, next) : 0;
+    const operations = attributes + patch.patchChildren(current, next);
     restoreFocus(currentDoc, focus);
     return operations > 0;
   }
