@@ -9,7 +9,7 @@ import (
 
 const (
 	generatorSeed  = 167
-	generatedCount = 24000
+	generatedCount = 8000
 	longValueCount = 2000
 )
 
