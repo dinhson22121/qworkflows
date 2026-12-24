@@ -26,9 +26,21 @@ const (
 	reasonAmbiguousPaths = "ambiguous path inputs"
 	reasonPathMissing    = "target path missing"
 	reasonHiddenChars    = "input contains hidden or control characters requires approval"
+	reasonUnknownParam   = "input has parameters outside the known set requires approval"
 )
 
 var (
+	autoAllowParams = map[string]map[string]bool{
+		"Read":            toSet("file_path", "offset", "limit"),
+		"Glob":            toSet("pattern", "path"),
+		"Grep":            toSet("pattern", "path", "glob", "type", "output_mode", "-i", "-n", "-A", "-B", "-C", "multiline", "head_limit"),
+		"LS":              toSet("path"),
+		"NotebookRead":    toSet("notebook_path"),
+		"TodoWrite":       toSet("todos"),
+		"ToolSearch":      toSet("query", "max_results"),
+		"AskUserQuestion": toSet("questions", "answers"),
+		bashTool:          toSet(commandInputKey, "description", "timeout"),
+	}
 	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch", "AskUserQuestion")
 	writeTools        = toSet("Write", "Edit", "MultiEdit", "NotebookEdit")
 	externalTools     = toSet("WebFetch", "WebSearch")
@@ -50,10 +62,26 @@ var (
 
 func Classify(req ToolRequest, projectDir string) Verdict {
 	verdict := classifyByTool(req, projectDir)
-	if verdict.Decision == DecisionAllow && containsHiddenChars(req.Input) {
+	if verdict.Decision != DecisionAllow {
+		return verdict
+	}
+	if containsHiddenChars(req.Input) {
 		return ask(reasonHiddenChars)
 	}
+	if hasUnknownParam(req) {
+		return ask(reasonUnknownParam)
+	}
 	return verdict
+}
+
+func hasUnknownParam(req ToolRequest) bool {
+	known := autoAllowParams[req.ToolName]
+	for key := range req.Input {
+		if !known[key] {
+			return true
+		}
+	}
+	return false
 }
 
 func classifyByTool(req ToolRequest, projectDir string) Verdict {
