@@ -2,6 +2,7 @@
   'use strict';
 
   const LOGIN_PATH = '/login';
+  const PROBE_URL = '/api/session';
   const HIDDEN_PAUSE_MS = 5000;
   const REQUEST_TIMEOUT_MS = 15000;
   const UNAUTHORIZED = 401;
@@ -29,21 +30,32 @@
     return true;
   }
 
-  async function probeSession(fetchFn, url, win) {
+  function fetchWithTimeout(fetchFn, url, init, timers = root) {
+    const controller = new AbortController();
+    const timer = timers.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const request = { ...init, signal: controller.signal };
+    return Promise.resolve(fetchFn(url, request)).finally(() => timers.clearTimeout(timer));
+  }
+
+  let pendingProbe = null;
+
+  async function runProbe(fetchFn, win, timers) {
     let response;
     try {
-      response = await fetchFn(url, { credentials: 'same-origin', cache: 'no-store' });
+      response = await fetchWithTimeout(fetchFn, PROBE_URL, { credentials: 'same-origin', cache: 'no-store' }, timers);
     } catch {
       return false;
     }
     return redirectIfSignedOut(response, win);
   }
 
-  function fetchWithTimeout(fetchFn, url, init, timers = root) {
-    const controller = new AbortController();
-    const timer = timers.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-    const request = { ...init, signal: controller.signal };
-    return Promise.resolve(fetchFn(url, request)).finally(() => timers.clearTimeout(timer));
+  function probeSession(fetchFn, win, timers = root) {
+    if (pendingProbe === null) {
+      pendingProbe = runProbe(fetchFn, win, timers).finally(() => {
+        pendingProbe = null;
+      });
+    }
+    return pendingProbe;
   }
 
   function pauseWhenHidden(env) {
@@ -54,14 +66,16 @@
     const delay = env.delay ?? HIDDEN_PAUSE_MS;
     const timers = env.timers ?? root;
     let timer = null;
+    function schedulePause() {
+      if (timer !== null) return;
+      timer = timers.setTimeout(() => {
+        timer = null;
+        env.pause();
+      }, delay);
+    }
     function onVisibility() {
       if (doc.hidden) {
-        if (timer === null) {
-          timer = timers.setTimeout(() => {
-            timer = null;
-            env.pause();
-          }, delay);
-        }
+        schedulePause();
         return;
       }
       if (timer !== null) {
@@ -71,6 +85,9 @@
       env.resume();
     }
     doc.addEventListener('visibilitychange', onVisibility);
+    if (doc.hidden) {
+      schedulePause();
+    }
     return () => {
       if (timer !== null) {
         timers.clearTimeout(timer);

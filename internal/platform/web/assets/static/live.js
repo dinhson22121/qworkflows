@@ -300,7 +300,7 @@
     });
     source.addEventListener('error', () => {
       setOffline(indicator(), true);
-      session.probeSession(env.fetch ?? globalThis.fetch, env.location?.href ?? '/', env);
+      session.probeSession(env.fetch ?? globalThis.fetch, env);
     });
     REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => scheduler.trigger()));
     if (typeof doc.addEventListener === 'function') {

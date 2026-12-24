@@ -278,3 +278,16 @@ func TestLeadChatRoutesRequireAuthenticationAndRenderForUser(t *testing.T) {
 		t.Fatalf("legacy chat link status=%d loc=%q", legacy.Code, legacy.Header().Get("Location"))
 	}
 }
+
+func TestSessionProbeAnswersOnlyForSignedInUsers(t *testing.T) {
+	handler := newTestHandler(t)
+
+	anon := httptest.NewRecorder()
+	handler.ServeHTTP(anon, httptest.NewRequest(http.MethodGet, "/api/session", nil))
+	authed := httptest.NewRecorder()
+	handler.ServeHTTP(authed, authedRequest(t, "/api/session"))
+
+	if anon.Code != http.StatusUnauthorized || authed.Code != http.StatusNoContent {
+		t.Fatalf("anon=%d authed=%d", anon.Code, authed.Code)
+	}
+}

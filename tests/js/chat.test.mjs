@@ -943,41 +943,153 @@ describe('focus after a redraw that replaced the focused card', () => {
   });
 });
 
-describe('bindStream marks a cut replay', () => {
-  function replayFixture(t, firstSeq) {
-    const original = globalThis.EventSource;
-    const created = [];
-    globalThis.EventSource = class {
-      constructor(url) { this.url = url; this.listeners = {}; this.readyState = 1; created.push(this); }
-      addEventListener(type, fn) { this.listeners[type] = fn; }
-      close() { this.readyState = 2; }
-    };
-    t.after(() => { globalThis.EventSource = original; });
-    const log = { children: [], appendChild(node) { this.children.push(node); } };
-    const doc = {
-      hidden: false,
-      getElementById: (id) => (id === 'chat-log' ? log : null),
-      createElement: () => ({ className: '', textContent: '' }),
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    };
-    const ctx = { doc, banner: { hidden: true }, dispatch: () => {}, setState: () => {} };
-    const config = { streamUrl: '/s', messagesUrl: '/m', labels: { 'chat.replay.cut': 'The beginning is no longer shown' } };
-    chat.bindStream(config, ctx);
-    created[0].listeners.chat({ data: JSON.stringify({ seq: firstSeq, kind: 'assistant_delta', text: 'x' }) });
-    return log;
-  }
+function streamHarness(t, { hidden = false } = {}) {
+  const originalEventSource = globalThis.EventSource;
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const timers = new Map();
+  let nextId = 1;
+  const created = [];
+  globalThis.EventSource = class {
+    constructor(url) { this.url = url; this.listeners = {}; this.readyState = 1; this.closed = 0; created.push(this); }
+    addEventListener(type, fn) { this.listeners[type] = fn; }
+    close() { this.closed += 1; this.readyState = 2; }
+  };
+  globalThis.setTimeout = (fn) => { const id = nextId++; timers.set(id, fn); return id; };
+  globalThis.clearTimeout = (id) => timers.delete(id);
+  t.after(() => {
+    globalThis.EventSource = originalEventSource;
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  });
+  const visibility = new Set();
+  const log = { children: [], appendChild(node) { this.children.push(node); } };
+  const doc = {
+    hidden,
+    getElementById: (id) => (id === 'chat-log' ? log : null),
+    createElement: () => ({ className: '', textContent: '' }),
+    addEventListener: (type, fn) => { if (type === 'visibilitychange') visibility.add(fn); },
+    removeEventListener: (type, fn) => visibility.delete(fn),
+  };
+  const dispatched = [];
+  const banner = { textContent: '', hidden: true };
+  const ctx = { doc, banner, dispatch: (payload) => dispatched.push(payload), setState: () => {} };
+  chat.bindStream({ streamUrl: '/s', messagesUrl: '/m', labels: { 'chat.replay.cut': 'CUT' } }, ctx);
+  return {
+    created,
+    log,
+    dispatched,
+    banner,
+    current: () => created[created.length - 1],
+    setHidden(value) {
+      doc.hidden = value;
+      for (const fn of [...visibility]) fn();
+    },
+    runTimers() {
+      for (const [id, fn] of [...timers]) {
+        timers.delete(id);
+        fn();
+      }
+    },
+  };
+}
 
-  test('a replay that starts after the first event shows one muted line', (t) => {
-    const log = replayFixture(t, 1001);
-    assert.equal(log.children.length, 1);
-    assert.equal(log.children[0].className, 'chat-note');
-    assert.equal(log.children[0].textContent, 'The beginning is no longer shown');
+function sendInfo(stream, missed) {
+  stream.listeners.info({ data: JSON.stringify({ missed, state: 'busy' }) });
+}
+
+function sendChat(stream, seq) {
+  stream.listeners.chat({ data: JSON.stringify({ seq, kind: 'assistant_delta', text: 'x' }) });
+}
+
+describe('bindStream marks a cut replay only when events were lost', () => {
+  test('a first replay that lost events shows one muted line', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), true);
+    sendChat(h.current(), 1001);
+    assert.equal(h.log.children.length, 1);
+    assert.equal(h.log.children[0].className, 'chat-note');
+    assert.equal(h.log.children[0].textContent, 'CUT');
   });
 
-  test('a replay that starts at the first event shows no line', (t) => {
-    const log = replayFixture(t, 1);
-    assert.equal(log.children.length, 0);
+  test('a first replay that starts at the first event shows no line', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 1);
+    assert.equal(h.log.children.length, 0);
+  });
+
+  test('a first replay with a sequence jump but no lost events shows no line', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 7);
+    assert.equal(h.log.children.length, 0);
+  });
+});
+
+describe('bindStream resumes after the tab was hidden', () => {
+  test('a tab opened in the background closes its stream after the delay', (t) => {
+    const h = streamHarness(t, { hidden: true });
+    assert.equal(h.current().closed, 0);
+    h.runTimers();
+    assert.equal(h.current().closed, 1);
+  });
+
+  test('a resume that lost events shows the cut line once, at the resumed point', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 1);
+    sendChat(h.current(), 2);
+    sendChat(h.current(), 3);
+    h.setHidden(true);
+    h.runTimers();
+    h.setHidden(false);
+
+    assert.equal(h.created.length, 2);
+    assert.equal(h.created[1].url, '/s?after=3');
+    sendInfo(h.current(), true);
+    sendChat(h.current(), 1004);
+    sendChat(h.current(), 1005);
+    assert.equal(h.log.children.length, 1);
+    assert.equal(h.log.children[0].className, 'chat-note');
+  });
+
+  test('a resume without lost events shows no cut line, even when the sequence jumps', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 3);
+    h.setHidden(true);
+    h.runTimers();
+    h.setHidden(false);
+
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 9);
+    assert.equal(h.log.children.length, 0);
+  });
+
+  test('a stream that closed for good reconnects when the tab is shown again', (t) => {
+    const h = streamHarness(t);
+    sendInfo(h.current(), false);
+    sendChat(h.current(), 3);
+    h.current().readyState = 2;
+    h.current().listeners.error();
+    assert.equal(h.banner.hidden, false);
+
+    h.setHidden(false);
+
+    assert.equal(h.created.length, 2);
+    assert.equal(h.created[1].url, '/s?after=3');
+    sendInfo(h.current(), false);
+    assert.equal(h.banner.hidden, true);
+  });
+
+  test('a finished lead does not reconnect when the tab is shown again', (t) => {
+    const h = streamHarness(t);
+    h.current().listeners.end({ data: '{}' });
+
+    h.setHidden(false);
+
+    assert.equal(h.created.length, 1);
   });
 });
 

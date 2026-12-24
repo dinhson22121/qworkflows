@@ -32,6 +32,12 @@ func Register(mux *http.ServeMux, deps Deps) {
 	mux.HandleFunc("POST /auth/logout", h.logout)
 	mux.HandleFunc("GET /auth/lang/{code}", h.setLanguage)
 	mux.HandleFunc("GET /auth/theme/{mode}", h.setTheme)
+	mux.HandleFunc("GET /api/session", h.sessionProbe)
+}
+
+func (h *handler) sessionProbe(w http.ResponseWriter, _ *http.Request) {
+	noStore(w)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func noStore(w http.ResponseWriter) {

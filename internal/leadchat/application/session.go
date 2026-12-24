@@ -48,6 +48,7 @@ type session struct {
 	openPem          string
 	forcedAttemptLen int
 	events           []domain.ChatEvent
+	evictedThrough   int64
 	partial          partialStream
 	title            string
 	pending          map[string]*permissionRequest

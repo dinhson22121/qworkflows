@@ -35,8 +35,8 @@ describe('sign-out detection', () => {
     const down = async () => { throw new TypeError('Failed to fetch'); };
     const unavailable = async () => responseWith(503);
 
-    assert.equal(await session.probeSession(down, '/api/leads', win), false);
-    assert.equal(await session.probeSession(unavailable, '/api/leads', win), false);
+    assert.equal(await session.probeSession(down, win), false);
+    assert.equal(await session.probeSession(unavailable, win), false);
     assert.deepEqual(win.calls, []);
   });
 
@@ -44,8 +44,50 @@ describe('sign-out detection', () => {
     const win = fakeWindow();
     const expired = async () => responseWith(401);
 
-    assert.equal(await session.probeSession(expired, '/api/leads', win), true);
+    assert.equal(await session.probeSession(expired, win), true);
     assert.deepEqual(win.calls, ['/login']);
+  });
+});
+
+describe('session probe', () => {
+  test('asks the cheap session endpoint, not the page or a list', async () => {
+    const seen = [];
+    const ok = async (url) => { seen.push(url); return responseWith(204); };
+
+    assert.equal(await session.probeSession(ok, fakeWindow()), false);
+    assert.deepEqual(seen, ['/api/session']);
+  });
+
+  test('a hanging probe gives up after the request timeout and never redirects', async () => {
+    let fire = null;
+    const timers = { setTimeout: (fn) => { fire = fn; return 1; }, clearTimeout: () => {} };
+    const win = fakeWindow();
+    const hanging = (url, init) => new Promise((_, reject) => {
+      init.signal.addEventListener('abort', () => reject(new Error('aborted')));
+    });
+
+    const pending = session.probeSession(hanging, win, timers);
+    fire();
+
+    assert.equal(await pending, false);
+    assert.deepEqual(win.calls, []);
+  });
+
+  test('concurrent probes share one request and a later probe makes a new one', async () => {
+    let calls = 0;
+    let release = null;
+    const slow = () => { calls += 1; return new Promise((resolve) => { release = () => resolve(responseWith(204)); }); };
+    const win = fakeWindow();
+
+    const first = session.probeSession(slow, win);
+    const second = session.probeSession(slow, win);
+    release();
+    assert.deepEqual(await Promise.all([first, second]), [false, false]);
+    assert.equal(calls, 1);
+
+    const again = session.probeSession(async () => responseWith(401), win);
+    assert.equal(await again, true);
+    assert.equal(calls, 1);
   });
 });
 
@@ -128,6 +170,18 @@ describe('pause while hidden', () => {
 
     assert.equal(doc.listenerCount(), 0);
     assert.deepEqual(events, []);
+  });
+
+  test('a document that is already hidden when the stream binds pauses after the delay', () => {
+    const doc = fakeDocument();
+    doc.hidden = true;
+    const timers = fakeTimers();
+    const events = [];
+    session.pauseWhenHidden({ doc, timers, delay: 5000, pause: () => events.push('pause'), resume: () => events.push('resume') });
+
+    timers.run();
+
+    assert.deepEqual(events, ['pause']);
   });
 
   test('a document without listeners is left alone', () => {
