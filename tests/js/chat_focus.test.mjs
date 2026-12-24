@@ -88,6 +88,7 @@ function fixture(t, respond) {
   doc.body.append(log, doc.input);
   const ctx = { doc, labels: {}, banner: { textContent: '', hidden: true }, answer() {} };
   ctx.decide = (requestId, decision, buttons) => chat.submitDecision({ labels: {}, decisionBase: '/api/leads/l' }, ctx, requestId, { decision }, buttons);
+  ctx.labels['chat.state.stopped'] = 'Stopped';
   return { doc, log, render: chat.createLogRenderer(log, ctx) };
 }
 
@@ -101,6 +102,26 @@ function press(doc, log, selector) {
   button.listeners.click();
   return button;
 }
+
+describe('open cards of a lead that is gone', () => {
+  const question = { ...pending('q'), questions: [{ question: 'Which?', options: [{ label: 'A' }, { label: 'B' }] }] };
+
+  test('lose their buttons, say stopped and leave focus on the log', (t) => {
+    const { doc, log, render } = fixture(t, accepted);
+    const state = { lastSeq: 2, rows: [pending('a'), question] };
+    render(state.rows);
+    log.querySelectorAll('.chat-perm-deny')[0].focus();
+    render(chat.settlePending(state).rows);
+    assert.equal(log.querySelectorAll('.chat-perm-allow, .chat-perm-deny, .chat-question-answer, .chat-question-skip, .chat-question-option').length, 0);
+    assert.deepEqual(log.querySelectorAll('.chat-perm-result').map((node) => node.textContent), ['⎿ Stopped', '⎿ Stopped']);
+    assert.equal(doc.activeElement, log);
+  });
+
+  test('leaves decided rows as they are', () => {
+    const state = { lastSeq: 1, rows: [{ ...pending('a'), decision: 'allow' }] };
+    assert.equal(chat.settlePending(state).rows[0], state.rows[0]);
+  });
+});
 
 describe('keyboard focus while a decision is submitted', () => {
   test('stays on the card while the buttons are disabled, then leaves it for the log', (t) => {

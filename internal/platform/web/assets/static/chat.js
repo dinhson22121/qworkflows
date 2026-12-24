@@ -17,6 +17,7 @@
   const EVENT_LABEL_PREFIX = 'chat.event.';
   const KEY_ERROR_GENERIC = 'chat.error.generic';
   const KEY_REPLAY_CUT = 'chat.replay.cut';
+  const KEY_REPLAY_GAP = 'chat.replay.gap';
   const KEY_ERROR_NETWORK = 'chat.error.network';
   const KEY_PERM_ARIA = 'chat.perm.aria';
   const KEY_PERM_NOTICE = 'chat.perm.notice';
@@ -209,6 +210,13 @@
     return replaceAt(rows, index, { ...rows[index], decision });
   }
 
+  function settlePending(state) {
+    const rows = state.rows.map((row) => (
+      row.kind === 'permission' && row.decision === null ? { ...row, decision: STOPPED_STATE } : row
+    ));
+    return { ...state, rows };
+  }
+
   function addStatus(rows, event) {
     return appendRow(rows, makeRow(event, { kind: 'status', text: textOf(event) }));
   }
@@ -288,6 +296,7 @@
   }
 
   function decisionLabel(labels, decision) {
+    if (decision === STOPPED_STATE) return stateTextOf(labels, decision);
     return labels[DECISION_PREFIX + decision] ?? decision;
   }
 
@@ -538,6 +547,7 @@
     focusAfterRedraw,
     createLogRenderer,
     submitDecision,
+    settlePending,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -1048,12 +1058,12 @@
     });
   }
 
-  function markCutReplay(ctx, config) {
+  function markCutReplay(ctx, config, key) {
     const log = ctx.doc?.getElementById?.('chat-log');
     if (!log) return;
     const note = ctx.doc.createElement('p');
     note.className = 'chat-note';
-    note.textContent = labelOf(config.labels, KEY_REPLAY_CUT);
+    note.textContent = labelOf(config.labels, key);
     log.appendChild(note);
   }
 
@@ -1101,7 +1111,7 @@
       const payload = parseJson(event.data);
       if (!payload) return;
       const seq = Number(payload.seq) || 0;
-      if (firstChat && missed && seq > resumedAfter + 1) markCutReplay(ctx, config);
+      if (firstChat && missed && seq > resumedAfter + 1) markCutReplay(ctx, config, resumedAfter > 0 ? KEY_REPLAY_GAP : KEY_REPLAY_CUT);
       firstChat = false;
       state.lastSeq = Math.max(state.lastSeq, seq);
       ctx.dispatch(payload);
@@ -1123,6 +1133,7 @@
       state.gone = true;
       state.finished = true;
       ctx.setState(STOPPED_STATE);
+      ctx.settle?.();
       showBanner(ctx.banner, errorLabel(config.labels, ERROR_NOT_FOUND));
     };
     const schedule = () => {
@@ -1222,6 +1233,10 @@
       if (shouldRefreshContext(event, prevLeadState)) {
         ctx.refreshContext();
       }
+    };
+    ctx.settle = () => {
+      state = settlePending(state);
+      render(state.rows);
     };
     bindStop(config, ctx);
     bindCompose(config, ctx);

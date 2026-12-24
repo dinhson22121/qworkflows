@@ -29,8 +29,9 @@ function harness(t, respond, { hidden = false } = {}) {
   globalThis.fetch = async (url) => (url === '/api/leads' ? answer() : { ok: true, status: 200 });
   const doc = { hidden, getElementById: () => null, addEventListener: (type, fn) => listeners.set(type, fn), removeEventListener() {} };
   const states = [];
+  let settled = 0;
   const banner = { textContent: '', hidden: true };
-  chat.bindStream({ leadId: 'l1', streamUrl: '/s', labels: LABELS }, { doc, banner, dispatch() {}, setState: (s) => states.push(s) });
+  chat.bindStream({ leadId: 'l1', streamUrl: '/s', labels: LABELS }, { doc, banner, dispatch() {}, setState: (s) => states.push(s), settle: () => { settled += 1; } });
   const fail = async (readyState) => {
     const stream = created.at(-1);
     stream.readyState = readyState;
@@ -47,6 +48,7 @@ function harness(t, respond, { hidden = false } = {}) {
   };
   return {
     created, delays, timers, states, banner, fail, tick,
+    settled: () => settled,
     respond: (next) => { answer = next; },
     publish: (leads) => listeners.get('qw:leads')({ detail: leads }),
     setHidden: (value) => { doc.hidden = value; listeners.get('visibilitychange')(); },
@@ -83,6 +85,7 @@ describe('lead stream reconnect', () => {
     await h.tick();
     assert.equal(h.banner.textContent, 'GONE');
     assert.deepEqual(h.states, ['stopped']);
+    assert.equal(h.settled(), 1);
     assert.equal(h.timers.size, 0);
     h.setHidden(false);
     assert.equal(h.created.length, 1);

@@ -974,7 +974,7 @@ function streamHarness(t, { hidden = false } = {}) {
   const dispatched = [];
   const banner = { textContent: '', hidden: true };
   const ctx = { doc, banner, dispatch: (payload) => dispatched.push(payload), setState: () => {} };
-  chat.bindStream({ streamUrl: '/s', messagesUrl: '/m', labels: { 'chat.replay.cut': 'CUT' } }, ctx);
+  chat.bindStream({ streamUrl: '/s', messagesUrl: '/m', labels: { 'chat.replay.cut': 'CUT', 'chat.replay.gap': 'GAP' } }, ctx);
   return {
     created,
     log,
@@ -1053,6 +1053,7 @@ describe('bindStream resumes after the tab was hidden', () => {
     sendChat(h.current(), 1005);
     assert.equal(h.log.children.length, 1);
     assert.equal(h.log.children[0].className, 'chat-note');
+    assert.equal(h.log.children[0].textContent, 'GAP');
   });
 
   test('a resume without lost events shows no cut line, even when the sequence jumps', (t) => {
