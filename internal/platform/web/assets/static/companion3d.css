@@ -175,7 +175,8 @@
   animation: none;
 }
 
-.qw-companion-figure.is-mounted {
+.qw-companion .qw-companion-figure.is-mounted,
+.qw-companion.is-compact .qw-companion-figure.is-mounted {
   inset: 0;
   width: auto;
   height: auto;

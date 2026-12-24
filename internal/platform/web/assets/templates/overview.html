@@ -1,185 +1,114 @@
 {{define "content"}}
-<link rel="stylesheet" href="/static/overview.css">
+<link rel="stylesheet" href="/static/overview_v2.css">
+<link rel="stylesheet" href="/static/companion3d.css">
 {{template "nav" .}}
 <main class="ov-page">
   <header class="qw-page-head">
     <div>
       <h1 class="qw-page-title">{{call .T "nav.overview"}}</h1>
-      <p class="qw-page-sub">{{call .T "overview.subtitle"}}</p>
+      <p class="qw-page-sub">{{call .T "overview.v2.subtitle"}}</p>
     </div>
-    <div class="ov-controls">
+    <div class="ov-head-right">
       <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
-      <nav class="ov-segment" aria-label="{{call .T "overview.range.label"}}">
-        {{range .Ranges}}<a href="/?range={{.ID}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-      </nav>
+      <span id="ws-head-live" class="ov-state-chip{{if .HasRunning}} is-running{{end}}">{{.StateChip}}</span>
     </div>
   </header>
 
-  <div id="live" class="ov-live-region">
-    <section class="ov-kpis">
-      {{range .KPIs}}
-      <article class="ov-card ov-kpi">
-        <span class="ov-muted ov-small">{{.Label}}</span>
-        <span class="ov-kpi-value"{{if .ValueTitle}} title="{{.ValueTitle}}"{{end}}>{{.Value}}</span>
-        <span class="ov-kpi-note">{{.Note}}</span>
-      </article>
-      {{end}}
-    </section>
+  <div class="ov-layout">
+    <div id="live" class="ov-live-grid">
+      <section class="ov-kpis" aria-label="{{call .T "overview.v2.kpis.label"}}">
+        <article class="ov-card ov-kpi">
+          <span class="ov-kpi-label">{{call .T "overview.v2.running.title"}}</span>
+          <strong class="ov-kpi-value">{{.RunningValue}}</strong>
+          <span class="ov-kpi-note">{{.RunningNote}}</span>
+          <a class="ov-kpi-link" href="/workspace">{{call .T "overview.v2.running.link"}}</a>
+        </article>
 
-    <div class="ov-main">
-      <section class="ov-floor" aria-labelledby="floor-h">
-        <div class="ov-floor-head">
-          <h2 id="floor-h" class="qw-panel-title">{{call .T "overview.floor.title"}}</h2>
-          <div class="ov-legend">
-            {{range .Legend}}<span class="ov-legend-item"><span class="{{.DotClass}}"></span>{{.Label}}</span>{{end}}
+        <article class="ov-card ov-kpi">
+          <span class="ov-kpi-label">{{call .T "overview.v2.waiting.title"}}</span>
+          <strong class="ov-kpi-value">{{.WaitingValue}}</strong>
+          <span class="ov-kpi-note">{{.WaitingNote}}</span>
+          {{if .WaitingHref}}<a class="ov-kpi-link" href="{{.WaitingHref}}">{{.WaitingLink}}</a>{{end}}
+        </article>
+
+        <article class="ov-card ov-kpi">
+          <span class="ov-kpi-label">{{call .T "overview.v2.unpriced.title"}}</span>
+          <strong class="ov-kpi-value">{{.UnpricedValue}}{{if .UnpricedWarn}}<span class="ov-warn-dot" aria-hidden="true"></span>{{end}}</strong>
+          <span class="ov-kpi-note" title="{{.UnpricedNote}}">{{.UnpricedNote}}</span>
+          <a class="ov-kpi-link" href="/usage">{{call .T "overview.v2.unpriced.link"}}</a>
+        </article>
+      </section>
+
+      <section class="ov-card ov-floor-card" aria-labelledby="floor-h">
+        <header class="ov-card-head">
+          <h2 id="floor-h" class="ov-card-title">{{call .T "overview.v2.floor.title"}}</h2>
+          <div class="ov-floor-badges">
+            <span class="ov-chip">{{.FloorBadge}}</span>
+            {{if .FloorOverflow}}<span class="ov-chip">{{.FloorOverflow}}</span>{{end}}
           </div>
-        </div>
-        <div class="ov-rooms">
-          {{range .Rooms}}
-          <article class="ov-room">
-            <div class="ov-room-head">
-              <h3 class="ov-room-name">{{.Name}}</h3>
-              <span class="ov-room-count">{{.Count}}</span>
-            </div>
-            <p class="ov-room-types">{{.Detail}}</p>
-            <div class="ov-room-agents">
-              {{range .Agents}}
-              <div class="ov-agent">
-                <div class="ov-agent-side">
-                  <span class="ov-avatar {{.FamilyClass}}" aria-hidden="true">{{.Initial}}</span>
-                  <span class="ov-desk" aria-hidden="true"></span>
-                </div>
-                <div class="ov-agent-card">
-                  <span class="ov-agent-who" title="{{.WhoID}}">{{.Who}}</span>
-                  {{if .Task}}<span class="ov-agent-task">{{.Task}}</span>{{end}}
-                  {{with .Activity}}<span class="ov-activity {{.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span><strong>{{.Label}}</strong>{{if .Since}}<span class="ov-activity-age" data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>
-                  {{if .Detail}}<span class="ov-activity-detail" title="{{.Detail}}">{{.Detail}}</span>{{end}}{{end}}
-                  <span class="ov-agent-meta" title="{{.TokensTitle}}"><span{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Age}}</span> · {{.Tokens}}</span>
-                  {{if .Href}}<a class="ov-agent-link" href="{{.Href}}">{{.LinkText}}</a>{{end}}
-                </div>
-              </div>
+        </header>
+        <div class="ov-floor-stage">
+          <div class="ov-floor-canvas">
+            <img class="ov-floor-img" src="/static/art/floor-dark.png" alt="">
+            {{if .Desks}}
+            <div class="ov-desks">
+              {{range .Desks}}
+              <a class="ov-desk-chip {{.SlotClass}}" href="{{.Href}}">
+                <span class="ov-desk-top">
+                  <span class="ov-desk-dot {{.FamilyClass}}" aria-hidden="true"></span>
+                  <strong class="ov-desk-type">{{.Type}}</strong>
+                  <span class="ov-desk-model" title="{{.ModelID}}">{{.Model}}</span>
+                </span>
+                <span class="ov-desk-act">{{.Activity.Label}}</span>
+              </a>
               {{end}}
             </div>
-            <span class="ov-room-foot" aria-hidden="true"></span>
-          </article>
-          {{else}}
-          <p class="ov-room-empty">{{call .T "overview.room.empty"}}</p>
-          {{end}}
+            {{end}}
+          </div>
         </div>
       </section>
 
-      <aside class="ov-aside">
-        <section class="ov-panel" aria-labelledby="tok-h">
-          <div class="ov-stack-sm">
-            <h2 id="tok-h" class="qw-panel-title">{{call .T "overview.models.title"}}</h2>
-            <span class="ov-muted ov-small">{{.ModelsSub}}</span>
-          </div>
-          {{range .Models}}
-          <div class="ov-model">
-            <div class="ov-model-head">
-              <span class="ov-strong">{{.Name}}</span>
-              <span class="ov-num" title="{{.TotalTitle}}">{{.Total}}</span>
+      <section class="ov-card ov-sources-card" aria-labelledby="src-h">
+        <header class="ov-card-head">
+          <h2 id="src-h" class="ov-card-title">{{call .T "source.title"}}</h2>
+          {{if .LastSync}}<span class="ov-muted ov-small">{{.LastSync}}</span>{{end}}
+        </header>
+        <ul class="ov-source-list">
+          {{range .Sources}}
+          <li class="ov-source-item">
+            <div class="ov-source-info">
+              <strong class="ov-source-name">{{.Name}}</strong>
+              <span class="ov-source-path">{{.Path}}</span>
+              {{if .LastActivity}}<span class="ov-source-age">{{.LastActivity}}</span>{{end}}
             </div>
-            <div class="ov-bar"><div class="{{.Bar}}"></div></div>
-            <span class="ov-muted ov-small">{{.Agents}}</span>
-          </div>
+            <span class="ov-source-state{{if .Available}} is-ok{{else}} is-missing{{end}}">{{.StateLabel}}</span>
+          </li>
           {{end}}
-          <div class="ov-total">
-            <span>{{call .T "overview.models.total"}}</span>
-            <span class="ov-num ov-strong" title="{{.TotalTokensTitle}}">{{.TotalTokens}}</span>
-          </div>
-        </section>
-        <section class="ov-panel ov-sources" aria-labelledby="src-h">
-          <h2 id="src-h" class="qw-panel-title">{{call .T "source.title"}}</h2>
-          <div class="ov-source-row"><span>{{call .T "source.claude"}}</span><span class="is-ok">{{call .T "source.reading"}}</span></div>
-          <div class="ov-source-row"><span>{{call .T "source.agy"}}</span><span class="is-ok">{{call .T "source.reading"}}</span></div>
-          <p class="ov-muted ov-small">{{call .T "source.readonly"}}</p>
-        </section>
-      </aside>
+        </ul>
+      </section>
+
+      <section class="ov-projects-section" aria-labelledby="proj-h">
+        <h2 id="proj-h" class="ov-section-title">{{call .T "overview.v2.projects.title"}}</h2>
+        {{if .Projects}}
+        <div class="ov-projects-grid">
+          {{range .Projects}}
+          <article class="ov-card ov-project-card">
+            <h3 class="ov-project-name">{{.Name}}</h3>
+            <p class="ov-project-meta">{{.LastActive}}</p>
+            <div class="ov-project-links">
+              {{if .ChatHref}}<a class="ov-kpi-link" href="{{.ChatHref}}">{{call $.T "overview.v2.projects.chat"}}</a>{{end}}
+              <a class="ov-kpi-link" href="{{.HistoryHref}}">{{call $.T "overview.v2.projects.history"}}</a>
+            </div>
+          </article>
+          {{end}}
+        </div>
+        {{else}}
+        <p class="ov-card ov-empty">{{call .T "overview.v2.projects.empty"}}</p>
+        {{end}}
+      </section>
     </div>
 
-    <section class="ov-panel" aria-labelledby="work-h">
-      <div class="ov-section-head">
-        <h2 id="work-h" class="qw-panel-title">{{call .T "overview.work.title"}}</h2>
-        <span class="ov-muted ov-small">{{call .T "overview.work.sub"}}</span>
-      </div>
-      <div class="ov-work-grid">
-        {{range .Work}}
-        <article class="ov-work-card">
-          <div class="ov-work-head">
-            <div class="ov-stack-sm ov-minw">
-              <span class="ov-muted ov-small">{{.Heading}}</span>
-              <h3 class="ov-work-title">{{.Title}}</h3>
-            </div>
-            <span class="{{.StatusClass}}">{{.StatusLabel}}</span>
-          </div>
-          <div class="ov-stages">
-            <span class="ov-muted ov-stages-label">{{call $.T "overview.work.stages"}}</span>
-            {{range .Stages}}<span class="ov-stage {{.Class}}">{{.Label}}</span>{{end}}
-          </div>
-          <div class="ov-place">
-            <span><span class="ov-muted">{{call $.T "overview.work.place"}}</span> · {{.Place}}</span>
-            <span class="ov-path">{{.Path}}</span>
-          </div>
-          <div class="ov-work-foot">
-            <div class="ov-work-tokens">
-              <span title="{{.SummaryTitle}}">{{.Summary}}</span>
-              {{if .Partial}}<span class="ov-badge-partial">{{call $.T "overview.work.partial"}}</span>{{end}}
-            </div>
-            <div class="ov-seg-track">{{range .Segments}}<span class="{{.Bar}}"></span>{{end}}</div>
-            <div class="ov-seg-legend">
-              {{range .Segments}}<span class="ov-legend-item"><span class="{{.Dot}}"></span>{{.Name}} <strong title="{{.TokensTitle}}">{{.Tokens}}</strong> {{.Share}} {{.Cost}}</span>{{end}}
-            </div>
-            <div class="ov-roles">
-              {{range .Roles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail" title="{{.DetailID}}">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
-            </div>
-            {{if .ExtraRoles}}
-            <details class="ov-roles-more" data-details-key="{{.DetailsKey}}">
-              <summary class="ov-roles-summary">{{.ExtraRolesLabel}}</summary>
-              <div class="ov-roles">
-                {{range .ExtraRoles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail" title="{{.DetailID}}">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
-              </div>
-            </details>
-            {{end}}
-          </div>
-        </article>
-        {{end}}
-      </div>
-    </section>
-
-    <section class="ov-panel" aria-labelledby="list-h">
-      <h2 id="list-h" class="qw-panel-title">{{call .T "overview.table.title"}}</h2>
-      <div class="table-scroll">
-        <table class="ov-table">
-          <thead>
-            <tr>
-              <th scope="col">{{call .T "overview.table.agent"}}</th>
-              <th scope="col">{{call .T "overview.table.activity"}}</th>
-              <th scope="col">{{call .T "overview.table.model"}}</th>
-              <th scope="col">{{call .T "overview.table.task"}}</th>
-              <th scope="col">{{call .T "overview.table.project"}}</th>
-              <th scope="col">{{call .T "overview.table.source"}}</th>
-              <th scope="col">{{call .T "overview.table.age"}}</th>
-              <th scope="col" class="ov-num">{{call .T "overview.table.tokens"}}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{range .Rows}}
-            <tr>
-              <td class="ov-strong">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-              <td><span class="ov-activity {{.Activity.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span>{{.Activity.Label}}</span></td>
-              <td title="{{.ModelID}}">{{.Model}}</td>
-              <td>{{.Task}}</td>
-              <td>{{.Project}}</td>
-              <td>{{.Source}}</td>
-              <td class="ov-num"{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Age}}</td>
-              <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    {{template "companion-card" .Companion}}
   </div>
 </main>
 {{end}}

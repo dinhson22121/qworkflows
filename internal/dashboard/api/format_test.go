@@ -4,7 +4,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -102,27 +101,6 @@ func TestTypeAndSourceLabelsFallBackToRawValue(t *testing.T) {
 	}
 	if got := sourceLabel(page, "sandbox 61"); got != "sandbox 61" {
 		t.Errorf("sourceLabel fallback = %q", got)
-	}
-}
-
-func TestStageClassAndPrefixes(t *testing.T) {
-	cases := map[application.StageState]string{
-		application.StageDone:    classStageDone,
-		application.StageNow:     classStageNow,
-		application.StageFailed:  classStageFailed,
-		application.StageSkipped: classStageSkipped,
-		application.StageTodo:    classStageTodo,
-		"unexpected":             classStageTodo,
-	}
-	for state, want := range cases {
-		if got := stageClass(state); got != want {
-			t.Errorf("stageClass(%q) = %q, want %q", state, got, want)
-		}
-	}
-	page := testPage(t, i18n.VI)
-	views := stageViews(page, []application.Stage{{Key: "code", State: application.StageDone}, {Key: "ci", State: application.StageFailed}, {Key: "merge", State: application.StageTodo}})
-	if views[0].Label != "✓ Code" || views[1].Label != "✗ CI" || views[2].Label != "Merge" {
-		t.Errorf("stage labels = %+v", views)
 	}
 }
 

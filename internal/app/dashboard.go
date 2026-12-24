@@ -2,7 +2,10 @@ package app
 
 import (
 	"net/http"
-	"os/exec"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -16,16 +19,83 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-const ghBinary = "gh"
-
-func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.Deps {
-	inspector := dashboardinfra.NewGitInspector(dashboardinfra.ExecRunner{}, ghAvailable, 0, nil)
+func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, chat dashboardapi.ChatPanel) dashboardapi.Deps {
 	overview := dashboardapp.BuildOverview{
-		Agents:   agents,
-		Branches: inspector,
-		Prices:   pricesFrom(cfg),
+		Agents:  agents,
+		Prices:  pricesFrom(cfg),
+		Sources: sourceInspector{cfg: cfg},
 	}
-	return dashboardapi.Deps{Overview: overview, Renderer: renderer, Bundle: bundle, Now: time.Now}
+	return dashboardapi.Deps{Overview: overview, Chat: chat, Renderer: renderer, Bundle: bundle, Now: time.Now}
+}
+
+type sourceInspector struct {
+	cfg config.Config
+}
+
+func (s sourceInspector) Sources() []dashboardapp.DataSource {
+	home, _ := os.UserHomeDir()
+	sources := []dashboardapp.DataSource{
+		{
+			Name:      "Claude Code",
+			Kind:      dashboardapp.SourceKindClaude,
+			Path:      shortenHomePath(s.cfg.TranscriptsDir, home),
+			Available: dirExists(s.cfg.TranscriptsDir),
+		},
+		{
+			Name:      "agy",
+			Kind:      dashboardapp.SourceKindAgy,
+			Path:      shortenHomePath(s.cfg.AgyDir, home),
+			Available: dirExists(s.cfg.AgyDir),
+		},
+	}
+	for _, name := range listSandboxDirs(s.cfg.SandboxesDir) {
+		dir := filepath.Join(s.cfg.SandboxesDir, name)
+		sources = append(sources, dashboardapp.DataSource{
+			Name:      name,
+			Kind:      dashboardapp.SourceKindSandbox,
+			Path:      shortenHomePath(dir, home),
+			Available: true,
+		})
+	}
+	return sources
+}
+
+func dirExists(path string) bool {
+	if strings.TrimSpace(path) == "" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+func listSandboxDirs(root string) []string {
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, entry := range entries {
+		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
+			names = append(names, entry.Name())
+		}
+	}
+	sort.Strings(names)
+	return names
+}
+
+func shortenHomePath(path, home string) string {
+	clean := filepath.Clean(path)
+	if home == "" {
+		return clean
+	}
+	cleanHome := filepath.Clean(home)
+	if clean == cleanHome {
+		return "~"
+	}
+	if strings.HasPrefix(clean, cleanHome+string(filepath.Separator)) {
+		return "~" + strings.TrimPrefix(clean, cleanHome)
+	}
+	return clean
 }
 
 func pricesFrom(cfg config.Config) dashboarddomain.PriceList {
@@ -34,11 +104,6 @@ func pricesFrom(cfg config.Config) dashboarddomain.PriceList {
 		overrides[model] = dashboarddomain.Price(price)
 	}
 	return dashboarddomain.APIListPrices().With(overrides)
-}
-
-func ghAvailable() bool {
-	_, err := exec.LookPath(ghBinary)
-	return err == nil
 }
 
 type chatPanelAdapter struct {

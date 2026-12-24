@@ -47,3 +47,21 @@ type LimitsStore interface {
 	LimitsReader
 	Save(limits domain.UsageLimits) error
 }
+
+const (
+	SourceKindClaude  = "claude"
+	SourceKindAgy     = "agy"
+	SourceKindSandbox = "sandbox"
+)
+
+type DataSource struct {
+	Name         string
+	Kind         string
+	Path         string
+	Available    bool
+	LastActivity time.Time
+}
+
+type SourceInspector interface {
+	Sources() []DataSource
+}

@@ -24,3 +24,27 @@ func sumTokens(agents []agentsapp.Summary) int64 {
 	}
 	return total
 }
+
+func countKinds(agents []agentsapp.Summary) (leads, subagents int) {
+	for _, agent := range agents {
+		if agent.Kind == agentsapp.KindLead {
+			leads++
+		} else {
+			subagents++
+		}
+	}
+	return leads, subagents
+}
+
+func dominantFamily(models []ModelUsage) (string, int) {
+	if len(models) == 0 {
+		return "", 0
+	}
+	top := models[0]
+	for _, m := range models[1:] {
+		if m.Tokens > top.Tokens {
+			top = m
+		}
+	}
+	return top.Family, top.Percent
+}

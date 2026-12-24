@@ -1,16 +1,23 @@
 package api
 
 import (
+	"log"
 	"net/http"
 
-	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 func (h handler) overview(w http.ResponseWriter, r *http.Request) {
-	rng := application.ParseRange(r.URL.Query().Get(queryRange))
 	now := h.deps.Now()
-	overview := h.deps.Overview.Execute(r.Context(), rng, now)
-	page := web.NewPage(h.deps.Bundle, r, overviewTitleKey, overviewBodyClass, liveScript).WithNav("overview")
-	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, newOverviewView(page, overview, rng, now))
+	page := web.NewPage(h.deps.Bundle, r, overviewTitleKey, overviewBodyClass, overviewScripts...).WithNav("overview")
+	var chat ChatPanelResult
+	if h.deps.Chat != nil {
+		var err error
+		chat, err = h.deps.Chat.RenderPanel(r, page, "", true)
+		if err != nil {
+			log.Printf("overview chat panel: %v", err)
+		}
+	}
+	overview := h.deps.Overview.Execute(now)
+	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, newOverviewView(page, overview, chat, now))
 }

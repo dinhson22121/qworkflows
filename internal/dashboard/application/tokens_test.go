@@ -1,7 +1,6 @@
 package application
 
 import (
-	"context"
 	"math"
 	"testing"
 
@@ -15,43 +14,43 @@ const costTolerance = 1e-9
 func TestModelUsageAggregatesFamiliesWithCostAndPercent(t *testing.T) {
 	opus := withUsage(runningAgent("O", "dev"), "opus", 2_000_000)
 	sonnet := withUsage(runningAgent("S", "dev"), "sonnet", 1_000_000)
-	overview := builderWith([]agentsapp.Summary{opus, sonnet}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	models, totalTokens, totalCost := buildModels([]agentsapp.Summary{opus, sonnet}, testPrices)
 
 	wantFamilies := []string{agentsdomain.FamilyOpus, agentsdomain.FamilySonnet, agentsdomain.FamilyHaiku}
-	if len(overview.Models) != len(wantFamilies) {
-		t.Fatalf("models = %+v, want families %v", overview.Models, wantFamilies)
+	if len(models) != len(wantFamilies) {
+		t.Fatalf("models = %+v, want families %v", models, wantFamilies)
 	}
-	opusUsage := overview.Models[0]
+	opusUsage := models[0]
 	if opusUsage.Family != agentsdomain.FamilyOpus || opusUsage.Tokens != 2_000_000 || opusUsage.Agents != 1 {
 		t.Errorf("opus usage = %+v", opusUsage)
 	}
 	if opusUsage.Percent != 67 || math.Abs(opusUsage.Cost-30) > costTolerance {
 		t.Errorf("opus percent/cost = %d/%v, want 67/30", opusUsage.Percent, opusUsage.Cost)
 	}
-	if overview.Models[1].Percent != 33 || math.Abs(overview.Models[1].Cost-3) > costTolerance {
-		t.Errorf("sonnet percent/cost = %d/%v, want 33/3", overview.Models[1].Percent, overview.Models[1].Cost)
+	if models[1].Percent != 33 || math.Abs(models[1].Cost-3) > costTolerance {
+		t.Errorf("sonnet percent/cost = %d/%v, want 33/3", models[1].Percent, models[1].Cost)
 	}
-	if overview.TotalTokens != 3_000_000 || math.Abs(overview.TotalCost-33) > costTolerance {
-		t.Errorf("totals = %d/%v, want 3000000/33", overview.TotalTokens, overview.TotalCost)
+	if totalTokens != 3_000_000 || math.Abs(totalCost-33) > costTolerance {
+		t.Errorf("totals = %d/%v, want 3000000/33", totalTokens, totalCost)
 	}
 }
 
 func TestModelUsageSkipsOtherFamilyWhenZeroAndKeepsItWhenPresent(t *testing.T) {
 	other := withUsage(runningAgent("X", "dev"), agentsdomain.FamilyOther, 500)
 
-	overview := builderWith([]agentsapp.Summary{other}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	models, _, _ := buildModels([]agentsapp.Summary{other}, testPrices)
 
-	last := overview.Models[len(overview.Models)-1]
+	last := models[len(models)-1]
 	if last.Family != agentsdomain.FamilyOther || last.Tokens != 500 || last.Cost != 0 {
 		t.Errorf("other usage = %+v", last)
 	}
 }
 
 func TestModelUsageOmitsOtherFamilyWhenAbsent(t *testing.T) {
-	overview := builderWith(nil, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	models, _, _ := buildModels(nil, testPrices)
 
-	if len(overview.Models) != 3 {
-		t.Errorf("models = %+v, want opus/sonnet/haiku only", overview.Models)
+	if len(models) != 3 {
+		t.Errorf("models = %+v, want opus/sonnet/haiku only", models)
 	}
 }
 
