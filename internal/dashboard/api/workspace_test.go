@@ -110,6 +110,9 @@ func TestWorkspaceCompanionShowsStateAndLinksWaitingLead(t *testing.T) {
 
 	body := getWorkspaceWithHeaders(t, ws, "/workspace", chat, englishHeaders)
 
+	if !regexp.MustCompile(`<p title="[^"]*is waiting for your approval\.">`).MatchString(body) {
+		t.Error("companion bubble text must carry the full text in title")
+	}
 	for _, want := range []string{"Needs you", "is waiting for your approval.", `class="qw-companion-link" href="/chat?lead=lead-9"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)

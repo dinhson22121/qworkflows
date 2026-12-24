@@ -936,10 +936,22 @@
 }
 
 .chat-side .qw-companion-bubble {
-  top: 12px;
-  left: 12px;
-  max-width: 44%;
+  top: 6px;
+  right: 40px;
+  left: 8px;
+  width: fit-content;
+  max-width: none;
+  margin: 0 auto;
+  transform: none;
   font-size: 12px;
+}
+
+.chat-side .qw-companion-bubble::after {
+  left: calc(50% + 16px);
+}
+
+.chat-side .qw-companion {
+  --c3d-head-top: 64px;
 }
 
 .chat-side .qw-companion-figure,
@@ -947,7 +959,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  left: 42%;
+  left: 0;
   width: auto;
   height: auto;
 }

@@ -122,7 +122,7 @@
     const companion = env.QWCompanion3D && labels
       ? createMount(env, figure, toggle, labels, reduced, () => paused, setPaused)
       : null;
-    if (companion) companion.mount();
+    companion?.mount();
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }
