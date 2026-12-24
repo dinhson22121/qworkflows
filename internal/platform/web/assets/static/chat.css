@@ -1004,6 +1004,8 @@
   text-align: center;
   font-size: 0.85em;
   opacity: 0.7;
+}
+
 .chat-question-card {
   display: flex;
   flex-direction: column;
