@@ -249,3 +249,27 @@ describe('QWStream owner choice, relay, takeover', () => {
     assert.equal(EventSource.instances[0].closed, true);
   });
 });
+
+test('a tab that joins does not make the other tabs refresh', async () => {
+  const locks = createFakeLocks();
+  const BroadcastChannel = createChannelBus();
+  const FakeEventSource = createFakeEventSourceClass();
+  const { instances } = FakeEventSource;
+  const env = { locks, BroadcastChannel, EventSource: FakeEventSource };
+  const owner = streamMod.connect(env);
+  await flush();
+  instances[0].emit('open');
+  const second = streamMod.connect(env);
+  await flush();
+  let secondOpens = 0;
+  second.addEventListener('open', () => { secondOpens += 1; });
+
+  const third = streamMod.connect(env);
+  let thirdOpens = 0;
+  third.addEventListener('open', () => { thirdOpens += 1; });
+  await flush();
+
+  assert.equal(thirdOpens, 1);
+  assert.equal(secondOpens, 0);
+  [owner, second, third].forEach((tab) => tab.close());
+});

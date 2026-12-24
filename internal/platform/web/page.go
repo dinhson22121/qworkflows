@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -79,24 +80,19 @@ func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, s
 	}
 }
 
+const (
+	streamScript = "stream.js"
+	alertsScript = "alerts.js"
+)
+
 func (p Page) WithNav(active string) Page {
 	p.ActiveNav = active
-	scripts := append([]string(nil), p.Scripts...)
-	hasStream := false
-	hasAlerts := false
-	for _, script := range scripts {
-		if script == "stream.js" {
-			hasStream = true
-		}
-		if script == "alerts.js" {
-			hasAlerts = true
-		}
+	scripts := slices.Clone(p.Scripts)
+	if !slices.Contains(scripts, streamScript) {
+		scripts = append([]string{streamScript}, scripts...)
 	}
-	if !hasStream {
-		scripts = append([]string{"stream.js"}, scripts...)
-	}
-	if !hasAlerts {
-		scripts = append(scripts, "alerts.js")
+	if !slices.Contains(scripts, alertsScript) {
+		scripts = append(scripts, alertsScript)
 	}
 	p.Scripts = scripts
 	return p

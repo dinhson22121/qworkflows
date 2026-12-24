@@ -5,7 +5,7 @@
   const LOCK_NAME = 'qw_stream';
   const CHANNEL_NAME = 'qw_stream';
   const EVENT_TYPES = ['open', 'error', 'agent_changed', 'message', 'tokens'];
-  let nextClientId = 1;
+  const CLIENT_ID_RADIX = 36;
 
   function addListener(listeners, type, fn) {
     if (typeof fn !== 'function') return;
@@ -54,7 +54,7 @@
       return connectFallback(EventSourceCtor, url);
     }
 
-    const clientId = String(nextClientId++);
+    const clientId = Math.random().toString(CLIENT_ID_RADIX).slice(2);
     const listeners = {};
     const channel = new BroadcastChannelCtor(CHANNEL_NAME);
     let closed = false;

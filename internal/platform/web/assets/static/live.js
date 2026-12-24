@@ -9,36 +9,6 @@
   const LOGIN_PATH = '/login';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens'];
 
-  function createDebouncer(setTimeoutFn, clearTimeoutFn, ms, maxWaitMs, nowFn = Date.now) {
-    let timer = null;
-    let firstScheduledAt = null;
-    function clear() {
-      if (timer !== null) {
-        clearTimeoutFn(timer);
-      }
-      timer = null;
-    }
-    return {
-      schedule(task) {
-        const now = nowFn();
-        if (firstScheduledAt === null) {
-          firstScheduledAt = now;
-        }
-        clear();
-        const remainingMax = maxWaitMs === undefined ? ms : Math.max(0, firstScheduledAt + maxWaitMs - now);
-        timer = setTimeoutFn(() => {
-          timer = null;
-          firstScheduledAt = null;
-          task();
-        }, Math.min(ms, remainingMax));
-      },
-      cancel() {
-        clear();
-        firstScheduledAt = null;
-      },
-    };
-  }
-
   function createRefreshScheduler(task, opts) {
     const {
       setTimeoutFn,
@@ -374,11 +344,7 @@
     if (env.stream) {
       return env.stream;
     }
-    const qwStream = env.QWStream ?? root.QWStream;
-    if (qwStream && typeof qwStream.shared === 'function' && !env.EventSource) {
-      return qwStream.shared(env);
-    }
-    if (env.QWStream && typeof env.QWStream.shared === 'function') {
+    if (typeof env.QWStream?.shared === 'function') {
       return env.QWStream.shared(env);
     }
     return new env.EventSource(STREAM_URL);
@@ -434,7 +400,6 @@
   const api = {
     THROTTLE_MS,
     TICKER_MS,
-    createDebouncer,
     createRefreshScheduler,
     formatDuration,
     readDurationPatterns,
