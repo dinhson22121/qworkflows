@@ -9,13 +9,34 @@ import (
 
 const (
 	maxSummaryRunes = 300
+	redactSpanRunes = 4096
 	truncationMark  = "…"
 	urlInputKey     = "url"
 	commandInputKey = "command"
 )
 
 func Summarize(req ToolRequest) string {
-	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(summaryText(req)), " ")), maxSummaryRunes)
+	return SummarizeRedacted(req, keepText)
+}
+
+func SummarizeRedacted(req ToolRequest, redact func(string) string) string {
+	text := escapeHiddenChars(strings.Join(strings.Fields(summaryText(req)), " "))
+	return Truncate(redact(prefixRunes(text, maxSummaryRunes+redactSpanRunes)), maxSummaryRunes)
+}
+
+func keepText(text string) string {
+	return text
+}
+
+func prefixRunes(text string, limit int) string {
+	count := 0
+	for index := range text {
+		if count == limit {
+			return text[:index]
+		}
+		count++
+	}
+	return text
 }
 
 func Truncate(text string, limit int) string {

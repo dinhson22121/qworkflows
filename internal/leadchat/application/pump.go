@@ -44,7 +44,7 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	case ProcAssistantText:
 		sess.emit(domain.ChatEvent{Kind: domain.EventAssistant, Text: s.redacted(ev.Text)})
 	case ProcToolUse:
-		sess.emit(domain.ChatEvent{Kind: domain.EventTool, ToolName: ev.ToolName, ToolUseID: ev.ToolUseID, Summary: s.redacted(domain.Summarize(toolRequest(ev)))})
+		sess.emit(domain.ChatEvent{Kind: domain.EventTool, ToolName: ev.ToolName, ToolUseID: ev.ToolUseID, Summary: domain.SummarizeRedacted(toolRequest(ev), s.redacted)})
 	case ProcToolResult:
 		s.handleToolResult(sess, ev)
 	case ProcPermissionRequest:

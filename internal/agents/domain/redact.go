@@ -68,6 +68,9 @@ type keyedPass struct {
 }
 
 func argValueEnd(text string, start int, quote byte) int {
+	if quote == escapeChar {
+		return escapedValueEnd(text, start, quote)
+	}
 	if quote != 0 {
 		return quotedValueEnd(text, start, quote)
 	}
@@ -91,12 +94,19 @@ var keyedPasses = []keyedPass{
 	{colonKeyPattern, colonValueEnd, ""},
 }
 
+const (
+	cliLineJoin = `\\\r?\n`
+	cliWindow   = `(?:` + cliLineJoin + `|[^\n]){0,300}?`
+	cliSep      = `(?:[ \t]|` + cliLineJoin + `)+`
+	cliQuote    = `(\\"|[` + quoteChars + `]?)`
+)
+
 var cliPasses = []keyedPass{
-	{regexp.MustCompile(`\bcurl\b[^\n]{0,300}?[ \t](?:-u|--user)(?:[ \t]+|=)([` + quoteChars + `]?)[^\s:` + quoteChars + `]*:`), argValueEnd, "curl"},
-	{regexp.MustCompile(`\b(?:docker|podman)[ \t]+login\b[^\n]{0,300}?[ \t]-p[ \t]*([` + quoteChars + `]?)`), argValueEnd, "login"},
-	{regexp.MustCompile(`\bredis-cli\b[^\n]{0,300}?[ \t]-a[ \t]*([` + quoteChars + `]?)`), argValueEnd, "redis-cli"},
-	{regexp.MustCompile(`\bsshpass\b[^\n]{0,300}?[ \t]-p[ \t]*([` + quoteChars + `]?)`), argValueEnd, "sshpass"},
-	{regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin)\b[^\n]{0,200}?[ \t]-p([` + quoteChars + `]?)`), argValueEnd, "mysql"},
+	{regexp.MustCompile(`\bcurl\b` + cliWindow + `[ \t](?:-[A-Za-z]*u|--user)(?:` + cliSep + `|=)?` + cliQuote + `[^\s:/\\` + quoteChars + `]*:`), argValueEnd, "curl"},
+	{regexp.MustCompile(`\b(?:docker|podman|helm|az|skopeo)\b(?:[ \t]+[A-Za-z][A-Za-z0-9-]*){0,2}?[ \t]+login\b` + cliWindow + `[ \t](?:-p|--password)(?:` + cliSep + `|=)?` + cliQuote), argValueEnd, "login"},
+	{regexp.MustCompile(`\bredis-cli\b` + cliWindow + `[ \t](?:-a|--pass)(?:` + cliSep + `|=)?` + cliQuote), argValueEnd, "redis-cli"},
+	{regexp.MustCompile(`\bsshpass\b` + cliWindow + `[ \t]-p(?:` + cliSep + `)?` + cliQuote), argValueEnd, "sshpass"},
+	{regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin)\b` + cliWindow + `[ \t]-p` + cliQuote), argValueEnd, "mysql"},
 }
 
 var (
@@ -265,7 +275,24 @@ var schemaWords = []string{"string", "str", "bool", "boolean", "int", "number", 
 
 func isNonSecretLiteral(key, value string) bool {
 	whole := strings.TrimRight(strings.TrimSpace(value), ",;")
-	return slices.Contains(schemaWords, whole) || (isProseExemptKey(key) && isPlainProse(value))
+	return slices.Contains(schemaWords, whole) || (isProseExemptKey(key) && isPlainProse(value)) || isCodeCall(key, value)
+}
+
+var (
+	callExpressionPattern = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$.]*\(`)
+	quotedArgPattern      = regexp.MustCompile(`'([^']*)'|"([^"]*)"`)
+)
+
+func isCodeCall(key, value string) bool {
+	if !callExpressionPattern.MatchString(value) {
+		return false
+	}
+	for _, m := range quotedArgPattern.FindAllStringSubmatch(value, -1) {
+		if arg := m[1] + m[2]; sensitive.LooksLikeSecret(arg) || (arg != "" && sensitive.IsStrongKey(key)) {
+			return false
+		}
+	}
+	return true
 }
 
 func isProseExemptKey(key string) bool {

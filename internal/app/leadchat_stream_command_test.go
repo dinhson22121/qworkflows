@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"math/rand"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,6 +20,14 @@ const (
 )
 
 func streamCommandForms() []string {
+	forms := rawStreamCommandForms()
+	for i := range forms {
+		forms[i] = strings.Repeat("prose word ", 12) + forms[i]
+	}
+	return forms
+}
+
+func rawStreamCommandForms() []string {
 	s := streamCommandSecret
 	return []string{
 		"docker login -u dev -p '" + s + "' ghcr.io\n",
@@ -29,6 +38,14 @@ func streamCommandForms() []string {
 		"sshpass -p '" + s + "' ssh host\n",
 		"sshpass -p" + s + " ssh host\n",
 		"mysql -u root -p'" + s + "' mydb\n",
+		"curl \\\n  -u admin:" + s + " \\\n  https://api.example.com\n",
+		"curl \\\n  -sS -X POST \\\n  -H 'Content-Type: application/json' \\\n  --connect-timeout 10 \\\n  -u admin:" + s + " \\\n  https://api.example.com\n",
+		`{"command":"curl -u \"admin:` + s + `\" x"}` + "\n",
+		"curl -su admin:" + s + " https://api.example.com\n",
+		"curl -sSuadmin:" + s + " https://api.example.com\n",
+		"helm registry login -u dev -p " + s + " ghcr.io\n",
+		"az login -p " + s + "\n",
+		"redis-cli --pass " + s + " ping\n",
 	}
 }
 

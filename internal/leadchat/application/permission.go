@@ -68,7 +68,7 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 		id:        ev.RequestID,
 		toolName:  ev.ToolName,
 		toolUseID: ev.ToolUseID,
-		summary:   s.redacted(domain.Summarize(req)),
+		summary:   domain.SummarizeRedacted(req, s.redacted),
 		input:     ev.Input,
 		questions: questions,
 		shown:     s.displayQuestions(questions),

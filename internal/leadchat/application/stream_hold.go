@@ -1,6 +1,7 @@
 package application
 
 import (
+	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -18,7 +19,9 @@ const (
 	maxBackoffSteps = 8
 )
 
-var commandWords = []string{"curl", "login", "redis-cli", "sshpass", "mysql"}
+const commandWindowRunes = 300
+
+var commandStartPattern = regexp.MustCompile(`\b(?:curl|redis-cli|sshpass)\b|\bmysql(?:dump|admin)?\b(?:[ \t]+[-\\]|[ \t]*\z)|\b(?:docker|podman|helm|az|skopeo)\b(?:[ \t]+[A-Za-z][A-Za-z0-9-]*){0,2}?(?:[ \t]+login\b|[ \t]*\z)`)
 
 func (s *Sessions) holdDelta(sess *session, text string) {
 	sess.mu.Lock()
@@ -75,8 +78,8 @@ func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (re
 		release, keep, openPem = splitPemHeld(held, begin)
 		return release, keep, 0, openPem
 	}
-	if openCommandLine(held) {
-		release, keep = splitCommandHeld(held, redact)
+	if start, ok := openCommandStart(held); ok {
+		release, keep = splitAtCommand(held, start, redact)
 		return release, keep, 0, ""
 	}
 	limit := holdStart(held)
@@ -92,24 +95,39 @@ func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (re
 	return "", held, 0, ""
 }
 
-func openCommandLine(held string) bool {
-	line := held[lineCut(held):]
-	for _, word := range commandWords {
-		if strings.Contains(line, word) {
-			return true
-		}
+func openCommandStart(held string) (int, bool) {
+	from := logicalLineStart(held)
+	loc := commandStartPattern.FindStringIndex(held[from:])
+	if loc == nil {
+		return 0, false
 	}
-	return false
+	start := from + loc[0]
+	if utf8.RuneCountInString(held[start:]) > commandWindowRunes+holdBackRunes {
+		return 0, false
+	}
+	return start, true
 }
 
-func splitCommandHeld(held string, redact func(string) string) (release, keep string) {
-	cut := lineCut(held)
-	if cut > 0 && redactsConsistently(held, cut, redact) {
-		return held[:cut], held[cut:]
+func logicalLineStart(held string) int {
+	for i := len(held) - 1; i >= 0; i-- {
+		if held[i] == '\n' && !continuesLine(held, i) {
+			return i + 1
+		}
 	}
-	if utf8.RuneCountInString(held) > maxHoldRunes {
-		limit := holdStart(held)
-		return held[:limit], held[limit:]
+	return 0
+}
+
+func continuesLine(held string, newline int) bool {
+	i := newline - 1
+	if i >= 0 && held[i] == '\r' {
+		i--
+	}
+	return i >= 0 && held[i] == '\\'
+}
+
+func splitAtCommand(held string, start int, redact func(string) string) (string, string) {
+	if start > 0 && redactsConsistently(held, start, redact) {
+		return held[:start], held[start:]
 	}
 	return "", held
 }
@@ -123,13 +141,16 @@ func splitForced(held string, limit, runes, lastAttempt int, redact func(string)
 		cut = stepBack(held, cut, holdBackRunes)
 	}
 	if cut == 0 || !redactsConsistently(held, cut, redact) {
-		// Bounded memory wins past the cap; the release is still redacted on emit.
 		if runes > maxPemRunes {
-			return held[:limit], held[limit:], 0, ""
+			return releaseOverCap(held, limit)
 		}
 		return "", held, runes, ""
 	}
 	return held[:cut], held[cut:], 0, ""
+}
+
+func releaseOverCap(held string, limit int) (string, string, int, string) {
+	return held[:limit], held[limit:], 0, ""
 }
 
 func splitPemHeld(held string, begin int) (release, keep, openPem string) {
