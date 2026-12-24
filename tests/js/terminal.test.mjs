@@ -398,3 +398,82 @@ describe('terminal history note', () => {
     assert.equal(note.hidden, true);
   });
 });
+
+describe('terminal shared stream slim message and re-fetch', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('re-fetches an older seq and updates the existing tool row in place', async () => {
+    const { ui, source } = await openTerminal({
+      agent: { epoch: 1 },
+      messages: [
+        { seq: 1, role: 'tool', toolName: 'Bash', text: 'ls', hasResult: false },
+        { seq: 2, role: 'assistant', text: 'working' },
+      ],
+    });
+    assert.equal(textOf(ui.elements.terminal.children[0]).includes('running'), true);
+
+    ui.state.respond = (url) => {
+      if (url.endsWith('after=0')) {
+        return {
+          agent: { epoch: 1 },
+          messages: [
+            { seq: 1, role: 'tool', toolName: 'Bash', text: 'ls', hasResult: true, result: 'ok.txt' },
+            { seq: 2, role: 'assistant', text: 'working' },
+          ],
+          hasMore: false,
+        };
+      }
+      return { agent: { epoch: 1 }, messages: [], hasMore: false };
+    };
+
+    source.dispatch('message', { agentId: AGENT_ID, seq: 1 });
+    await flush();
+
+    assert.equal(ui.requests.at(-1), '/api/agents/agent-1/messages?after=0');
+    assert.equal(ui.elements.terminal.children.length, 2);
+    assert.equal(textOf(ui.elements.terminal.children[0]).includes('ok.txt'), true);
+  });
+
+  test('batches slim message fetches so only one request is in flight at a time', async () => {
+    const { ui, source } = await openTerminal({
+      agent: { epoch: 1 },
+      messages: [rawMessage(1)],
+    });
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const resolvers = [];
+    ui.state.respond = (url) => {
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      return new Promise((resolve) => {
+        resolvers.push(() => {
+          inFlight -= 1;
+          resolve({
+            agent: { epoch: 1 },
+            messages: url.includes('after=1') ? [rawMessage(2), rawMessage(3)] : [rawMessage(4)],
+            hasMore: false,
+          });
+        });
+      });
+    };
+
+    source.dispatch('message', { agentId: AGENT_ID, seq: 2 });
+    source.dispatch('message', { agentId: AGENT_ID, seq: 3 });
+    source.dispatch('message', { agentId: AGENT_ID, seq: 4 });
+    await flush();
+
+    assert.equal(maxInFlight, 1);
+    assert.equal(resolvers.length, 1);
+
+    resolvers[0]();
+    await flush();
+    assert.equal(maxInFlight, 1);
+    assert.equal(resolvers.length, 2);
+
+    resolvers[1]();
+    await flush();
+    assert.equal(ui.elements.terminal.children.length, 4);
+  });
+});

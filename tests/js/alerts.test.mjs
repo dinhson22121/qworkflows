@@ -266,4 +266,68 @@ describe('createController', () => {
     await ctrl.poll();
     assert.equal(notifications.length, 1);
   });
+
+  it('polls immediately on shared stream agent_changed throttled to 1s', async () => {
+    const listeners = {};
+    const stream = {
+      addEventListener(type, fn) {
+        (listeners[type] ??= []).push(fn);
+      },
+      emit(type) {
+        for (const fn of listeners[type] ?? []) fn({ type });
+      },
+      close() {},
+    };
+    let clock = 1000;
+    let fetches = 0;
+    const timers = [];
+    const btn = {
+      dataset: { titleApproval: 'Approval needed', titleFinished: 'Agent finished' },
+      textContent: '',
+      setAttribute() {},
+      addEventListener() {},
+    };
+    const ctrl = createController({
+      win: {
+        location: { href: '/' },
+        focus() {},
+        addEventListener() {},
+        setInterval() { return 1; },
+        clearInterval() {},
+        setTimeout(fn, ms) { timers.push({ fn, ms }); return timers.length; },
+        clearTimeout() {},
+      },
+      doc: { title: 'qworkflows', hidden: false, getElementById(id) { return id === 'qw-alerts-btn' ? btn : null; }, addEventListener() {} },
+      storage: makeStorage(),
+      NotificationCtor: undefined,
+      nowFn: () => clock,
+      stream,
+      fetchFn: async () => {
+        fetches += 1;
+        return { ok: true, json: async () => ({ leads: [], terminal: [] }) };
+      },
+    });
+
+    ctrl.start();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 1);
+
+    clock = 1500;
+    stream.emit('agent_changed');
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 2);
+
+    clock = 1800;
+    stream.emit('agent_changed');
+    assert.equal(fetches, 2);
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0].ms, 700);
+
+    clock = 2500;
+    timers[0].fn();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(fetches, 3);
+
+    ctrl.stop();
+  });
 });
