@@ -5,6 +5,8 @@ import (
 	"unicode/utf8"
 )
 
+const maxNesting = 8
+
 func (l *wordLexer) tickSpan(word *commandWord, open commandUnit) {
 	word.add(open)
 	l.pos = open.end
@@ -34,19 +36,30 @@ func (l *wordLexer) substitution(word *commandWord, open commandUnit) {
 			return
 		}
 		if u.c == '"' || u.c == '\'' {
+			l.depth += depth
 			l.quoteUntil(word, u, false)
+			l.depth -= depth
 			continue
 		}
 		word.add(u)
 		l.pos = u.end
 		switch u.c {
 		case '(':
-			depth++
+			if depth++; depth+l.depth > maxNesting {
+				l.exhaust()
+				return
+			}
 		case ')':
 			if depth--; depth == 0 {
 				return
 			}
 		}
+	}
+}
+
+func (l *wordLexer) exhaust() {
+	if l.budget != nil {
+		*l.budget = -1
 	}
 }
 

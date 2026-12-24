@@ -135,6 +135,7 @@ func TestRedactHostileInputsStayFast(t *testing.T) {
 		"repeated open user": `curl -u "`,
 		"repeated curl flag": "curl -x ",
 		"repeated login":     "docker login ",
+		"repeated nesting":   "curl $(",
 		"repeated literal":   "{ key: a, ",
 		"repeated url auth":  "https://u:p@",
 	}

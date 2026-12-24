@@ -8,6 +8,7 @@ import (
 const (
 	maxSegmentWords = 24
 	maxQuotedWord   = 256
+	maxLabelBytes   = 32
 )
 
 var (
@@ -21,12 +22,26 @@ type commandSegment struct {
 	glued bool
 }
 
-func inCommandPosition(text string, hit commandHit) bool {
+type commandStanding int
+
+const (
+	notACommand commandStanding = iota
+	asCommand
+	inProse
+)
+
+func standingOf(text string, hit commandHit) commandStanding {
+	if isRecipeLine(text, hit.start) {
+		return asCommand
+	}
 	start := pathStart(text, hit.start)
 	bare := start == hit.start
+	if followsLabel(text, start) && followedByArgument(text, hit) {
+		return asCommand
+	}
 	if start > 0 && isQuoteByte(text[start-1]) {
 		if !wrappedInQuote(text[hit.end:], text[start-1]) {
-			return true
+			return asCommand
 		}
 		start--
 		if start > 0 && text[start-1] == escapeChar {
@@ -36,13 +51,46 @@ func inCommandPosition(text string, hit commandHit) bool {
 	segment := segmentBefore(text, start)
 	switch {
 	case segment.glued:
-		return false
+		return notACommand
 	case len(segment.words) == 0 || segment.words[0] == "--" || wrapped(segment.words):
-		return true
+		return asCommand
 	case !bare || takesValue(segment.words[0]) || runsOrdinary(segment.words):
+		return notACommand
+	case followedByArgument(text, hit):
+		return asCommand
+	case hit.tool.proseValue != nil:
+		return inProse
+	}
+	return notACommand
+}
+
+func isRecipeLine(text string, at int) bool {
+	start := recipeStart(text, at)
+	if start == at {
 		return false
 	}
-	return followedByArgument(text, hit)
+	for start > 0 && (text[start-1] == ' ' || text[start-1] == '\t') {
+		start--
+	}
+	return start == 0 || text[start-1] == '\n' || encodedBlankBefore(text, start)
+}
+
+func recipeStart(text string, at int) int {
+	for at > 0 && containsByte("@+-", text[at-1]) {
+		at--
+	}
+	return at
+}
+
+func followsLabel(text string, at int) bool {
+	if at == 0 || (text[at-1] != ':' && text[at-1] != '=') {
+		return false
+	}
+	start := at - 1
+	for start > 0 && at-start <= maxLabelBytes && (isASCIILetter(text[start-1]) || text[start-1] == '_') {
+		start--
+	}
+	return start < at-1 && (start == 0 || containsByte(" \t\r\n\"'`([{,;", text[start-1]))
 }
 
 func pathStart(text string, at int) int {
@@ -95,7 +143,7 @@ func wordStart(text string, end int) int {
 	if quote := text[end-1]; isQuoteByte(quote) {
 		from = max(strings.LastIndexByte(text[max(end-maxQuotedWord, 0):end-1], quote)+max(end-maxQuotedWord, 0), 0)
 	}
-	for from > 0 && !containsByte(" \t\r\n,;|&([\"'`", text[from-1]) && !encodedBlankBefore(text, from) {
+	for from > 0 && end-from < maxQuotedWord && !containsByte(" \t\r\n,;|&([\"'`", text[from-1]) && !encodedBlankBefore(text, from) {
 		from--
 	}
 	return from
@@ -199,7 +247,7 @@ func followedByArgument(text string, hit commandHit) bool {
 		at++
 	}
 	end := at
-	for end < len(text) && !containsByte(" \t\r\n\\", text[end]) {
+	for end < len(text) && end-at < maxQuotedWord && !containsByte(" \t\r\n\\", text[end]) {
 		end++
 	}
 	if end == len(text) {

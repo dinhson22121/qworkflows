@@ -92,8 +92,9 @@ func (l *wordLexer) skipBareElement(u commandUnit) {
 	}
 }
 
-func readList(list listCommand, hit commandHit) ([]textSpan, bool) {
+func readList(list listCommand, hit commandHit, budget *int) ([]textSpan, bool) {
 	lexer := list.lexer(hit)
+	lexer.budget = budget
 	args := commandArgs{tool: hit.tool, text: list.source.text}
 	var word commandWord
 	for {

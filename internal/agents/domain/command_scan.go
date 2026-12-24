@@ -10,6 +10,8 @@ const (
 	maxCommandBytes = 2048
 	maxWordOverrun  = 2048
 	proseWordLimit  = 6
+	readsPerByte    = 16
+	minReadBudget   = 1 << 16
 	windowsSuffix   = ".exe"
 )
 
@@ -53,6 +55,7 @@ type commandSite struct {
 	quoteAt int
 	list    listCommand
 	isList  bool
+	inProse bool
 }
 
 type siteKey struct {
@@ -63,17 +66,22 @@ type siteKey struct {
 type commandReading struct {
 	sites    map[siteKey]bool
 	nextList int
+	budget   *int
 }
 
 func scanCommands(before LineState, text string) commandScan {
 	var scan commandScan
 	sites := commandSites(before, text)
-	reading := commandReading{sites: make(map[siteKey]bool, len(sites)), nextList: len(text) + maxCommandBytes + maxWordOverrun}
+	budget := readsPerByte*len(text) + minReadBudget
+	reading := commandReading{sites: make(map[siteKey]bool, len(sites)), nextList: len(text) + maxCommandBytes + maxWordOverrun, budget: &budget}
 	for _, site := range sites {
 		reading.sites[siteKey{site.hit.end, site.hit.tool}] = true
 	}
 	for i := len(sites) - 1; i >= 0; i-- {
 		spans, start, open := reading.read(sites[i])
+		if budget < 0 {
+			return hideFrom(sites[0], text)
+		}
 		scan.spans = append(scan.spans, spans...)
 		if open && (!scan.open || start < scan.openStart) {
 			scan.open, scan.openStart = true, start
@@ -85,31 +93,36 @@ func scanCommands(before LineState, text string) commandScan {
 	return scan
 }
 
+func hideFrom(first commandSite, text string) commandScan {
+	return commandScan{spans: []textSpan{{first.hit.end, len(text)}}, open: true, openStart: first.hit.start}
+}
+
 func commandSites(before LineState, text string) []commandSite {
 	quotes := before.tracker(text)
 	var sites []commandSite
 	for _, hit := range commandHits(text) {
-		if !inCommandPosition(text, hit) {
+		standing := standingOf(text, hit)
+		if standing == notACommand {
 			continue
 		}
 		enclosing, quoteAt := quotes.advance(hit.start)
 		list, isList := listCommandAt(text, hit, enclosing)
 		source := commandSource{text: text, enclosing: enclosing, inTicks: quotes.ticks, inParens: quotes.parens > 0}
-		sites = append(sites, commandSite{hit, source, quoteAt, list, isList})
+		sites = append(sites, commandSite{hit, source, quoteAt, list, isList, standing == inProse})
 	}
 	return sites
 }
 
 func (r commandReading) read(site commandSite) (spans []textSpan, start int, open bool) {
 	if site.isList {
-		spans, open = readList(site.list, site.hit)
+		spans, open = readList(site.list, site.hit, r.budget)
 		return spans, site.list.start, open
 	}
 	hit, source, text := site.hit, site.source, site.source.text
 	if source.enclosing != 0 && hit.end < len(text) && text[hit.end] == source.enclosing {
 		source.enclosing, hit.end = 0, hit.end+1
 	}
-	spans, open = r.readCommand(source, hit)
+	spans, open = r.readCommand(source, hit, site.inProse)
 	start = hit.start
 	if source.enclosing != 0 && start-site.quoteAt <= maxCommandBytes {
 		start = site.quoteAt
@@ -117,11 +130,11 @@ func (r commandReading) read(site commandSite) (spans []textSpan, start int, ope
 	return spans, start, open
 }
 
-func (r commandReading) readCommand(source commandSource, hit commandHit) ([]textSpan, bool) {
+func (r commandReading) readCommand(source commandSource, hit commandHit, inProse bool) ([]textSpan, bool) {
 	stop := r.nextList
 	soft := hit.start + maxCommandBytes
-	lexer := wordLexer{commandSource: source, pos: hit.end, soft: min(soft, stop), hard: min(soft+maxWordOverrun, stop)}
-	args := commandArgs{tool: hit.tool, text: source.text}
+	lexer := wordLexer{commandSource: source, pos: hit.end, soft: min(soft, stop), hard: min(soft+maxWordOverrun, stop), budget: r.budget}
+	args := commandArgs{tool: hit.tool, text: source.text, prose: inProse}
 	var word commandWord
 	prose, repeats := 0, repeatGuard{tool: hit.tool, sites: r.sites}
 	for {
@@ -199,6 +212,9 @@ func appendHits(hits []commandHit, text, name string, tool *commandTool) []comma
 }
 
 func startsWord(text string, start int) bool {
+	if isRecipeLine(text, start) {
+		return true
+	}
 	if start == 0 || (!isNameByte(text[start-1]) && text[start-1] != '.') {
 		return true
 	}

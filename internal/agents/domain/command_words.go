@@ -21,16 +21,26 @@ func (w *commandWord) add(u commandUnit) {
 
 type wordLexer struct {
 	commandSource
-	pos  int
-	soft int
-	hard int
+	pos    int
+	soft   int
+	hard   int
+	budget *int
+	depth  int
 }
 
 func (l *wordLexer) unit(pos int) (commandUnit, bool) {
-	if pos >= l.hard {
+	if pos >= l.hard || l.spent() {
 		return commandUnit{start: pos, end: pos}, false
 	}
 	return l.at(pos)
+}
+
+func (l *wordLexer) spent() bool {
+	if l.budget == nil {
+		return false
+	}
+	*l.budget--
+	return *l.budget < 0
 }
 
 func (l *wordLexer) skipBlanks() (commandUnit, bool) {
