@@ -13,6 +13,8 @@ import (
 const (
 	queryLead             = "lead"
 	workspaceRedirect     = "/workspace"
+	queryPanel            = "panel"
+	panelChat             = "chat"
 	chatPanelFragment     = "chat_panel"
 	chatHeadFragment      = "chat_panel_head"
 	chatNewButtonFragment = "chat_new_button"
@@ -99,9 +101,9 @@ func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceA
 }
 
 func (h handler) redirectToWorkspace(w http.ResponseWriter, r *http.Request, _ string) {
-	target := workspaceRedirect
+	target := workspaceRedirect + "?" + queryPanel + "=" + panelChat
 	if leadID := r.URL.Query().Get(queryLead); validLeadID(leadID) {
-		target += "?" + queryLead + "=" + url.QueryEscape(leadID)
+		target += "&" + queryLead + "=" + url.QueryEscape(leadID)
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }

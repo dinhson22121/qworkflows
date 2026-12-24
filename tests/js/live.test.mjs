@@ -79,6 +79,27 @@ describe('replaceLive', () => {
   });
 });
 
+describe('syncRegions', () => {
+  test('replaces the children of the synced regions only', () => {
+    const current = fakeElement('ws-companion-bubble', { children: [{ textContent: 'old' }] });
+    const next = fakeElement('ws-companion-bubble', { children: [{ textContent: 'new' }] });
+    const other = fakeElement('unrelated', { children: [{ textContent: 'kept' }] });
+
+    live.syncRegions(fakeDocument({ 'ws-companion-bubble': current, unrelated: other }), fakeDocument({ 'ws-companion-bubble': next, unrelated: fakeElement('unrelated') }));
+
+    assert.equal(current.replaced.length, 1);
+    assert.equal(other.replaced, null);
+  });
+
+  test('ignores a region missing on either side', () => {
+    const current = fakeElement('ws-head-live');
+
+    live.syncRegions(fakeDocument({ 'ws-head-live': current }), fakeDocument({}));
+
+    assert.equal(current.replaced, null);
+  });
+});
+
 describe('syncIndicator', () => {
   test('copies the indicator text from the parsed document', () => {
     const current = fakeElement('live-indicator', { text: 'old' });

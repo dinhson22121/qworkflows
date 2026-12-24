@@ -8,70 +8,79 @@ import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 )
 
-func buildGraph(all, running []agentsapp.Summary, selected agentsapp.Summary, now time.Time) Graph {
-	if selected.ID == "" {
-		return Graph{}
-	}
-	lead, found := graphLead(all, running, selected)
-	if !found {
-		return Graph{}
+func buildGraph(all, running []agentsapp.Summary, now time.Time) Graph {
+	leads := filterAgents(running, isLead)
+	slices.SortStableFunc(leads, compareLeadsByActivity)
+	shownLeads := leads[:min(len(leads), maxGraphLeads)]
+	candidates := graphCandidates(all, leads, now)
+	visible := visibleSubagents(candidates, shownLeads)
+	var groups []GraphLead
+	for _, lead := range shownLeads {
+		groups = append(groups, graphLead(lead, visible))
 	}
 	return Graph{
-		LeadID:     lead.ID,
-		LeadFamily: lead.ModelFamily,
-		Nodes:      graphNodes(all, lead.ID, now),
+		Leads:           groups,
+		HiddenLeads:     len(leads) - len(shownLeads),
+		HiddenSubagents: len(candidates) - len(visible),
 	}
 }
 
-func graphLead(all, running []agentsapp.Summary, selected agentsapp.Summary) (agentsapp.Summary, bool) {
-	if isLead(selected) {
-		return selected, true
+func graphCandidates(all, leads []agentsapp.Summary, now time.Time) []agentsapp.Summary {
+	leadIDs := make(map[string]bool, len(leads))
+	for _, lead := range leads {
+		leadIDs[lead.ID] = true
 	}
-	if parent, ok := findLead(all, selected.ParentID); ok {
-		return parent, true
-	}
-	return mostRecentRunningLead(running)
-}
-
-func findLead(all []agentsapp.Summary, id string) (agentsapp.Summary, bool) {
-	index := slices.IndexFunc(all, func(agent agentsapp.Summary) bool {
-		return agent.ID == id && isLead(agent)
-	})
-	if index < 0 {
-		return agentsapp.Summary{}, false
-	}
-	return all[index], true
-}
-
-func mostRecentRunningLead(running []agentsapp.Summary) (agentsapp.Summary, bool) {
-	leads := filterAgents(running, isLead)
-	if len(leads) == 0 {
-		return agentsapp.Summary{}, false
-	}
-	latest := slices.MaxFunc(leads, func(a, b agentsapp.Summary) int {
-		return a.LastActivity.Compare(b.LastActivity)
-	})
-	return latest, true
-}
-
-func graphNodes(all []agentsapp.Summary, leadID string, now time.Time) []GraphNode {
 	cutoff := now.Add(-graphWindow)
 	children := filterAgents(all, func(agent agentsapp.Summary) bool {
-		return agent.ParentID == leadID && isSubagent(agent) && isGraphVisible(agent, cutoff)
+		return leadIDs[agent.ParentID] && isSubagent(agent) && isGraphVisible(agent, cutoff)
 	})
 	slices.SortStableFunc(children, compareByRelevance)
-	children = children[:min(len(children), maxGraphNodes)]
-	nodes := make([]GraphNode, 0, len(children))
-	for _, child := range children {
-		nodes = append(nodes, GraphNode{
-			ID:       child.ID,
-			Activity: child.Activity,
-			Running:  isRunning(child),
-			Type:     agentType(child),
-			Family:   child.ModelFamily,
-		})
+	return children
+}
+
+func visibleSubagents(candidates []agentsapp.Summary, shownLeads []agentsapp.Summary) []agentsapp.Summary {
+	shown := make(map[string]bool, len(shownLeads))
+	for _, lead := range shownLeads {
+		shown[lead.ID] = true
 	}
-	return nodes
+	visible := make([]agentsapp.Summary, 0, min(len(candidates), maxGraphNodes))
+	for _, child := range candidates {
+		if shown[child.ParentID] && len(visible) < maxGraphNodes {
+			visible = append(visible, child)
+		}
+	}
+	return visible
+}
+
+func graphLead(lead agentsapp.Summary, visible []agentsapp.Summary) GraphLead {
+	group := GraphLead{
+		ID:       lead.ID,
+		Type:     agentType(lead),
+		Family:   lead.ModelFamily,
+		Model:    lead.Model,
+		Activity: lead.Activity,
+		Tokens:   lead.Tokens.Total(),
+	}
+	for _, child := range visible {
+		if child.ParentID != lead.ID {
+			continue
+		}
+		group.Subagents = append(group.Subagents, graphNode(child))
+		group.Delegating = group.Delegating || isRunning(child)
+	}
+	return group
+}
+
+func graphNode(agent agentsapp.Summary) GraphNode {
+	return GraphNode{
+		ID:       agent.ID,
+		Activity: agent.Activity,
+		Running:  isRunning(agent),
+		Type:     agentType(agent),
+		Family:   agent.ModelFamily,
+		Model:    agent.Model,
+		Tokens:   agent.Tokens.Total(),
+	}
 }
 
 func isGraphVisible(agent agentsapp.Summary, cutoff time.Time) bool {
@@ -79,6 +88,13 @@ func isGraphVisible(agent agentsapp.Summary, cutoff time.Time) bool {
 		return true
 	}
 	return isFinished(agent) && !agent.LastActivity.Before(cutoff)
+}
+
+func compareLeadsByActivity(a, b agentsapp.Summary) int {
+	if order := b.LastActivity.Compare(a.LastActivity); order != 0 {
+		return order
+	}
+	return compareByFirstSeen(a, b)
 }
 
 func compareByRelevance(a, b agentsapp.Summary) int {

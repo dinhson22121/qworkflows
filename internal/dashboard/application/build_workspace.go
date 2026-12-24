@@ -23,12 +23,15 @@ func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 		KPIs:        buildWorkspaceKPIs(running, today, models),
 		Limits:      b.limits(now),
 		Agents:      workspaceAgents(running, selected.ID),
-		Graph:       buildGraph(recent, running, selected, now),
+		Graph:       buildGraph(recent, running, now),
 		Feed:        buildFeed(recent, now),
+		Console:     buildConsole(running),
+		Companion:   buildCompanion(running, recent, now),
 		Models:      models,
 		TotalTokens: totalTokens,
 		TotalCost:   totalCost,
 		SelectedID:  selected.ID,
+		TerminalID:  latestLeadOrAgent(running),
 	}
 }
 

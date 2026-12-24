@@ -20,52 +20,8 @@ function fakeClassList() {
   };
 }
 
-function fakeRow(search) {
-  return { dataset: { search }, classList: fakeClassList() };
-}
-
-function fakeInput(value) {
-  const listeners = [];
-  return {
-    value,
-    addEventListener(type, handler) {
-      listeners.push({ type, handler });
-    },
-    fire(type) {
-      listeners.filter((l) => l.type === type).forEach((l) => l.handler());
-    },
-  };
-}
-
-function fakeMutationObserver(log) {
-  return class {
-    constructor(callback) {
-      this.callback = callback;
-      log.observer = this;
-    }
-    observe(target, options) {
-      log.target = target;
-      log.options = options;
-    }
-  };
-}
-
-function fakeDocument({ input, live, rows }) {
-  return {
-    getElementById(id) {
-      if (id === 'agent-search') {
-        return input;
-      }
-      if (id === 'live') {
-        return live;
-      }
-      return null;
-    },
-    querySelectorAll(selector) {
-      assert.equal(selector, '.ws-agent-row');
-      return rows;
-    },
-  };
+function fakeRow(dataset) {
+  return { dataset, classList: fakeClassList() };
 }
 
 describe('normalize', () => {
@@ -79,81 +35,129 @@ describe('normalize', () => {
   });
 });
 
-describe('filterRows', () => {
-  const rows = [
-    { id: 'a', search: 'qa tdd-guide Verify feature A' },
-    { id: 'b', search: 'dev general-purpose Sinh code' },
-  ];
+describe('matchesRow', () => {
+  const row = { search: 'General Haiku claude-haiku-4-5', tone: 'working', family: 'haiku' };
 
-  test('marks every row visible for an empty query', () => {
-    const result = workspace.filterRows(rows, '   ');
-    assert.deepEqual(result.map((r) => r.visible), [true, true]);
+  test('empty filter matches every row', () => {
+    assert.equal(workspace.matchesRow(row, { query: '', status: '', family: '' }), true);
   });
 
-  test('matches case-insensitively as a substring', () => {
-    const result = workspace.filterRows(rows, 'TDD');
-    assert.deepEqual(result.map((r) => r.visible), [true, false]);
+  test('query matches the search text case-insensitively', () => {
+    assert.equal(workspace.matchesRow(row, { query: 'HAIKU', status: '', family: '' }), true);
+    assert.equal(workspace.matchesRow(row, { query: 'opus', status: '', family: '' }), false);
   });
 
-  test('hides every row when nothing matches', () => {
-    const result = workspace.filterRows(rows, 'zzz');
-    assert.deepEqual(result.map((r) => r.visible), [false, false]);
+  test('status filter compares the activity tone', () => {
+    assert.equal(workspace.matchesRow(row, { query: '', status: 'working', family: '' }), true);
+    assert.equal(workspace.matchesRow(row, { query: '', status: 'replied', family: '' }), false);
   });
 
-  test('does not mutate the input rows', () => {
-    workspace.filterRows(rows, 'dev');
-    assert.equal('visible' in rows[0], false);
+  test('family filter compares the model family', () => {
+    assert.equal(workspace.matchesRow(row, { query: '', status: '', family: 'sonnet' }), false);
+    assert.equal(workspace.matchesRow(row, { query: '', status: '', family: 'haiku' }), true);
   });
 
-  test('treats a missing search field as empty text', () => {
-    const result = workspace.filterRows([{ id: 'x' }], 'anything');
-    assert.deepEqual(result.map((r) => r.visible), [false]);
+  test('all filters must match together', () => {
+    assert.equal(workspace.matchesRow(row, { query: 'general', status: 'working', family: 'haiku' }), true);
+    assert.equal(workspace.matchesRow(row, { query: 'general', status: 'replied', family: 'haiku' }), false);
   });
 });
 
-describe('collectRows', () => {
-  test('reads the data-search attribute of each row node', () => {
-    const rows = [fakeRow('qa lead'), { dataset: {}, classList: fakeClassList() }];
-    const doc = fakeDocument({ input: fakeInput(''), live: null, rows });
-    const collected = workspace.collectRows(doc);
-    assert.deepEqual(collected.map((r) => r.search), ['qa lead', '']);
+describe('countActive', () => {
+  test('counts each filter that is set once', () => {
+    assert.equal(workspace.countActive({ query: ' ', status: 'working', family: '' }), 1);
+    assert.equal(workspace.countActive({ query: 'x', status: 'working', family: 'opus' }), 3);
+    assert.equal(workspace.countActive({ query: '', status: '', family: '' }), 0);
   });
 });
 
 describe('applyFilter', () => {
-  test('toggles the hidden class on non-matching rows only', () => {
-    const rows = [fakeRow('qa lead'), fakeRow('dev worker')];
-    const doc = fakeDocument({ input: fakeInput(''), live: null, rows });
-    workspace.applyFilter(doc, 'dev');
-    assert.equal(rows[0].classList.classes.has('is-hidden'), true);
+  test('hides rows that do not match and shows the others again', () => {
+    const rows = [fakeRow({ search: 'alpha', tone: 'working', family: 'opus' }), fakeRow({ search: 'beta', tone: 'replied', family: 'haiku' })];
+    const doc = { querySelectorAll: (selector) => {
+      assert.equal(selector, '.ws-agent');
+      return rows;
+    } };
+
+    workspace.applyFilter(doc, { query: 'alpha', status: '', family: '' });
+    assert.equal(rows[0].classList.classes.has('is-hidden'), false);
+    assert.equal(rows[1].classList.classes.has('is-hidden'), true);
+
+    workspace.applyFilter(doc, { query: '', status: '', family: '' });
     assert.equal(rows[1].classList.classes.has('is-hidden'), false);
   });
 });
 
-describe('bind', () => {
-  test('returns null when the search input or live region is missing', () => {
-    const doc = fakeDocument({ input: null, live: {}, rows: [] });
-    assert.equal(workspace.bind({ document: doc, MutationObserver: class {} }), null);
+describe('isShortcut', () => {
+  test('accepts Cmd+K and Ctrl+K in either case', () => {
+    assert.equal(workspace.isShortcut({ key: 'k', metaKey: true }), true);
+    assert.equal(workspace.isShortcut({ key: 'K', ctrlKey: true }), true);
   });
 
-  test('filters on input and observes live childList changes', () => {
-    const log = {};
-    const input = fakeInput('dev');
-    const live = { id: 'live' };
-    const rows = [fakeRow('qa'), fakeRow('dev')];
-    const doc = fakeDocument({ input, live, rows });
-    const observer = workspace.bind({ document: doc, MutationObserver: fakeMutationObserver(log) });
+  test('rejects plain k and combinations with Alt or Shift', () => {
+    assert.equal(workspace.isShortcut({ key: 'k' }), false);
+    assert.equal(workspace.isShortcut({ key: 'k', ctrlKey: true, altKey: true }), false);
+    assert.equal(workspace.isShortcut({ key: 'k', metaKey: true, shiftKey: true }), false);
+    assert.equal(workspace.isShortcut({ key: 'j', metaKey: true }), false);
+  });
+});
 
-    assert.equal(rows[0].classList.classes.has('is-hidden'), true);
-    assert.equal(rows[1].classList.classes.has('is-hidden'), false);
-    assert.equal(log.target, live);
-    assert.deepEqual(log.options, { childList: true, subtree: true });
+describe('shortcutLabel', () => {
+  test('shows the Mac symbol on Apple platforms and Ctrl K elsewhere', () => {
+    const labels = { mac: '⌘K', other: 'Ctrl K' };
+    assert.equal(workspace.shortcutLabel('MacIntel', labels), '⌘K');
+    assert.equal(workspace.shortcutLabel('Win32', labels), 'Ctrl K');
+    assert.equal(workspace.shortcutLabel(undefined, labels), 'Ctrl K');
+  });
+});
 
-    input.value = 'qa';
-    input.fire('input');
-    assert.equal(rows[0].classList.classes.has('is-hidden'), false);
-    assert.equal(rows[1].classList.classes.has('is-hidden'), true);
+describe('nextPaused', () => {
+  test('uses the stored choice first', () => {
+    assert.equal(workspace.nextPaused('1', false), true);
+    assert.equal(workspace.nextPaused('0', true), false);
+  });
 
-    assert.equal(observer, log.observer);
+  test('starts paused under reduced motion when nothing is stored', () => {
+    assert.equal(workspace.nextPaused(null, true), true);
+    assert.equal(workspace.nextPaused(null, false), false);
+  });
+});
+
+describe('readFilterFromForm', () => {
+  test('reads the query and the checked radio values', () => {
+    const doc = {
+      getElementById: () => ({ value: 'agent' }),
+      querySelector: (selector) => (selector.includes('ws-status') ? { value: 'thinking' } : { value: 'sonnet' }),
+    };
+    assert.deepEqual(workspace.readFilterFromForm(doc), { query: 'agent', status: 'thinking', family: 'sonnet' });
+  });
+});
+
+describe('bind', () => {
+  test('returns null without a live region', () => {
+    const doc = { getElementById: () => null };
+    assert.equal(workspace.bind({ document: doc }), null);
+  });
+
+  test('wires the shortcut to focus and open the filter menu', () => {
+    const listeners = {};
+    const input = { value: '', focused: false, selected: false, listeners: {}, addEventListener() {}, focus() { this.focused = true; }, select() { this.selected = true; } };
+    const menu = { hidden: true, contains: () => false };
+    const toggle = { classList: fakeClassList(), setAttribute() {}, addEventListener() {}, focus() {} };
+    const elements = { 'agent-search': input, 'ws-filter-menu': menu, 'ws-filter-toggle': toggle, live: { childList: true } };
+    const doc = {
+      getElementById: (id) => elements[id] ?? null,
+      querySelectorAll: () => [],
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+    };
+    class FakeObserver { constructor() {} observe() {} }
+    const event = { key: 'k', metaKey: true, prevented: false, preventDefault() { this.prevented = true; } };
+
+    workspace.bind({ document: doc, MutationObserver: FakeObserver, navigator: { platform: 'MacIntel' }, location: { search: '' } });
+    listeners.keydown(event);
+
+    assert.equal(event.prevented, true);
+    assert.equal(menu.hidden, false);
+    assert.equal(input.focused && input.selected, true);
   });
 });

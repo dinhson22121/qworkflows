@@ -17,6 +17,8 @@ const (
 	workspaceBodyClass = "workspace-body"
 	queryAgent         = "agent"
 	queryLead          = "lead"
+	queryPanel         = "panel"
+	panelChat          = "chat"
 )
 
 var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js", "workspace.js"}

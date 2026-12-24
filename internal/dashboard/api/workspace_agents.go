@@ -8,44 +8,82 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
+const (
+	toneWorking   = "working"
+	toneThinking  = "thinking"
+	toneReplied   = "replied"
+	activityWait  = "waiting"
+	activityThink = "thinking"
+	activityDone  = "replied"
+)
+
 type workspaceAgentView struct {
 	Href        string
 	Activity    activityView
 	Type        string
 	Family      string
+	ModelLabel  string
 	ModelID     string
 	Task        string
 	Tokens      string
 	TokensTitle string
-	ChipClass   string
+	Tone        string
 	Search      string
 	Selected    bool
 }
 
-func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, leadByCLI map[string]string, selectedLeadID string) []workspaceAgentView {
+func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, leadByCLI map[string]string, panel chatChoice) []workspaceAgentView {
 	views := make([]workspaceAgentView, 0, len(agents))
 	for _, agent := range agents {
 		activity := activityOf(page, agent.Activity, now)
 		family := agentModelLabel(page, agent.Model, agent.Family)
-		href := agentSelectHref(agent.ID)
-		selected := selectedLeadID == "" && agent.Selected
-		if leadID, ok := leadByCLI[agent.ID]; ok {
-			href = workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
-			selected = selectedLeadID != "" && selectedLeadID == leadID
-		}
 		views = append(views, workspaceAgentView{
-			Href:        href,
+			Href:        workspaceHref(agent.ID, leadByCLI),
 			Activity:    activity,
 			Type:        typeLabel(page, agent.Type),
-			Family:      family,
+			Family:      agent.Family,
+			ModelLabel:  family,
 			ModelID:     agent.Model,
 			Task:        agent.Task,
-			Tokens:      page.Compact(agent.Tokens),
+			Tokens:      page.T(wsKeyAgentTokens, page.Compact(agent.Tokens)),
 			TokensTitle: page.Num(agent.Tokens),
-			ChipClass:   chipClass(agent.Family),
+			Tone:        activityTone(agent.Activity.Kind),
 			Search:      joinNonEmpty(" ", activity.Label, activity.Detail, agent.Type, agent.Task, agent.Family, agent.Model, family, agent.ID),
-			Selected:    selected,
+			Selected:    panel.marks(agent, leadByCLI),
 		})
 	}
 	return views
+}
+
+type chatChoice struct {
+	open           bool
+	selectedLeadID string
+}
+
+func (c chatChoice) marks(agent application.WorkspaceAgent, leadByCLI map[string]string) bool {
+	if !c.open {
+		return false
+	}
+	if leadID, ok := leadByCLI[agent.ID]; ok {
+		return c.selectedLeadID != "" && c.selectedLeadID == leadID
+	}
+	return c.selectedLeadID == "" && agent.Selected
+}
+
+func workspaceHref(id string, leadByCLI map[string]string) string {
+	if leadID, ok := leadByCLI[id]; ok {
+		return workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+	}
+	return agentSelectHref(id)
+}
+
+func activityTone(kind string) string {
+	switch kind {
+	case activityThink, activityWait:
+		return toneThinking
+	case activityDone:
+		return toneReplied
+	default:
+		return toneWorking
+	}
 }

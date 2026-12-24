@@ -1,52 +1,45 @@
 package api
 
 import (
-	"fmt"
-
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-type workspaceKPIView struct {
-	Label      string
-	Value      string
-	ValueTitle string
-	Note       string
-	Bar        string
+type workspaceHeadView struct {
+	TokensLabel string
+	TokensValue string
+	TokensTitle string
+	TokensNote  string
+	ActiveLabel string
+	Limits      []string
 }
 
-func workspaceKPIViews(page web.Page, ws application.Workspace) []workspaceKPIView {
+func workspaceHeadViews(page web.Page, ws application.Workspace) workspaceHeadView {
 	k := ws.KPIs
-	kpis := []workspaceKPIView{
-		{
-			Label:      page.T(wsKeyKPITokens),
-			Value:      page.Compact(k.TokensToday),
-			ValueTitle: page.Num(k.TokensToday),
-			Note:       topFamilyNote(page, k),
-			Bar:        fillClass(k.TopPercent),
-		},
+	return workspaceHeadView{
+		TokensLabel: page.T(wsKeyHeadTokens),
+		TokensValue: page.Compact(k.TokensToday),
+		TokensTitle: page.Num(k.TokensToday),
+		TokensNote:  topFamilyNote(page, k),
+		ActiveLabel: page.T(wsKeyHeadActive, k.RunningAgents),
+		Limits:      limitLines(page, ws.Limits),
 	}
-	return append(kpis, limitKPIViews(page, ws.Limits)...)
 }
 
 func topFamilyNote(page web.Page, k application.WorkspaceKPIs) string {
 	if k.TopFamily == "" {
 		return ""
 	}
-	return page.T(wsKeyKPITokensNote, familyLabel(k.TopFamily), k.TopPercent)
+	return page.T(wsKeyHeadTokensNote, k.TopPercent, familyLabel(k.TopFamily))
 }
 
-func limitKPIViews(page web.Page, limits application.Limits) []workspaceKPIView {
-	var kpis []workspaceKPIView
+func limitLines(page web.Page, limits application.Limits) []string {
+	var lines []string
 	if limit := limits.FiveHour; limit != nil {
-		kpis = append(kpis, limitKPIView(page.T(wsKeyLimit5), page.T(wsKeyReset5, page.Dur(limit.ResetsIn)), limit.Percent))
+		lines = append(lines, page.T(wsKeyHeadLimit, page.T(wsKeyLimit5), limit.Percent))
 	}
 	if limit := limits.SevenDay; limit != nil {
-		kpis = append(kpis, limitKPIView(page.T(wsKeyLimit7), page.T(wsKeyReset7, page.DateTime(limit.ResetsAt)), limit.Percent))
+		lines = append(lines, page.T(wsKeyHeadLimit, page.T(wsKeyLimit7), limit.Percent))
 	}
-	return kpis
-}
-
-func limitKPIView(label, note string, percent int) workspaceKPIView {
-	return workspaceKPIView{Label: label, Value: fmt.Sprintf("%d%%", percent), Note: note, Bar: fillClass(percent)}
+	return lines
 }

@@ -55,10 +55,10 @@ func TestChatRouteRedirectsToWorkspaceWithValidatedLead(t *testing.T) {
 		target string
 		want   string
 	}{
-		{"/chat", "/workspace"},
-		{"/chat?lead=" + testLeadID, "/workspace?lead=" + testLeadID},
-		{"/chat?lead=bad!id", "/workspace"},
-		{"/chat?lead=" + strings.Repeat("a", 65), "/workspace"},
+		{"/chat", "/workspace?panel=chat"},
+		{"/chat?lead=" + testLeadID, "/workspace?panel=chat&lead=" + testLeadID},
+		{"/chat?lead=bad!id", "/workspace?panel=chat"},
+		{"/chat?lead=" + strings.Repeat("a", 65), "/workspace?panel=chat"},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
