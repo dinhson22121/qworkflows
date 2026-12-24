@@ -44,7 +44,7 @@ func (r *MemoryRepository) List() []*domain.Agent {
 	defer r.mu.RUnlock()
 	agents := make([]*domain.Agent, 0, len(r.agents))
 	for _, agent := range r.agents {
-		agents = append(agents, agent.Clone())
+		agents = append(agents, agent.CloneWithoutMessages())
 	}
 	return agents
 }
