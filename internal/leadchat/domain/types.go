@@ -33,6 +33,7 @@ const (
 	EventPermissionDecided EventKind = "permission_decided"
 	EventStatus            EventKind = "status"
 	EventError             EventKind = "error"
+	EventEnd               EventKind = "end"
 )
 
 type ChatEvent struct {

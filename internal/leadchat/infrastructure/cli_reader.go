@@ -22,7 +22,7 @@ func (p *cliProcess) readLoop(r io.ReadCloser) {
 	defer close(p.events)
 	defer func() { _ = r.Close() }()
 	reader := bufio.NewReader(r)
-	seen := make(map[string]struct{})
+	seen := newDedupeWindow()
 	for {
 		line, tooLong, err := readCappedLine(reader)
 		if tooLong {
@@ -58,24 +58,24 @@ func (p *cliProcess) failOversized() {
 	go p.stopOnce.Do(p.stop)
 }
 
-func (p *cliProcess) dispatch(line []byte, seen map[string]struct{}) {
+func (p *cliProcess) dispatch(line []byte, seen *dedupeWindow) {
 	for _, ev := range parseLine(line, seen) {
 		p.dispatchEvent(ev, seen)
 	}
 }
 
-func (p *cliProcess) dispatchEvent(ev application.ProcessEvent, seen map[string]struct{}) {
+func (p *cliProcess) dispatchEvent(ev application.ProcessEvent, seen *dedupeWindow) {
 	if isDuplicateToolUse(ev, seen) {
 		return
 	}
 	p.emit(ev)
 }
 
-func isDuplicateToolUse(ev application.ProcessEvent, seen map[string]struct{}) bool {
+func isDuplicateToolUse(ev application.ProcessEvent, seen *dedupeWindow) bool {
 	if ev.Kind != application.ProcToolUse || ev.ToolUseID == "" {
 		return false
 	}
-	return markSeen(seen, ev.ToolUseID)
+	return seen.markSeen(ev.ToolUseID)
 }
 
 func (p *cliProcess) emit(ev application.ProcessEvent) {

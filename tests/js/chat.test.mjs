@@ -411,12 +411,14 @@ describe('parseSuccessBody', () => {
 });
 
 describe('B11 live sidebar state and context refresh', () => {
-  test('syncSidebarLead updates matching lead dot and state text', () => {
+  test('syncSidebarLead updates matching lead dot, data-state and thread meta', () => {
     const dot = { className: 'chat-dot is-starting' };
-    const stateNode = { textContent: 'Starting' };
+    const meta = { textContent: 'proj · Starting · 01.01.2026' };
+    const attrs = { 'data-lead-id': 'lead-1', 'data-state': 'starting', 'data-project': 'proj', 'data-time': '01.01.2026' };
     const item = {
-      getAttribute: (name) => (name === 'data-lead-id' ? 'lead-1' : null),
-      querySelector: (sel) => (sel === '.chat-dot' ? dot : sel === '.chat-lead-state' ? stateNode : null),
+      getAttribute: (name) => attrs[name] ?? null,
+      setAttribute: (name, value) => { attrs[name] = value; },
+      querySelector: (sel) => (sel === '.chat-dot' ? dot : sel === '.chat-thread-meta' ? meta : null),
     };
     const doc = { querySelectorAll: () => [item] };
 
@@ -424,7 +426,8 @@ describe('B11 live sidebar state and context refresh', () => {
 
     assert.equal(updated, true);
     assert.equal(dot.className, 'chat-dot is-idle');
-    assert.equal(stateNode.textContent, 'Idle');
+    assert.equal(attrs['data-state'], 'idle');
+    assert.equal(meta.textContent, 'proj · Idle · 01.01.2026');
   });
 
   test('shouldRefreshContext triggers on permission decision and turn completion', () => {
@@ -670,6 +673,131 @@ describe('live lead chips', () => {
     const doc = { querySelector: () => null };
 
     assert.equal(chat.syncLeadChips(doc, [{ id: 'lead-1', state: 'idle' }]), false);
+  });
+});
+
+describe('bindStart', () => {
+  const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+  function startFixture() {
+    const handlers = {};
+    const submit = {
+      disabled: false,
+      attrs: {},
+      setAttribute(name, value) { this.attrs[name] = String(value); },
+      removeAttribute(name) { delete this.attrs[name]; },
+    };
+    const banner = { textContent: '', hidden: true };
+    const form = {
+      elements: { project: { value: 'proj' }, model: { value: 'opus' } },
+      getAttribute: () => '/api/leads',
+      addEventListener: (type, fn) => { handlers[type] = fn; },
+      querySelector: () => submit,
+    };
+    const elements = { 'chat-start': form, 'chat-start-error': banner };
+    const win = { location: { assigned: '', assign(href) { this.assigned = href; } } };
+    const doc = { getElementById: (id) => elements[id] ?? null };
+    return { doc, win, submit, banner, submitForm: () => handlers.submit({ preventDefault() {} }) };
+  }
+
+  function stubFetch(t, respond) {
+    const calls = [];
+    const original = globalThis.fetch;
+    globalThis.fetch = async (url, init) => { calls.push({ url, init }); return respond(); };
+    t.after(() => { globalThis.fetch = original; });
+    return calls;
+  }
+
+  const created = () => ({
+    ok: true,
+    text: async () => '{"id":"lead-1"}',
+    headers: { get: () => 'application/json' },
+  });
+
+  test('a double submit starts one lead and marks the button busy while in flight', async (t) => {
+    const calls = stubFetch(t, created);
+    const fixture = startFixture();
+    chat.bindStart(fixture.doc, fixture.win, {});
+
+    fixture.submitForm();
+    fixture.submitForm();
+    await flush();
+
+    assert.equal(calls.length, 1);
+    assert.equal(fixture.submit.disabled, true);
+    assert.equal(fixture.submit.attrs['aria-busy'], 'true');
+    assert.equal(fixture.win.location.assigned, '/chat?lead=lead-1');
+  });
+
+  test('re-enables the button after a failed start so the user can retry', async (t) => {
+    const calls = stubFetch(t, async () => { throw new TypeError('offline'); });
+    const fixture = startFixture();
+    chat.bindStart(fixture.doc, fixture.win, {});
+
+    fixture.submitForm();
+    await flush();
+
+    assert.equal(fixture.submit.disabled, false);
+    assert.equal(fixture.submit.attrs['aria-busy'], undefined);
+    assert.equal(fixture.banner.hidden, false);
+
+    fixture.submitForm();
+    await flush();
+    assert.equal(calls.length, 2);
+  });
+});
+
+describe('bindStream end of stream', () => {
+  function streamFixture(t) {
+    const created = [];
+    const original = globalThis.EventSource;
+    globalThis.EventSource = class {
+      constructor(url) {
+        this.url = url;
+        this.readyState = 1;
+        this.listeners = {};
+        this.closed = 0;
+        created.push(this);
+      }
+      addEventListener(type, fn) { this.listeners[type] = fn; }
+      close() { this.closed += 1; this.readyState = 2; }
+    };
+    t.after(() => { globalThis.EventSource = original; });
+    const dispatched = [];
+    const ctx = {
+      leadState: 'busy',
+      banner: { textContent: '', hidden: true },
+      dispatch: (payload) => { dispatched.push(payload); ctx.leadState = payload.state ?? ctx.leadState; },
+      setState: (state) => { ctx.leadState = state; },
+    };
+    chat.bindStream({ streamUrl: '/s', labels: {} }, ctx);
+    return { stream: created[0], ctx, dispatched };
+  }
+
+  test('a stopped chat event with more events to come keeps the stream open', (t) => {
+    const { stream, dispatched } = streamFixture(t);
+
+    stream.listeners.chat({ data: JSON.stringify({ seq: 1, kind: 'permission_decided', state: 'stopped' }) });
+
+    assert.equal(dispatched.length, 1);
+    assert.equal(stream.closed, 0);
+  });
+
+  test('an end event closes the stream', (t) => {
+    const { stream } = streamFixture(t);
+
+    stream.listeners.chat({ data: JSON.stringify({ seq: 1, kind: 'status', state: 'stopped' }) });
+    stream.listeners.end({ data: '{}' });
+
+    assert.equal(stream.closed, 1);
+  });
+
+  test('an idle lead keeps its stream open', (t) => {
+    const { stream } = streamFixture(t);
+
+    stream.listeners.chat({ data: JSON.stringify({ seq: 2, kind: 'status', state: 'idle' }) });
+
+    assert.equal(stream.closed, 0);
   });
 });
 
