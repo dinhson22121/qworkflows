@@ -16,5 +16,5 @@ Permissions (source and embedded VRMC_vrm.meta):
 Modifications made for qworkflows:
   1. Pruned 43 face morph targets not referenced by VRMC_vrm.expressions (kept all 14 active expression targets).
   2. Downscaled textures to sizes appropriate for a 300 px tall stage at 2x DPR (max 512 px; opaque diffuse textures encoded as JPEG, normal/detail textures kept as PNG).
-  3. Tinted Tops_01_CLOTH material baseColorFactor to warm cream (#ecd9bd, linear [0.8388, 0.6939, 0.5089]) and shadeColorFactor to warm cream shadow ([0.6654, 0.5029, 0.3278]).
+  3. Tinted Tops_01_CLOTH material baseColorFactor to light warm cream (linear [0.97, 0.90, 0.78], rendering around #ecd9bd on lit areas) and shadeColorFactor to soft warm cream shadow ([0.82, 0.72, 0.58]).
   4. Preserved embedded VRMC_vrm.meta licence and author metadata unchanged.

@@ -146,11 +146,12 @@
 .c3d-ic-reset::after {
   content: '';
   position: absolute;
-  right: 1px;
-  top: 2px;
-  width: 3.5px;
-  height: 3.5px;
+  left: 5.5px;
+  top: 0.5px;
+  width: 4px;
+  height: 4px;
   box-sizing: border-box;
+  border-top: 1.5px solid currentColor;
   border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg);
 }
