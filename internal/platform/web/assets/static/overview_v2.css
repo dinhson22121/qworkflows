@@ -1,0 +1,460 @@
+.ov-page {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 24px 28px 36px;
+  box-sizing: border-box;
+}
+
+.ov-page .qw-page-head {
+  margin-bottom: 18px;
+}
+
+.ov-head-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.ov-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ok);
+}
+
+.ov-live.is-offline {
+  color: var(--warn);
+}
+
+.ov-state-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ov-state-chip.is-running {
+  background: var(--ok-bg);
+  border-color: var(--border-strong);
+  color: var(--ok);
+}
+
+.ov-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(300px, 1fr);
+  grid-template-areas:
+    "kpis kpis"
+    "floor sources"
+    "floor companion"
+    "projects projects";
+  gap: 16px;
+  align-items: start;
+}
+
+.ov-live-grid {
+  display: contents;
+}
+
+.ov-card {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+}
+
+.ov-kpis {
+  grid-area: kpis;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ov-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 18px 20px;
+}
+
+.ov-kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.ov-kpi-value {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.ov-warn-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--warn);
+  flex-shrink: 0;
+}
+
+.ov-kpi-note {
+  font-size: 13px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-kpi-link {
+  margin-top: auto;
+  padding-top: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent-ink);
+  text-decoration: none;
+}
+
+.ov-kpi-link:hover {
+  text-decoration: underline;
+}
+
+.ov-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ov-card-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ov-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ov-floor-card {
+  grid-area: floor;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.ov-floor-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.ov-floor-stage {
+  position: relative;
+  background: #1b1a18;
+  overflow: hidden;
+}
+
+.ov-floor-canvas {
+  position: relative;
+  width: 100%;
+}
+
+.ov-floor-img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ov-desks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.ov-desk-chip {
+  position: absolute;
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  max-width: 138px;
+  padding: 5px 8px;
+  border: 1px solid #6b665e;
+  border-radius: 7px;
+  background: rgba(27, 26, 24, 0.94);
+  color: #f3efe8;
+  text-decoration: none;
+  font-size: 11px;
+  line-height: 1.25;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+  transform: translate(-50%, -50%);
+}
+
+.ov-desk-chip:hover {
+  border-color: #d07a5b;
+  background: #242321;
+}
+
+.ov-desk-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ov-desk-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--fam-other);
+}
+
+.ov-desk-dot.fam-opus { background: var(--fam-opus); }
+.ov-desk-dot.fam-sonnet { background: var(--fam-sonnet); }
+.ov-desk-dot.fam-haiku { background: var(--fam-haiku); }
+.ov-desk-dot.fam-fable { background: var(--fam-fable); }
+.ov-desk-dot.fam-mythos { background: var(--fam-mythos); }
+.ov-desk-dot.fam-gemini { background: var(--fam-gemini); }
+
+.ov-desk-type {
+  font-weight: 600;
+  color: #f3efe8;
+  white-space: nowrap;
+}
+
+.ov-desk-model {
+  color: #c8c1b7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-desk-act {
+  color: #e9a18a;
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ov-desk-0 { left: 21%; top: 53%; }
+.ov-desk-1 { left: 50%; top: 82%; }
+.ov-desk-2 { left: 32%; top: 24%; }
+.ov-desk-3 { left: 57%; top: 14%; }
+.ov-desk-4 { left: 71%; top: 33%; }
+.ov-desk-5 { left: 82%; top: 56%; }
+
+.ov-sources-card {
+  grid-area: sources;
+}
+
+.ov-source-list {
+  list-style: none;
+  margin: 0;
+  padding: 8px 16px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.ov-source-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ov-source-info {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.ov-source-name {
+  flex-shrink: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ov-source-path {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-source-state {
+  flex-shrink: 0;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ov-source-state.is-ok {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+
+.ov-source-state.is-missing {
+  background: var(--surface-2);
+  color: var(--ink-muted);
+}
+
+.ov-companion {
+  grid-area: companion;
+}
+
+.ov-projects-section {
+  grid-area: projects;
+  margin-top: 4px;
+}
+
+.ov-section-title {
+  margin: 0 0 12px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ov-projects-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.ov-project-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 16px 18px;
+}
+
+.ov-project-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-project-meta {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.ov-project-links {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.ov-project-links .ov-kpi-link {
+  margin-top: 0;
+  padding-top: 0;
+}
+
+.ov-empty {
+  margin: 0;
+  padding: 18px;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.ov-muted {
+  color: var(--ink-muted);
+}
+
+.ov-small {
+  font-size: 12px;
+}
+
+@media (max-width: 1024px) {
+  .ov-page {
+    padding: 18px 18px 28px;
+  }
+
+  .ov-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "kpis"
+      "floor"
+      "sources"
+      "companion"
+      "projects";
+  }
+
+  .ov-projects-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .ov-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ov-floor-stage {
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .ov-desks {
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    box-sizing: border-box;
+    pointer-events: auto;
+  }
+
+  .ov-desk-chip {
+    position: static;
+    transform: none;
+    max-width: none;
+  }
+
+  .ov-projects-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

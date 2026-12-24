@@ -58,7 +58,8 @@
 }
 
 .qw-companion.is-compact .qw-companion-stage {
-  min-height: 196px;
+  min-height: 176px;
+  height: 184px;
 }
 
 .qw-companion-floor {
@@ -175,7 +176,8 @@
   animation: none;
 }
 
-.qw-companion-figure.is-mounted {
+.qw-companion .qw-companion-figure.is-mounted,
+.qw-companion.is-compact .qw-companion-figure.is-mounted {
   inset: 0;
   width: auto;
   height: auto;

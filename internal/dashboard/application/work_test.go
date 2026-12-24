@@ -1,7 +1,6 @@
 package application
 
 import (
-	"context"
 	"fmt"
 	"reflect"
 	"slices"
@@ -30,12 +29,12 @@ func parentWithSubagent() []agentsapp.Summary {
 
 func TestWorkGroupsInheritParentBranchAndIncludeFinishedSubagents(t *testing.T) {
 	inspector := &fakeInspector{statuses: map[string]BranchStatus{"TM-5-feature": {PRNumber: 12, CI: CIPassing}}}
-	overview := builderWith(parentWithSubagent(), inspector).Execute(context.Background(), RangeLive, testNow)
+	work := workOf(parentWithSubagent(), inspector)
 
-	if len(overview.Work) != 2 {
-		t.Fatalf("work cards = %d, want 2 (stale group excluded)", len(overview.Work))
+	if len(work) != 2 {
+		t.Fatalf("work cards = %d, want 2 (stale group excluded)", len(work))
 	}
-	first, card := overview.Work[0], overview.Work[1]
+	first, card := work[0], work[1]
 	if first.Key != "TM-9" || card.Key != "TM-5" {
 		t.Fatalf("card order keys = %q, %q", first.Key, card.Key)
 	}
@@ -63,14 +62,14 @@ func TestWorkCardKeyFallsBackToBranchThenProject(t *testing.T) {
 	noBranch.Branch = ""
 	noBranch.Project = "solo"
 
-	overview := builderWith([]agentsapp.Summary{noTicket, noBranch}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	work := workOf([]agentsapp.Summary{noTicket, noBranch}, &fakeInspector{})
 
-	keys := []string{overview.Work[0].Key, overview.Work[1].Key}
+	keys := []string{work[0].Key, work[1].Key}
 	if !reflect.DeepEqual(keys, []string{"main", "solo"}) {
 		t.Errorf("keys = %v, want [main solo]", keys)
 	}
-	if overview.Work[1].Title != "solo" {
-		t.Errorf("title = %q, want project fallback", overview.Work[1].Title)
+	if work[1].Title != "solo" {
+		t.Errorf("title = %q, want project fallback", work[1].Title)
 	}
 }
 
@@ -80,9 +79,9 @@ func TestWorkCardWorktreePlacementAndPath(t *testing.T) {
 	agent.Cwd = "/repo/sub"
 	inspector := &fakeInspector{statuses: map[string]BranchStatus{"TM-5-x": {Worktree: true, WorktreePath: "/wt/TM-5", CI: CIUnknown}}}
 
-	overview := builderWith([]agentsapp.Summary{agent}, inspector).Execute(context.Background(), RangeLive, testNow)
+	work := workOf([]agentsapp.Summary{agent}, inspector)
 
-	card := overview.Work[0]
+	card := work[0]
 	if card.Place != placeWorktree || card.Path != "/wt/TM-5" {
 		t.Errorf("place/path = %q/%q", card.Place, card.Path)
 	}
@@ -98,12 +97,12 @@ func TestWorkCardsInspectorCalledAtMostTenTimes(t *testing.T) {
 	}
 	inspector := &fakeInspector{}
 
-	overview := builderWith(agents, inspector).Execute(context.Background(), RangeLive, testNow)
+	work := workOf(agents, inspector)
 
 	if len(inspector.calls) != maxInspectedCards {
 		t.Errorf("inspector calls = %d, want %d", len(inspector.calls), maxInspectedCards)
 	}
-	last := overview.Work[len(overview.Work)-1]
+	last := work[len(work)-1]
 	if last.PRNumber != 0 || last.Stages[1].State != StageTodo {
 		t.Errorf("uninspected card = %+v", last)
 	}
@@ -114,9 +113,9 @@ func TestWorkCardSegmentsAndCostFromFamilies(t *testing.T) {
 	agent.Usage[rateOf("sonnet")] = withUsage(runningAgent("T", "dev"), "sonnet", 1_000_000).Tokens
 	agent.Tokens = agent.Tokens.Add(agent.Usage[rateOf("sonnet")])
 
-	overview := builderWith([]agentsapp.Summary{agent}, &fakeInspector{}).Execute(context.Background(), RangeLive, testNow)
+	work := workOf([]agentsapp.Summary{agent}, &fakeInspector{})
 
-	card := overview.Work[0]
+	card := work[0]
 	if len(card.Segments) != 2 || card.Segments[0].Family != "opus" || card.Segments[0].Percent != 50 {
 		t.Errorf("segments = %+v", card.Segments)
 	}
@@ -138,7 +137,7 @@ func TestSandboxCardsDoNotUseTheInspectionBudget(t *testing.T) {
 	}
 	inspector := &fakeInspector{}
 
-	builderWith(agents, inspector).Execute(context.Background(), RangeLive, testNow)
+	workOf(agents, inspector)
 
 	if len(inspector.calls) != maxInspectedCards {
 		t.Errorf("inspector calls = %d, want %d host cards", len(inspector.calls), maxInspectedCards)
@@ -152,15 +151,12 @@ func TestSandboxWorkHasItsOwnCardAndIsNotInspected(t *testing.T) {
 	boxed.Branch, boxed.Sandbox = host.Branch, "box-1"
 	inspector := &fakeInspector{}
 
-	overview := builderWith([]agentsapp.Summary{host, boxed}, inspector).Execute(context.Background(), RangeLive, testNow)
+	work := workOf([]agentsapp.Summary{host, boxed}, inspector)
 
-	if len(overview.Work) != 2 || len(inspector.calls) != 1 {
-		t.Fatalf("cards = %d, inspector calls = %v; want 2 cards and only the host inspected", len(overview.Work), inspector.calls)
+	if len(work) != 2 || len(inspector.calls) != 1 {
+		t.Fatalf("cards = %d, inspector calls = %v; want 2 cards and only the host inspected", len(work), inspector.calls)
 	}
-	if !slices.Equal(overview.Work[0].Sources, []string{SourceClaudeCode}) || !slices.Equal(overview.Work[1].Sources, []string{"box-1"}) {
-		t.Errorf("sources = %v, %v", overview.Work[0].Sources, overview.Work[1].Sources)
-	}
-	if overview.Agents[0].Source != SourceClaudeCode || overview.Agents[1].Source != "box-1" {
-		t.Errorf("agent sources = %q, %q", overview.Agents[0].Source, overview.Agents[1].Source)
+	if !slices.Equal(work[0].Sources, []string{SourceClaudeCode}) || !slices.Equal(work[1].Sources, []string{"box-1"}) {
+		t.Errorf("sources = %v, %v", work[0].Sources, work[1].Sources)
 	}
 }

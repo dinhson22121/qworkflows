@@ -2,9 +2,19 @@ package application
 
 import (
 	"slices"
+	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 )
+
+const recentMaxAge = 7 * 24 * time.Hour
+
+func filterRecent(all []agentsapp.Summary, now time.Time) []agentsapp.Summary {
+	cutoff := now.Add(-recentMaxAge)
+	return filterAgents(all, func(agent agentsapp.Summary) bool {
+		return isRunning(agent) || !agent.LastActivity.Before(cutoff)
+	})
+}
 
 func isRunning(agent agentsapp.Summary) bool {
 	return agent.Status == agentsapp.StatusRunning
@@ -44,39 +54,6 @@ func sourcesOf(agents []agentsapp.Summary) []string {
 
 func agentTask(agent agentsapp.Summary) string {
 	return firstNonEmpty(agent.Description, agent.Branch, agent.Project)
-}
-
-func agentCard(agent agentsapp.Summary) AgentCard {
-	return AgentCard{
-		ID:       agent.ID,
-		Type:     agentType(agent),
-		Family:   agent.ModelFamily,
-		Model:    agent.Model,
-		Task:     agentTask(agent),
-		Project:  agent.Project,
-		Source:   sourceOf(agent),
-		Duration: agent.Duration,
-		Tokens:   agent.Tokens.Total(),
-		Partial:  agent.Partial,
-		Started:  agent.FirstSeen,
-		Activity: agent.Activity,
-	}
-}
-
-func agentRow(agent agentsapp.Summary) AgentRow {
-	return AgentRow{
-		ID:       agent.ID,
-		Type:     agentType(agent),
-		Started:  agent.FirstSeen,
-		Activity: agent.Activity,
-		Family:   agent.ModelFamily,
-		Model:    agent.Model,
-		Task:     agentTask(agent),
-		Project:  agent.Project,
-		Source:   sourceOf(agent),
-		Duration: agent.Duration,
-		Tokens:   agent.Tokens.Total(),
-	}
 }
 
 func firstNonEmpty(values ...string) string {

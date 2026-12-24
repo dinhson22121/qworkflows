@@ -1,7 +1,6 @@
 package application
 
 import (
-	"context"
 	"testing"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -36,22 +35,20 @@ func TestRangeTotalsUseWindowedUsageForTodayAndWeek(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.rng), func(t *testing.T) {
-			overview := builderWith(agents, &fakeInspector{}).Execute(context.Background(), tt.rng, testNow)
+			running := filterAgents(agents, isRunning)
+			models, totalTokens, _ := buildModels(agentsInRange(agents, running, tt.rng, testNow), testPrices)
 
-			if overview.TotalTokens != tt.wantTokens {
-				t.Errorf("TotalTokens = %d, want %d", overview.TotalTokens, tt.wantTokens)
+			if totalTokens != tt.wantTokens {
+				t.Errorf("TotalTokens = %d, want %d", totalTokens, tt.wantTokens)
 			}
 			var sonnetAgents int
-			for _, m := range overview.Models {
+			for _, m := range models {
 				if m.Family == agentsapp.FamilySonnet {
 					sonnetAgents = m.Agents
 				}
 			}
 			if sonnetAgents != tt.wantAgents {
 				t.Errorf("sonnet Agents = %d, want %d", sonnetAgents, tt.wantAgents)
-			}
-			if overview.Range != tt.rng {
-				t.Errorf("Range = %q, want %q", overview.Range, tt.rng)
 			}
 		})
 	}

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"time"
 
@@ -16,15 +15,26 @@ const (
 	overviewTitleKey  = "overview.title"
 	overviewBodyClass = "overview-body"
 	liveScript        = "live.js"
-	queryRange        = "range"
 )
 
+var overviewScripts = []string{"live.js", "companion3d.js", "companion.js"}
+
 type OverviewUseCase interface {
-	Execute(ctx context.Context, rng application.Range, now time.Time) application.Overview
+	Execute(now time.Time) application.Overview
+}
+
+type WaitingLead struct {
+	LeadID       string
+	CLISessionID string
+}
+
+type WaitingLeadLister interface {
+	WaitingLeads(r *http.Request) []WaitingLead
 }
 
 type Deps struct {
 	Overview OverviewUseCase
+	Leads    WaitingLeadLister
 	Renderer *web.Renderer
 	Bundle   *i18n.Bundle
 	Now      func() time.Time

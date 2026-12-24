@@ -12,7 +12,6 @@ import (
 const (
 	routeWorkspace     = "GET /workspace"
 	workspacePath      = "/workspace"
-	chatPath           = "/chat"
 	workspaceTemplate  = "workspace.html"
 	workspaceBodyClass = "workspace-body"
 	queryAgent         = "agent"
