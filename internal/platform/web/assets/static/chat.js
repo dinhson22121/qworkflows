@@ -41,6 +41,8 @@
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
   const LEADS_EVENT = 'qw:leads';
+  const CARD_SELECTOR = '.chat-perm';
+  const PENDING_SELECTOR = '.chat-perm-deny, .chat-question-skip';
   const CHIP_BAR_SELECTOR = '.chat-thread-list[data-group="leads"]';
   const CHIP_SELECTOR = '.chat-lead[data-lead-id]';
   const CHIP_SELECTED_CLASS = 'is-selected';
@@ -528,6 +530,7 @@
     createRequestGate,
     focusAfterRedraw,
     createLogRenderer,
+    submitDecision,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -846,14 +849,23 @@
     return node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_BOTTOM_PX;
   }
 
+  function focusBox(node) {
+    node.tabIndex = -1;
+    node.focus();
+  }
+
   function focusAfterRedraw(doc, log) {
+    const pending = Array.from(log.querySelectorAll?.(PENDING_SELECTOR) ?? []).find((button) => !button.disabled);
+    if (pending) {
+      focusBox(pending.closest(CARD_SELECTOR));
+      return;
+    }
     const input = doc.getElementById('chat-input');
     if (input && !input.disabled) {
       input.focus();
       return;
     }
-    log.tabIndex = -1;
-    log.focus();
+    focusBox(log);
   }
 
   function createLogRenderer(log, ctx) {
@@ -1203,6 +1215,9 @@
 
   function submitDecision(config, ctx, requestId, body, buttons) {
     const previous = buttons.map((button) => button.disabled);
+    const pressed = buttons.find((button) => button === ctx.doc?.activeElement);
+    const card = pressed?.closest(CARD_SELECTOR);
+    if (card) focusBox(card);
     buttons.forEach((button) => {
       button.disabled = true;
     });
@@ -1212,6 +1227,7 @@
         button.disabled = previous[index];
       });
       showBanner(ctx.banner, errorLabel(config.labels, error.code));
+      if (card && ctx.doc.activeElement === card) pressed.focus();
     });
   }
 
