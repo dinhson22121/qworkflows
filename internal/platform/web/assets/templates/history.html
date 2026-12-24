@@ -1,7 +1,7 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/overview.css">
 {{template "nav" .}}
-<div class="ov-page">
+<main class="ov-page">
   <header class="qw-page-head">
     <div>
       <h1 class="qw-page-title">{{call .T "history.heading"}}</h1>
@@ -67,7 +67,7 @@
           <tr>
             <td class="ov-strong hist-cell-agent">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
             <td class="hist-cell-model" title="{{.ModelID}}">{{.Model}}</td>
-            <td class="hist-cell-task">{{.Task}}</td>
+            <td class="hist-cell-task" title="{{.Task}}">{{.Task}}</td>
             <td class="hist-cell-project">{{.Project}}</td>
             <td class="hist-col-hide">{{.Source}}</td>
             <td class="hist-cell-status"><span class="{{.StatusClass}}">{{.Status}}</span></td>
@@ -88,14 +88,14 @@
     </nav>
     {{end}}
     {{else if eq .TotalKnown 0}}
-    <div class="qw-empty"><span class="qw-art qw-art-book" aria-hidden="true"></span><p>{{call .T "history.empty.none"}}</p></div>
+    <div class="qw-empty">{{template "empty_icon"}}<p>{{call .T "history.empty.none"}}</p></div>
     {{else}}
     <div class="qw-empty">
-      <span class="qw-art qw-art-book" aria-hidden="true"></span>
+      {{template "empty_icon"}}
       <p>{{call .T "history.empty.no_match"}}</p>
       <a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>
     </div>
     {{end}}
   </section>
-</div>
+</main>
 {{end}}

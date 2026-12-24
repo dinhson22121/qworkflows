@@ -96,6 +96,7 @@ Fill in these values, then run: qworkflows
 }
 
 func run() error {
+	web.SetBuildVersion(currentVersion())
 	cfg, err := loadConfig()
 	if err != nil {
 		return err

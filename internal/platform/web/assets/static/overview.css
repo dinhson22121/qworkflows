@@ -77,8 +77,8 @@
 
 .ov-segment {
   display: flex;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
   overflow: hidden;
   background: var(--surface);
 }
@@ -104,7 +104,7 @@
   min-width: 0;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 8px;
   box-shadow: var(--shadow-soft);
 }
 
@@ -135,7 +135,7 @@
 }
 
 .ov-kpi-value {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 30px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -163,7 +163,7 @@
   gap: 14px;
   background: var(--surface-3);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 8px;
   box-shadow: var(--shadow-soft);
 }
 
@@ -214,8 +214,8 @@
   background-color: var(--surface);
   background-image: linear-gradient(var(--surface-hover) 1px, transparent 1px), linear-gradient(90deg, var(--surface-hover) 1px, transparent 1px);
   background-size: 24px 24px;
-  border: 2px solid var(--border-strong);
-  border-radius: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
 }
 
 .ov-room-head {
@@ -227,12 +227,12 @@
   background: var(--surface-2);
   color: var(--ink);
   border-bottom: 1px solid var(--border);
-  border-radius: 12px 12px 0 0;
+  border-radius: 8px 8px 0 0;
 }
 
 .ov-room-name {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 600;
 }
@@ -320,7 +320,7 @@
   gap: 2px;
   background: var(--surface);
   border: 1px solid var(--border-subtle);
-  border-radius: 10px;
+  border-radius: 7px;
 }
 
 .ov-agent-who {
@@ -459,7 +459,7 @@
   gap: 14px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: 8px;
 }
 
 .ov-work-head {
@@ -471,7 +471,7 @@
 
 .ov-work-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -684,8 +684,8 @@
 .hist-select {
   min-height: 40px;
   padding: 4px 12px;
-  border-radius: 12px;
-  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  border: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--ink);
   font: inherit;
@@ -739,7 +739,7 @@
     padding: 10px 12px;
     margin-bottom: 10px;
     border: 1px solid var(--border);
-    border-radius: 10px;
+    border-radius: 7px;
     background: var(--surface);
   }
 
@@ -1350,3 +1350,17 @@
   width: 100%;
 }
 
+@media (min-width: 601px) {
+  .hist-table th,
+  .hist-table td {
+    white-space: nowrap;
+  }
+
+  .hist-table .hist-cell-task {
+    width: 100%;
+    min-width: 160px;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
