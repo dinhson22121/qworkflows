@@ -211,6 +211,22 @@
   background: var(--surface-2);
 }
 
+.ws-agent-row {
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+
+@container (max-width: 340px) {
+  .ws-agent-row .ws-agent-body {
+    order: 1;
+    flex: 1 1 100%;
+  }
+
+  .ws-agent-row .ws-row-tokens {
+    margin-left: auto;
+  }
+}
+
 .ws-agent-row.is-selected {
   background: var(--accent-soft);
   box-shadow: inset 3px 0 0 var(--accent);
@@ -247,6 +263,13 @@
 .ws-agent-model {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.ws-agent-row .ws-chip {
+  flex: 0 1 auto;
+  max-width: 40%;
+  white-space: normal;
+  line-height: 1.25;
 }
 
 .ws-chip {
