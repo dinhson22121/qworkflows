@@ -1,4 +1,5 @@
 (function () {
+  const session = globalThis.QWSession ?? (typeof require === 'function' ? require('./session.js') : null);
   const terminal = document.getElementById('terminal');
   if (!terminal) {
     return;
@@ -11,6 +12,7 @@
   const MAX_ROW_TYPING_MS = 1500;
   const MAX_ROW_TYPING_CHARS = 400;
   const TAIL_LIMIT = 500;
+  const MAX_TERMINAL_ROWS = 2000;
   const MAX_SYNC_PAGES = 20;
   const CONNECTION_CHIP_ID = 'agent-connection';
   const HISTORY_NOTE_ID = 'agent-history-note';
@@ -137,6 +139,17 @@
     record.element = row;
     record.host = host;
     terminal.appendChild(row);
+    trimOldestRows();
+  }
+
+  function trimOldestRows() {
+    const excess = terminal.children.length - MAX_TERMINAL_ROWS;
+    if (excess <= 0) return;
+    const heightBefore = terminal.scrollHeight;
+    for (let i = 0; i < excess; i += 1) {
+      terminal.removeChild(terminal.firstChild);
+    }
+    terminal.scrollTop = Math.max(0, terminal.scrollTop - (heightBefore - terminal.scrollHeight));
   }
 
   function mountTool(record) {
@@ -153,6 +166,7 @@
     record.host = args;
     record.callNode = call;
     terminal.appendChild(tool);
+    trimOldestRows();
   }
 
   function startCaret(record) {
@@ -426,8 +440,11 @@
   }
 
   function fetchMessages(query) {
-    return fetch(`${config.messagesUrl}?${query}`, { credentials: 'same-origin' })
+    return session.fetchWithTimeout(globalThis.fetch, `${config.messagesUrl}?${query}`, { credentials: 'same-origin' })
       .then((response) => {
+        if (session.redirectIfSignedOut(response, globalThis)) {
+          throw new Error('history request redirected to login');
+        }
         if (!response.ok) {
           throw new Error(`history request failed with status ${response.status}`);
         }
@@ -507,7 +524,10 @@
       setConnectionState(false);
       syncHistory();
     });
-    stream.addEventListener('error', () => setConnectionState(true));
+    stream.addEventListener('error', () => {
+      setConnectionState(true);
+      session?.probeSession(globalThis.fetch, globalThis);
+    });
     stream.addEventListener('message', onMessage);
     stream.addEventListener('agent_changed', onAgentChanged);
   }

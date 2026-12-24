@@ -12,9 +12,12 @@
   const DECISION_PREFIX = 'chat.decision.';
   const STATE_PREFIX = 'chat.state.';
   const patch = root.QWPatch ?? (typeof require === 'function' ? require('./patch.js') : null);
+  const QWSession = root.QWSession ?? (typeof require === 'function' ? require('./session.js') : null);
   const ERROR_PREFIX = 'chat.error.';
   const EVENT_LABEL_PREFIX = 'chat.event.';
   const KEY_ERROR_GENERIC = 'chat.error.generic';
+  const KEY_REPLAY_CUT = 'chat.replay.cut';
+  const KEY_REPLAY_GAP = 'chat.replay.gap';
   const KEY_ERROR_NETWORK = 'chat.error.network';
   const KEY_PERM_ARIA = 'chat.perm.aria';
   const KEY_PERM_NOTICE = 'chat.perm.notice';
@@ -39,6 +42,15 @@
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
   const LEADS_EVENT = 'qw:leads';
+  const LEADS_URL = '/api/leads';
+  const LOOKUP_PRESENT = 'present';
+  const LOOKUP_GONE = 'gone';
+  const LOOKUP_UNKNOWN = 'unknown';
+  const RETRY_MIN_MS = 1000;
+  const RETRY_MAX_MS = 30000;
+  const ERROR_NOT_FOUND = 'not_found';
+  const CARD_SELECTOR = '.chat-perm';
+  const PENDING_SELECTOR = '.chat-perm-deny, .chat-question-skip';
   const CHIP_BAR_SELECTOR = '.chat-thread-list[data-group="leads"]';
   const CHIP_SELECTOR = '.chat-lead[data-lead-id]';
   const CHIP_SELECTED_CLASS = 'is-selected';
@@ -198,6 +210,13 @@
     return replaceAt(rows, index, { ...rows[index], decision });
   }
 
+  function settlePending(state) {
+    const rows = state.rows.map((row) => (
+      row.kind === 'permission' && row.decision === null ? { ...row, decision: STOPPED_STATE } : row
+    ));
+    return { ...state, rows };
+  }
+
   function addStatus(rows, event) {
     return appendRow(rows, makeRow(event, { kind: 'status', text: textOf(event) }));
   }
@@ -277,6 +296,7 @@
   }
 
   function decisionLabel(labels, decision) {
+    if (decision === STOPPED_STATE) return stateTextOf(labels, decision);
     return labels[DECISION_PREFIX + decision] ?? decision;
   }
 
@@ -375,9 +395,13 @@
     if (!iso) return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
-      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-    });
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = pad(date.getDate());
+    const month = pad(date.getMonth() + 1);
+    const year = date.getFullYear();
+    const dayFirst = lang === 'vi';
+    const dateText = dayFirst ? `${day}/${month}/${year}` : `${month}/${day}/${year}`;
+    return `${dateText} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   function stateTextOf(labels, state) {
@@ -520,6 +544,10 @@
     questionDecisionBody,
     updateAnswers,
     createRequestGate,
+    focusAfterRedraw,
+    createLogRenderer,
+    submitDecision,
+    settlePending,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -838,6 +866,25 @@
     return node.scrollHeight - node.scrollTop - node.clientHeight <= NEAR_BOTTOM_PX;
   }
 
+  function focusBox(node) {
+    node.tabIndex = -1;
+    node.focus();
+  }
+
+  function focusAfterRedraw(doc, log) {
+    const pending = Array.from(log.querySelectorAll?.(PENDING_SELECTOR) ?? []).find((button) => !button.disabled);
+    if (pending) {
+      focusBox(pending.closest(CARD_SELECTOR));
+      return;
+    }
+    const input = doc.getElementById('chat-input');
+    if (input && !input.disabled) {
+      input.focus();
+      return;
+    }
+    focusBox(log);
+  }
+
   function createLogRenderer(log, ctx) {
     const nodes = new Map();
     return (rows) => {
@@ -850,7 +897,9 @@
         const node = buildRow(row, ctx);
         if (cached) {
           if (cached.node.open === true) node.open = true;
+          const hadFocus = cached.node.contains(ctx.doc.activeElement);
           cached.node.replaceWith(node);
+          if (hadFocus) focusAfterRedraw(ctx.doc, log);
         } else {
           log.appendChild(node);
         }
@@ -896,9 +945,12 @@
     }
     let response;
     try {
-      response = await fetch(url, init);
+      response = await QWSession.fetchWithTimeout(fetch, url, init);
     } catch {
       throw new RequestError('network');
+    }
+    if (QWSession.redirectIfSignedOut(response, globalThis)) {
+      throw new RequestError('signed_out');
     }
     if (!response.ok) {
       throw new RequestError(await errorCodeOf(response));
@@ -1006,28 +1058,136 @@
     });
   }
 
-  function bindStream(config, ctx) {
-    const stream = new EventSource(config.streamUrl);
+  function markCutReplay(ctx, config, key) {
+    const log = ctx.doc?.getElementById?.('chat-log');
+    if (!log) return;
+    const note = ctx.doc.createElement('p');
+    note.className = 'chat-note';
+    note.textContent = labelOf(config.labels, key);
+    log.appendChild(note);
+  }
+
+  function streamUrlAfter(url, seq) {
+    return seq > 0 ? `${url}${url.includes('?') ? '&' : '?'}after=${seq}` : url;
+  }
+
+  function clearStreamClosedBanner(ctx, config) {
+    if (ctx.banner.textContent === labelOf(config.labels, KEY_STREAM_CLOSED)) {
+      hideBanner(ctx.banner);
+    }
+  }
+
+  async function lookupLead(leadId) {
+    try {
+      const init = { credentials: 'same-origin', cache: 'no-store' };
+      const response = await QWSession.fetchWithTimeout(globalThis.fetch, LEADS_URL, init);
+      if (QWSession.redirectIfSignedOut(response, globalThis) || !response.ok) return LOOKUP_UNKNOWN;
+      const { leads } = await response.json();
+      if (!Array.isArray(leads)) return LOOKUP_UNKNOWN;
+      return listsLead(leads, leadId) ? LOOKUP_PRESENT : LOOKUP_GONE;
+    } catch {
+      return LOOKUP_UNKNOWN;
+    }
+  }
+
+  function listsLead(leads, leadId) {
+    return leads.some((lead) => lead?.id === leadId);
+  }
+
+  function listenStream(stream, config, ctx, state) {
+    const resumedAfter = state.lastSeq;
+    let missed = false;
+    let firstChat = true;
     stream.addEventListener(EVENT_INFO, (event) => {
       const info = parseJson(event.data);
       if (info) {
+        missed = info.missed === true;
+        state.delay = RETRY_MIN_MS;
+        clearStreamClosedBanner(ctx, config);
         ctx.setState(info.state);
       }
     });
     stream.addEventListener(EVENT_CHAT, (event) => {
       const payload = parseJson(event.data);
-      if (payload) {
-        ctx.dispatch(payload);
+      if (!payload) return;
+      const seq = Number(payload.seq) || 0;
+      if (firstChat && missed && seq > resumedAfter + 1) markCutReplay(ctx, config, resumedAfter > 0 ? KEY_REPLAY_GAP : KEY_REPLAY_CUT);
+      firstChat = false;
+      state.lastSeq = Math.max(state.lastSeq, seq);
+      ctx.dispatch(payload);
+    });
+  }
+
+  function createStreamLink(config, ctx) {
+    const state = { source: null, lastSeq: 0, finished: false, gone: false, timer: null, delay: RETRY_MIN_MS };
+    const halt = () => {
+      clearTimeout(state.timer);
+      state.timer = null;
+      state.source?.close();
+      state.source = null;
+    };
+    const showClosed = () => showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
+    const lose = () => {
+      if (state.gone) return;
+      halt();
+      state.gone = true;
+      state.finished = true;
+      ctx.setState(STOPPED_STATE);
+      ctx.settle?.();
+      showBanner(ctx.banner, errorLabel(config.labels, ERROR_NOT_FOUND));
+    };
+    const schedule = () => {
+      if (state.timer !== null || state.finished) return;
+      state.timer = setTimeout(retry, state.delay);
+      state.delay = Math.min(state.delay * 2, RETRY_MAX_MS);
+    };
+    const idle = () => state.finished || state.source !== null || ctx.doc?.hidden === true;
+    const retry = async () => {
+      state.timer = null;
+      if (idle()) return;
+      const found = await lookupLead(config.leadId);
+      if (found === LOOKUP_GONE) return lose();
+      if (idle()) return;
+      if (found === LOOKUP_PRESENT) return open();
+      showClosed();
+      schedule();
+    };
+    const fail = (stream) => {
+      if (state.source !== stream) return;
+      const refused = stream.readyState === EVENT_SOURCE_CLOSED;
+      halt();
+      if (refused) {
+        showClosed();
+        QWSession.probeSession(globalThis.fetch, globalThis);
       }
+      schedule();
+    };
+    const open = () => {
+      if (state.source || state.finished) return;
+      halt();
+      const stream = new EventSource(streamUrlAfter(config.streamUrl, state.lastSeq));
+      state.source = stream;
+      listenStream(stream, config, ctx, state);
+      stream.addEventListener(EVENT_END, () => {
+        state.finished = true;
+        halt();
+      });
+      stream.addEventListener('error', () => fail(stream));
+    };
+    const resume = () => {
+      state.delay = RETRY_MIN_MS;
+      open();
+    };
+    return { open, resume, pause: halt, lose };
+  }
+
+  function bindStream(config, ctx) {
+    const link = createStreamLink(config, ctx);
+    ctx.doc?.addEventListener?.(LEADS_EVENT, (event) => {
+      if (config.leadId && Array.isArray(event.detail) && !listsLead(event.detail, config.leadId)) link.lose();
     });
-    stream.addEventListener(EVENT_END, () => {
-      stream.close();
-    });
-    stream.addEventListener('error', () => {
-      if (stream.readyState === EVENT_SOURCE_CLOSED) {
-        showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
-      }
-    });
+    QWSession.pauseWhenHidden({ doc: ctx.doc, pause: link.pause, resume: link.resume });
+    if (ctx.doc?.hidden !== true) link.open();
   }
 
   function bindLead(doc, config, win) {
@@ -1073,6 +1233,10 @@
       if (shouldRefreshContext(event, prevLeadState)) {
         ctx.refreshContext();
       }
+    };
+    ctx.settle = () => {
+      state = settlePending(state);
+      render(state.rows);
     };
     bindStop(config, ctx);
     bindCompose(config, ctx);
@@ -1136,6 +1300,9 @@
 
   function submitDecision(config, ctx, requestId, body, buttons) {
     const previous = buttons.map((button) => button.disabled);
+    const pressed = buttons.find((button) => button === ctx.doc?.activeElement);
+    const card = pressed?.closest(CARD_SELECTOR);
+    if (card) focusBox(card);
     buttons.forEach((button) => {
       button.disabled = true;
     });
@@ -1145,6 +1312,7 @@
         button.disabled = previous[index];
       });
       showBanner(ctx.banner, errorLabel(config.labels, error.code));
+      if (card && ctx.doc.activeElement === card) pressed.focus();
     });
   }
 

@@ -29,6 +29,7 @@ type streamFake struct {
 	replay    []domain.ChatEvent
 	live      chan domain.ChatEvent
 	finished  bool
+	missed    bool
 	after     chan int64
 	users     chan string
 	cancelled chan struct{}
@@ -58,6 +59,7 @@ func (f *streamFake) Execute(user, _ string, afterSeq int64) (application.Subscr
 	}
 	return application.Subscription{
 		Info:     f.info,
+		Missed:   f.missed,
 		Replay:   f.replay,
 		Live:     f.live,
 		Finished: f.finished,
@@ -123,6 +125,17 @@ func TestEventsStartWithInfoFrameWithoutID(t *testing.T) {
 	}
 	if !strings.Contains(frame, `"dir":"/secret/projects/thiepmoi-wt"`) {
 		t.Fatalf("selected session dir missing from info: %q", frame)
+	}
+}
+
+func TestEventsInfoFrameSaysWhetherEventsWereLost(t *testing.T) {
+	stream := newStreamFake()
+	stream.missed = true
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	frame := c.frame(t)
+	if !strings.Contains(frame, `"missed":true`) {
+		t.Fatalf("info frame does not report lost events: %q", frame)
 	}
 }
 
