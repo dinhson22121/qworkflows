@@ -218,3 +218,13 @@ describe('companion3d centred framing', () => {
     assert.ok(visibleHeight(framing) < 1.5);
   });
 });
+
+describe('companion3d pebble frame rate', () => {
+  test('raises the frame rate for the pebble only while it hops or wobbles', () => {
+    assert.equal(companion3d.frameRateFor(false, false, 30), 30);
+    assert.equal(companion3d.frameRateFor(false, false, 20), 20);
+    assert.equal(companion3d.frameRateFor(false, false, 12), 12);
+    assert.equal(companion3d.frameRateFor(true, false, 12), 30);
+    assert.equal(companion3d.frameRateFor(false, true, 12), 20);
+  });
+});

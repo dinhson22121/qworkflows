@@ -38,15 +38,18 @@
 
   function createMount(env, figure, toggle, labels, reduced, isPaused, setPaused) {
     let controller = null;
+    let situation = '';
     const mount = () => {
       controller = env.QWCompanion3D.mountCompanion(figure, {
         modelUrl: figure.dataset.modelUrl,
+        pebble: figure.dataset.pebble !== '0',
         labels,
         reducedMotion: reduced,
         paused: isPaused(),
         onPausedChange: setPaused,
         onReady(ready) {
           controller = ready;
+          controller.setSituation?.(situation);
           figure.classList.add(MOUNTED_CLASS);
           if (toggle) toggle.hidden = true;
         },
@@ -71,6 +74,10 @@
       dispose,
       wave: () => controller?.wave(),
       talk: (active) => controller?.setTalking(active),
+      setSituation(name) {
+        situation = name;
+        controller?.setSituation?.(name);
+      },
     };
   }
 
@@ -84,6 +91,7 @@
     const react = () => {
       const nextSituation = situationOf(subtitle);
       if (nextWave(situation, nextSituation)) companion?.wave();
+      if (nextSituation !== situation) companion?.setSituation(nextSituation);
       situation = nextSituation;
       const nextText = bubble.textContent.trim();
       if (nextText === text) return;
@@ -122,7 +130,10 @@
     const companion = env.QWCompanion3D && labels
       ? createMount(env, figure, toggle, labels, reduced, () => paused, setPaused)
       : null;
-    if (companion) companion.mount();
+    if (companion) {
+      companion.setSituation(situationOf(card.querySelector(SUBTITLE_SELECTOR)));
+      companion.mount();
+    }
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }

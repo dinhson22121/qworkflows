@@ -23,6 +23,9 @@
   alignX: 0,
   frameHeadTopRatio: 0.36,
   cameraFov: 26,
+  pebbleSideRatio: 0.34,
+  pebbleLift: 0.5,
+  pebbleDepth: 0.1,
   waveDurationSec: 1.4,
   blinkPeriodSec: 4.2,
   blinkDurationSec: 0.16,
@@ -68,11 +71,11 @@
   };
   }
 
-  function frameRateFor(interactive, talking) {
+  function frameRateFor(interactive, talking, pebbleFps = DEFAULTS.idleFps) {
   if (interactive) {
     return DEFAULTS.activeFps;
   }
-  return talking ? DEFAULTS.maxFps : DEFAULTS.idleFps;
+  return Math.max(talking ? DEFAULTS.maxFps : DEFAULTS.idleFps, pebbleFps);
   }
 
   function sizeChanged(prev, next, minDeltaPx = DEFAULTS.resizeMinDeltaPx) {
@@ -172,6 +175,7 @@
     pause() {},
     wave() {},
     setTalking() {},
+    setSituation() {},
     resetView() {},
     dispose() {},
   };
@@ -440,6 +444,10 @@
   let elapsedSec = 0;
   let waveStartSec = null;
   let gesture = root.QWCompanionMotion.initialGesture();
+  let situation = '';
+  let situationSinceSec = 0;
+  let pebble = null;
+  let pebbleFps = DEFAULTS.idleFps;
   const random = typeof options.random === 'function' ? options.random : Math.random;
   let rafId = null;
   let lastTickMs = null;
@@ -498,6 +506,30 @@
     return Number.parseFloat(value) || 0;
   }
 
+  function reserveRatio() {
+    return Math.min(Math.max(reservePx() / Math.max(stage.clientHeight, 1), 0), 0.4);
+  }
+
+  function pebbleStill() {
+    return paused || reducedMotion;
+  }
+
+  function updatePebble() {
+    const motion = root.QWCompanionMotion;
+    const pose = pebbleStill() ? motion.PEBBLE_REST : motion.computePebblePose(situation, elapsedSec, elapsedSec - situationSinceSec);
+    pebbleFps = pose.fps;
+    pebble?.apply(pose);
+  }
+
+  function placePebble(frame, visH, visW, shiftX) {
+    const floorY = frame.targetY - visH / 2 + visH * reserveRatio();
+    pebble?.setAnchor({
+      x: frame.targetX + shiftX - visW * DEFAULTS.pebbleSideRatio,
+      y: floorY + root.QWCompanionPebble.RADIUS_M * DEFAULTS.pebbleLift,
+      z: frame.targetZ + DEFAULTS.pebbleDepth,
+    });
+  }
+
   function applyCamera() {
     if (!camera || !body) {
       return;
@@ -514,6 +546,8 @@
     const shiftX = -visW * alignX;
     camera.position.set(frame.targetX + shiftX, frame.targetY, frame.targetZ + dist);
     camera.lookAt(frame.targetX + shiftX, frame.targetY, frame.targetZ);
+    placePebble(frame, visH, visW, shiftX);
+    updatePebble();
   }
 
   function applyOrbit() {
@@ -591,7 +625,7 @@
       return;
     }
     rafId = win.requestAnimationFrame(tick);
-    if (!limiter.shouldRender(nowMs, frameRateFor(isInteractive(), talking))) {
+    if (!limiter.shouldRender(nowMs, frameRateFor(isInteractive(), talking, pebbleFps))) {
       return;
     }
     const dt = lastTickMs === null ? 0 : Math.min((nowMs - lastTickMs) / 1000, 0.1);
@@ -603,6 +637,7 @@
     if (!stillWaving && waveStartSec !== null) {
       waveStartSec = null;
     }
+    updatePebble();
     vrm.update(dt);
     renderer.render(scene, camera);
   }
@@ -720,6 +755,17 @@
       syncPlayButton();
       options.onPausedChange?.(paused);
       stopLoop();
+      updatePebble();
+      renderOnce();
+    },
+    setSituation(name) {
+      if (disposed) return;
+      const next = typeof name === 'string' ? name : '';
+      if (next === situation) return;
+      situation = next;
+      situationSinceSec = elapsedSec;
+      updatePebble();
+      renderOnce();
     },
     wave() {
       if (disposed || !vrm) return;
@@ -774,12 +820,27 @@
         renderer.forceContextLoss?.();
         renderer = null;
       }
+      pebble?.dispose();
+      pebble = null;
       scene = null;
       camera = null;
       pivot = null;
       stage.remove();
     },
   };
+
+  function attachPebble() {
+    root.QWCompanionPebble?.attachPebble(engine, scene).then((handle) => {
+      if (!handle) return;
+      if (disposed) {
+        handle.dispose();
+        return;
+      }
+      pebble = handle;
+      applyCamera();
+      renderOnce();
+    });
+  }
 
   const engineUrl = options.engineUrl ?? DEFAULTS.engineUrl;
   import(engineUrl)
@@ -859,6 +920,9 @@
       applyResize();
       onReady(controller);
       updateLoopState();
+      if (options.pebble !== false) {
+        attachPebble();
+      }
     })
     .catch((err) => {
       if (!disposed) {
