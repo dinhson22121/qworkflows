@@ -16,9 +16,9 @@
 
 .agent-page {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  height: calc(100vh - var(--nav-h));
-  height: calc(100dvh - var(--nav-h));
+  min-height: 0;
   box-sizing: border-box;
   font-family: var(--sans);
   color: var(--ink);
@@ -127,6 +127,10 @@
   padding: 3px 10px;
 }
 
+a.agent-chip {
+  color: var(--accent-ink);
+}
+
 .agent-chip.is-running {
   background: var(--warn-bg);
   color: var(--warn-strong);
@@ -139,7 +143,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: 7px;
   color: var(--ink);
 }
 
@@ -275,18 +279,33 @@
 .qw-run {
   margin-left: 1ch;
   color: var(--term-warn);
+}
+
+.qw-run::before {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
   animation: qwpulse 1.2s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .qw-caret,
-  .qw-run {
+  .qw-run::before {
     animation: none;
   }
 }
 
 .agent-body {
   margin: 0;
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
 }
 
 .agent-footer {

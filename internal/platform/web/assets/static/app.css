@@ -1,6 +1,5 @@
 :root {
   color-scheme: light;
-  --nav-h: 0px;
   --side-w: 222px;
   --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
   --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
@@ -17,10 +16,9 @@
   --border: #e6e0d6;
   --border-strong: #d5ccbd;
   --border-subtle: #e6e0d6;
+  --control-border: #948a7e;
   --desk: #ece4d4;
-  --desk-border: #cdbfa6;
   --accent: #b0583c;
-  --accent-light: #d9957c;
   --accent-soft: #f4eade;
   --accent-ink: #8c4329;
   --focus: #b0583c;
@@ -79,10 +77,9 @@
   --border: #3a3834;
   --border-strong: #4d4944;
   --border-subtle: #3a3834;
+  --control-border: #7a746c;
   --desk: #2b2825;
-  --desk-border: #4d4944;
   --accent: #d07a5b;
-  --accent-light: #a85c44;
   --accent-soft: #2b2522;
   --accent-ink: #e9a18a;
   --focus: #d07a5b;
@@ -142,10 +139,9 @@
     --border: #3a3834;
     --border-strong: #4d4944;
     --border-subtle: #3a3834;
+    --control-border: #7a746c;
     --desk: #2b2825;
-    --desk-border: #4d4944;
     --accent: #d07a5b;
-    --accent-light: #a85c44;
     --accent-soft: #2b2522;
     --accent-ink: #e9a18a;
     --focus: #d07a5b;
@@ -308,6 +304,7 @@ summary:focus-visible {
 
 .qw-new-lead:hover {
   background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 .qw-nav-links {
@@ -344,7 +341,7 @@ summary:focus-visible {
 
 .qw-nav-link[aria-current="page"] {
   background: var(--accent-soft);
-  color: var(--accent);
+  color: var(--accent-ink);
   font-weight: 600;
 }
 
@@ -391,7 +388,7 @@ summary:focus-visible {
   gap: 6px;
   min-height: 40px;
   padding: 0 8px 0 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
   background: var(--surface);
 }
@@ -434,7 +431,7 @@ summary:focus-visible {
 .qw-seg {
   display: inline-flex;
   overflow: hidden;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
   background: var(--surface);
 }
@@ -561,7 +558,7 @@ summary:focus-visible {
   align-items: center;
   min-height: 34px;
   padding: 0 12px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
   background: var(--surface);
   color: var(--ink);
@@ -689,6 +686,7 @@ summary:focus-visible {
 
 .qw-error-home:hover {
   background: var(--accent-soft);
+  color: var(--accent-ink);
 }
 
 @media (max-width: 860px) {

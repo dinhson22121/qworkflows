@@ -21,7 +21,7 @@
   padding: 36px 32px;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 8px;
   box-shadow: var(--shadow-soft);
 }
 
@@ -78,8 +78,8 @@
 .lang-switch {
   display: flex;
   overflow: hidden;
-  border: 1px solid var(--border-subtle);
-  border-radius: 12px;
+  border: 1px solid var(--control-border);
+  border-radius: 7px;
 }
 
 .lang-option {
@@ -104,7 +104,7 @@
   align-items: center;
   justify-content: center;
   gap: 12px;
-  border-radius: 12px;
+  border-radius: 7px;
   font-weight: 600;
   text-decoration: none;
 }
@@ -149,7 +149,7 @@
   line-height: 1.5;
   color: var(--warn);
   background: var(--warn-bg);
-  border-radius: 10px;
+  border-radius: 7px;
 }
 
 .denied {
