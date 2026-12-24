@@ -639,7 +639,8 @@
 }
 
 .hist-model-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 52px 34px 74px;
   align-items: center;
   gap: 6px;
   font-size: 12.5px;
@@ -653,27 +654,25 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  flex: 1 1 auto;
 }
 
 .hist-model-tokens {
   color: var(--ink);
   font-weight: 600;
-  flex: none;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .hist-model-pct {
   color: var(--ink-muted);
-  flex: none;
-  min-width: 30px;
   text-align: right;
+  white-space: nowrap;
 }
 
 .hist-model-cost {
   color: var(--ink-soft);
-  flex: none;
-  min-width: 54px;
   text-align: right;
+  white-space: nowrap;
 }
 
 .hist-model-cost.is-unpriced {
@@ -714,12 +713,36 @@
 
 .hist-agent-line {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+  grid-template-columns: minmax(0, 1fr) auto auto auto auto;
   align-items: center;
   gap: 6px;
   font-size: 12px;
   font-variant-numeric: tabular-nums;
   min-width: 0;
+}
+
+.hist-agent-select {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 6px;
+  padding: 2px 3px 2px 0;
+}
+
+.hist-agent-select:hover .hist-agent-model {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.hist-agent-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  flex: none;
 }
 
 .hist-role-chip {
@@ -837,18 +860,49 @@
   overflow: hidden;
 }
 
-.hist-desc-toggle {
-  align-self: flex-start;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--accent-ink);
-  font: 500 12.5px/1.3 var(--sans);
-  cursor: pointer;
+.hist-desc-details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.hist-desc-toggle:hover {
+.hist-desc-summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.hist-desc-summary::-webkit-details-marker {
+  display: none;
+}
+
+.hist-desc-more,
+.hist-desc-less {
+  align-self: flex-start;
+  color: var(--accent-ink);
+  font: 500 12.5px/1.3 var(--sans);
+}
+
+.hist-desc-more:hover,
+.hist-desc-less:hover {
   text-decoration: underline;
+}
+
+.hist-desc-less,
+.hist-desc-full {
+  display: none;
+}
+
+.hist-desc-details[open] .hist-desc-summary .is-clamped,
+.hist-desc-details[open] .hist-desc-more {
+  display: none;
+}
+
+.hist-desc-details[open] .hist-desc-less,
+.hist-desc-details[open] .hist-desc-full {
+  display: block;
 }
 
 .hist-inspector-actions {
@@ -1055,12 +1109,36 @@
   }
 
   .hist-agent-line {
-    grid-template-columns: auto minmax(0, 1fr) auto auto;
-    row-gap: 3px;
+    grid-template-columns: auto auto minmax(0, 1fr) auto;
+    row-gap: 4px;
+    column-gap: 8px;
+  }
+
+  .hist-agent-select {
+    grid-column: 1 / 4;
+    grid-row: 1;
+  }
+
+  .hist-agent-line .hist-chat-link {
+    grid-column: 4;
+    grid-row: 1;
+    justify-self: end;
   }
 
   .hist-agent-tok {
-    grid-column: 1 / 3;
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .hist-agent-cost {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .hist-agent-dur {
+    grid-column: 3 / 5;
+    grid-row: 2;
+    justify-self: end;
   }
 }
 

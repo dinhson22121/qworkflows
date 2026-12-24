@@ -2,13 +2,13 @@ package api
 
 import (
 	"fmt"
-	"os"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
@@ -35,21 +35,24 @@ type historyModelShareView struct {
 }
 
 type historyInspectorAgentView struct {
-	ID          string
-	SelectHref  string
-	ChatHref    string
-	Role        string
-	FamilyClass string
-	Model       string
-	ModelTitle  string
-	Status      string
-	StatusClass string
-	Tokens      string
-	TokensTitle string
-	Cost        string
-	Unpriced    bool
-	Duration    string
-	IsLead      bool
+	ID            string
+	SelectHref    string
+	ChatHref      string
+	OpenChatLabel string
+	Role          string
+	FamilyClass   string
+	Model         string
+	ModelTitle    string
+	Status        string
+	StatusClass   string
+	IsRunning     bool
+	RowTitle      string
+	Tokens        string
+	TokensTitle   string
+	Cost          string
+	Unpriced      bool
+	Duration      string
+	IsLead        bool
 }
 
 type historyInspectorView struct {
@@ -97,148 +100,179 @@ type historyInspectorView struct {
 	SessionID         string
 }
 
-func historyInspectorOf(page web.Page, sel *application.HistorySelection, f application.HistoryFilter, now time.Time) *historyInspectorView {
+type inspectorInput struct {
+	isGroup         bool
+	explicit        bool
+	key             string
+	closeHref       string
+	heading         string
+	ticket          string
+	sessionID       string
+	task            string
+	description     string
+	project         string
+	status          string
+	source          string
+	branch          string
+	cwd             string
+	firstSeen       time.Time
+	lastActivity    time.Time
+	workingDuration time.Duration
+	tokens          application.HistoryTokens
+	cost            float64
+	unpriced        bool
+	agentCount      int
+	shares          []application.HistoryModelShare
+	agents          []application.HistoryAgent
+}
+
+func historyInspectorOf(page web.Page, sel *application.HistorySelection, f application.HistoryFilter, homeDir string, now time.Time) *historyInspectorView {
 	if sel == nil {
 		return nil
 	}
 	closeHref := historyHref(f, application.HistorySelectedNone, f.Limit, f.Open)
-	homeDir, _ := os.UserHomeDir()
 	if sel.IsGroup {
-		return groupInspectorView(page, sel.Group, sel.Explicit, closeHref, f, homeDir, now)
+		return buildInspectorView(page, groupInspectorInput(page, sel.Group, sel.Explicit, closeHref), f, homeDir, now)
 	}
-	return agentInspectorView(page, sel.Agent, sel.Explicit, closeHref, f, homeDir, now)
+	return buildInspectorView(page, agentInspectorInput(page, sel.Agent, sel.Explicit, closeHref), f, homeDir, now)
 }
 
-func agentInspectorView(
-	page web.Page,
-	a application.HistoryAgent,
-	explicit bool,
-	closeHref string,
-	f application.HistoryFilter,
-	homeDir string,
-	now time.Time,
-) *historyInspectorView {
-	statusLabel, statusClass := historyStatusDisplay(page, a.Status)
-	sumCost, costTitle := inspectorSummaryCost(page, a.Tokens.Total, a.Cost, a.Unpriced)
-	eyebrow, eyebrowTitle := inspectorEyebrow(a.Ticket, a.ID)
-	folderDisp := formatFolderPath(a.Cwd, homeDir)
-	relAct, exactAct := relativeAndExactTime(page, a.LastActivity, now)
-	started := exactDateTime(page, a.FirstSeen)
-	desc := strings.TrimSpace(firstNonEmpty(a.Description, a.Task))
-	agents := []historyInspectorAgentView{inspectorAgentRow(page, a, f)}
-	return &historyInspectorView{
-		IsGroup:           false,
-		Explicit:          explicit,
-		Key:               a.ID,
-		CloseHref:         closeHref,
-		Heading:           page.T("history.inspector.title"),
-		Eyebrow:           eyebrow,
-		EyebrowTitle:      eyebrowTitle,
-		Task:              a.Task,
-		Project:           a.Project,
-		Status:            statusLabel,
-		StatusClass:       statusClass,
-		Source:            sourceLabel(page, a.Source),
-		Branch:            a.Branch,
-		Ticket:            a.Ticket,
-		Folder:            folderDisp,
-		FolderTitle:       a.Cwd,
-		LastActivityRel:   relAct,
-		LastActivityExact: exactAct,
-		Started:           started,
-		SummaryTokens:     page.T("history.inspector.tokens_word", page.Compact(a.Tokens.Total)),
-		SummaryTokensFull: page.Num(a.Tokens.Total),
-		SummaryCost:       sumCost,
-		SummaryUnpriced:   a.Unpriced,
-		SummaryCostTitle:  costTitle,
-		SummaryAgents:     page.Count(1, keyCountAgentOne, keyCountAgentOther),
-		SummaryDuration:   page.Dur(a.Duration),
-		SummaryDurTitle:   page.T("history.inspector.working_time_note"),
-		TokensInput:       page.Compact(a.Tokens.Input),
-		TokensInputTitle:  page.Num(a.Tokens.Input),
-		TokensOutput:      page.Compact(a.Tokens.Output),
-		TokensOutputTitle: page.Num(a.Tokens.Output),
-		TokensCache:       page.Compact(a.Tokens.Cache()),
-		TokensCacheTitle:  page.Num(a.Tokens.Cache()),
-		PricedPartNote:    pricedPartNote(page, a.Cost, a.Unpriced),
-		ModelShares:       modelShareViews(page, a.ModelBreakdown),
-		Agents:            agents,
-		Description:       desc,
-		DescriptionLong:   isLongDescription(desc),
-		ChatHref:          chatAgentHref(a.ID),
-		SessionID:         a.ID,
+func agentInspectorInput(page web.Page, a application.HistoryAgent, explicit bool, closeHref string) inspectorInput {
+	return inspectorInput{
+		isGroup:         false,
+		explicit:        explicit,
+		key:             a.ID,
+		closeHref:       closeHref,
+		heading:         page.T("history.inspector.title"),
+		ticket:          a.Ticket,
+		sessionID:       a.ID,
+		task:            a.Task,
+		description:     a.Description,
+		project:         a.Project,
+		status:          a.Status,
+		source:          sourceLabel(page, a.Source),
+		branch:          a.Branch,
+		cwd:             a.Cwd,
+		firstSeen:       a.FirstSeen,
+		lastActivity:    a.LastActivity,
+		workingDuration: a.Duration,
+		tokens:          a.Tokens,
+		cost:            a.Cost,
+		unpriced:        a.Unpriced,
+		agentCount:      1,
+		shares:          a.ModelBreakdown,
+		agents:          []application.HistoryAgent{a},
 	}
 }
 
-func groupInspectorView(
-	page web.Page,
-	g application.HistoryGroup,
-	explicit bool,
-	closeHref string,
-	f application.HistoryFilter,
-	homeDir string,
-	now time.Time,
-) *historyInspectorView {
-	statusLabel, statusClass := historyStatusDisplay(page, g.Status)
-	sumCost, costTitle := inspectorSummaryCost(page, g.Tokens.Total, g.Cost, g.Unpriced)
-	eyebrow, eyebrowTitle := inspectorEyebrow(g.Ticket, g.LeadID)
-	folderDisp := formatFolderPath(g.Cwd, homeDir)
-	relAct, exactAct := relativeAndExactTime(page, g.LastActivity, now)
-	started := exactDateTime(page, g.FirstSeen)
-	desc := strings.TrimSpace(firstNonEmpty(g.Description, g.Task))
-	visible, extra := splitInspectorAgents(page, g.Agents, f)
-	extraLabel := ""
-	if len(extra) > 0 {
-		extraLabel = page.T("history.inspector.show_more_agents", len(extra))
-	}
+func groupInspectorInput(page web.Page, g application.HistoryGroup, explicit bool, closeHref string) inspectorInput {
 	workingDur := g.WorkingDuration
 	if workingDur == 0 {
 		workingDur = g.Duration
 	}
-	return &historyInspectorView{
-		IsGroup:           true,
-		Explicit:          explicit,
-		Key:               g.ID,
-		CloseHref:         closeHref,
-		Heading:           page.T("history.inspector.group_title"),
+	return inspectorInput{
+		isGroup:         true,
+		explicit:        explicit,
+		key:             g.ID,
+		closeHref:       closeHref,
+		heading:         page.T("history.inspector.group_title"),
+		ticket:          g.Ticket,
+		sessionID:       g.LeadID,
+		task:            g.Task,
+		description:     g.Description,
+		project:         g.Project,
+		status:          g.Status,
+		source:          historySourceLabels(page, g.Sources),
+		branch:          g.Branch,
+		cwd:             g.Cwd,
+		firstSeen:       g.FirstSeen,
+		lastActivity:    g.LastActivity,
+		workingDuration: workingDur,
+		tokens:          g.Tokens,
+		cost:            g.Cost,
+		unpriced:        g.Unpriced,
+		agentCount:      g.AgentCount,
+		shares:          g.ModelBreakdown,
+		agents:          g.Agents,
+	}
+}
+
+func buildInspectorView(page web.Page, in inspectorInput, f application.HistoryFilter, homeDir string, now time.Time) *historyInspectorView {
+	statusLabel, statusClass := historyStatusDisplay(page, in.status)
+	eyebrow, eyebrowTitle, title := inspectorHeadText(in.ticket, in.sessionID, in.task, in.description)
+	relAct, exactAct := relativeAndExactTime(page, in.lastActivity, now)
+	desc := strings.TrimSpace(firstNonEmpty(in.description, in.task))
+	visible, extra := splitInspectorAgents(page, in.agents, f)
+	extraLabel := ""
+	if len(extra) > 0 {
+		extraLabel = page.T("history.inspector.show_more_agents", len(extra))
+	}
+	view := &historyInspectorView{
+		IsGroup:           in.isGroup,
+		Explicit:          in.explicit,
+		Key:               in.key,
+		CloseHref:         in.closeHref,
+		Heading:           in.heading,
 		Eyebrow:           eyebrow,
 		EyebrowTitle:      eyebrowTitle,
-		Task:              g.Task,
-		Project:           g.Project,
+		Task:              title,
+		Project:           in.project,
 		Status:            statusLabel,
 		StatusClass:       statusClass,
-		Source:            historySourceLabels(page, g.Sources),
-		Branch:            g.Branch,
-		Ticket:            g.Ticket,
-		Folder:            folderDisp,
-		FolderTitle:       g.Cwd,
+		Source:            in.source,
+		Branch:            in.branch,
+		Ticket:            in.ticket,
+		Folder:            formatFolderPath(in.cwd, homeDir),
+		FolderTitle:       in.cwd,
 		LastActivityRel:   relAct,
 		LastActivityExact: exactAct,
-		Started:           started,
-		SummaryTokens:     page.T("history.inspector.tokens_word", page.Compact(g.Tokens.Total)),
-		SummaryTokensFull: page.Num(g.Tokens.Total),
-		SummaryCost:       sumCost,
-		SummaryUnpriced:   g.Unpriced,
-		SummaryCostTitle:  costTitle,
-		SummaryAgents:     page.Count(g.AgentCount, keyCountAgentOne, keyCountAgentOther),
-		SummaryDuration:   page.Dur(workingDur),
-		SummaryDurTitle:   page.T("history.inspector.working_time_note"),
-		TokensInput:       page.Compact(g.Tokens.Input),
-		TokensInputTitle:  page.Num(g.Tokens.Input),
-		TokensOutput:      page.Compact(g.Tokens.Output),
-		TokensOutputTitle: page.Num(g.Tokens.Output),
-		TokensCache:       page.Compact(g.Tokens.Cache()),
-		TokensCacheTitle:  page.Num(g.Tokens.Cache()),
-		PricedPartNote:    pricedPartNote(page, g.Cost, g.Unpriced),
-		ModelShares:       modelShareViews(page, g.ModelBreakdown),
+		Started:           exactDateTime(page, in.firstSeen),
 		Agents:            visible,
 		ExtraAgents:       extra,
 		ExtraAgentsLabel:  extraLabel,
 		Description:       desc,
 		DescriptionLong:   isLongDescription(desc),
-		ChatHref:          chatAgentHref(g.LeadID),
-		SessionID:         g.LeadID,
+		ChatHref:          chatAgentHref(in.sessionID),
+		SessionID:         in.sessionID,
 	}
+	applyInspectorMetrics(page, view, in)
+	return view
+}
+
+func applyInspectorMetrics(page web.Page, view *historyInspectorView, in inspectorInput) {
+	sumCost, costTitle := inspectorSummaryCost(page, in.tokens.Total, in.cost, in.unpriced)
+	view.SummaryTokens = page.T("history.inspector.tokens_word", page.Compact(in.tokens.Total))
+	view.SummaryTokensFull = page.Num(in.tokens.Total)
+	view.SummaryCost = sumCost
+	view.SummaryUnpriced = in.unpriced
+	view.SummaryCostTitle = costTitle
+	view.SummaryAgents = page.Count(in.agentCount, keyCountAgentOne, keyCountAgentOther)
+	view.SummaryDuration = page.Dur(in.workingDuration)
+	view.SummaryDurTitle = page.T("history.inspector.working_time_note")
+	view.TokensInput = page.Compact(in.tokens.Input)
+	view.TokensInputTitle = page.Num(in.tokens.Input)
+	view.TokensOutput = page.Compact(in.tokens.Output)
+	view.TokensOutputTitle = page.Num(in.tokens.Output)
+	view.TokensCache = page.Compact(in.tokens.Cache())
+	view.TokensCacheTitle = page.Num(in.tokens.Cache())
+	view.PricedPartNote = pricedPartNote(page, in.cost, in.unpriced)
+	view.ModelShares = modelShareViews(page, in.shares)
+}
+
+func inspectorHeadText(ticket, id, task, description string) (string, string, string) {
+	eyebrow, eyebrowTitle := inspectorEyebrow(ticket, id)
+	title := strings.TrimSpace(task)
+	if ticket != "" && strings.EqualFold(title, ticket) {
+		firstLine, _, _ := strings.Cut(strings.TrimSpace(description), "\n")
+		stripped := strings.TrimSpace(domain.StripTicketPrefix(firstLine, ticket))
+		if stripped != "" && !strings.EqualFold(stripped, ticket) {
+			title = stripped
+		}
+	}
+	if strings.EqualFold(title, eyebrow) {
+		eyebrow, eyebrowTitle = "", ""
+	}
+	return eyebrow, eyebrowTitle, title
 }
 
 func splitInspectorAgents(page web.Page, agents []application.HistoryAgent, f application.HistoryFilter) ([]historyInspectorAgentView, []historyInspectorAgentView) {
@@ -258,23 +292,42 @@ func inspectorAgentRow(page web.Page, a application.HistoryAgent, f application.
 	if a.IsLead {
 		role = typeLabel(page, "lead")
 	}
+	modelLabel, modelTitle, fam := inspectorAgentModel(page, a)
 	return historyInspectorAgentView{
-		ID:          a.ID,
-		SelectHref:  historyHref(f, a.ID, f.Limit, f.Open),
-		ChatHref:    chatAgentHref(a.ID),
-		Role:        role,
-		FamilyClass: familyClass(a.Family),
-		Model:       agentModelLabel(page, a.Model, a.Family),
-		ModelTitle:  a.Model,
-		Status:      aStatus,
-		StatusClass: aClass,
-		Tokens:      page.Compact(a.Tokens.Total),
-		TokensTitle: page.Num(a.Tokens.Total),
-		Cost:        approxCost(page, a.Tokens.Total, a.Cost, a.Unpriced, "history.cost.na"),
-		Unpriced:    a.Unpriced,
-		Duration:    page.Dur(a.Duration),
-		IsLead:      a.IsLead,
+		ID:            a.ID,
+		SelectHref:    historyHref(f, a.ID, f.Limit, f.Open),
+		ChatHref:      chatAgentHref(a.ID),
+		OpenChatLabel: page.T("history.inspector.open_chat"),
+		Role:          role,
+		FamilyClass:   familyClass(fam),
+		Model:         modelLabel,
+		ModelTitle:    modelTitle,
+		Status:        aStatus,
+		StatusClass:   aClass,
+		IsRunning:     a.Status == agentsapp.StatusRunning,
+		RowTitle:      joinNonEmpty(dotSeparator, role, modelTitle, aStatus),
+		Tokens:        page.Compact(a.Tokens.Total),
+		TokensTitle:   page.Num(a.Tokens.Total),
+		Cost:          approxCost(page, a.Tokens.Total, a.Cost, a.Unpriced, "history.cost.na"),
+		Unpriced:      a.Unpriced,
+		Duration:      page.Dur(a.Duration),
+		IsLead:        a.IsLead,
 	}
+}
+
+func inspectorAgentModel(page web.Page, a application.HistoryAgent) (string, string, string) {
+	if len(a.ModelBreakdown) <= 1 {
+		label := agentModelLabel(page, a.Model, a.Family)
+		return label, firstNonEmpty(a.Model, label), a.Family
+	}
+	primary := a.ModelBreakdown[0]
+	mainLabel := agentModelLabel(page, primary.Model, primary.Family)
+	names := make([]string, 0, len(a.ModelBreakdown))
+	for _, s := range a.ModelBreakdown {
+		names = append(names, agentModelLabel(page, s.Model, s.Family))
+	}
+	display := fmt.Sprintf("%s +%d", mainLabel, len(a.ModelBreakdown)-1)
+	return display, strings.Join(names, ", "), firstNonEmpty(primary.Family, a.Family)
 }
 
 func modelShareViews(page web.Page, shares []application.HistoryModelShare) []historyModelShareView {

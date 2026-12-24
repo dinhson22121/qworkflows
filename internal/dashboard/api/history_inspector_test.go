@@ -44,26 +44,38 @@ func TestHistoryInspectorRendersRichDetailsAndExtraAgents(t *testing.T) {
 			cost = 0
 			unpriced = true
 		}
+		var breakdown []application.HistoryModelShare
+		if i == 0 {
+			breakdown = []application.HistoryModelShare{
+				{Model: "claude-opus-5-6", Family: "opus", Tokens: 1200, Percent: 71, Cost: 2.80},
+				{Model: "claude-sonnet-5-5", Family: "sonnet", Tokens: 500, Percent: 29, Cost: 0.40},
+			}
+		}
+		status := "finished"
+		if i == 0 {
+			status = "running"
+		}
 		agents = append(agents, application.HistoryAgent{
-			ID:           fmt.Sprintf("ag-%02d", i),
-			Type:         role,
-			Family:       "opus",
-			Model:        "claude-opus-5-6",
-			Task:         "task",
-			Description:  strings.Repeat("Detailed task description line.\n", 8),
-			Project:      "qworkflows",
-			Cwd:          "/Users/dev/Projects/linhtinh/qworkflows-wt/QES-157",
-			Branch:       "feat/QES-157-history-details",
-			Ticket:       "QES-157",
-			Source:       "claude_code",
-			Status:       "finished",
-			FirstSeen:    testNow.Add(-90 * time.Minute),
-			LastActivity: testNow.Add(-1 * time.Minute),
-			Duration:     5 * time.Minute,
-			Tokens:       application.HistoryTokens{Input: 1000, Output: 500, CacheRead: 200, Total: 1700},
-			Cost:         cost,
-			Unpriced:     unpriced,
-			IsLead:       isLead,
+			ID:             fmt.Sprintf("ag-%02d", i),
+			Type:           role,
+			Family:         "opus",
+			Model:          "claude-opus-5-6",
+			Task:           "task",
+			Description:    strings.Repeat("Detailed task description line.\n", 8),
+			Project:        "qworkflows",
+			Cwd:            "/Users/dev/Projects/linhtinh/qworkflows-wt/QES-157",
+			Branch:         "feat/QES-157-history-details",
+			Ticket:         "QES-157",
+			Source:         "claude_code",
+			Status:         status,
+			FirstSeen:      testNow.Add(-90 * time.Minute),
+			LastActivity:   testNow.Add(-1 * time.Minute),
+			Duration:       5 * time.Minute,
+			Tokens:         application.HistoryTokens{Input: 1000, Output: 500, CacheRead: 200, Total: 1700},
+			Cost:           cost,
+			Unpriced:       unpriced,
+			IsLead:         isLead,
+			ModelBreakdown: breakdown,
 		})
 	}
 	group := application.HistoryGroup{
@@ -104,6 +116,11 @@ func TestHistoryInspectorRendersRichDetailsAndExtraAgents(t *testing.T) {
 	for _, want := range []string{
 		`data-details-key="hist-cost:group:QES-157"`,
 		`data-details-key="hist-more-agents:group:QES-157"`,
+		`data-details-key="hist-desc:group:QES-157"`,
+		`hist-agent-select`,
+		`hist-agent-live-dot`,
+		`Opus 5.6 &#43;1`,
+		`Opus 5.6, Sonnet 5.5`,
 		`1 phút trước`,
 		`Tổng thời gian làm việc của các agent`,
 		`hist-model-bar`,
@@ -113,10 +130,23 @@ func TestHistoryInspectorRendersRichDetailsAndExtraAgents(t *testing.T) {
 		`≈&lt;$0.01`,
 		`n/a`,
 		`Xem thêm (2)`,
-		`data-desc-toggle`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("missing %q in rendered inspector HTML", want)
 		}
+	}
+	if strings.Contains(body, `<dt>Trạng thái</dt>`) {
+		t.Errorf("duplicate status row should not be rendered in kv list")
+	}
+}
+
+func TestInspectorHeadTextAvoidsDuplicateTicket(t *testing.T) {
+	eb, _, title := inspectorHeadText("QES-157", "ag-1", "QES-157", "QES-157 richer details\nsecond line")
+	if eb != "QES-157" || title != "richer details" {
+		t.Fatalf("got eyebrow=%q title=%q, want QES-157 / richer details", eb, title)
+	}
+	eb2, _, title2 := inspectorHeadText("QES-157", "ag-1", "QES-157", "QES-157")
+	if eb2 != "" || title2 != "QES-157" {
+		t.Fatalf("got eyebrow=%q title=%q, want empty eyebrow when title equals ticket", eb2, title2)
 	}
 }

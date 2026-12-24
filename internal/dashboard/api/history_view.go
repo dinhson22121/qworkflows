@@ -85,7 +85,7 @@ type historyView struct {
 	ShowingLabel       string
 }
 
-func newHistoryView(page web.Page, data application.HistoryPage, now time.Time) historyView {
+func newHistoryView(page web.Page, data application.HistoryPage, homeDir string, now time.Time) historyView {
 	f := data.Filter
 	selectedID := selectedIDOf(data.Selected)
 	showMoreHref := ""
@@ -104,7 +104,7 @@ func newHistoryView(page web.Page, data application.HistoryPage, now time.Time) 
 		Sources:            historySourceOptions(page, data.Sources, f.Source),
 		Projects:           historyProjectOptions(page, data.Projects, f.Project),
 		Groups:             historyGroupViews(page, data.Groups, f, selectedID),
-		Inspector:          historyInspectorOf(page, data.Selected, f, now),
+		Inspector:          historyInspectorOf(page, data.Selected, f, homeDir, now),
 		TotalSessions:      data.TotalSessions,
 		TotalGroups:        data.TotalGroups,
 		ShownGroups:        data.ShownGroups,
