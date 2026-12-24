@@ -37,7 +37,7 @@ type decision struct {
 
 func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 	if sess.markRequestSeen(ev.RequestID) {
-		s.respondDuplicate(sess, &permissionRequest{id: ev.RequestID})
+		s.respondDuplicate(sess, ev.RequestID)
 		return
 	}
 	req := toolRequest(ev)
@@ -100,8 +100,11 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 	go s.awaitDecision(sess, req)
 }
 
-func (s *Sessions) respondDuplicate(sess *session, req *permissionRequest) {
-	_ = s.respond(sess, req, false, reasonDuplicateID)
+func (s *Sessions) respondDuplicate(sess *session, requestID string) {
+	if original, claimed := sess.claimPending(requestID); claimed {
+		_ = s.settlePending(sess, original, decision{message: reasonDuplicateID, result: reasonDuplicateID, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
+	}
+	_ = s.respond(sess, &permissionRequest{id: requestID}, false, reasonDuplicateID)
 	sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: reasonDuplicateID})
 }
 

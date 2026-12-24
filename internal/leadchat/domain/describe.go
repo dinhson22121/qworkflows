@@ -3,6 +3,10 @@ package domain
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -21,11 +25,41 @@ const (
 	editNewKey            = "new_string"
 	editsKey              = "edits"
 	webPromptKey          = "prompt"
+	filePathKey           = "file_path"
+	otherParamsLabel      = "+ other parameters"
+	sensitiveMarker       = "! "
+	continuationIndent    = "  "
 )
+
+type valueKind int
+
+const (
+	kindText valueKind = iota
+	kindFlag
+	kindList
+	kindAny
+)
+
+type shape map[string]valueKind
 
 var (
 	notebookRequiredKeys = []string{"edit_mode", "cell_type"}
 	notebookOptionalKeys = []string{"cell_id", "cell_number"}
+	sensitiveKeyPattern  = regexp.MustCompile(`(?i)sandbox|permission|dangerous|bypass|skip`)
+	bashShape            = shape{commandInputKey: kindText}
+	writeShape           = shape{filePathKey: kindText, writeContentKey: kindText}
+	editEntryShape       = shape{editOldKey: kindText, editNewKey: kindText, replaceAllKey: kindFlag}
+	editShape            = shape{filePathKey: kindText, editOldKey: kindText, editNewKey: kindText, replaceAllKey: kindFlag}
+	multiEditShape       = shape{filePathKey: kindText, editsKey: kindList}
+	notebookShape        = shape{
+		"notebook_path":   kindText,
+		"edit_mode":       kindText,
+		"cell_type":       kindText,
+		"cell_id":         kindText,
+		"cell_number":     kindAny,
+		notebookSourceKey: kindText,
+	}
+	webShape = shape{urlInputKey: kindText, webPromptKey: kindText}
 )
 
 func Describe(req ToolRequest) string {
@@ -33,21 +67,22 @@ func Describe(req ToolRequest) string {
 }
 
 func describeText(req ToolRequest) string {
+	input := req.Input
 	switch req.ToolName {
 	case bashTool:
-		return stringInput(req.Input, commandInputKey)
+		return card(input, bashShape, shownValue(input, bashShape, commandInputKey))
 	case "Write":
-		return joinParts(fileLine(req.ToolName, req.Input), stringInput(req.Input, writeContentKey))
+		return card(input, writeShape, fileLine(req.ToolName, input, writeShape), shownValue(input, writeShape, writeContentKey))
 	case "Edit":
-		return describeEdit(req.ToolName, req.Input)
+		return card(input, editShape, fileLine(req.ToolName, input, editShape), editBody(input, editShape))
 	case "MultiEdit":
-		return describeMultiEdit(req.ToolName, req.Input)
+		return describeMultiEdit(req.ToolName, input)
 	case "NotebookEdit":
-		return joinParts(fileLine(req.ToolName, req.Input), notebookLines(req.Input), stringInput(req.Input, notebookSourceKey))
+		return card(input, notebookShape, fileLine(req.ToolName, input, notebookShape), notebookLines(input), shownValue(input, notebookShape, notebookSourceKey))
 	case "WebFetch":
-		return joinParts(stringInput(req.Input, urlInputKey), stringInput(req.Input, webPromptKey))
+		return card(input, webShape, shownValue(input, webShape, urlInputKey), shownValue(input, webShape, webPromptKey))
 	default:
-		return prettyValue(req.Input)
+		return card(input, shape{})
 	}
 }
 
@@ -60,20 +95,90 @@ func FitDetail(text string) (string, bool) {
 	return string(runes[:MaxDetailRunes]) + "\n" + marker, true
 }
 
-func describeEdit(tool string, input map[string]any) string {
-	return joinParts(fileLine(tool, input), editBlock(input), replaceAllLine(input))
+func card(input map[string]any, s shape, body ...string) string {
+	sensitive, other := s.otherLines(input)
+	parts := append(sensitive, body...)
+	if len(other) > 0 {
+		parts = append(parts, otherParamsLabel)
+		parts = append(parts, other...)
+	}
+	return joinParts(parts...)
+}
+
+func (s shape) shows(input map[string]any, key string) bool {
+	value, present := input[key]
+	kind, known := s[key]
+	return present && known && kind.matches(value)
+}
+
+func (k valueKind) matches(value any) bool {
+	switch k {
+	case kindText:
+		_, ok := value.(string)
+		return ok
+	case kindFlag:
+		_, ok := value.(bool)
+		return ok
+	case kindList:
+		_, ok := value.([]any)
+		return ok
+	default:
+		return true
+	}
+}
+
+func (s shape) otherLines(input map[string]any) (sensitive, other []string) {
+	for _, key := range slices.Sorted(maps.Keys(input)) {
+		if s.shows(input, key) {
+			continue
+		}
+		if sensitiveKeyPattern.MatchString(key) {
+			sensitive = append(sensitive, sensitiveMarker+keyLine(key, input[key]))
+			continue
+		}
+		other = append(other, keyLine(key, input[key]))
+	}
+	return sensitive, other
+}
+
+func keyLine(key string, value any) string {
+	text := strings.ReplaceAll(formatValue(value), "\n", "\n"+continuationIndent)
+	return escapeKey(key) + ": " + text
+}
+
+func escapeKey(key string) string {
+	quoted := strconv.Quote(key)
+	return quoted[1 : len(quoted)-1]
+}
+
+func shownValue(input map[string]any, s shape, key string) string {
+	if !s.shows(input, key) {
+		return ""
+	}
+	return formatValue(input[key])
+}
+
+func labeledValue(input map[string]any, s shape, key string) string {
+	if !s.shows(input, key) {
+		return ""
+	}
+	return key + ": " + formatValue(input[key])
+}
+
+func formatValue(value any) string {
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return prettyValue(value)
 }
 
 func describeMultiEdit(tool string, input map[string]any) string {
-	edits, ok := input[editsKey].([]any)
-	if !ok {
-		return prettyValue(input)
-	}
-	parts := []string{fileLine(tool, input)}
+	parts := []string{fileLine(tool, input, multiEditShape)}
+	edits, _ := input[editsKey].([]any)
 	for index, raw := range edits {
 		parts = append(parts, fmt.Sprintf(editIndexFormat, index+1), editValueBlock(raw))
 	}
-	return joinParts(parts...)
+	return card(input, multiEditShape, parts...)
 }
 
 func editValueBlock(raw any) string {
@@ -81,22 +186,25 @@ func editValueBlock(raw any) string {
 	if !ok {
 		return prettyValue(raw)
 	}
-	return editBlock(edit)
+	return card(edit, editEntryShape, editBody(edit, editEntryShape))
 }
 
-func editBlock(input map[string]any) string {
-	return joinParts(editOldLabel, stringInput(input, editOldKey), editNewLabel, stringInput(input, editNewKey))
+func editBody(input map[string]any, s shape) string {
+	return joinParts(
+		editOldLabel,
+		shownValue(input, s, editOldKey),
+		editNewLabel,
+		shownValue(input, s, editNewKey),
+		labeledValue(input, s, replaceAllKey),
+	)
 }
 
-func replaceAllLine(input map[string]any) string {
-	if flag, _ := input[replaceAllKey].(bool); flag {
-		return replaceAllKey + ": true"
+func fileLine(tool string, input map[string]any, s shape) string {
+	key := toolPathKeys[tool]
+	if _, present := input[key]; present && !s.shows(input, key) {
+		return ""
 	}
-	return ""
-}
-
-func fileLine(tool string, input map[string]any) string {
-	return fileLabelPrefix + targetPath(tool, input)
+	return fileLabelPrefix + stringInput(input, key)
 }
 
 func notebookLines(input map[string]any) string {
@@ -106,18 +214,17 @@ func notebookLines(input map[string]any) string {
 	}
 	for _, key := range notebookOptionalKeys {
 		if _, present := input[key]; present {
-			parts = append(parts, notebookKeyLine(input, key))
+			parts = append(parts, labeledValue(input, notebookShape, key))
 		}
 	}
 	return joinParts(parts...)
 }
 
 func notebookKeyLine(input map[string]any, key string) string {
-	value, present := input[key]
-	if !present {
+	if _, present := input[key]; !present {
 		return key + ": " + notebookUnsetValue
 	}
-	return fmt.Sprintf("%s: %v", key, value)
+	return labeledValue(input, notebookShape, key)
 }
 
 func joinParts(parts ...string) string {
