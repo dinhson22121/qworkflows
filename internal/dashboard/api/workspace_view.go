@@ -115,7 +115,7 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 	terminal := workspaceTerminalView{
 		Active:           true,
 		ID:               ws.SelectedID,
-		ShortID:          truncateRunes(ws.SelectedID, shortIDRunes),
+		ShortID:          shortSessionID(ws.SelectedID),
 		Title:            ws.SelectedID,
 		MessagesURL:      messagesURL(ws.SelectedID),
 		StreamURL:        streamURL(ws.SelectedID),
@@ -129,6 +129,14 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 		terminal.ModelID = agent.Model
 	}
 	return terminal
+}
+
+func shortSessionID(id string) string {
+	runes := []rune(id)
+	if len(runes) <= shortIDRunes {
+		return id
+	}
+	return string(runes[:shortIDRunes])
 }
 
 func findWorkspaceAgent(agents []application.WorkspaceAgent, id string) (application.WorkspaceAgent, bool) {

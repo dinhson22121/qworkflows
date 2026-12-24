@@ -189,3 +189,34 @@ func TestCompanionKeepsAgentStateWithoutWaitingLead(t *testing.T) {
 		t.Fatalf("view = %+v, want agent state", view)
 	}
 }
+
+func TestConsoleViewsShowSeconds(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	at := time.Date(2026, 12, 24, 9, 5, 7, 0, time.UTC)
+
+	views := consoleViews(page, []application.ConsoleLine{{At: at, Type: "lead", Detail: "run tests"}})
+
+	if !strings.Contains(views[0].Text, "[09:05:07]") {
+		t.Fatalf("console line = %q, want seconds in the time", views[0].Text)
+	}
+}
+
+func TestWorkspaceTerminalShortensSessionID(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	ws := application.Workspace{SelectedID: "3d9c819c-fb9c-4ab1-85ff-f681b48aa879"}
+
+	terminal := workspaceTerminalFor(page, ws)
+
+	if terminal.ShortID != "3d9c819c" || terminal.ID != ws.SelectedID {
+		t.Fatalf("terminal ids = %q / %q", terminal.ShortID, terminal.ID)
+	}
+}
+
+func TestPanelStateHighlightsChatNavOnlyInChatMode(t *testing.T) {
+	if got := (panelState{open: true, chat: true}).nav(); got != navChat {
+		t.Fatalf("chat panel nav = %q, want %q", got, navChat)
+	}
+	if got := (panelState{open: true, terminal: true}).nav(); got != navWorkspace {
+		t.Fatalf("terminal panel nav = %q, want %q", got, navWorkspace)
+	}
+}
