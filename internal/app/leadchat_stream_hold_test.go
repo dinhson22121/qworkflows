@@ -84,8 +84,9 @@ func TestLeadStreamSecretAfterEarlierMentionIsNeverEmittedRaw(t *testing.T) {
 
 func TestGeneratedStreamsMatchCompleteRedaction(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
+	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List}
 	for range generatedStreams {
-		template := commandgen.Command(rng)
+		template := generators[rng.Intn(len(generators))](rng)
 		if rng.Intn(2) == 0 {
 			template = strings.Repeat("prose word ", rng.Intn(14)) + template
 		}

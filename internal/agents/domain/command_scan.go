@@ -49,33 +49,63 @@ func redactCommandSecrets(text string) string {
 	return b.String()
 }
 
+type commandSite struct {
+	hit       commandHit
+	enclosing byte
+	quoteAt   int
+	list      listCommand
+	isList    bool
+}
+
 func scanCommands(text string) commandScan {
 	var scan commandScan
-	quotes := quoteTracker{text: text}
-	for _, hit := range commandHits(text) {
-		enclosing, quoteAt := quotes.advance(hit.start)
-		if enclosing != 0 && hit.end < len(text) && text[hit.end] == enclosing {
-			enclosing, hit.end = 0, hit.end+1
-		}
-		spans, open := readCommand(commandSource{text, enclosing}, hit)
+	sites := commandSites(text)
+	nextList := len(text) + maxCommandBytes + maxWordOverrun
+	for i := len(sites) - 1; i >= 0; i-- {
+		spans, start, open := readSite(text, sites[i], nextList)
 		scan.spans = append(scan.spans, spans...)
-		if !open {
-			continue
-		}
-		start := hit.start
-		if enclosing != 0 && start-quoteAt <= maxCommandBytes {
-			start = quoteAt
-		}
-		if !scan.open || start < scan.openStart {
+		if open && (!scan.open || start < scan.openStart) {
 			scan.open, scan.openStart = true, start
+		}
+		if sites[i].list.confirmed {
+			nextList = sites[i].list.start
 		}
 	}
 	return scan
 }
 
-func readCommand(source commandSource, hit commandHit) ([]textSpan, bool) {
+func commandSites(text string) []commandSite {
+	quotes := quoteTracker{text: text}
+	hits := commandHits(text)
+	sites := make([]commandSite, len(hits))
+	for i, hit := range hits {
+		enclosing, quoteAt := quotes.advance(hit.start)
+		list, isList := listCommandAt(text, hit, enclosing)
+		sites[i] = commandSite{hit, enclosing, quoteAt, list, isList}
+	}
+	return sites
+}
+
+func readSite(text string, site commandSite, stop int) (spans []textSpan, start int, open bool) {
+	if site.isList {
+		spans, open = readList(site.list, site.hit)
+		return spans, site.list.start, open
+	}
+	hit, enclosing := site.hit, site.enclosing
+	if enclosing != 0 && hit.end < len(text) && text[hit.end] == enclosing {
+		enclosing, hit.end = 0, hit.end+1
+	}
+	spans, open = readCommand(commandSource{text, enclosing}, hit, stop)
+	start = hit.start
+	if enclosing != 0 && start-site.quoteAt <= maxCommandBytes {
+		start = site.quoteAt
+	}
+	return spans, start, open
+}
+
+func readCommand(source commandSource, hit commandHit, stop int) ([]textSpan, bool) {
 	soft := hit.start + maxCommandBytes
-	lexer := wordLexer{commandSource: source, pos: hit.end, soft: soft, hard: soft + maxWordOverrun}
+	lexer := wordLexer{commandSource: source, pos: hit.end, soft: min(soft, stop), hard: min(soft+maxWordOverrun, stop)}
 	args := commandArgs{tool: hit.tool, text: source.text}
 	var word commandWord
 	prose, repeats := 0, repeatGuard{tool: hit.tool}
@@ -163,7 +193,7 @@ func appendHits(hits []commandHit, text, name string, tool *commandTool) []comma
 }
 
 func startsWord(text string, start int) bool {
-	if start == 0 || !isNameByte(text[start-1]) {
+	if start == 0 || (!isNameByte(text[start-1]) && text[start-1] != '.') {
 		return true
 	}
 	return start >= 2 && text[start-2] == escapeChar && containsByte("nrt", text[start-1])

@@ -16,10 +16,19 @@ const (
 var generatorSecret = "Gen" + "Pass" + "58k"
 
 func TestGeneratedCommandsHideOnlyTheSecret(t *testing.T) {
+	assertGenerated(t, commandgen.Command)
+}
+
+func TestGeneratedArgumentListsHideOnlyTheSecret(t *testing.T) {
+	assertGenerated(t, commandgen.List)
+}
+
+func assertGenerated(t *testing.T, generate func(*rand.Rand) string) {
+	t.Helper()
 	rng := rand.New(rand.NewSource(generatorSeed))
 	failures := 0
 	for range generatedCount {
-		template := commandgen.Command(rng)
+		template := generate(rng)
 		input := strings.ReplaceAll(template, commandgen.SecretSlot, generatorSecret)
 		want := strings.ReplaceAll(template, commandgen.SecretSlot, RedactedMarker)
 		if got := Redact(input); got != want {

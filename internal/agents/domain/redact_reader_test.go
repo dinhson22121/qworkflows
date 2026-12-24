@@ -43,6 +43,13 @@ var readerHideForms = []string{
 	"docker login -u me@docker -p @S",
 	"curl -H 'User-Agent: curl' -u admin:@S x",
 	"curl https://example.com/curl -u admin:@S",
+	`["curl","-u","a:@S"]`,
+	`['mysql', '-p@S']`,
+	`CMD ["redis-cli", "-a", "@S"]`,
+	"[\n  \"docker\",\n  \"login\",\n  \"-p\",\n  \"@S\"\n]",
+	`{"args":"[\"curl\",\"-u\",\"a:@S\"]"}`,
+	`run(["/usr/bin/sshpass", "-p", "@S", "ssh", "-p", "2222"])`,
+	`["curl", url, "-u", "a:@S"]`,
 }
 
 var readerKeepForms = []string{
@@ -56,6 +63,25 @@ var readerKeepForms = []string{
 	"curl -s https://x; mkdir -p dir",
 	"curl -s https://x && cp -a src dst",
 	`{"command":"curl -s x","description":"mkdir -p dir"}`,
+	`{"tool": "curl", "-u": "a:b"}`,
+	`["curl", "mysql", "-p"]`,
+	`["curl", "-u", user]`,
+	`["git", "log", "-p", "main"]`,
+	"mariadb -u root -p mydb",
+	"mongo -p",
+	"mongosh --port 27017 mydb",
+	"nerdctl run -p 8080:80 nginx",
+	"buildah bud -t a .",
+	"crane digest -p x",
+	"oras push -p x",
+	"skopeo inspect docker://reg.io/a:latest",
+	"ldapsearch -W -b dc=x -p 389",
+	"smbclient -U admin -p 445 //host/share",
+	"sqlcmd -S db -U sa -p 1",
+	"plink -P 22 dev@host",
+	"cp -P a b && unzip a.zip",
+	"tar xf a.zip -P /tmp",
+	"openssl pkcs12 -passin env:PASS -passout file:/tmp/p",
 }
 
 func TestCommandReaderHidesSecretArguments(t *testing.T) {
@@ -88,6 +114,9 @@ func TestOpenCommandReportsUnfinishedCommands(t *testing.T) {
 		{"curl x\nmysql -u root ", 7, true},
 		{"curl reads one page and then stops there ", 0, false},
 		{"nothing here", 0, false},
+		{`run ["curl", "-u", `, 5, true},
+		{`["curl",`, 1, true},
+		{`["curl", "-s"]`, 0, false},
 		{`{"c":"curl x \`, 5, true},
 		{`{"c":"curl -u a\`, 5, true},
 	}

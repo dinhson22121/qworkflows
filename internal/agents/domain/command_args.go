@@ -47,20 +47,18 @@ func (a *commandArgs) option(word commandWord) {
 	if a.tool.subcommand != "" && !a.loggedIn {
 		return
 	}
-	if len(word.value) > 1 && word.value[1] == '-' {
-		a.longOption(word)
-		return
+	name, _, glued := bytes.Cut(word.value, []byte("="))
+	switch {
+	case slices.Contains(a.tool.secretLong, string(name)):
+		a.longOption(word, len(name), glued)
+	case len(word.value) > 1 && word.value[1] != '-':
+		a.shortOptions(word)
 	}
-	a.shortOptions(word)
 }
 
-func (a *commandArgs) longOption(word commandWord) {
-	name, _, glued := bytes.Cut(word.value, []byte("="))
-	if !slices.Contains(a.tool.secretLong, string(name)) {
-		return
-	}
+func (a *commandArgs) longOption(word commandWord, nameLength int, glued bool) {
 	if glued {
-		a.hide(word, len(name)+1)
+		a.hide(word, nameLength+1)
 		return
 	}
 	a.pending, a.secretNext = true, true
@@ -89,14 +87,8 @@ func (a *commandArgs) shortOptions(word commandWord) {
 }
 
 func (a *commandArgs) hide(word commandWord, from int) {
-	if a.tool.userPassword {
-		colon := slices.Index(word.value[min(from, len(word.value)):], ':')
-		if colon < 0 || strings.HasPrefix(string(word.value[from+colon+1:]), "//") {
-			return
-		}
-		from += colon + 1
-	}
-	if from >= len(word.value) {
+	from, ok := a.passwordStart(word.value, from)
+	if !ok || from >= len(word.value) {
 		return
 	}
 	start, end := word.from[from], word.to[len(word.to)-1]
@@ -106,6 +98,21 @@ func (a *commandArgs) hide(word commandWord, from int) {
 	if end > start {
 		a.spans = append(a.spans, textSpan{start, end})
 	}
+}
+
+func (a *commandArgs) passwordStart(value []byte, from int) (int, bool) {
+	rest := value[min(from, len(value)):]
+	if prefix := a.tool.valuePrefix; prefix != "" {
+		return from + len(prefix), bytes.HasPrefix(rest, []byte(prefix))
+	}
+	if a.tool.passwordAfter == 0 {
+		return from, true
+	}
+	at := bytes.IndexByte(rest, a.tool.passwordAfter)
+	if at < 0 || bytes.HasPrefix(rest[at+1:], []byte("//")) {
+		return from, false
+	}
+	return from + at + 1, true
 }
 
 func isProseWord(word commandWord) bool {
