@@ -455,3 +455,86 @@ describe('B11 live sidebar state and context refresh', () => {
     assert.equal(chat.eventLabel(labels, 'custom note'), 'custom note');
   });
 });
+
+describe('live lead chips', () => {
+  function fakeChip(id, classes = [], project = 'demo') {
+    const dot = { className: 'chat-dot is-idle' };
+    const chip = {
+      attrs: { 'data-lead-id': id },
+      classes: new Set(classes),
+      dot,
+      classList: { contains: (name) => chip.classes.has(name) },
+      getAttribute: (name) => chip.attrs[name] ?? null,
+      querySelector: (sel) => (sel === '.chat-dot' ? dot : null),
+      contains: (node) => node === chip,
+      remove: () => {},
+      project,
+    };
+    return chip;
+  }
+
+  function fakeDoc(chips, activeElement = null) {
+    const bar = {
+      children: chips,
+      querySelectorAll: () => bar.children.slice(),
+      prepend: (...nodes) => { bar.children.unshift(...nodes); },
+    };
+    chips.forEach((chip) => {
+      chip.remove = () => { bar.children = bar.children.filter((other) => other !== chip); };
+    });
+    const doc = {
+      activeElement,
+      querySelector: (sel) => (sel === '.chat-chips' ? bar : null),
+      createElement: () => {
+        const node = { className: '', attrs: {}, children: [], textContent: '' };
+        node.setAttribute = (name, value) => { node.attrs[name] = value; };
+        node.append = (...nodes) => { node.children.push(...nodes); };
+        return node;
+      },
+    };
+    return { doc, bar };
+  }
+
+  test('updates the dot of an existing chip to the new state', () => {
+    const chip = fakeChip('lead-1');
+    const { doc } = fakeDoc([chip]);
+
+    assert.equal(chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'demo', state: 'waiting_approval' }]), true);
+
+    assert.equal(chip.dot.className, 'chat-dot is-waiting');
+  });
+
+  test('removes a chip whose lead is gone unless it is selected or focused', () => {
+    const selected = fakeChip('lead-sel', ['is-selected']);
+    const focused = fakeChip('lead-focus');
+    const gone = fakeChip('lead-gone');
+    const { doc, bar } = fakeDoc([selected, focused, gone], focused);
+
+    chat.syncLeadChips(doc, []);
+
+    assert.deepEqual(bar.children, [selected, focused]);
+  });
+
+  test('prepends a chip for a new lead built with DOM calls', () => {
+    const { doc, bar } = fakeDoc([fakeChip('lead-1')]);
+
+    chat.syncLeadChips(doc, [
+      { id: 'lead-2', project: 'other', state: 'busy' },
+      { id: 'lead-1', project: 'demo', state: 'idle' },
+    ]);
+
+    const [added] = bar.children;
+    assert.equal(bar.children.length, 2);
+    assert.equal(added.attrs['data-lead-id'], 'lead-2');
+    assert.equal(added.attrs.href, '/workspace?lead=lead-2');
+    assert.equal(added.children[0].className, 'chat-dot is-busy');
+    assert.equal(added.children[1].textContent, 'other');
+  });
+
+  test('does nothing on a page without a chip bar', () => {
+    const doc = { querySelector: () => null };
+
+    assert.equal(chat.syncLeadChips(doc, [{ id: 'lead-1', state: 'idle' }]), false);
+  });
+});
+

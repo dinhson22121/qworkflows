@@ -21,9 +21,7 @@ func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
 				return
 			}
 			s.handle(sess, ev)
-			if ev.Kind != ProcTextDelta {
-				s.notifyListChanged()
-			}
+			s.notifyListChanged()
 		}
 	}
 }

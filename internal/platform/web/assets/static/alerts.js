@@ -8,6 +8,7 @@
   const DEDUP_LOCK = 'qw_alerts_dedup';
   const SEEN_TTL_MS = 10 * 60 * 1000;
   const LEADS_URL = '/api/leads';
+  const LEADS_EVENT = 'qw:leads';
   const BADGE_ID = 'qw-chat-badge';
   const BUTTON_ID = 'qw-alerts-btn';
   const LABEL_ID = 'qw-alerts-label';
@@ -56,6 +57,11 @@
       }
     }
     return map;
+  }
+
+  function publishLeads(doc, leads) {
+    if (typeof doc.dispatchEvent !== 'function') return;
+    doc.dispatchEvent(new CustomEvent(LEADS_EVENT, { detail: leads }));
   }
 
   function terminalStatusMap(terminal) {
@@ -264,6 +270,7 @@
         if (!res || !res.ok) return;
         const payload = await res.json();
         renderCount(countWaitingApprovals(payload.leads));
+        publishLeads(doc, payload.leads);
         const { next, events } = diffAlerts(snapshot, payload);
         snapshot = next;
         for (const ev of events) {

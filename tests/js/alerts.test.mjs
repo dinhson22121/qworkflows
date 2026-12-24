@@ -350,11 +350,17 @@ describe('leads_changed and stream reconnect polling', () => {
     };
   }
 
-  function makeController(stream, fetchFn) {
+  function makeController(stream, fetchFn, events = []) {
     const btn = { dataset: {}, textContent: '', setAttribute() {}, addEventListener() {} };
     return createController({
       win: { location: { href: '/' }, focus() {}, addEventListener() {}, setInterval() { return 1; }, clearInterval() {} },
-      doc: { title: 'qworkflows', hidden: false, getElementById(id) { return id === 'qw-alerts-btn' ? btn : null; }, addEventListener() {} },
+      doc: {
+        title: 'qworkflows',
+        hidden: false,
+        getElementById(id) { return id === 'qw-alerts-btn' ? btn : null; },
+        addEventListener() {},
+        dispatchEvent(event) { events.push(event); },
+      },
       storage: makeStorage(),
       NotificationCtor: undefined,
       nowFn: () => 1000,
@@ -362,6 +368,21 @@ describe('leads_changed and stream reconnect polling', () => {
       fetchFn,
     });
   }
+
+  it('publishes the fetched leads as a qw:leads event', async () => {
+    const stream = makeStream();
+    const events = [];
+    const leads = [{ id: 'l1', project: 'demo', state: 'idle', pendingIds: [] }];
+    const ctrl = makeController(stream, async () => ({ ok: true, json: async () => ({ leads, terminal: [] }) }), events);
+
+    ctrl.start();
+    await settle();
+
+    assert.equal(events.length, 1);
+    assert.equal(events[0].type, 'qw:leads');
+    assert.deepEqual(events[0].detail, leads);
+    ctrl.stop();
+  });
 
   it('keeps the timed poll at 30 seconds', () => {
     assert.equal(POLL_MS, 30000);
