@@ -9,8 +9,8 @@
       <p class="qw-page-note">{{call .T "usage.estimate_note"}}</p>
       {{if .UnpricedNote}}<p class="qw-page-note" role="note">{{.UnpricedNote}}</p>{{end}}
     </div>
-    <nav class="qw-seg" aria-label="{{call .T "usage.range.label"}}">
-      {{range .Ranges}}<a class="qw-seg-item{{if .Active}} is-active{{end}}" href="{{.Href}}"{{if .Active}} aria-current="page"{{end}}>{{.Label}}</a>{{end}}
+    <nav class="ov-segment" aria-label="{{call .T "usage.range.label"}}">
+      {{range .Ranges}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
     </nav>
   </header>
 
@@ -131,7 +131,7 @@
   </section>
   {{else}}
   <section class="ov-panel">
-    <div class="qw-empty"><span class="qw-art qw-art-pots" aria-hidden="true"></span><p>{{call .T "usage.empty"}}</p></div>
+    <div class="qw-empty">{{template "empty_icon"}}<p>{{call .T "usage.empty"}}</p></div>
   </section>
   {{end}}
 </div>

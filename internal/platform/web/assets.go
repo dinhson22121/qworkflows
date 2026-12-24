@@ -4,12 +4,6 @@ import (
 	"embed"
 	"io/fs"
 	"net/http"
-	"strings"
-)
-
-const (
-	artPathPrefix   = "/static/art/"
-	artCacheControl = "public, max-age=604800"
 )
 
 //go:embed assets/templates assets/static
@@ -20,13 +14,7 @@ func StaticHandler() http.Handler {
 	if err != nil {
 		panic(err)
 	}
-	files := http.StripPrefix("/static/", http.FileServerFS(sub))
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasPrefix(r.URL.Path, artPathPrefix) {
-			w.Header().Set("Cache-Control", artCacheControl)
-		}
-		files.ServeHTTP(w, r)
-	})
+	return http.StripPrefix("/static/", http.FileServerFS(sub))
 }
 
 func TemplateFS() fs.FS {

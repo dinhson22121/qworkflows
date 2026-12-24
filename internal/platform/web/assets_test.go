@@ -16,25 +16,14 @@ func serveStatic(t *testing.T, path string) *httptest.ResponseRecorder {
 	return recorder
 }
 
-func TestStaticHandlerCachesOnlyTheArt(t *testing.T) {
-	art := serveStatic(t, "/static/art/leaf.png")
-	if art.Code != http.StatusOK || art.Header().Get("Cache-Control") != artCacheControl {
-		t.Fatalf("art: code %d, cache %q", art.Code, art.Header().Get("Cache-Control"))
-	}
+func TestStaticHandlerServesStylesheetWithoutCacheHeader(t *testing.T) {
 	css := serveStatic(t, "/static/app.css")
 	if css.Code != http.StatusOK || css.Header().Get("Cache-Control") != "" {
 		t.Fatalf("css: code %d, cache %q", css.Code, css.Header().Get("Cache-Control"))
 	}
 }
 
-func TestStaticHandlerDoesNotCacheMissingArt(t *testing.T) {
-	missing := serveStatic(t, "/static/art/missing.png")
-	if missing.Code != http.StatusNotFound || missing.Header().Get("Cache-Control") != "" {
-		t.Fatalf("missing art: code %d, cache %q", missing.Code, missing.Header().Get("Cache-Control"))
-	}
-}
-
-func TestStylesOnlyUseEmbeddedArtAndKnownTokens(t *testing.T) {
+func TestStylesUseKnownTokensAndEmbeddedAssets(t *testing.T) {
 	files, err := fs.Glob(assets, "assets/static/*.css")
 	if err != nil {
 		t.Fatal(err)

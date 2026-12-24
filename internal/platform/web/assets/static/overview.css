@@ -135,7 +135,7 @@
 }
 
 .ov-kpi-value {
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 30px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -232,7 +232,7 @@
 
 .ov-room-name {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 15px;
   font-weight: 600;
 }
@@ -471,7 +471,7 @@
 
 .ov-work-title {
   margin: 0;
-  font-family: var(--serif);
+  font-family: var(--sans);
   font-size: 17px;
   font-weight: 600;
   overflow-wrap: anywhere;
@@ -1350,3 +1350,17 @@
   width: 100%;
 }
 
+@media (min-width: 601px) {
+  .hist-table th,
+  .hist-table td {
+    white-space: nowrap;
+  }
+
+  .hist-table .hist-cell-task {
+    width: 100%;
+    min-width: 160px;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}

@@ -24,6 +24,8 @@ type Page struct {
 	NavThemes    []NavOption
 	Title        string
 	BodyClass    string
+	Version      BuildVersion
+	Account      AccountView
 	Scripts      []string
 	T            func(key string, args ...any) string
 	Num          func(n int64) string
@@ -67,6 +69,8 @@ func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, s
 		NavThemes:    themes,
 		Title:        translate(titleKey),
 		BodyClass:    bodyClass,
+		Version:      buildVersion,
+		Account:      accountView(r),
 		Scripts:      scripts,
 		T:            translate,
 		Num:          func(n int64) string { return bundle.Number(lang, n) },
@@ -78,6 +82,17 @@ func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, s
 		Date:         func(t time.Time) string { return bundle.Date(lang, t) },
 		DateTime:     func(t time.Time) string { return bundle.DateTime(lang, t) },
 	}
+}
+
+func accountView(r *http.Request) AccountView {
+	if r == nil {
+		return AccountView{}
+	}
+	account, ok := accountFrom(r.Context())
+	if !ok {
+		return AccountView{}
+	}
+	return NewAccountView(account)
 }
 
 const (
