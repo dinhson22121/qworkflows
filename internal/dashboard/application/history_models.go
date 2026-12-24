@@ -26,6 +26,25 @@ type modelAgg struct {
 	unpriced bool
 }
 
+func (b BuildHistory) describeModels(selected *HistorySelection, all []agentsapp.Summary) {
+	if selected == nil {
+		return
+	}
+	byID := agentsByID(all)
+	if !selected.IsGroup {
+		selected.Agent.ModelBreakdown = buildHistoryModelBreakdown([]agentsapp.Summary{byID[selected.Agent.ID]}, b.Prices)
+		return
+	}
+	agents := slices.Clone(selected.Group.Agents)
+	members := make([]agentsapp.Summary, len(agents))
+	for i := range agents {
+		members[i] = byID[agents[i].ID]
+		agents[i].ModelBreakdown = buildHistoryModelBreakdown(members[i:i+1], b.Prices)
+	}
+	selected.Group.Agents = agents
+	selected.Group.ModelBreakdown = buildHistoryModelBreakdown(members, b.Prices)
+}
+
 func buildHistoryModelBreakdown(agents []agentsapp.Summary, prices domain.PriceList) []HistoryModelShare {
 	byModel := make(map[string]*modelAgg)
 	for _, a := range agents {

@@ -147,12 +147,14 @@ type BuildHistory struct {
 
 func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 	all := b.Agents.Execute(now)
-	opts := collectHistoryOptions(all)
+	buckets := groupHistoryAgents(all)
+	opts := collectHistoryOptions(all, buckets)
 	filter := normalizeHistoryFilter(raw, opts)
 
-	groups := b.buildFilteredGroups(all, filter)
+	groups := b.buildFilteredGroups(buckets, filter)
 	totalGroups := len(groups)
 	selected := resolveHistorySelection(groups, filter.Selected)
+	b.describeModels(selected, all)
 
 	limit := min(filter.Limit, totalGroups)
 	shown := groups[:limit]
@@ -175,8 +177,8 @@ func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 	}
 }
 
-func collectHistoryOptions(all []agentsapp.Summary) historyOptions {
-	groupIDs, selectableIDs := collectHistoryIDs(all)
+func collectHistoryOptions(all []agentsapp.Summary, buckets []historyBucket) historyOptions {
+	groupIDs, selectableIDs := collectHistoryIDs(all, buckets)
 	return historyOptions{
 		types:         distinctSorted(all, func(a agentsapp.Summary) string { return agentType(a) }),
 		models:        distinctSorted(all, func(a agentsapp.Summary) string { return a.Model }),
@@ -187,13 +189,13 @@ func collectHistoryOptions(all []agentsapp.Summary) historyOptions {
 	}
 }
 
-func collectHistoryIDs(all []agentsapp.Summary) (map[string]struct{}, map[string]struct{}) {
+func collectHistoryIDs(all []agentsapp.Summary, buckets []historyBucket) (map[string]struct{}, map[string]struct{}) {
 	groupIDs := make(map[string]struct{})
 	selectableIDs := make(map[string]struct{}, len(all))
 	for _, a := range all {
 		selectableIDs[a.ID] = struct{}{}
 	}
-	for _, bucket := range groupHistoryAgents(all) {
+	for _, bucket := range buckets {
 		id := bucket.agents[0].ID
 		if len(bucket.agents) > 1 {
 			id = historyGroupPrefix + bucket.key
@@ -316,8 +318,7 @@ func historyGroupKey(agent agentsapp.Summary, agentByID map[string]agentsapp.Sum
 	return sessionKeyPrefix + firstNonEmpty(owner.ParentID, owner.ID), "", owner
 }
 
-func (b BuildHistory) buildFilteredGroups(all []agentsapp.Summary, filter HistoryFilter) []HistoryGroup {
-	buckets := groupHistoryAgents(all)
+func (b BuildHistory) buildFilteredGroups(buckets []historyBucket, filter HistoryFilter) []HistoryGroup {
 	filtering := hasActiveHistoryFilter(filter)
 	query := strings.ToLower(filter.Query)
 
@@ -404,7 +405,6 @@ func (b BuildHistory) buildHistoryGroup(
 		PrimaryModel:    primary.Model,
 		PrimaryFam:      primary.Family,
 		Models:          distinctSorted(ordered, func(a agentsapp.Summary) string { return a.Model }),
-		ModelBreakdown:  buildHistoryModelBreakdown(ordered, b.Prices),
 		Agents:          agents,
 		AutoOpen:        autoOpen,
 		HasMatches:      matchCount > 0,
@@ -414,27 +414,26 @@ func (b BuildHistory) buildHistoryGroup(
 func buildHistoryAgent(a agentsapp.Summary, groupTicket string, prices domain.PriceList, matched bool) HistoryAgent {
 	ticket := firstNonEmpty(historyAgentTicket(a), groupTicket)
 	return HistoryAgent{
-		ID:             a.ID,
-		Type:           agentType(a),
-		Family:         a.ModelFamily,
-		Model:          a.Model,
-		Task:           agentTask(a),
-		Description:    a.Description,
-		Project:        a.Project,
-		Cwd:            a.Cwd,
-		Branch:         a.Branch,
-		Ticket:         ticket,
-		Source:         sourceOf(a),
-		Status:         a.Status,
-		FirstSeen:      a.FirstSeen,
-		LastActivity:   a.LastActivity,
-		Duration:       a.Duration,
-		Tokens:         tokensOf(a),
-		Cost:           agentCost(a, prices),
-		Unpriced:       agentHasUnpriced(a, prices),
-		Matched:        matched,
-		IsLead:         a.Kind == agentsapp.KindLead,
-		ModelBreakdown: buildHistoryModelBreakdown([]agentsapp.Summary{a}, prices),
+		ID:           a.ID,
+		Type:         agentType(a),
+		Family:       a.ModelFamily,
+		Model:        a.Model,
+		Task:         agentTask(a),
+		Description:  a.Description,
+		Project:      a.Project,
+		Cwd:          a.Cwd,
+		Branch:       a.Branch,
+		Ticket:       ticket,
+		Source:       sourceOf(a),
+		Status:       a.Status,
+		FirstSeen:    a.FirstSeen,
+		LastActivity: a.LastActivity,
+		Duration:     a.Duration,
+		Tokens:       tokensOf(a),
+		Cost:         agentCost(a, prices),
+		Unpriced:     agentHasUnpriced(a, prices),
+		Matched:      matched,
+		IsLead:       a.Kind == agentsapp.KindLead,
 	}
 }
 
