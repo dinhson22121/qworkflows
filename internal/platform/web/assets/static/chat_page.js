@@ -94,7 +94,7 @@
       headers: { Accept: HTML_ACCEPT },
       signal: AbortSignal.timeout(root.QWChat.REFRESH_TIMEOUT_MS),
     });
-    if (!response.ok) return;
+    if (root.QWSession.redirectIfSignedOut(response, win) || !response.ok) return;
     const nextDoc = new win.DOMParser().parseFromString(await response.text(), HTML_ACCEPT);
     const changes = [
       replaceRecent(doc, nextDoc),
@@ -138,6 +138,7 @@
     const gated = root.QWChat.createRequestGate(() => refreshThreads(doc, win));
     const schedule = createThrottle(gated, win);
     REFRESH_EVENTS.forEach((type) => stream.addEventListener(type, schedule));
+    stream.addEventListener('error', () => root.QWSession.probeSession(win.fetch, win));
   }
 
   function bindContextToggle(doc, onOpen) {
@@ -173,7 +174,7 @@
     bindRefresh(doc, win);
   }
 
-  const api = { normalize, matchesThread, applySearch, createThrottle, gateCompanion, bindContextToggle };
+  const api = { normalize, matchesThread, applySearch, createThrottle, gateCompanion, bindContextToggle, bindRefresh };
   root.QWChatPage = api;
   if (typeof module !== 'undefined') {
     module.exports = api;

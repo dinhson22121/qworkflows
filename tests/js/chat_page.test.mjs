@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+require('../../internal/platform/web/assets/static/session.js');
 require('../../internal/platform/web/assets/static/chat.js');
 const page = require('../../internal/platform/web/assets/static/chat_page.js');
 
@@ -137,5 +138,43 @@ describe('companion card below the wide layout', () => {
     click();
 
     assert.equal(opened, 1);
+  });
+});
+
+describe('chat page session', () => {
+  function setup(t, response) {
+    const assigned = [];
+    const listeners = {};
+    const fetched = [];
+    const win = {
+      QWStream: { shared: () => ({ addEventListener: (type, fn) => { listeners[type] = fn; } }) },
+      fetch: async (url) => { fetched.push(url); return response; },
+      location: { href: '/chat?new=1', assign: (url) => assigned.push(url) },
+      DOMParser: class {},
+      setTimeout: (fn) => fn(),
+    };
+    return { win, listeners, fetched, assigned };
+  }
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  test('an error on the shared stream probes the session and goes to /login when signed out', async (t) => {
+    const s = setup(t, { status: 401, ok: false });
+    page.bindRefresh({ hidden: false }, s.win);
+
+    s.listeners.error();
+    await settle();
+
+    assert.deepEqual(s.fetched, ['/api/session']);
+    assert.deepEqual(s.assigned, ['/login']);
+  });
+
+  test('a thread refresh that was redirected to the login page follows it', async (t) => {
+    const s = setup(t, { ok: true, redirected: true, url: 'http://x/login', text: async () => '' });
+    page.bindRefresh({ hidden: false }, s.win);
+
+    s.listeners.leads_changed();
+    await settle();
+
+    assert.deepEqual(s.assigned, ['/login']);
   });
 });
