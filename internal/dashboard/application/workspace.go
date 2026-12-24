@@ -8,10 +8,13 @@ type Workspace struct {
 	Agents      []WorkspaceAgent
 	Graph       Graph
 	Feed        []FeedEntry
+	Console     []ConsoleLine
+	Companion   Companion
 	Models      []ModelUsage
 	TotalTokens int64
 	TotalCost   float64
 	SelectedID  string
+	TerminalID  string
 }
 
 type WorkspaceKPIs struct {
@@ -46,9 +49,20 @@ type WorkspaceAgent struct {
 }
 
 type Graph struct {
-	LeadID     string
-	LeadFamily string
-	Nodes      []GraphNode
+	Leads           []GraphLead
+	HiddenLeads     int
+	HiddenSubagents int
+}
+
+type GraphLead struct {
+	ID         string
+	Type       string
+	Family     string
+	Model      string
+	Activity   Activity
+	Tokens     int64
+	Delegating bool
+	Subagents  []GraphNode
 }
 
 type GraphNode struct {
@@ -57,6 +71,8 @@ type GraphNode struct {
 	Running  bool
 	Type     string
 	Family   string
+	Model    string
+	Tokens   int64
 }
 
 type FeedKind string
@@ -71,4 +87,11 @@ type FeedEntry struct {
 	Type string
 	Kind FeedKind
 	Text string
+}
+
+type ConsoleLine struct {
+	At     time.Time
+	Type   string
+	Kind   string
+	Detail string
 }

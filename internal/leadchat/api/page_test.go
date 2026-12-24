@@ -55,10 +55,10 @@ func TestChatRouteRedirectsToWorkspaceWithValidatedLead(t *testing.T) {
 		target string
 		want   string
 	}{
-		{"/chat", "/workspace"},
-		{"/chat?lead=" + testLeadID, "/workspace?lead=" + testLeadID},
-		{"/chat?lead=bad!id", "/workspace"},
-		{"/chat?lead=" + strings.Repeat("a", 65), "/workspace"},
+		{"/chat", "/workspace?panel=chat"},
+		{"/chat?lead=" + testLeadID, "/workspace?panel=chat&lead=" + testLeadID},
+		{"/chat?lead=bad!id", "/workspace?panel=chat"},
+		{"/chat?lead=" + strings.Repeat("a", 65), "/workspace?panel=chat"},
 	}
 	for _, tc := range cases {
 		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
@@ -204,5 +204,19 @@ func TestLeadchatDoesNotImportDashboard(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestCLIWaitingMapKeysOnlyLeadsWaitingForApproval(t *testing.T) {
+	sessions := []application.SessionInfo{
+		{ID: "lead-1", CLISessionID: "cli-1", State: domain.StateWaitingApproval},
+		{ID: "lead-2", CLISessionID: "cli-2", State: domain.StateBusy},
+		{ID: "lead-3", State: domain.StateWaitingApproval},
+	}
+
+	got := cliWaitingMap(sessions)
+
+	if len(got) != 1 || !got["cli-1"] {
+		t.Fatalf("waiting map = %v, want only cli-1", got)
 	}
 }

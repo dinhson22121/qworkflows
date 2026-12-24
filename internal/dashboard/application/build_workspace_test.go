@@ -114,7 +114,7 @@ func TestWorkspaceSelectionDrivesRowsAndGraph(t *testing.T) {
 	if workspace.SelectedID != "sub-alice" || !workspace.Agents[1].Selected || workspace.Agents[0].Selected {
 		t.Fatalf("selection = %q, rows = %+v", workspace.SelectedID, workspace.Agents)
 	}
-	if workspace.Graph.LeadID != lead.ID || len(workspace.Graph.Nodes) != 1 {
+	if len(workspace.Graph.Leads) != 1 || workspace.Graph.Leads[0].ID != lead.ID || len(workspace.Graph.Leads[0].Subagents) != 1 {
 		t.Fatalf("graph = %+v", workspace.Graph)
 	}
 }

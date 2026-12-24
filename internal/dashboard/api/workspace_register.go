@@ -17,9 +17,11 @@ const (
 	workspaceBodyClass = "workspace-body"
 	queryAgent         = "agent"
 	queryLead          = "lead"
+	queryPanel         = "panel"
+	panelChat          = "chat"
 )
 
-var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js", "workspace.js"}
+var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js", "companion3d.js", "workspace.js"}
 
 type ChatPanelResult struct {
 	HTML             template.HTML
@@ -31,6 +33,7 @@ type ChatPanelResult struct {
 	HasSelectedLead  bool
 	SelectedLeadID   string
 	LeadByCLISession map[string]string
+	WaitingCLI       map[string]bool
 }
 
 type ChatPanel interface {

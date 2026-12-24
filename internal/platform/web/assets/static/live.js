@@ -4,10 +4,11 @@
   const STREAM_URL = '/api/events';
   const LIVE_ID = 'live';
   const INDICATOR_ID = 'live-indicator';
+  const SYNCED_REGION_IDS = ['ws-head-live', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
   const LOGIN_PATH = '/login';
-  const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens'];
+  const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];
 
   function createRefreshScheduler(task, opts) {
     const {
@@ -305,6 +306,16 @@
     }
   }
 
+  function syncRegions(currentDoc, nextDoc) {
+    SYNCED_REGION_IDS.forEach((id) => {
+      const current = currentDoc.getElementById(id);
+      const next = nextDoc.getElementById(id);
+      if (current && next && !current.isEqualNode(next)) {
+        current.replaceChildren(...Array.from(next.childNodes));
+      }
+    });
+  }
+
   function setOffline(indicator, offline) {
     if (indicator) {
       indicator.classList.toggle(OFFLINE_CLASS, offline);
@@ -326,6 +337,7 @@
       throw new Error('refresh response has no live region');
     }
     syncIndicator(env.document, nextDoc);
+    syncRegions(env.document, nextDoc);
     tickDurations(env.document, (env.nowFn ?? Date.now)());
   }
 
@@ -408,6 +420,7 @@
     parseHtml,
     replaceLive,
     syncIndicator,
+    syncRegions,
     setOffline,
     refreshLive,
     start,

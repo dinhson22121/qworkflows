@@ -13,6 +13,8 @@ import (
 const (
 	queryLead             = "lead"
 	workspaceRedirect     = "/workspace"
+	queryPanel            = "panel"
+	panelChat             = "chat"
 	chatPanelFragment     = "chat_panel"
 	chatHeadFragment      = "chat_panel_head"
 	chatNewButtonFragment = "chat_new_button"
@@ -29,6 +31,7 @@ type PanelResult struct {
 	HasSelectedLead  bool
 	SelectedLeadID   string
 	LeadByCLISession map[string]string
+	WaitingCLI       map[string]bool
 }
 
 type Panel struct {
@@ -46,6 +49,7 @@ func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceA
 	}
 	sessions := p.h.deps.List.Execute(user)
 	leadByCLI := cliSessionMap(sessions)
+	waitingCLI := cliWaitingMap(sessions)
 	selectedID := resolveSelectedLead(sessions, leadID, forceAgent)
 	projects, models := p.h.deps.Projects.Execute()
 	data := pageData{
@@ -67,6 +71,7 @@ func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceA
 			HasSelectedLead:  true,
 			SelectedLeadID:   selectedID,
 			LeadByCLISession: leadByCLI,
+			WaitingCLI:       waitingCLI,
 		}, nil
 	}
 	view := newChatPageView(page, p.h.deps.Redact, data)
@@ -80,6 +85,7 @@ func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceA
 			Labels:           view.Labels,
 			HasLeads:         true,
 			LeadByCLISession: leadByCLI,
+			WaitingCLI:       waitingCLI,
 		}, nil
 	}
 	buttonHTML, err := p.h.deps.Renderer.RenderFragment(chatNewButtonFragment, view)
@@ -95,13 +101,14 @@ func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceA
 		StartFormHTML:    formHTML,
 		Labels:           view.Labels,
 		LeadByCLISession: leadByCLI,
+		WaitingCLI:       waitingCLI,
 	}, nil
 }
 
 func (h handler) redirectToWorkspace(w http.ResponseWriter, r *http.Request, _ string) {
-	target := workspaceRedirect
+	target := workspaceRedirect + "?" + queryPanel + "=" + panelChat
 	if leadID := r.URL.Query().Get(queryLead); validLeadID(leadID) {
-		target += "?" + queryLead + "=" + url.QueryEscape(leadID)
+		target += "&" + queryLead + "=" + url.QueryEscape(leadID)
 	}
 	http.Redirect(w, r, target, http.StatusSeeOther)
 }
@@ -141,6 +148,16 @@ func newestLead(sessions []application.SessionInfo, keep func(application.Sessio
 		}
 	}
 	return best, found
+}
+
+func cliWaitingMap(sessions []application.SessionInfo) map[string]bool {
+	out := make(map[string]bool)
+	for _, s := range sessions {
+		if s.CLISessionID != "" && isWaiting(s) {
+			out[s.CLISessionID] = true
+		}
+	}
+	return out
 }
 
 func cliSessionMap(sessions []application.SessionInfo) map[string]string {

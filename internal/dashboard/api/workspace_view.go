@@ -10,19 +10,20 @@ import (
 
 type workspaceView struct {
 	web.Page
-	Languages        []languageOption
-	KPIs             []workspaceKPIView
+	Head             workspaceHeadView
 	RunningNote      string
 	Agents           []workspaceAgentView
 	Graph            workspaceGraphView
-	Legend           []legendItem
+	Companion        companionView
+	ShowSide         bool
 	Feed             []feedView
-	Models           []workspaceModelView
-	TotalTokens      string
-	TotalTokensTitle string
-	TotalCost        string
-	Terminal         workspaceTerminalView
+	Console          []consoleLineView
+	Filters          workspaceFilters
+	TerminalHref     string
+	TerminalDisabled bool
+	PanelOpen        bool
 	Chat             workspaceChatView
+	Terminal         workspaceTerminalView
 }
 
 type workspaceChatView struct {
@@ -36,9 +37,12 @@ type workspaceChatView struct {
 	Labels        string
 }
 
+const shortIDRunes = 8
+
 type workspaceTerminalView struct {
 	Active           bool
 	ID               string
+	ShortID          string
 	Title            string
 	Family           string
 	ModelID          string
@@ -49,25 +53,31 @@ type workspaceTerminalView struct {
 	LabelResultError string
 }
 
-func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, chat ChatPanelResult) workspaceView {
+type filterOption struct {
+	Value string
+	Label string
+}
+
+type workspaceFilters struct {
+	Statuses []filterOption
+	Families []filterOption
+}
+
+func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, chat ChatPanelResult, panel panelState) workspaceView {
 	var terminal workspaceTerminalView
-	if !chat.HasSelectedLead {
+	if panel.open && !chat.HasSelectedLead {
 		terminal = workspaceTerminalFor(page, ws)
 	}
-	return workspaceView{
-		Page:             page,
-		Languages:        languageOptions(page),
-		KPIs:             workspaceKPIViews(page, ws),
-		RunningNote:      page.T(wsKeyKPIRunningNote, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
-		Agents:           workspaceAgentViews(page, ws.Agents, now, chat.LeadByCLISession, chat.SelectedLeadID),
-		Graph:            workspaceGraphViews(page, ws.Graph),
-		Legend:           workspaceLegend(ws.Models),
-		Feed:             feedViews(page, ws.Feed, now),
-		Models:           workspaceModelViews(page, ws.Models),
-		TotalTokens:      page.Compact(ws.TotalTokens),
-		TotalTokensTitle: page.Num(ws.TotalTokens),
-		TotalCost:        page.Money(ws.TotalCost),
-		Terminal:         terminal,
+	view := workspaceView{
+		Page:        page,
+		Head:        workspaceHeadViews(page, ws),
+		RunningNote: page.T(wsKeyKPIRunningNote, ws.KPIs.RunningAgents, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
+		Agents:      workspaceAgentViews(page, ws.Agents, now, chat, chatChoice{open: panel.open, selectedLeadID: chat.SelectedLeadID}),
+		Graph:       workspaceGraphViews(page, ws.Graph, chat),
+		ShowSide:    !panel.open,
+		Filters:     workspaceFilterOptions(page),
+		PanelOpen:   panel.open,
+		Terminal:    terminal,
 		Chat: workspaceChatView{
 			Enabled:       chat.HasSelectedLead || chat.HeadHTML != "" || chat.NewButtonHTML != "",
 			Active:        chat.HasSelectedLead,
@@ -79,17 +89,23 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, ch
 			Labels:        chat.Labels,
 		},
 	}
+	if !panel.open {
+		view.Companion = companionViewFor(page, ws.Companion, chat)
+		view.Feed = feedViews(page, ws.Feed, now)
+		view.Console = consoleViews(page, ws.Console)
+	}
+	view.TerminalHref, view.TerminalDisabled = terminalButton(ws.TerminalID, panel.open)
+	return view
 }
 
-func workspaceLegend(models []application.ModelUsage) []legendItem {
-	items := make([]legendItem, 0, len(models))
-	for _, m := range models {
-		items = append(items, legendItem{
-			DotClass: "ws-dot " + backgroundClass(m.Family),
-			Label:    familyLabel(m.Family),
-		})
+func terminalButton(terminalID string, open bool) (string, bool) {
+	if open {
+		return workspacePath, false
 	}
-	return items
+	if terminalID == "" {
+		return "", true
+	}
+	return agentSelectHref(terminalID), false
 }
 
 func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerminalView {
@@ -99,6 +115,7 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 	terminal := workspaceTerminalView{
 		Active:           true,
 		ID:               ws.SelectedID,
+		ShortID:          shortSessionID(ws.SelectedID),
 		Title:            ws.SelectedID,
 		MessagesURL:      messagesURL(ws.SelectedID),
 		StreamURL:        streamURL(ws.SelectedID),
@@ -114,6 +131,14 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 	return terminal
 }
 
+func shortSessionID(id string) string {
+	runes := []rune(id)
+	if len(runes) <= shortIDRunes {
+		return id
+	}
+	return string(runes[:shortIDRunes])
+}
+
 func findWorkspaceAgent(agents []application.WorkspaceAgent, id string) (application.WorkspaceAgent, bool) {
 	for _, agent := range agents {
 		if agent.ID == id {
@@ -121,4 +146,13 @@ func findWorkspaceAgent(agents []application.WorkspaceAgent, id string) (applica
 		}
 	}
 	return application.WorkspaceAgent{}, false
+}
+
+func workspaceFilterOptions(page web.Page) workspaceFilters {
+	statuses := []filterOption{{Value: toneWorking, Label: page.T(wsKeyFilterTone + toneWorking)}, {Value: toneThinking, Label: page.T(wsKeyFilterTone + toneThinking)}, {Value: toneReplied, Label: page.T(wsKeyFilterTone + toneReplied)}}
+	families := make([]filterOption, 0, len(filterFamilies))
+	for _, family := range filterFamilies {
+		families = append(families, filterOption{Value: family, Label: familyLabel(family)})
+	}
+	return workspaceFilters{Statuses: statuses, Families: families}
 }

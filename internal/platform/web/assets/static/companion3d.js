@@ -23,30 +23,30 @@
   blinkDurationSec: 0.16,
   smileWeight: 0.28,
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
-});
+  });
 
-function clampZoom(zoom, limits = DEFAULTS) {
+  function clampZoom(zoom, limits = DEFAULTS) {
   if (!Number.isFinite(zoom)) {
     return limits.defaultZoom;
   }
   return Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom));
-}
+  }
 
-function stepZoom(zoom, direction, limits = DEFAULTS) {
+  function stepZoom(zoom, direction, limits = DEFAULTS) {
   const step = limits.zoomStep ?? DEFAULTS.zoomStep;
   return clampZoom(zoom + direction * step, limits);
-}
+  }
 
-function clampOrbit(yaw, pitch, limits = DEFAULTS) {
+  function clampOrbit(yaw, pitch, limits = DEFAULTS) {
   const safeYaw = Number.isFinite(yaw) ? yaw : 0;
   const safePitch = Number.isFinite(pitch) ? pitch : 0;
   return {
     yaw: Math.min(limits.maxYaw, Math.max(limits.minYaw, safeYaw)),
     pitch: Math.min(limits.maxPitch, Math.max(limits.minPitch, safePitch)),
   };
-}
+  }
 
-function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
+  function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
   const fps = maxFps > 0 ? maxFps : DEFAULTS.maxFps;
   const minIntervalMs = 1000 / fps;
   let lastMs = -Infinity;
@@ -63,9 +63,9 @@ function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
       lastMs = -Infinity;
     },
   };
-}
+  }
 
-function computeIdlePose(timeSec) {
+  function computeIdlePose(timeSec) {
   const t = Number.isFinite(timeSec) ? timeSec : 0;
   return {
     breathY: Math.sin(t * 1.9) * 0.005,
@@ -78,9 +78,9 @@ function computeIdlePose(timeSec) {
     leftLowerArmY: -0.22,
     rightLowerArmY: 0.22,
   };
-}
+  }
 
-function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durationSec = DEFAULTS.blinkDurationSec) {
+  function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durationSec = DEFAULTS.blinkDurationSec) {
   if (!Number.isFinite(timeSec) || periodSec <= 0 || durationSec <= 0) {
     return 0;
   }
@@ -91,9 +91,9 @@ function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durati
   }
   const u = (phase - windowStart) / durationSec;
   return Math.sin(u * Math.PI);
-}
+  }
 
-function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
+  function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
   if (!Number.isFinite(elapsedSec) || elapsedSec < 0 || elapsedSec >= durationSec || durationSec <= 0) {
     return {
       active: false,
@@ -129,16 +129,16 @@ function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
     handX: 0,
     handZ: osc * 0.18,
   };
-}
+  }
 
-function computeTalkingWeight(timeSec, talking) {
+  function computeTalkingWeight(timeSec, talking) {
   if (!talking || !Number.isFinite(timeSec)) {
     return 0;
   }
   return (0.5 + 0.5 * Math.sin(timeSec * 14)) * 0.55;
-}
+  }
 
-function createNoopController() {
+  function createNoopController() {
   return {
     play() {},
     pause() {},
@@ -147,9 +147,9 @@ function createNoopController() {
     resetView() {},
     dispose() {},
   };
-}
+  }
 
-function hasWebGL(doc) {
+  function hasWebGL(doc) {
   try {
     const test = doc.createElement('canvas');
     const gl = test.getContext('webgl2') || test.getContext('webgl');
@@ -161,9 +161,9 @@ function hasWebGL(doc) {
   } catch {
     return false;
   }
-}
+  }
 
-function mapSampler(engine, sampler) {
+  function mapSampler(engine, sampler) {
   const filters = {
     9728: engine.NearestFilter,
     9729: engine.LinearFilter,
@@ -183,9 +183,9 @@ function mapSampler(engine, sampler) {
     wrapS: wraps[sampler?.wrapS] ?? engine.RepeatWrapping,
     wrapT: wraps[sampler?.wrapT] ?? engine.RepeatWrapping,
   };
-}
+  }
 
-function registerCspTexturePlugin(loader, engine) {
+  function registerCspTexturePlugin(loader, engine) {
   const bitmapCache = new Map();
   loader.register((parser) => ({
     name: 'QW_CSP_TEXTURE',
@@ -225,16 +225,16 @@ function registerCspTexturePlugin(loader, engine) {
       });
     },
   }));
-}
+  }
 
-function makeIcon(doc, kind) {
+  function makeIcon(doc, kind) {
   const icon = doc.createElement('span');
   icon.className = `c3d-icon c3d-ic-${kind}`;
   icon.setAttribute('aria-hidden', 'true');
   return icon;
-}
+  }
 
-function buildControls(doc, labels, handlers) {
+  function buildControls(doc, labels, handlers) {
   const topWrap = doc.createElement('div');
   topWrap.className = 'c3d-controls c3d-controls-top';
   const bottomWrap = doc.createElement('div');
@@ -256,9 +256,9 @@ function buildControls(doc, labels, handlers) {
   makeBtn(topWrap, 'reset', labels.reset, handlers.onReset);
   const toggleBtn = makeBtn(bottomWrap, 'pause', labels.pause, handlers.onTogglePlay);
   return { topWrap, bottomWrap, toggleBtn };
-}
+  }
 
-function frameCompanion(engine, vrm, camera) {
+  function frameCompanion(engine, vrm, camera) {
   const box = new engine.Box3().setFromObject(vrm.scene);
   const size = box.getSize(new engine.Vector3());
   const center = box.getCenter(new engine.Vector3());
@@ -278,17 +278,17 @@ function frameCompanion(engine, vrm, camera) {
   camera.far = 20;
   camera.updateProjectionMatrix();
   return { targetX: center.x, targetY: focusY, targetZ: center.z, baseDistance, halfHeight };
-}
+  }
 
-function setBoneRot(vrm, name, x, y, z) {
+  function setBoneRot(vrm, name, x, y, z) {
   const bone = vrm.humanoid?.getNormalizedBoneNode(name);
   if (!bone) {
     return;
   }
   bone.rotation.set(x, y, z);
-}
+  }
 
-function applyPose(vrm, elapsedSec, waveStartSec, talking) {
+  function applyPose(vrm, elapsedSec, waveStartSec, talking) {
   const idle = computeIdlePose(elapsedSec);
   const wave = waveStartSec === null
     ? {
@@ -339,9 +339,9 @@ function applyPose(vrm, elapsedSec, waveStartSec, talking) {
     em.setValue('aa', computeTalkingWeight(elapsedSec, talking));
   }
   return wave.active;
-}
+  }
 
-function disposeObject(root) {
+  function disposeObject(root) {
   if (!root) {
     return;
   }
@@ -364,9 +364,13 @@ function disposeObject(root) {
       }
     }
   });
-}
+  }
 
-function validateLabels(labels) {
+  function hasCommandModifier(ev) {
+  return Boolean(ev.ctrlKey || ev.metaKey || ev.altKey);
+  }
+
+  function validateLabels(labels) {
   if (!labels || typeof labels !== 'object') {
     throw new TypeError('companion3d: options.labels is required');
   }
@@ -379,9 +383,9 @@ function validateLabels(labels) {
     out[key] = value;
   }
   return out;
-}
+  }
 
-function mountCompanion(element, options = {}) {
+  function mountCompanion(element, options = {}) {
   const labels = validateLabels(options.labels);
   const doc = element?.ownerDocument ?? globalThis.document;
   const win = doc?.defaultView ?? globalThis.window;
@@ -404,7 +408,7 @@ function mountCompanion(element, options = {}) {
   stage.setAttribute('aria-label', labels.stage);
 
   let disposed = false;
-  let paused = reducedMotion;
+  let paused = typeof options.paused === 'boolean' ? options.paused : reducedMotion;
   let visible = !doc.hidden;
   let inView = true;
   let talking = false;
@@ -588,6 +592,7 @@ function mountCompanion(element, options = {}) {
   }
 
   function onKeyDown(ev) {
+    if (hasCommandModifier(ev)) return;
     switch (ev.key) {
       case '+':
       case '=':
@@ -638,12 +643,14 @@ function mountCompanion(element, options = {}) {
       if (disposed) return;
       paused = false;
       syncPlayButton();
+      options.onPausedChange?.(paused);
       updateLoopState();
     },
     pause() {
       if (disposed) return;
       paused = true;
       syncPlayButton();
+      options.onPausedChange?.(paused);
       stopLoop();
     },
     wave() {
@@ -789,7 +796,7 @@ function mountCompanion(element, options = {}) {
     });
 
   return controller;
-}
+  }
 
   const api = {
     DEFAULTS,
@@ -803,6 +810,7 @@ function mountCompanion(element, options = {}) {
     computeWavePose,
     computeTalkingWeight,
     validateLabels,
+    hasCommandModifier,
     mountCompanion,
   };
 

@@ -1,8 +1,6 @@
 package api
 
 import (
-	"math"
-	"strconv"
 	"unicode/utf8"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -10,132 +8,163 @@ import (
 )
 
 const (
-	graphWidth         = 300.0
-	graphHeight        = 440.0
-	graphCenterX       = 150.0
-	graphLeadYEmpty    = 210.0
-	graphLeadYTop      = 38.0
-	graphLeadLabelOff  = 4.0
-	graphColLeft       = 76.0
-	graphColRight      = 224.0
-	graphRowSingleY    = 180.0
-	graphRowTop        = 104.0
-	graphRowBottom     = 404.0
-	graphMaxRowPitch   = 74.0
-	graphMaxNodes      = 12
-	graphPillHeight    = 24.0
-	graphPillHalfH     = 12.0
-	graphPillMaxWidth  = 132.0
-	graphPillMinWidth  = 64.0
-	graphPillPadding   = 18.0
-	graphCharWidth     = 7.2
-	graphLabelBaseline = 4.0
-	graphTypeOffset    = 25.0
-	graphMaxLabelRunes = 14
-	graphMaxTypeRunes  = 16
-	coordRound         = 10.0
-	coordPrecision     = 1
+	graphMaxNameRunes  = 20
+	graphMaxModelRunes = 22
+	graphMaxStateRunes = 24
+	graphNameBaseline  = 18.0
+	graphModelBaseline = 32.0
+	graphMetaBaseline  = 45.0
+	graphStateBaseline = 57.0
+	graphTagChar       = 6.4
+	graphTagPadding    = 12.0
+	graphTagHeight     = 16.0
+	graphTextCentre    = 4.0
 )
 
-type graphBox struct {
-	left, top, right, bottom float64
+type workspaceGraphView struct {
+	Empty           bool
+	Width           string
+	Height          string
+	Root            graphRectView
+	RootLabel       string
+	RootTextY       string
+	Paths           []string
+	Leads           []graphLeadView
+	Tags            []graphTagView
+	HiddenLeads     string
+	HiddenSubagents string
+	HasHidden       bool
 }
 
-type workspaceGraphView struct {
-	CX        string
-	CY        string
-	LeadTextY string
-	LeadClass string
-	LeadLabel string
-	Empty     bool
-	Nodes     []graphNodeView
+type graphRectView struct {
+	X, Y, W, H string
+	CX, CY     string
+}
+
+type graphLeadView struct {
+	graphNodeView
+	Subagents []graphNodeView
 }
 
 type graphNodeView struct {
-	Label     string
-	Type      string
-	Title     string
-	NodeClass string
-	X         string
-	Y         string
-	RectX     string
-	RectY     string
-	Width     string
-	LabelY    string
-	TypeY     string
+	Href   string
+	Title  string
+	Name   string
+	Model  string
+	Meta   string
+	State  string
+	Class  string
+	Rect   graphRectView
+	NameY  string
+	ModelY string
+	MetaY  string
+	StateY string
 }
 
-func workspaceGraphViews(page web.Page, graph application.Graph) workspaceGraphView {
-	count := min(len(graph.Nodes), graphMaxNodes)
-	cy := graphLeadYEmpty
-	if count > 0 {
-		cy = graphLeadYTop
-	}
-	nodes := make([]graphNodeView, 0, count)
-	for index, node := range graph.Nodes[:count] {
-		nodes = append(nodes, graphNodeFor(page, index, count, node))
-	}
-	return workspaceGraphView{
-		CX:        formatCoord(graphCenterX),
-		CY:        formatCoord(cy),
-		LeadTextY: formatCoord(cy + graphLeadLabelOff),
-		LeadClass: strokeClass(graph.LeadFamily),
-		LeadLabel: page.T(wsKeyGraphLead),
-		Empty:     count == 0,
-		Nodes:     nodes,
-	}
+type graphTagView struct {
+	Text  string
+	RectX string
+	RectY string
+	RectW string
+	H     string
+	X     string
+	Y     string
 }
 
-func graphNodeFor(page web.Page, index, count int, node application.GraphNode) graphNodeView {
-	x, y := placeNode(index, count)
-	fullLabel := typeLabel(page, node.Type)
-	fullType := nodeActivity(page, node)
-	label := truncateRunes(fullLabel, graphMaxLabelRunes)
-	activity := truncateRunes(fullType, graphMaxTypeRunes)
-	width := pillWidth(label)
+func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelResult) workspaceGraphView {
+	shapes := make([]graphLeadShape, 0, len(graph.Leads))
+	for _, lead := range graph.Leads {
+		shapes = append(shapes, graphLeadShape{Subagents: len(lead.Subagents), Delegating: lead.Delegating})
+	}
+	layout := layoutGraph(shapes)
+	view := workspaceGraphView{
+		Empty:     len(graph.Leads) == 0,
+		Width:     formatCoord(layout.Width),
+		Height:    formatCoord(layout.Height),
+		Root:      rectView(layout.Root),
+		RootLabel: page.T(wsKeyGraphRoot),
+		RootTextY: formatCoord(layout.Root.Y + layout.Root.H/2 + graphTextCentre),
+		Paths:     layout.Paths,
+	}
+	for index, lead := range graph.Leads {
+		leadActivity := lead.Activity
+		if chat.WaitingCLI[lead.ID] {
+			leadActivity.Kind = activityWait
+		}
+		leadNode := graphNodeFor(page, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index], workspaceHref(lead.ID, chat.LeadByCLISession))
+		group := graphLeadView{graphNodeView: leadNode}
+		for position, child := range lead.Subagents {
+			group.Subagents = append(group.Subagents, graphNodeFor(page, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position], agentSelectHref(child.ID)))
+		}
+		view.Leads = append(view.Leads, group)
+	}
+	for _, point := range layout.Delegating {
+		view.Tags = append(view.Tags, delegatingTag(page.T(wsKeyGraphDelegating), point))
+	}
+	if graph.HiddenLeads > 0 {
+		view.HiddenLeads = page.T(wsKeyGraphHiddenLeads, graph.HiddenLeads)
+	}
+	if graph.HiddenSubagents > 0 {
+		view.HiddenSubagents = page.T(wsKeyGraphHiddenSubs, graph.HiddenSubagents)
+	}
+	view.HasHidden = graph.HiddenLeads > 0 || graph.HiddenSubagents > 0
+	return view
+}
+
+func graphNodeFor(page web.Page, agentType, model, family string, tokens int64, activity application.Activity, running bool, rect graphRect, href string) graphNodeView {
+	name := typeLabel(page, agentType)
+	modelLabel := agentModelLabel(page, model, family)
+	state := page.T(keyStatusFinished)
+	if running {
+		state = page.T(keyActivityPrefix + activity.Kind)
+	}
+	meta := page.T(wsKeyAgentTokens, page.Compact(tokens))
+	top := rect.Y
 	return graphNodeView{
-		Label:     label,
-		Type:      activity,
-		Title:     fullLabel + " · " + fullType,
-		NodeClass: strokeClass(node.Family),
-		X:         formatCoord(x),
-		Y:         formatCoord(y),
-		RectX:     formatCoord(x - width/2),
-		RectY:     formatCoord(y - graphPillHalfH),
-		Width:     formatCoord(width),
-		LabelY:    formatCoord(y + graphLabelBaseline),
-		TypeY:     formatCoord(y + graphTypeOffset),
+		Href:   href,
+		Title:  name + " · " + modelLabel + " · " + meta,
+		Name:   truncateRunes(name, graphMaxNameRunes),
+		Model:  truncateRunes(modelLabel, graphMaxModelRunes),
+		Meta:   meta,
+		State:  truncateRunes(state, graphMaxStateRunes),
+		Class:  nodeStateClass(running),
+		Rect:   rectView(rect),
+		NameY:  formatCoord(top + graphNameBaseline),
+		ModelY: formatCoord(top + graphModelBaseline),
+		MetaY:  formatCoord(top + graphMetaBaseline),
+		StateY: formatCoord(top + graphStateBaseline),
 	}
 }
 
-func nodeActivity(page web.Page, node application.GraphNode) string {
-	if !node.Running {
-		return page.T(keyStatusFinished)
+func nodeStateClass(running bool) string {
+	if running {
+		return "is-running"
 	}
-	return page.T(keyActivityPrefix + node.Activity.Kind)
+	return "is-finished"
 }
 
-func placeNode(index, count int) (x, y float64) {
-	if count <= 1 {
-		return graphCenterX, graphRowSingleY
+func delegatingTag(text string, point graphPoint) graphTagView {
+	width := float64(utf8.RuneCountInString(text))*graphTagChar + graphTagPadding
+	return graphTagView{
+		Text:  text,
+		RectX: formatCoord(point.X - width/2),
+		RectY: formatCoord(point.Y - graphTagHeight/2),
+		RectW: formatCoord(width),
+		H:     formatCoord(graphTagHeight),
+		X:     formatCoord(point.X),
+		Y:     formatCoord(point.Y + graphTagHeight/4),
 	}
-	rows := (count + 1) / 2
-	row := index / 2
-	col := index % 2
-	x = graphColLeft
-	if col == 1 {
-		x = graphColRight
+}
+
+func rectView(rect graphRect) graphRectView {
+	return graphRectView{
+		X:  formatCoord(rect.X),
+		Y:  formatCoord(rect.Y),
+		W:  formatCoord(rect.W),
+		H:  formatCoord(rect.H),
+		CX: formatCoord(rect.X + rect.W/2),
+		CY: formatCoord(rect.Y + rect.H/2),
 	}
-	if row == rows-1 && count%2 == 1 {
-		x = graphCenterX
-	}
-	if rows == 1 {
-		return x, graphRowSingleY
-	}
-	span := graphRowBottom - graphRowTop
-	pitch := min(graphMaxRowPitch, span/float64(rows-1))
-	startY := graphRowTop + (span-pitch*float64(rows-1))/2
-	return x, startY + float64(row)*pitch
 }
 
 func truncateRunes(s string, maxRunes int) string {
@@ -144,14 +173,4 @@ func truncateRunes(s string, maxRunes int) string {
 	}
 	runes := []rune(s)
 	return string(runes[:maxRunes-1]) + "…"
-}
-
-func pillWidth(label string) float64 {
-	w := float64(utf8.RuneCountInString(label))*graphCharWidth + graphPillPadding
-	return min(max(w, graphPillMinWidth), graphPillMaxWidth)
-}
-
-func formatCoord(value float64) string {
-	rounded := math.Round(value*coordRound) / coordRound
-	return strconv.FormatFloat(rounded, 'f', coordPrecision, 64)
 }

@@ -9,12 +9,18 @@ qworkflows reads the transcripts that Claude Code and agy already write. It send
 | Page | What it is for |
 | --- | --- |
 | Overview | One room per piece of work with what each agent is doing now, tokens and cost by model, work grouped by ticket or branch |
-| Workspace | Running agents with a delegation graph, recent activity and a live conversation |
-| Chat | Start a lead in an allowed project, talk to it, allow or deny its actions |
+| Workspace | Running agents, a delegation graph, recent activity and a 3D companion that says what needs you. Terminal opens the conversation of an agent beside them |
+| Chat | Opens in Workspace. Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
 | Usage | Daily tokens and estimated cost by model, project and agent |
 
 Costs are estimates at the API list price. On a claude.ai plan you do not pay these amounts.
+
+## Companion
+
+The 3D companion is served by qworkflows itself and makes no external requests. It stops when it is paused, hidden or off screen, follows the reduced motion setting of your system, and shows a picture when WebGL is not available.
+
+To use your own character, replace `internal/platform/web/assets/static/models/companion.vrm` with another VRM file, ideally under 3 MB, and run `make build`. The source and licence of the included model are in `COMPANION-LICENSE` in the same folder.
 
 ## Install
 

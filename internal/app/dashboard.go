@@ -60,6 +60,7 @@ func (a chatPanelAdapter) RenderPanel(r *http.Request, page web.Page, leadID str
 		HasSelectedLead:  res.HasSelectedLead,
 		SelectedLeadID:   res.SelectedLeadID,
 		LeadByCLISession: res.LeadByCLISession,
+		WaitingCLI:       res.WaitingCLI,
 	}, nil
 }
 

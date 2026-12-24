@@ -10,56 +10,73 @@ import (
 	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
 
-func nodeIDs(nodes []GraphNode) []string {
-	ids := make([]string, 0, len(nodes))
-	for _, node := range nodes {
+func leadIDs(graph Graph) []string {
+	ids := make([]string, 0, len(graph.Leads))
+	for _, lead := range graph.Leads {
+		ids = append(ids, lead.ID)
+	}
+	return ids
+}
+
+func subIDs(lead GraphLead) []string {
+	ids := make([]string, 0, len(lead.Subagents))
+	for _, node := range lead.Subagents {
 		ids = append(ids, node.ID)
 	}
 	return ids
 }
 
-func TestBuildGraphCentreRules(t *testing.T) {
-	leadRunning := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
-	leadOlder := demoLead("lead-old", agentsdomain.StatusRunning, testNow.Add(-time.Minute))
-	leadFinished := demoLead("lead-done", agentsdomain.StatusFinished, testNow.Add(-time.Hour))
-	subOfFinished := demoSub("sub-done", "lead-done", agentsdomain.StatusRunning, testNow, testNow)
-	orphan := demoSub("sub-orphan", "lead-gone", agentsdomain.StatusRunning, testNow, testNow)
-	all := []agentsapp.Summary{leadRunning, leadOlder, leadFinished, subOfFinished, orphan}
-	running := filterAgents(all, isRunning)
-	tests := []struct {
-		name     string
-		selected agentsapp.Summary
-		wantLead string
-	}{
-		{"selected lead is the centre", leadOlder, "lead-old"},
-		{"subagent centres on its parent even when parent finished", subOfFinished, "lead-done"},
-		{"subagent without parent centres on most recent running lead", orphan, "lead-alice"},
-		{"empty selection gives empty graph", agentsapp.Summary{}, ""},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			graph := buildGraph(all, running, tt.selected, testNow)
+func buildGraphFrom(all []agentsapp.Summary) Graph {
+	return buildGraph(all, filterAgents(all, isRunning), testNow)
+}
 
-			if graph.LeadID != tt.wantLead {
-				t.Fatalf("LeadID = %q, want %q", graph.LeadID, tt.wantLead)
-			}
-		})
+func TestBuildGraphListsRunningLeadsMostRecentFirst(t *testing.T) {
+	older := demoLead("lead-old", agentsdomain.StatusRunning, testNow.Add(-time.Minute))
+	latest := demoLead("lead-new", agentsdomain.StatusRunning, testNow)
+	finished := demoLead("lead-done", agentsdomain.StatusFinished, testNow)
+
+	graph := buildGraphFrom([]agentsapp.Summary{older, latest, finished})
+
+	if want := []string{"lead-new", "lead-old"}; !reflect.DeepEqual(leadIDs(graph), want) {
+		t.Fatalf("leads = %v, want %v", leadIDs(graph), want)
 	}
 }
 
-func TestBuildGraphSubagentWithoutAnyRunningLeadIsEmpty(t *testing.T) {
-	finishedLead := demoLead("lead-done", agentsdomain.StatusFinished, testNow.Add(-time.Hour))
-	orphan := demoSub("sub-orphan", "lead-gone", agentsdomain.StatusRunning, testNow, testNow)
-	all := []agentsapp.Summary{finishedLead, orphan}
+func TestBuildGraphAttachesSubagentsOnlyToTheirLead(t *testing.T) {
+	alice := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
+	bob := demoLead("lead-bob", agentsdomain.StatusRunning, testNow.Add(-time.Minute))
+	all := []agentsapp.Summary{
+		alice, bob,
+		demoSub("sub-a", alice.ID, agentsdomain.StatusRunning, testNow, testNow),
+		demoSub("sub-b", bob.ID, agentsdomain.StatusFinished, testNow.Add(-time.Minute), testNow.Add(-time.Minute)),
+		demoSub("sub-orphan", "lead-gone", agentsdomain.StatusRunning, testNow, testNow),
+	}
 
-	graph := buildGraph(all, filterAgents(all, isRunning), orphan, testNow)
+	graph := buildGraphFrom(all)
+
+	if got := subIDs(graph.Leads[0]); !reflect.DeepEqual(got, []string{"sub-a"}) {
+		t.Errorf("alice subagents = %v", got)
+	}
+	if got := subIDs(graph.Leads[1]); !reflect.DeepEqual(got, []string{"sub-b"}) {
+		t.Errorf("bob subagents = %v", got)
+	}
+	if graph.Leads[0].Delegating != true || graph.Leads[1].Delegating != false {
+		t.Errorf("delegating flags = %v, %v", graph.Leads[0].Delegating, graph.Leads[1].Delegating)
+	}
+}
+
+func TestBuildGraphSubagentWithoutRunningLeadIsNotShown(t *testing.T) {
+	finished := demoLead("lead-done", agentsdomain.StatusFinished, testNow.Add(-time.Hour))
+	orphan := demoSub("sub-orphan", finished.ID, agentsdomain.StatusRunning, testNow, testNow)
+
+	graph := buildGraphFrom([]agentsapp.Summary{finished, orphan})
 
 	if !reflect.DeepEqual(graph, Graph{}) {
 		t.Fatalf("graph = %+v, want empty", graph)
 	}
 }
 
-func TestBuildGraphNodesFilterByWindowAndOrder(t *testing.T) {
+func TestBuildGraphSubagentWindowKeepsRecentFinished(t *testing.T) {
 	lead := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
 	recent := testNow.Add(-graphWindow + time.Second)
 	stale := testNow.Add(-graphWindow - time.Second)
@@ -70,18 +87,20 @@ func TestBuildGraphNodesFilterByWindowAndOrder(t *testing.T) {
 		demoSub("sub-first", lead.ID, agentsdomain.StatusRunning, testNow.Add(-5*time.Minute), testNow),
 		demoSub("sub-recent", lead.ID, agentsdomain.StatusFinished, testNow.Add(-9*time.Minute), recent),
 		demoSub("sub-stale", lead.ID, agentsdomain.StatusFinished, testNow.Add(-9*time.Minute), stale),
-		demoSub("sub-other", "lead-other", agentsdomain.StatusRunning, testNow, testNow),
 	}
 
-	graph := buildGraph(all, filterAgents(all, isRunning), lead, testNow)
+	graph := buildGraphFrom(all)
 
 	want := []string{"sub-first", "sub-a", "sub-b", "sub-recent"}
-	if got := nodeIDs(graph.Nodes); !reflect.DeepEqual(got, want) {
-		t.Fatalf("node ids = %v, want %v", got, want)
+	if got := subIDs(graph.Leads[0]); !reflect.DeepEqual(got, want) {
+		t.Fatalf("subagents = %v, want %v", got, want)
+	}
+	if graph.HiddenSubagents != 0 {
+		t.Errorf("HiddenSubagents = %d, want 0: stale finished agents leave the window, they are not hidden", graph.HiddenSubagents)
 	}
 }
 
-func TestBuildGraphNodesCappedAtMaxGraphNodes(t *testing.T) {
+func TestBuildGraphCapsSubagentsAndCountsHidden(t *testing.T) {
 	lead := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
 	all := []agentsapp.Summary{lead}
 	for index := range maxGraphNodes + 3 {
@@ -89,23 +108,16 @@ func TestBuildGraphNodesCappedAtMaxGraphNodes(t *testing.T) {
 		all = append(all, demoSub(id, lead.ID, agentsdomain.StatusRunning, testNow.Add(time.Duration(index)*time.Second), testNow))
 	}
 
-	graph := buildGraph(all, filterAgents(all, isRunning), lead, testNow)
+	graph := buildGraphFrom(all)
 
-	if len(graph.Nodes) != maxGraphNodes {
-		t.Fatalf("node count = %d, want %d", len(graph.Nodes), maxGraphNodes)
+	if got := len(graph.Leads[0].Subagents); got != maxGraphNodes {
+		t.Fatalf("subagent count = %d, want %d", got, maxGraphNodes)
 	}
-	if graph.Nodes[0].ID != "sub-0" || graph.Nodes[0].Family != agentsdomain.FamilySonnet || graph.Nodes[0].Type != "dev-agent" {
-		t.Errorf("first node = %+v", graph.Nodes[0])
+	if graph.HiddenSubagents != 3 {
+		t.Errorf("HiddenSubagents = %d, want 3", graph.HiddenSubagents)
 	}
-}
-
-func TestBuildGraphSetsLeadFamilyAndID(t *testing.T) {
-	lead := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
-
-	graph := buildGraph([]agentsapp.Summary{lead}, []agentsapp.Summary{lead}, lead, testNow)
-
-	if graph.LeadID != "lead-alice" || graph.LeadFamily != agentsdomain.FamilyOpus {
-		t.Fatalf("graph = %+v", graph)
+	if first := graph.Leads[0].Subagents[0]; first.ID != "sub-0" || first.Family != agentsdomain.FamilySonnet || first.Type != "dev-agent" {
+		t.Errorf("first node = %+v", first)
 	}
 }
 
@@ -122,10 +134,28 @@ func TestBuildGraphCapKeepsRunningAndMostRecentSubagents(t *testing.T) {
 		demoSub("late-finished", lead.ID, agentsdomain.StatusFinished, testNow, testNow.Add(-time.Second)),
 	)
 
-	graph := buildGraph(all, filterAgents(all, isRunning), lead, testNow)
+	ids := subIDs(buildGraphFrom(all).Leads[0])
 
-	ids := nodeIDs(graph.Nodes)
 	if len(ids) != maxGraphNodes || ids[0] != "late-running" || ids[1] != "late-finished" {
 		t.Fatalf("node ids = %v, want running then most recent first", ids)
+	}
+}
+
+func TestBuildGraphCapsLeadsAndCountsHiddenLeads(t *testing.T) {
+	var all []agentsapp.Summary
+	for index := range maxGraphLeads + 2 {
+		all = append(all, demoLead("lead-"+strconv.Itoa(index), agentsdomain.StatusRunning, testNow.Add(-time.Duration(index)*time.Minute)))
+	}
+
+	graph := buildGraphFrom(all)
+
+	if len(graph.Leads) != maxGraphLeads || graph.HiddenLeads != 2 {
+		t.Fatalf("leads = %d, hidden = %d", len(graph.Leads), graph.HiddenLeads)
+	}
+}
+
+func TestBuildGraphEmptyWithoutRunningLead(t *testing.T) {
+	if graph := buildGraph(nil, nil, testNow); !reflect.DeepEqual(graph, Graph{}) {
+		t.Fatalf("graph = %+v, want empty", graph)
 	}
 }

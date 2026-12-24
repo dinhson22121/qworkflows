@@ -95,7 +95,15 @@ func translated(page web.Page, key string) string {
 	return value
 }
 
+const (
+	agentTypeSelf    = "self"
+	agentTypeGeneral = "general-purpose"
+)
+
 func typeLabel(page web.Page, agentType string) string {
+	if agentType == agentTypeSelf {
+		agentType = agentTypeGeneral
+	}
 	if label := translated(page, keyTypePrefix+agentType); label != "" {
 		return label
 	}

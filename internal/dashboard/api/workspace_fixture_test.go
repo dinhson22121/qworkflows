@@ -50,14 +50,24 @@ func richWorkspace() application.Workspace {
 			{ID: "agent-2", Type: wsXSSPayload, Family: "opus", Task: wsXSSPayload, Tokens: 12400},
 		},
 		Graph: application.Graph{
-			LeadID:     "lead-1",
-			LeadFamily: "opus",
-			Nodes: []application.GraphNode{
-				{ID: "agent-1", Type: "tdd-guide", Family: "haiku"},
-				{ID: "agent-2", Type: wsXSSPayload, Family: "sonnet"},
-				{ID: "agent-3", Type: "ui-designer", Family: "sonnet"},
-				{ID: "agent-4", Type: "planner", Family: "opus"},
-			},
+			Leads: []application.GraphLead{{
+				ID:         "lead-1",
+				Type:       "lead",
+				Family:     "opus",
+				Model:      "claude-opus-4-6",
+				Activity:   application.Activity{Kind: "thinking"},
+				Tokens:     900,
+				Delegating: true,
+				Subagents: []application.GraphNode{
+					{ID: "agent-1", Type: "tdd-guide", Family: "haiku", Model: "claude-haiku-4-5", Running: true, Activity: application.Activity{Kind: "testing"}},
+					{ID: "agent-2", Type: wsXSSPayload, Family: "sonnet", Model: "claude-sonnet-5"},
+					{ID: "agent-3", Type: "ui-designer", Family: "sonnet", Model: "claude-sonnet-5", Running: true, Activity: application.Activity{Kind: "editing"}},
+				},
+			}},
+		},
+		Companion: application.Companion{State: application.CompanionBusy, Situation: application.SituationWorking, Agent: application.WorkspaceAgent{ID: "agent-1", Type: "tdd-guide", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing"}}},
+		Console: []application.ConsoleLine{
+			{At: testNow, Type: "tdd-guide", Kind: "testing", Detail: "go test ./..."},
 		},
 		Feed: []application.FeedEntry{
 			{At: testNow, Type: "general-purpose", Kind: application.FeedStarted, Text: "TM-18"},
@@ -86,13 +96,4 @@ func newWorkspaceTestHandler(t *testing.T, usecase WorkspaceUseCase) http.Handle
 		Now:       func() time.Time { return testNow },
 	})
 	return mux
-}
-
-func getWorkspace(t *testing.T, usecase WorkspaceUseCase, target string) string {
-	t.Helper()
-	rec := get(t, newWorkspaceTestHandler(t, usecase), target, nil)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
-	}
-	return rec.Body.String()
 }

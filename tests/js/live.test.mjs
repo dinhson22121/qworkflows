@@ -24,6 +24,10 @@ function fakeElement(id, options = {}) {
     replaceChildren(...nodes) {
       element.replaced = nodes;
     },
+    isEqualNode(other) {
+      return options.markup !== undefined && other.markup === options.markup;
+    },
+    markup: options.markup,
   };
   return element;
 }
@@ -75,6 +79,60 @@ describe('replaceLive', () => {
 
     assert.equal(live.replaceLive(fakeDocument({}), fakeDocument({ live: fakeElement('live') })), false);
     assert.equal(live.replaceLive(fakeDocument({ live: current }), fakeDocument({})), false);
+    assert.equal(current.replaced, null);
+  });
+});
+
+describe('leads_changed', () => {
+  test('a leads_changed event refreshes the live region at once', async () => {
+    const stream = fakeStream();
+    const timers = fakeTimers();
+    let clock = 0;
+    const env = fakeEnv();
+    env.nowFn = () => clock;
+    let calls = 0;
+    env.fetch = () => {
+      calls += 1;
+      return Promise.resolve({ ok: true, status: 200, text: async () => '<main id="live"></main>' });
+    };
+    env.stream = stream;
+    env.setTimeout = timers.setTimeoutFn;
+    env.clearTimeout = timers.clearTimeoutFn;
+
+    live.start(env);
+    stream.emit('leads_changed');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(calls, 1);
+  });
+});
+
+describe('syncRegions', () => {
+  test('replaces the children of the synced regions only', () => {
+    const current = fakeElement('ws-companion-bubble', { children: [{ textContent: 'old' }] });
+    const next = fakeElement('ws-companion-bubble', { children: [{ textContent: 'new' }] });
+    const other = fakeElement('unrelated', { children: [{ textContent: 'kept' }] });
+
+    live.syncRegions(fakeDocument({ 'ws-companion-bubble': current, unrelated: other }), fakeDocument({ 'ws-companion-bubble': next, unrelated: fakeElement('unrelated') }));
+
+    assert.equal(current.replaced.length, 1);
+    assert.equal(other.replaced, null);
+  });
+
+  test('keeps a region whose content is unchanged so focus stays in it', () => {
+    const current = fakeElement('ws-companion-bubble', { markup: '<a>Mở hội thoại</a>' });
+    const next = fakeElement('ws-companion-bubble', { markup: '<a>Mở hội thoại</a>' });
+
+    live.syncRegions(fakeDocument({ 'ws-companion-bubble': current }), fakeDocument({ 'ws-companion-bubble': next }));
+
+    assert.equal(current.replaced, null);
+  });
+
+  test('ignores a region missing on either side', () => {
+    const current = fakeElement('ws-head-live');
+
+    live.syncRegions(fakeDocument({ 'ws-head-live': current }), fakeDocument({}));
+
     assert.equal(current.replaced, null);
   });
 });

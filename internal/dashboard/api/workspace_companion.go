@@ -1,0 +1,109 @@
+package api
+
+import (
+	"encoding/json"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
+)
+
+type companionView struct {
+	StateLabel string
+	Situation  string
+	Bubble     string
+	BubbleHref string
+	BubbleLink string
+	Name       string
+	Watching   string
+	Labels     string
+}
+
+func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
+	view := companionView{
+		StateLabel: page.T(wsKeyCompanionState + string(companion.State)),
+		Situation:  string(companion.Situation),
+		Name:       page.T(wsKeyCompanionName),
+		Watching:   page.Count(companion.Watching, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other"),
+		Labels:     companionLabelsJSON(page),
+	}
+	if leadID, ok := waitingLead(chat); ok {
+		view.StateLabel = page.T(wsKeyCompanionState + string(application.CompanionNeeds))
+		view.Situation = string(application.SituationWaiting)
+		view.Bubble = page.T(wsKeyCompanionAsk)
+		view.BubbleHref = leadHref(leadID)
+		view.BubbleLink = page.T(wsKeyCompanionOpen)
+		return view
+	}
+	view.Bubble = companionMessage(page, companion)
+	if companion.State == application.CompanionNeeds {
+		view.BubbleHref = workspaceHref(companion.Agent.ID, chat.LeadByCLISession)
+		view.BubbleLink = page.T(wsKeyCompanionOpen)
+	}
+	return view
+}
+
+var companionLabelKeys = map[string]string{
+	"zoomIn":  "companion.zoom_in",
+	"zoomOut": "companion.zoom_out",
+	"reset":   "companion.reset",
+	"play":    "companion.play",
+	"pause":   "companion.pause",
+	"stage":   "companion.stage",
+}
+
+func companionLabelsJSON(page web.Page) string {
+	labels := make(map[string]string, len(companionLabelKeys))
+	for name, key := range companionLabelKeys {
+		labels[name] = page.T(key)
+	}
+	data, _ := json.Marshal(labels)
+	return string(data)
+}
+
+func waitingLead(chat ChatPanelResult) (string, bool) {
+	cliIDs := make([]string, 0, len(chat.WaitingCLI))
+	for cliID, waiting := range chat.WaitingCLI {
+		if waiting {
+			cliIDs = append(cliIDs, cliID)
+		}
+	}
+	sort.Strings(cliIDs)
+	for _, cliID := range cliIDs {
+		if leadID := chat.LeadByCLISession[cliID]; leadID != "" {
+			return leadID, true
+		}
+	}
+	return "", false
+}
+
+func leadHref(leadID string) string {
+	return workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+}
+
+func companionMessage(page web.Page, companion application.Companion) string {
+	key := wsKeyCompanionLines + string(companion.Situation) + "." + strconv.Itoa(companion.Variant)
+	switch companion.Situation {
+	case application.SituationWaiting, application.SituationFinished:
+		return page.T(key, agentDisplayName(page, companion.Agent))
+	case application.SituationWorking:
+		return page.T(key, agentDisplayName(page, companion.Agent), lowerFirst(page.T(keyActivityPrefix+companion.Agent.Activity.Kind)))
+	default:
+		return page.T(key)
+	}
+}
+
+func agentDisplayName(page web.Page, agent application.WorkspaceAgent) string {
+	return strings.TrimSpace(typeLabel(page, agent.Type) + " " + agentModelLabel(page, agent.Model, agent.Family))
+}
+
+func lowerFirst(text string) string {
+	runes := []rune(text)
+	if len(runes) == 0 {
+		return ""
+	}
+	return strings.ToLower(string(runes[0])) + string(runes[1:])
+}
