@@ -3,9 +3,9 @@ package api
 import (
 	"go/parser"
 	"go/token"
-	"html/template"
 	"io/fs"
 	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -57,7 +57,7 @@ func TestWorkspaceRendersMockupLayoutWithoutChatByDefault(t *testing.T) {
 	if strings.Contains(body, `class="ws-card ws-conversation"`) {
 		t.Error("chat panel rendered without a choice")
 	}
-	if !strings.Contains(body, `aria-current="page"`) || strings.Contains(body, `href="/chat"`) {
+	if !strings.Contains(body, `href="/workspace" aria-current="page"`) || strings.Contains(body, `href="/chat" aria-current`) {
 		t.Error("workspace nav must be current by default")
 	}
 }
@@ -110,41 +110,42 @@ func TestWorkspaceCompanionShowsStateAndLinksWaitingLead(t *testing.T) {
 
 	body := getWorkspaceWithHeaders(t, ws, "/workspace", chat, englishHeaders)
 
-	for _, want := range []string{"Needs you", "is waiting for your approval.", `class="qw-companion-link" href="/workspace?lead=lead-9"`} {
+	for _, want := range []string{"Needs you", "is waiting for your approval.", `class="qw-companion-link" href="/chat?lead=lead-9"`} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %q", want)
 		}
 	}
 }
 
-func TestWorkspaceRendersPanelChatAndPanelRulesFromQuery(t *testing.T) {
-	chat := &fakeChatPanel{result: ChatPanelResult{
-		HTML:            template.HTML(`<div id="chat-root">chat-body</div>`),
-		HasSelectedLead: true,
-		SelectedLeadID:  "lead-1",
-	}}
-	body := getWorkspaceWith(t, richWorkspace(), "/workspace?panel=chat", chat)
-
-	if !strings.Contains(body, `class="ws-card ws-conversation"`) || !strings.Contains(body, "chat-body") {
-		t.Fatal("panel=chat must render the conversation panel")
+func TestWorkspaceChatQueriesRedirectToChatPage(t *testing.T) {
+	cases := map[string]string{
+		"/workspace?panel=chat":                    "/chat",
+		"/workspace?panel=chat&new=1":              "/chat?new=1",
+		"/workspace?panel=chat&lead=lead-1":        "/chat?lead=lead-1",
+		"/workspace?lead=lead-1":                   "/chat?lead=lead-1",
+		"/workspace?new=1":                         "/chat?new=1",
+		"/workspace?panel=chat&agent=agent-1":      "/chat?agent=agent-1",
+		"/workspace?panel=chat&lead=x%20y&agent=a": "/chat?lead=x+y",
 	}
-	if strings.Contains(body, `data-companion-card`) || strings.Contains(body, `class="ws-console-lines"`) {
-		t.Error("panel must replace the companion and activity column")
-	}
-	if !strings.Contains(body, `href="/workspace"`) || !strings.Contains(body, `class="ws-body is-panel"`) {
-		t.Error("panel needs a close link back to /workspace and the wider layout")
-	}
-	if chat.gotLeadID != "" || chat.gotForce {
-		t.Errorf("panel=chat should ask for the default lead, got %q force=%v", chat.gotLeadID, chat.gotForce)
+	for target, want := range cases {
+		rec := httptest.NewRecorder()
+		mux := http.NewServeMux()
+		RegisterWorkspace(mux, WorkspaceDeps{Workspace: &fakeWorkspace{ws: richWorkspace()}, Renderer: mustRenderer(t), Bundle: mustBundle(t), Now: func() time.Time { return testNow }})
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
+			t.Errorf("%s -> %d %q, want 303 %q", target, rec.Code, rec.Header().Get("Location"), want)
+		}
 	}
 }
 
 func TestWorkspaceAgentQueryOpensReadOnlyTerminal(t *testing.T) {
-	chat := &fakeChatPanel{}
-	body := getWorkspaceWith(t, richWorkspace(), "/workspace?agent=agent-1", chat)
+	body := getWorkspaceWith(t, richWorkspace(), "/workspace?agent=agent-1", &fakeChatPanel{})
 
-	if !chat.gotForce || !strings.Contains(body, `id="terminal"`) || !strings.Contains(body, `class="ws-card ws-conversation"`) {
-		t.Fatalf("agent query must open the terminal panel (force=%v)", chat.gotForce)
+	if !strings.Contains(body, `id="terminal"`) || !strings.Contains(body, `class="ws-card ws-conversation"`) {
+		t.Fatal("agent query must open the terminal panel")
+	}
+	if strings.Contains(body, `data-companion-card`) {
+		t.Error("terminal panel must replace the companion column")
 	}
 }
 
@@ -153,7 +154,7 @@ func TestWorkspaceTerminalButtonClosesPanelWhenOpen(t *testing.T) {
 	ws.TerminalID = "lead-1"
 
 	closed := getWorkspaceWith(t, ws, "/workspace", nil)
-	open := getWorkspaceWith(t, ws, "/workspace?panel=chat", &fakeChatPanel{})
+	open := getWorkspaceWith(t, ws, "/workspace?agent=lead-1", &fakeChatPanel{})
 
 	if !strings.Contains(closed, `href="/workspace?agent=lead-1"`) {
 		t.Error("closed panel: Terminal must open the latest lead terminal")
@@ -187,7 +188,7 @@ func TestWorkspaceEscapesUntrustedText(t *testing.T) {
 }
 
 func TestWorkspaceHasNoInlineStylesOrScripts(t *testing.T) {
-	body := getWorkspaceWith(t, richWorkspace(), "/workspace?panel=chat", &fakeChatPanel{})
+	body := getWorkspaceWith(t, richWorkspace(), "/workspace?agent=agent-1", &fakeChatPanel{})
 
 	if strings.Contains(body, ` style="`) {
 		t.Error("inline style attribute found")
@@ -267,16 +268,11 @@ func wsKeySet(bundle *i18n.Bundle, lang i18n.Lang) map[string]bool {
 }
 
 type fakeChatPanel struct {
-	gotLeadID string
-	gotForce  bool
-	result    ChatPanelResult
-	err       error
+	result ChatPanelResult
 }
 
-func (f *fakeChatPanel) RenderPanel(_ *http.Request, _ web.Page, leadID string, forceAgent bool) (ChatPanelResult, error) {
-	f.gotLeadID = leadID
-	f.gotForce = forceAgent
-	return f.result, f.err
+func (f *fakeChatPanel) Index(_ *http.Request) ChatPanelResult {
+	return f.result
 }
 
 func TestDashboardDoesNotImportLeadchat(t *testing.T) {

@@ -29,9 +29,12 @@
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
   const LEADS_EVENT = 'qw:leads';
-  const CHIP_BAR_SELECTOR = '.chat-chips';
+  const CHIP_BAR_SELECTOR = '.chat-thread-list[data-group="leads"]';
   const CHIP_SELECTOR = '.chat-lead[data-lead-id]';
   const CHIP_SELECTED_CLASS = 'is-selected';
+  const CHAT_HREF = '/chat?lead=';
+  const EMPTY_CLASS = 'chat-empty';
+  const LEAD_TITLE_KEY = 'chat.page.lead_title';
 
   const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
 
@@ -246,6 +249,7 @@
   const STATUS_TURN_COMPLETE = 'turn_complete';
   const LEGACY_STATUS_TURN_COMPLETE = 'turn complete';
   const CONTEXT_REGION_ID = 'chat-context';
+  const AUDIT_REGION_ID = 'chat-audit';
 
   function normalizeStatusCode(text) {
     if (text === LEGACY_STATUS_TURN_COMPLETE) {
@@ -299,7 +303,16 @@
     if (wasOpen) {
       current.open = true;
     }
+    replaceAuditRegion(currentDoc, nextDoc);
     return true;
+  }
+
+  function replaceAuditRegion(currentDoc, nextDoc) {
+    const current = currentDoc.getElementById(AUDIT_REGION_ID);
+    const next = nextDoc.getElementById(AUDIT_REGION_ID);
+    if (current && next) {
+      current.replaceChildren(...Array.from(next.childNodes));
+    }
   }
 
   function syncSidebarLead(doc, leadId, stateName, stateLabel) {
@@ -324,17 +337,33 @@
     return updated;
   }
 
-  function buildLeadChip(doc, lead) {
+  function leadTitle(labels, model) {
+    const name = String(model ?? '');
+    const shown = name.charAt(0).toUpperCase() + name.slice(1);
+    return (labels[LEAD_TITLE_KEY] ?? '%s').replace('%s', shown);
+  }
+
+  function buildLeadChip(doc, lead, labels) {
+    const title = leadTitle(labels, lead.model);
+    const state = labelOf(labels, STATE_PREFIX + String(lead.state ?? '')) || String(lead.state ?? '');
     const chip = doc.createElement('a');
-    chip.className = 'chat-lead chat-chip-link';
+    chip.className = 'chat-thread chat-lead';
     chip.setAttribute('data-lead-id', lead.id);
-    chip.setAttribute('href', '/workspace?lead=' + encodeURIComponent(lead.id));
+    chip.setAttribute('data-search', [title, lead.project].join(' ').toLowerCase());
+    chip.setAttribute('href', CHAT_HREF + encodeURIComponent(lead.id));
+    const top = doc.createElement('span');
+    top.className = 'chat-thread-top';
     const dot = doc.createElement('span');
     dot.className = 'chat-dot ' + stateDotClass(lead.state);
     dot.setAttribute('aria-hidden', 'true');
     const name = doc.createElement('span');
-    name.textContent = String(lead.project ?? '');
-    chip.append(dot, name);
+    name.className = 'chat-thread-title';
+    name.textContent = title;
+    top.append(dot, name);
+    const meta = doc.createElement('span');
+    meta.className = 'chat-thread-meta';
+    meta.textContent = [lead.project, state].filter(Boolean).join(' · ');
+    chip.append(top, meta);
     return chip;
   }
 
@@ -342,7 +371,7 @@
     return chip.classList.contains(CHIP_SELECTED_CLASS) || chip.contains(doc.activeElement);
   }
 
-  function syncLeadChips(doc, leads) {
+  function syncLeadChips(doc, leads, labels = {}) {
     const bar = doc.querySelector(CHIP_BAR_SELECTOR);
     if (!bar || !Array.isArray(leads)) {
       return false;
@@ -360,7 +389,10 @@
         dot.className = 'chat-dot ' + stateDotClass(lead.state);
       }
     });
-    bar.prepend(...Array.from(incoming.values(), (lead) => buildLeadChip(doc, lead)));
+    if (incoming.size > 0) {
+      bar.querySelectorAll(':scope > .' + EMPTY_CLASS).forEach((node) => node.remove());
+    }
+    bar.prepend(...Array.from(incoming.values(), (lead) => buildLeadChip(doc, lead, labels)));
     return true;
   }
 
@@ -385,6 +417,7 @@
     replaceContext,
     syncSidebarLead,
     syncLeadChips,
+    buildLeadChip,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -449,9 +482,9 @@
   function buildToolRow(row) {
     const call = el('span', 'tm-call');
     call.append(el('strong', null, row.toolName), '(', el('span', 'tm-args', row.args), ')');
-    const head = el('div', 'tm-tool-head');
+    const head = el('summary', 'tm-tool-head');
     head.append(el('span', 'tm-mark', '⏺'), call);
-    const tool = el('div', 'tm-tool');
+    const tool = el('details', 'tm-tool');
     tool.appendChild(head);
     if (row.result !== null) {
       tool.appendChild(buildToolResult(row));
@@ -568,6 +601,7 @@
         }
         const node = buildRow(row, ctx);
         if (cached) {
+          if (cached.node.open === true) node.open = true;
           cached.node.replaceWith(node);
         } else {
           log.appendChild(node);
@@ -635,25 +669,17 @@
     };
   }
 
-  function bindStart(doc, labels) {
-    const toggle = doc.getElementById('chat-new-toggle');
+  function bindStart(doc, win, labels) {
     const form = doc.getElementById('chat-start');
     const banner = doc.getElementById('chat-start-error');
-    if (!toggle || !form || !banner) {
+    if (!form || !banner) {
       return;
     }
-    toggle.addEventListener('click', () => {
-      form.hidden = !form.hidden;
-      toggle.setAttribute('aria-expanded', String(!form.hidden));
-      if (!form.hidden && typeof form.scrollIntoView === 'function') {
-        form.scrollIntoView({ block: 'nearest' });
-      }
-    });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const body = { project: form.elements.project.value, model: form.elements.model.value };
       postJson(form.getAttribute('action'), body)
-        .then((session) => root.location.assign(`/workspace?lead=${encodeURIComponent(session.id)}`))
+        .then((session) => win.location.assign(`${CHAT_HREF}${encodeURIComponent(session.id)}`))
         .catch((error) => showBanner(banner, errorLabel(labels, error.code)));
     });
   }
@@ -843,13 +869,13 @@
   }
 
   function boot(doc, win) {
-    doc.addEventListener(LEADS_EVENT, (event) => syncLeadChips(doc, event.detail));
     const rootNode = doc.getElementById('chat-root');
     if (!rootNode) {
       return;
     }
     const config = readConfig(rootNode);
-    bindStart(doc, config.labels);
+    doc.addEventListener(LEADS_EVENT, (event) => syncLeadChips(doc, event.detail, config.labels));
+    bindStart(doc, win, config.labels);
     if (config.leadId !== '') {
       bindLead(doc, config, win);
     }

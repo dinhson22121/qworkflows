@@ -3,7 +3,8 @@ package api
 import (
 	"html/template"
 	"net/http"
-	"net/url"
+	"regexp"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
@@ -11,110 +12,87 @@ import (
 )
 
 const (
-	queryLead             = "lead"
-	workspaceRedirect     = "/workspace"
-	queryPanel            = "panel"
-	panelChat             = "chat"
-	chatPanelFragment     = "chat_panel"
-	chatHeadFragment      = "chat_panel_head"
-	chatNewButtonFragment = "chat_new_button"
-	chatStartFormFragment = "chat_start_form"
+	queryLead     = "lead"
+	queryAgent    = "agent"
+	queryNew      = "new"
+	queryThreads  = "threads"
+	chatTemplate  = "chat.html"
+	chatBodyClass = "chat-body"
+	chatTitleKey  = "chat.page.title"
+	navChat       = "chat"
+	recentLimit   = 30
 )
 
-type PanelResult struct {
-	HTML             template.HTML
-	HeadHTML         template.HTML
-	NewButtonHTML    template.HTML
-	StartFormHTML    template.HTML
-	Labels           string
-	HasLeads         bool
-	HasSelectedLead  bool
-	SelectedLeadID   string
-	LeadByCLISession map[string]string
-	WaitingCLI       map[string]bool
+var (
+	// chat_page.js runs before companion.js so it can hold the card back while the context column is hidden.
+	chatScripts  = []string{"typing.js", "terminal.js", "chat.js", "companion3d.js", "chat_page.js", "companion.js"}
+	agentIDRegex = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
+)
+
+type pageData struct {
+	now        time.Time
+	sessions   []application.SessionInfo
+	recorded   []application.RecordedAgent
+	projects   []domain.Project
+	models     []string
+	audit      application.AuditPage
+	selectedID string
+	agent      *application.RecordedAgent
+	showNew    bool
 }
 
-type Panel struct {
-	h handler
-}
-
-func NewPanel(deps Deps) Panel {
-	return Panel{h: handler{deps: withDefaults(deps)}}
-}
-
-func (p Panel) RenderPanel(r *http.Request, page web.Page, leadID string, forceAgent bool) (PanelResult, error) {
-	user := p.h.userOf(r)
-	if user == "" {
-		return PanelResult{}, nil
+func (h handler) chatPage(w http.ResponseWriter, r *http.Request, user string) {
+	query := r.URL.Query()
+	now := h.deps.Now()
+	page := web.NewPage(h.deps.Bundle, r, chatTitleKey, chatBodyClass, chatScripts...).WithNav(navChat)
+	listOnly := query.Get(queryThreads) == "1"
+	data := h.selection(user, query.Get(queryLead), query.Get(queryAgent), query.Get(queryNew) == "1", listOnly, now)
+	projects, models := h.deps.Projects.Execute()
+	data.projects = projects
+	data.models = models
+	if data.selectedID != "" {
+		data.audit = h.deps.Audit.Execute(user, recentAuditFetch)
 	}
-	sessions := p.h.deps.List.Execute(user)
-	leadByCLI := cliSessionMap(sessions)
-	waitingCLI := cliWaitingMap(sessions)
-	selectedID := resolveSelectedLead(sessions, leadID, forceAgent)
-	projects, models := p.h.deps.Projects.Execute()
-	data := pageData{
-		sessions:   sessions,
-		projects:   projects,
-		models:     models,
-		selectedID: selectedID,
+	view := newChatPageView(page, h.deps.Redact, data)
+	view.CompanionHTML = h.companionCard(r, page)
+	h.deps.Renderer.Render(w, http.StatusOK, chatTemplate, view)
+}
+
+// selection picks what the conversation column shows; listOnly (the phone "Threads" view) shows none.
+func (h handler) selection(user, leadParam, agentParam string, showNew, listOnly bool, now time.Time) pageData {
+	sessions := h.deps.List.Execute(user)
+	data := pageData{now: now, sessions: sessions, showNew: showNew, recorded: h.deps.Agents.Recent(now)}
+	agentID := validAgentID(agentParam)
+	if leadID, ok := cliSessionMap(sessions)[agentID]; ok && leadParam == "" {
+		leadParam, agentID = leadID, ""
 	}
-	if selectedID != "" {
-		data.audit = p.h.deps.Audit.Execute(user, recentAuditFetch)
-		view := newChatPageView(page, p.h.deps.Redact, data)
-		html, err := p.h.deps.Renderer.RenderFragment(chatPanelFragment, view)
-		if err != nil {
-			return PanelResult{}, err
+	data.selectedID = resolveSelectedLead(sessions, leadParam, agentID != "" || showNew || listOnly)
+	if data.selectedID == "" && agentID != "" && !listOnly {
+		if agent, found := h.deps.Agents.Find(agentID, now); found {
+			data.agent = &agent
 		}
-		return PanelResult{
-			HTML:             html,
-			HasLeads:         len(sessions) > 0,
-			HasSelectedLead:  true,
-			SelectedLeadID:   selectedID,
-			LeadByCLISession: leadByCLI,
-			WaitingCLI:       waitingCLI,
-		}, nil
 	}
-	view := newChatPageView(page, p.h.deps.Redact, data)
-	if len(sessions) > 0 {
-		headHTML, err := p.h.deps.Renderer.RenderFragment(chatHeadFragment, view)
-		if err != nil {
-			return PanelResult{}, err
-		}
-		return PanelResult{
-			HeadHTML:         headHTML,
-			Labels:           view.Labels,
-			HasLeads:         true,
-			LeadByCLISession: leadByCLI,
-			WaitingCLI:       waitingCLI,
-		}, nil
-	}
-	buttonHTML, err := p.h.deps.Renderer.RenderFragment(chatNewButtonFragment, view)
-	if err != nil {
-		return PanelResult{}, err
-	}
-	formHTML, err := p.h.deps.Renderer.RenderFragment(chatStartFormFragment, view)
-	if err != nil {
-		return PanelResult{}, err
-	}
-	return PanelResult{
-		NewButtonHTML:    buttonHTML,
-		StartFormHTML:    formHTML,
-		Labels:           view.Labels,
-		LeadByCLISession: leadByCLI,
-		WaitingCLI:       waitingCLI,
-	}, nil
+	return data
 }
 
-func (h handler) redirectToWorkspace(w http.ResponseWriter, r *http.Request, _ string) {
-	target := workspaceRedirect + "?" + queryPanel + "=" + panelChat
-	if leadID := r.URL.Query().Get(queryLead); validLeadID(leadID) {
-		target += "&" + queryLead + "=" + url.QueryEscape(leadID)
+func (h handler) companionCard(r *http.Request, page web.Page) template.HTML {
+	if h.deps.Companion == nil {
+		return ""
 	}
-	http.Redirect(w, r, target, http.StatusSeeOther)
+	card, err := h.deps.Companion.Render(r, page)
+	logFailure("companion card", err)
+	return card
 }
 
-func resolveSelectedLead(sessions []application.SessionInfo, requested string, forceAgent bool) string {
-	if forceAgent {
+func validAgentID(raw string) string {
+	if agentIDRegex.MatchString(raw) {
+		return raw
+	}
+	return ""
+}
+
+func resolveSelectedLead(sessions []application.SessionInfo, requested string, forceNone bool) string {
+	if forceNone {
 		return ""
 	}
 	if requested != "" {
@@ -148,6 +126,18 @@ func newestLead(sessions []application.SessionInfo, keep func(application.Sessio
 		}
 	}
 	return best, found
+}
+
+func findSession(sessions []application.SessionInfo, id string) (application.SessionInfo, bool) {
+	if id == "" {
+		return application.SessionInfo{}, false
+	}
+	for _, s := range sessions {
+		if s.ID == id {
+			return s, true
+		}
+	}
+	return application.SessionInfo{}, false
 }
 
 func cliWaitingMap(sessions []application.SessionInfo) map[string]bool {

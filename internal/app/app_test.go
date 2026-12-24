@@ -264,14 +264,17 @@ func TestLeadChatRoutesRequireAuthenticationAndRenderForUser(t *testing.T) {
 	authed := httptest.NewRecorder()
 	handler.ServeHTTP(authed, authedRequest(t, "/api/leads"))
 	page := httptest.NewRecorder()
-	handler.ServeHTTP(page, authedRequest(t, "/chat"))
+	handler.ServeHTTP(page, authedRequest(t, "/chat?new=1"))
 
-	if anon.Code == http.StatusOK || authed.Code != http.StatusOK || page.Code != http.StatusSeeOther || page.Header().Get("Location") != "/workspace?panel=chat" {
-		t.Fatalf("anon=%d authed=%d page=%d loc=%q", anon.Code, authed.Code, page.Code, page.Header().Get("Location"))
+	if anon.Code == http.StatusOK || authed.Code != http.StatusOK || page.Code != http.StatusOK {
+		t.Fatalf("anon=%d authed=%d page=%d", anon.Code, authed.Code, page.Code)
 	}
-	ws := httptest.NewRecorder()
-	handler.ServeHTTP(ws, authedRequest(t, "/workspace?panel=chat"))
-	if ws.Code != http.StatusOK || !strings.Contains(ws.Body.String(), `id="chat-root"`) {
-		t.Fatalf("workspace status=%d missing chat-root", ws.Code)
+	if !strings.Contains(page.Body.String(), `id="chat-start"`) {
+		t.Fatal("/chat?new=1 must render the start form")
+	}
+	legacy := httptest.NewRecorder()
+	handler.ServeHTTP(legacy, authedRequest(t, "/workspace?panel=chat&new=1"))
+	if legacy.Code != http.StatusSeeOther || legacy.Header().Get("Location") != "/chat?new=1" {
+		t.Fatalf("legacy chat link status=%d loc=%q", legacy.Code, legacy.Header().Get("Location"))
 	}
 }

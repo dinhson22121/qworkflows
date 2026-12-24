@@ -11,6 +11,7 @@ import (
 	accountsapi "github.com/dinhson22121/qworkflows/internal/accounts/api"
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
+	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
 	leadchatapp "github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	leadchatdomain "github.com/dinhson22121/qworkflows/internal/leadchat/domain"
@@ -50,6 +51,7 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher
 		Subscribe: leadchatapp.SubscribeLead{Sessions: sessions},
 		Audit:     leadchatapp.ListAudit{Sessions: sessions},
 		Projects:  leadchatapp.ListProjects{Sessions: sessions},
+		Agents:    recordedAgentsAdapter{agents: agents},
 		Terminal:  terminalAdapter{agents: agents, sessions: sessions},
 		Redact:    agentsdomain.Redact,
 		UserOf:    sessionEmail,
@@ -108,4 +110,52 @@ func (a terminalAdapter) Execute(now time.Time) []leadchatapi.TerminalSession {
 		})
 	}
 	return out
+}
+
+type recordedAgentsAdapter struct {
+	agents agentsapp.ListAgents
+}
+
+func (a recordedAgentsAdapter) Recent(now time.Time) []leadchatapp.RecordedAgent {
+	summaries := a.agents.Execute(now)
+	out := make([]leadchatapp.RecordedAgent, 0, len(summaries))
+	for _, s := range summaries {
+		out = append(out, recordedAgentOf(s))
+	}
+	return out
+}
+
+func (a recordedAgentsAdapter) Find(id string, now time.Time) (leadchatapp.RecordedAgent, bool) {
+	for _, s := range a.agents.Execute(now) {
+		if s.ID == id {
+			return recordedAgentOf(s), true
+		}
+	}
+	return leadchatapp.RecordedAgent{}, false
+}
+
+func recordedAgentOf(s agentsapp.Summary) leadchatapp.RecordedAgent {
+	return leadchatapp.RecordedAgent{
+		ID:           s.ID,
+		ParentID:     s.ParentID,
+		Project:      s.Project,
+		Branch:       s.Branch,
+		Ticket:       dashboarddomain.TicketKey(s.Branch),
+		Source:       sourceOf(s.Tool),
+		AgentType:    s.AgentType,
+		Description:  agentsdomain.Redact(s.Description),
+		Model:        agentsdomain.ModelDisplayName(s.Model),
+		Status:       s.Status,
+		Tokens:       s.Tokens.Total(),
+		FirstSeen:    s.FirstSeen,
+		LastActivity: s.LastActivity,
+		Duration:     s.Duration,
+	}
+}
+
+func sourceOf(tool string) string {
+	if tool == agentsdomain.ToolAgy {
+		return leadchatapp.SourceAgy
+	}
+	return leadchatapp.SourceClaudeCode
 }

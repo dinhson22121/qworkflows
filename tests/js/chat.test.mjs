@@ -476,7 +476,7 @@ describe('live lead chips', () => {
   function fakeDoc(chips, activeElement = null) {
     const bar = {
       children: chips,
-      querySelectorAll: () => bar.children.slice(),
+      querySelectorAll: (sel) => (sel.includes('chat-empty') ? [] : bar.children.slice()),
       prepend: (...nodes) => { bar.children.unshift(...nodes); },
     };
     chips.forEach((chip) => {
@@ -484,7 +484,7 @@ describe('live lead chips', () => {
     });
     const doc = {
       activeElement,
-      querySelector: (sel) => (sel === '.chat-chips' ? bar : null),
+      querySelector: (sel) => (sel === '.chat-thread-list[data-group="leads"]' ? bar : null),
       createElement: () => {
         const node = { className: '', attrs: {}, children: [], textContent: '' };
         node.setAttribute = (name, value) => { node.attrs[name] = value; };
@@ -526,9 +526,9 @@ describe('live lead chips', () => {
     const [added] = bar.children;
     assert.equal(bar.children.length, 2);
     assert.equal(added.attrs['data-lead-id'], 'lead-2');
-    assert.equal(added.attrs.href, '/workspace?lead=lead-2');
-    assert.equal(added.children[0].className, 'chat-dot is-busy');
-    assert.equal(added.children[1].textContent, 'other');
+    assert.equal(added.attrs.href, '/chat?lead=lead-2');
+    assert.equal(added.children[0].children[0].className, 'chat-dot is-busy');
+    assert.equal(added.children[1].textContent, 'other · busy');
   });
 
   test('does nothing on a page without a chip bar', () => {

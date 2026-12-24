@@ -1,8 +1,8 @@
 package api
 
 import (
-	"log"
 	"net/http"
+	"net/url"
 	"regexp"
 
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -10,47 +10,37 @@ import (
 
 var agentIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
-const (
-	navWorkspace = "workspace"
-	navChat      = "chat"
-)
-
 func (h workspaceHandler) workspace(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	leadParam := query.Get(queryLead)
-	selected := validAgentID(query.Get(queryAgent))
-	panel := panelFor(query.Get(queryPanel), leadParam, selected)
+	if target, ok := chatRedirect(r.URL.Query()); ok {
+		http.Redirect(w, r, target, http.StatusSeeOther)
+		return
+	}
+	selected := validAgentID(r.URL.Query().Get(queryAgent))
 	now := h.deps.Now()
-	page := web.NewPage(h.deps.Bundle, r, wsKeyTitle, workspaceBodyClass, workspaceScripts...).WithNav(panel.nav())
-	var chat ChatPanelResult
+	page := web.NewPage(h.deps.Bundle, r, wsKeyTitle, workspaceBodyClass, workspaceScripts...).WithNav(navWorkspace)
+	var leads ChatPanelResult
 	if h.deps.Chat != nil {
-		var err error
-		chat, err = h.deps.Chat.RenderPanel(r, page, leadParam, panel.terminal)
-		if err != nil {
-			log.Printf("workspace chat panel: %v", err)
-		}
+		leads = h.deps.Chat.Index(r)
 	}
 	ws := h.deps.Workspace.Execute(selected, now)
-	h.deps.Renderer.Render(w, http.StatusOK, workspaceTemplate, newWorkspaceView(page, ws, now, chat, panel))
+	h.deps.Renderer.Render(w, http.StatusOK, workspaceTemplate, newWorkspaceView(page, ws, now, leads, selected != ""))
 }
 
-type panelState struct {
-	open     bool
-	chat     bool
-	terminal bool
-}
-
-func panelFor(panelParam, leadParam, agentParam string) panelState {
-	terminal := agentParam != "" && leadParam == ""
-	open := panelParam == panelChat || leadParam != "" || agentParam != ""
-	return panelState{open: open, chat: open && !terminal, terminal: terminal}
-}
-
-func (p panelState) nav() string {
-	if p.chat {
-		return navChat
+// chatRedirect sends the old /workspace?panel=chat links and lead links to the Chat page.
+func chatRedirect(query url.Values) (string, bool) {
+	if lead := query.Get(queryLead); lead != "" {
+		return chatPath + "?" + queryLead + "=" + url.QueryEscape(lead), true
 	}
-	return navWorkspace
+	if query.Get(queryNew) == "1" {
+		return chatPath + "?" + queryNew + "=1", true
+	}
+	if query.Get(queryPanel) != panelChat {
+		return "", false
+	}
+	if agent := query.Get(queryAgent); agent != "" {
+		return chatPath + "?" + queryAgent + "=" + url.QueryEscape(agent), true
+	}
+	return chatPath, true
 }
 
 func validAgentID(raw string) string {

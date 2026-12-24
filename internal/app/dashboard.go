@@ -1,6 +1,7 @@
 package app
 
 import (
+	"html/template"
 	"net/http"
 	"os/exec"
 	"time"
@@ -41,27 +42,32 @@ func ghAvailable() bool {
 	return err == nil
 }
 
-type chatPanelAdapter struct {
-	panel leadchatapi.Panel
+type leadIndexAdapter struct {
+	index leadchatapi.LeadIndex
 }
 
-func (a chatPanelAdapter) RenderPanel(r *http.Request, page web.Page, leadID string, forceAgent bool) (dashboardapi.ChatPanelResult, error) {
-	res, err := a.panel.RenderPanel(r, page, leadID, forceAgent)
-	if err != nil {
-		return dashboardapi.ChatPanelResult{}, err
+func (a leadIndexAdapter) Index(r *http.Request) dashboardapi.ChatPanelResult {
+	byCLI, waiting := a.index.Index(r)
+	return dashboardapi.ChatPanelResult{LeadByCLISession: byCLI, WaitingCLI: waiting}
+}
+
+type companionCardAdapter struct {
+	workspace dashboardapp.BuildWorkspace
+	leads     dashboardapi.ChatPanel
+	renderer  *web.Renderer
+}
+
+func (a companionCardAdapter) Render(r *http.Request, page web.Page) (template.HTML, error) {
+	ws := a.workspace.Execute("", time.Now())
+	return dashboardapi.RenderCompanionCard(a.renderer, page, ws.Companion, a.leads.Index(r), "")
+}
+
+func newCompanionCard(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, leads dashboardapi.ChatPanel) companionCardAdapter {
+	return companionCardAdapter{
+		workspace: dashboardapp.BuildWorkspace{Agents: agents, Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile}, Prices: pricesFrom(cfg)},
+		leads:     leads,
+		renderer:  renderer,
 	}
-	return dashboardapi.ChatPanelResult{
-		HTML:             res.HTML,
-		HeadHTML:         res.HeadHTML,
-		NewButtonHTML:    res.NewButtonHTML,
-		StartFormHTML:    res.StartFormHTML,
-		Labels:           res.Labels,
-		HasLeads:         res.HasLeads,
-		HasSelectedLead:  res.HasSelectedLead,
-		SelectedLeadID:   res.SelectedLeadID,
-		LeadByCLISession: res.LeadByCLISession,
-		WaitingCLI:       res.WaitingCLI,
-	}, nil
 }
 
 func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, chat dashboardapi.ChatPanel) dashboardapi.WorkspaceDeps {

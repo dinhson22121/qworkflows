@@ -76,7 +76,7 @@ func TestWorkspaceAgentViewsSearchIncludesModelAndDisplayedFamily(t *testing.T) 
 	page := mustWorkspacePage(t)
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
 		{ID: "a1", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Task: "ship"},
-	}, testNow, ChatPanelResult{}, chatChoice{})
+	}, testNow, ChatPanelResult{}, false)
 	if len(views) != 1 {
 		t.Fatalf("len = %d, want 1", len(views))
 	}
@@ -88,31 +88,29 @@ func TestWorkspaceAgentViewsSearchIncludesModelAndDisplayedFamily(t *testing.T) 
 	}
 }
 
-func TestWorkspaceAgentViewsLinksManagedLeadSessionAndMarksOpenChat(t *testing.T) {
+func TestWorkspaceAgentViewsLinksManagedLeadToChatPage(t *testing.T) {
 	page := mustWorkspacePage(t)
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
 		{ID: "cli-1", Type: "lead", Family: "opus"},
-		{ID: "sub-1", Type: "tdd-guide", Family: "sonnet"},
-	}, testNow, ChatPanelResult{LeadByCLISession: map[string]string{"cli-1": "lead-9"}}, chatChoice{open: true, selectedLeadID: "lead-9"})
-	if views[0].Href != "/workspace?lead=lead-9" || !views[0].Selected {
-		t.Fatalf("managed lead row = %+v, want /workspace?lead=lead-9 selected", views[0])
+		{ID: "sub-1", Type: "tdd-guide", Family: "sonnet", Selected: true},
+	}, testNow, ChatPanelResult{LeadByCLISession: map[string]string{"cli-1": "lead-9"}}, true)
+	if views[0].Href != "/chat?lead=lead-9" || views[0].Selected {
+		t.Fatalf("managed lead row = %+v, want /chat?lead=lead-9 unselected", views[0])
 	}
-	if views[1].Href != "/workspace?agent=sub-1" || views[1].Selected {
-		t.Fatalf("other row = %+v, want /workspace?agent=sub-1 unselected", views[1])
+	if views[1].Href != "/workspace?agent=sub-1" || !views[1].Selected {
+		t.Fatalf("other row = %+v, want /workspace?agent=sub-1 selected", views[1])
 	}
 }
 
-func TestChatChoiceMarksOnlyWhenPanelIsOpen(t *testing.T) {
-	agent := application.WorkspaceAgent{ID: "sub-1", Selected: true}
+func TestWorkspaceAgentViewsMarkSelectionOnlyWhileTerminalOpen(t *testing.T) {
+	page := mustWorkspacePage(t)
+	agents := []application.WorkspaceAgent{{ID: "sub-1", Type: "tdd-guide", Selected: true}}
 
-	if (chatChoice{open: false}).marks(agent, nil) {
-		t.Error("closed panel must not mark the default selection")
-	}
-	if !(chatChoice{open: true}).marks(agent, nil) {
-		t.Error("terminal mode must mark the selected agent")
-	}
-	if (chatChoice{open: true, selectedLeadID: "lead-9"}).marks(agent, nil) {
-		t.Error("an open lead chat must not mark a non-lead agent")
+	closed := workspaceAgentViews(page, agents, testNow, ChatPanelResult{}, false)
+	open := workspaceAgentViews(page, agents, testNow, ChatPanelResult{}, true)
+
+	if closed[0].Selected || !open[0].Selected {
+		t.Fatalf("selection closed=%v open=%v, want false then true", closed[0].Selected, open[0].Selected)
 	}
 }
 
@@ -143,7 +141,7 @@ func TestWorkspaceAgentViewsShowLeadWaitingForApproval(t *testing.T) {
 	page := mustWorkspacePage(t)
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
 		{ID: "cli-1", Type: "lead", Family: "opus", Activity: application.Activity{Kind: "editing"}},
-	}, testNow, ChatPanelResult{WaitingCLI: map[string]bool{"cli-1": true}}, chatChoice{})
+	}, testNow, ChatPanelResult{WaitingCLI: map[string]bool{"cli-1": true}}, false)
 
 	if views[0].Tone != toneThinking || views[0].Activity.Label != page.T(keyActivityPrefix+activityWait) {
 		t.Fatalf("waiting lead view = %+v", views[0])
@@ -171,7 +169,7 @@ func TestCompanionShowsLeadWaitingForApprovalFirst(t *testing.T) {
 
 	view := companionViewFor(page, companion, chat)
 
-	if view.Situation != string(application.SituationWaiting) || view.BubbleHref != "/workspace?lead=lead-1" {
+	if view.Situation != string(application.SituationWaiting) || view.BubbleHref != "/chat?lead=lead-1" {
 		t.Fatalf("view = %+v, want waiting lead link", view)
 	}
 	if view.Watching != page.Count(3, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other") {
@@ -209,15 +207,6 @@ func TestWorkspaceTerminalShortensSessionID(t *testing.T) {
 
 	if terminal.ShortID != "3d9c819c" || terminal.ID != ws.SelectedID {
 		t.Fatalf("terminal ids = %q / %q", terminal.ShortID, terminal.ID)
-	}
-}
-
-func TestPanelStateHighlightsChatNavOnlyInChatMode(t *testing.T) {
-	if got := (panelState{open: true, chat: true}).nav(); got != navChat {
-		t.Fatalf("chat panel nav = %q, want %q", got, navChat)
-	}
-	if got := (panelState{open: true, terminal: true}).nav(); got != navWorkspace {
-		t.Fatalf("terminal panel nav = %q, want %q", got, navWorkspace)
 	}
 }
 
