@@ -6,16 +6,19 @@ import (
 )
 
 const (
-	graphCanvasWidth  = 360.0
+	graphCanvasWidth  = 380.0
 	graphGutterX      = graphCanvasWidth / 2
-	graphSideCentreX  = graphCanvasWidth / 4
-	graphRightCentreX = graphCanvasWidth * 3 / 4
+	graphSideCentreX  = 95.0
+	graphRightCentreX = 285.0
 	graphRootWidth    = 170.0
 	graphRootHeight   = 40.0
 	graphNodeWidth    = 150.0
 	graphLeadHeight   = 70.0
+	graphChildWidth   = 116.0
 	graphChildHeight  = 64.0
 	graphChildPitch   = 74.0
+	graphTrunkOffset  = 52.0
+	graphChildShift   = 22.0
 	graphBusGap       = 20.0
 	graphBusDrop      = 14.0
 	graphLabelGap     = 26.0
@@ -94,19 +97,21 @@ func layoutLead(layout *graphLayout, lead graphLeadShape, cx, busY float64) floa
 	bottom := leadBottom
 	children := make([]graphRect, 0, lead.Subagents)
 	if lead.Subagents > 0 {
+		trunkX := cx - graphTrunkOffset
+		childCX := cx + graphChildShift
 		firstTop := leadBottom + graphLabelGap
 		for index := range lead.Subagents {
 			top := firstTop + float64(index)*graphChildPitch
-			children = append(children, rectAt(cx, top, graphNodeWidth, graphChildHeight))
-			layout.Paths = append(layout.Paths, arrowHead(cx, top))
+			children = append(children, rectAt(childCX, top, graphChildWidth, graphChildHeight))
+			layout.Paths = append(layout.Paths, branchPath(trunkX, top+graphChildHeight/2, childCX-graphChildWidth/2))
 		}
-		lastTop := firstTop + float64(lead.Subagents-1)*graphChildPitch
-		layout.Paths = append(layout.Paths, trunkPath(cx, leadBottom, lastTop-graphArrowLength))
-		bottom = lastTop + graphChildHeight
+		lastMid := firstTop + float64(lead.Subagents-1)*graphChildPitch + graphChildHeight/2
+		layout.Paths = append(layout.Paths, trunkPath(trunkX, leadBottom, lastMid))
+		bottom = lastMid + graphChildHeight/2
 	}
 	layout.Children = append(layout.Children, children)
 	if lead.Delegating {
-		layout.Delegating = append(layout.Delegating, graphPoint{X: cx, Y: leadBottom + graphLabelGap/2})
+		layout.Delegating = append(layout.Delegating, graphPoint{X: cx - graphTrunkOffset, Y: leadBottom + graphLabelGap/2})
 	}
 	return bottom
 }
@@ -118,6 +123,17 @@ func rectAt(cx, top, width, height float64) graphRect {
 func busPath(busY, cx, leadTop float64) string {
 	return "M" + formatCoord(graphGutterX) + " " + formatCoord(busY) +
 		" H" + formatCoord(cx) + " V" + formatCoord(leadTop) + " " + arrowHead(cx, leadTop)
+}
+
+func branchPath(fromX, y, toX float64) string {
+	return "M" + formatCoord(fromX) + " " + formatCoord(y) +
+		" H" + formatCoord(toX-graphArrowLength) + " " + rightArrowHead(toX, y)
+}
+
+func rightArrowHead(x, y float64) string {
+	return "M" + formatCoord(x-graphArrowLength) + " " + formatCoord(y-graphArrowSize) +
+		" L" + formatCoord(x) + " " + formatCoord(y) +
+		" L" + formatCoord(x-graphArrowLength) + " " + formatCoord(y+graphArrowSize)
 }
 
 func arrowHead(x, y float64) string {

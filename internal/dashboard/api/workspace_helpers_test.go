@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 )
 
 func TestWorkspaceTerminalForReturnsEmptyWithoutSelection(t *testing.T) {
@@ -157,5 +158,34 @@ func TestWorkspaceGraphShowsLeadWaitingForApproval(t *testing.T) {
 
 	if got := view.Leads[0].State; !strings.Contains(got, page.T(keyActivityPrefix+activityWait)) {
 		t.Fatalf("lead meta = %q, want waiting state", got)
+	}
+}
+
+func TestCompanionShowsLeadWaitingForApprovalFirst(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	chat := ChatPanelResult{
+		WaitingCLI:       map[string]bool{"cli-1": true},
+		LeadByCLISession: map[string]string{"cli-1": "lead-1"},
+	}
+	companion := application.Companion{State: application.CompanionWatching, Situation: application.SituationWorking, Watching: 3}
+
+	view := companionViewFor(page, companion, chat)
+
+	if view.Situation != string(application.SituationWaiting) || view.BubbleHref != "/workspace?lead=lead-1" {
+		t.Fatalf("view = %+v, want waiting lead link", view)
+	}
+	if view.Watching != page.Count(3, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other") {
+		t.Fatalf("watching = %q", view.Watching)
+	}
+}
+
+func TestCompanionKeepsAgentStateWithoutWaitingLead(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	companion := application.Companion{State: application.CompanionBusy, Situation: application.SituationWorking}
+
+	view := companionViewFor(page, companion, ChatPanelResult{})
+
+	if view.Situation != string(application.SituationWorking) || view.BubbleHref != "" {
+		t.Fatalf("view = %+v, want agent state", view)
 	}
 }

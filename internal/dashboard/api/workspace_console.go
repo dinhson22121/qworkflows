@@ -5,6 +5,8 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
+const consoleTimeLayout = "15:04:05"
+
 type consoleLineView struct {
 	Text string
 }
@@ -17,7 +19,7 @@ func consoleViews(page web.Page, lines []application.ConsoleLine) []consoleLineV
 			text = page.T(keyActivityPrefix + line.Kind)
 		}
 		views = append(views, consoleLineView{
-			Text: "[" + page.Clock(line.At) + "] " + typeLabel(page, line.Type) + ": " + text,
+			Text: "[" + line.At.Format(consoleTimeLayout) + "] " + typeLabel(page, line.Type) + ": " + text,
 		})
 	}
 	return views

@@ -11,24 +11,24 @@
     </div>
     <div class="ws-head-tools">
       <div id="ws-head-live" class="ws-head-live">
+        <span class="ws-live">
+          <span class="ws-pulse" aria-hidden="true"></span>
+          <span id="live-indicator" class="ws-live-text">{{call .T "ws.live"}}</span>
+        </span>
         <div class="ws-tokens-block">
           <span class="ws-tokens-label">{{.Head.TokensLabel}}</span>
           <span class="ws-tokens-value" title="{{.Head.TokensTitle}}">{{.Head.TokensValue}}{{if .Head.TokensNote}} <span class="ws-tokens-note">{{.Head.TokensNote}}</span>{{end}}</span>
           <span class="ws-tokens-active">{{.Head.ActiveLabel}}</span>
           {{range .Head.Limits}}<span class="ws-tokens-active">{{.}}</span>{{end}}
         </div>
-        <span class="ws-live">
-          <span class="ws-pulse" aria-hidden="true"></span>
-          <span id="live-indicator" class="ws-live-text">{{call .T "ws.live"}}</span>
-        </span>
         {{if .TerminalDisabled}}
-        <span class="ws-btn" aria-disabled="true">{{call .T "ws.terminal.button"}}</span>
+        <span class="ws-btn" aria-disabled="true"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 19h7"/></svg>{{call .T "ws.terminal.button"}}</span>
         {{else}}
-        <a class="ws-btn" href="{{.TerminalHref}}"{{if .PanelOpen}} aria-current="true"{{end}}>{{call .T "ws.terminal.button"}}</a>
+        <a class="ws-btn" href="{{.TerminalHref}}"{{if .PanelOpen}} aria-current="true"{{end}}><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 19h7"/></svg>{{call .T "ws.terminal.button"}}</a>
         {{end}}
       </div>
       <div class="ws-filter">
-        <button id="ws-filter-toggle" type="button" class="ws-btn" aria-expanded="false" aria-controls="ws-filter-menu">{{call .T "ws.filter.button"}}<span id="ws-filter-badge" class="ws-filter-badge" hidden></span></button>
+        <button id="ws-filter-toggle" type="button" class="ws-btn" aria-expanded="false" aria-controls="ws-filter-menu"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>{{call .T "ws.filter.button"}}<span id="ws-filter-badge" class="ws-filter-badge" hidden></span></button>
         <div id="ws-filter-menu" class="ws-filter-menu" hidden>
           <label class="ws-search">
             <kbd id="ws-shortcut" class="ws-kbd" data-label-mac="{{call .T "ws.shortcut.mac"}}" data-label-other="{{call .T "ws.shortcut.other"}}">{{call .T "ws.shortcut.mac"}}</kbd>
@@ -55,8 +55,8 @@
     <div id="live" class="ws-region">
       <section class="ws-card ws-agents" aria-labelledby="h-agents">
         <header class="ws-panel-head">
-          <h2 id="h-agents" class="qw-panel-title">{{call .T "ws.agents.title"}}</h2>
-          <span class="ws-muted ws-small">{{.RunningNote}}</span>
+          <h2 id="h-agents" class="ws-card-title">{{call .T "ws.agents.title"}}</h2>
+          <p class="ws-card-sub ws-muted">{{.RunningNote}}</p>
         </header>
         <div class="ws-agents-list">
           {{range .Agents}}
@@ -77,8 +77,8 @@
 
       <section class="ws-card ws-graph" aria-labelledby="h-topo">
         <header class="ws-panel-head">
-          <h2 id="h-topo" class="qw-panel-title">{{call .T "ws.graph.title"}}</h2>
-          <span class="ws-muted ws-small">{{call .T "ws.graph.sub"}}</span>
+          <h2 id="h-topo" class="ws-card-title">{{call .T "ws.graph.title"}}</h2>
+          <p class="ws-card-sub ws-muted">{{call .T "ws.graph.sub"}}</p>
         </header>
         {{if .Graph.Empty}}
         <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
@@ -122,8 +122,8 @@
       <section class="ws-card ws-side" aria-label="{{call .T "ws.feed.title"}}">
         <section class="ws-side-part" aria-labelledby="h-feed">
           <header class="ws-panel-head">
-            <h2 id="h-feed" class="qw-panel-title">{{call .T "ws.feed.title"}}</h2>
-            <span class="ws-muted ws-small">{{call .T "ws.feed.sub"}}</span>
+            <h2 id="h-feed" class="ws-card-title">{{call .T "ws.feed.title"}}</h2>
+            <p class="ws-card-sub ws-muted">{{call .T "ws.feed.sub"}}</p>
           </header>
           <ol class="ws-timeline">
             {{range .Feed}}
@@ -142,7 +142,7 @@
         </section>
         <section class="ws-side-part" aria-labelledby="h-console">
           <header class="ws-panel-head">
-            <h2 id="h-console" class="qw-panel-title">{{call .T "ws.console.title"}}</h2>
+            <h2 id="h-console" class="ws-card-title">{{call .T "ws.console.title"}}</h2>
           </header>
           <ol class="ws-console-lines">
             {{range .Console}}<li class="ws-console-line">{{.Text}}</li>{{else}}<li class="ws-empty">{{call .T "ws.console.empty"}}</li>{{end}}
@@ -156,17 +156,18 @@
     {{if .ShowSide}}
     <section class="ws-card ws-companion" aria-labelledby="h-companion">
       <header class="ws-panel-head">
-        <h2 id="h-companion" class="qw-panel-title">{{call .T "ws.companion.title"}}</h2>
-        <span id="ws-companion-subtitle" class="ws-muted ws-small">{{.Companion.StateLabel}}</span>
+        <h2 id="h-companion" class="ws-card-title">{{call .T "ws.companion.title"}}</h2>
+        <p id="ws-companion-subtitle" class="ws-card-sub ws-muted"><span data-situation="{{.Companion.Situation}}">{{.Companion.StateLabel}}</span></p>
       </header>
       <div class="ws-stage">
+        <div class="ws-floor" aria-hidden="true"></div>
         <div id="ws-companion-bubble" class="ws-bubble">
           <p>{{.Companion.Bubble}}</p>
           {{if .Companion.BubbleHref}}<a class="ws-bubble-link" href="{{.Companion.BubbleHref}}">{{.Companion.BubbleLink}}</a>{{end}}
         </div>
         <div class="ws-companion-figure">
-          <img class="ws-art ws-art-light" src="/static/art/companion-light.png" width="112" height="162" alt="">
-          <img class="ws-art ws-art-dark" src="/static/art/companion-dark.png" width="112" height="162" alt="">
+          <img class="ws-art ws-art-light" src="/static/art/companion-light.png" width="150" height="216" alt="">
+          <img class="ws-art ws-art-dark" src="/static/art/companion-dark.png" width="150" height="216" alt="">
         </div>
         <button id="ws-companion-toggle" type="button" class="ws-companion-toggle" aria-pressed="false" aria-label="{{call .T "ws.companion.pause"}}" data-label-play="{{call .T "ws.companion.play"}}" data-label-pause="{{call .T "ws.companion.pause"}}">
           <svg class="ws-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
@@ -175,14 +176,15 @@
       </div>
       <footer class="ws-companion-footer">
         <span class="ws-strong">{{.Companion.Name}}</span>
-        <span id="ws-companion-state" class="ws-muted">{{.Companion.StateLabel}}</span>
+        <span id="ws-companion-watching" class="ws-muted ws-small">{{.Companion.Watching}}</span>
       </footer>
     </section>
     {{end}}
 
     {{if .PanelOpen}}
     <section class="ws-card ws-conversation" aria-labelledby="h-chat">
-      <a class="ws-btn ws-panel-close" href="/workspace">{{call .T "ws.panel.close"}}</a>
+      <a class="ws-panel-close" href="/workspace" aria-label="{{call .T "ws.panel.close"}}" title="{{call .T "ws.panel.close"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      <div class="ws-conv-body">
       {{if .Chat.Active}}
       {{.Chat.HTML}}
       {{else}}
@@ -190,16 +192,16 @@
         {{if .Chat.HasLeads}}{{.Chat.HeadHTML}}{{end}}
         {{if .Terminal.Active}}
         <div class="ws-panel-head ws-chat-head">
-          <h2 id="h-chat" class="qw-panel-title">{{.Terminal.Title}}</h2>
+          <h2 id="h-chat" class="ws-card-title">{{.Terminal.Title}}</h2>
           <span class="ws-mono ws-muted ws-small" title="{{.Terminal.ModelID}}">{{.Terminal.Family}}</span>
-          <span class="ws-mono ws-muted ws-small ws-push-end">{{.Terminal.ID}}</span>
+          <span class="ws-mono ws-muted ws-small ws-push-end" title="{{.Terminal.ID}}">{{.Terminal.ShortID}}</span>
           {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.NewButtonHTML}}{{end}}
         </div>
         {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.StartFormHTML}}{{end}}
         <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
         {{else}}
         <div class="ws-panel-head">
-          <h2 id="h-chat" class="qw-panel-title">{{call .T "ws.chat.label"}}</h2>
+          <h2 id="h-chat" class="ws-card-title">{{call .T "ws.chat.label"}}</h2>
           {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.NewButtonHTML}}{{end}}
         </div>
         {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.StartFormHTML}}{{end}}
@@ -207,6 +209,7 @@
         {{end}}
       </div>
       {{end}}
+      </div>
     </section>
     {{end}}
   </div>

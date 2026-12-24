@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -68,19 +69,29 @@ func spreadSubagents(leads, total int) []graphLeadShape {
 	return shapes
 }
 
-func TestLayoutGraphStacksSubagentsUnderTheirLeadAtFullWidth(t *testing.T) {
-	layout := layoutGraph([]graphLeadShape{{Subagents: 12, Delegating: true}})
+func TestLayoutGraphStacksSubagentsBesideATrunkWithAnArrowEach(t *testing.T) {
+	layout := layoutGraph([]graphLeadShape{{Subagents: 3, Delegating: true}})
+	lead := layout.Leads[0]
 
 	for index, child := range layout.Children[0] {
-		if child.W != graphNodeWidth {
-			t.Fatalf("child %d width = %v, want %v", index, child.W, graphNodeWidth)
+		if child.W != graphChildWidth {
+			t.Fatalf("child %d width = %v, want %v", index, child.W, graphChildWidth)
 		}
-		if child.X != layout.Leads[0].X {
-			t.Fatalf("child %d x = %v, want lead x %v", index, child.X, layout.Leads[0].X)
+		if child.X <= lead.X {
+			t.Fatalf("child %d x = %v, want indented from lead x %v", index, child.X, lead.X)
 		}
 		if index > 0 && child.Y <= layout.Children[0][index-1].Y {
 			t.Fatalf("child %d not below child %d", index, index-1)
 		}
+	}
+	branches := 0
+	for _, path := range layout.Paths {
+		if strings.Contains(path, " H") {
+			branches++
+		}
+	}
+	if branches < len(layout.Children[0]) {
+		t.Fatalf("branches = %d, want one per subagent: %v", branches, layout.Paths)
 	}
 }
 
@@ -106,7 +117,7 @@ func TestLayoutGraphSingleLeadIsCentred(t *testing.T) {
 func TestLayoutGraphAddsDelegatingLabelOnlyForDelegatingLeads(t *testing.T) {
 	layout := layoutGraph([]graphLeadShape{{Subagents: 1, Delegating: true}, {Subagents: 1}})
 
-	if len(layout.Delegating) != 1 || layout.Delegating[0].X != graphSideCentreX {
+	if len(layout.Delegating) != 1 || layout.Delegating[0].X != graphSideCentreX-graphTrunkOffset {
 		t.Fatalf("delegating = %+v", layout.Delegating)
 	}
 }

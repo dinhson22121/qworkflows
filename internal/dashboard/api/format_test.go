@@ -91,6 +91,9 @@ func TestTypeAndSourceLabelsFallBackToRawValue(t *testing.T) {
 	if got := typeLabel(page, "code-reviewer"); got != "Code review" {
 		t.Errorf("typeLabel(code-reviewer) = %q", got)
 	}
+	if got := typeLabel(page, agentTypeSelf); got != page.T("agent.type.general-purpose") {
+		t.Errorf("typeLabel(self) = %q, want the generic label", got)
+	}
 	if got := typeLabel(page, "unknown-type"); got != "unknown-type" {
 		t.Errorf("typeLabel fallback = %q", got)
 	}

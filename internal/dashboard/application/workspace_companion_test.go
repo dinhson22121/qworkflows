@@ -73,3 +73,16 @@ func TestCompanionCarriesAgentTypeModelAndFamily(t *testing.T) {
 		t.Fatalf("agent = %+v", got.Agent)
 	}
 }
+
+func TestCompanionCountsRunningAgentsWatched(t *testing.T) {
+	running := []agentsapp.Summary{
+		demoLead("lead-a", agentsdomain.StatusRunning, testNow),
+		demoLead("lead-b", agentsdomain.StatusRunning, testNow),
+	}
+
+	companion := buildCompanion(running, running, testNow)
+
+	if companion.Watching != 2 {
+		t.Fatalf("watching = %d, want 2", companion.Watching)
+	}
+}

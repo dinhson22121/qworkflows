@@ -20,6 +20,8 @@ const (
 	wsKeyCompanionState   = "ws.companion.state."
 	wsKeyCompanionLines   = "ws.companion.lines."
 	wsKeyCompanionOpen    = "ws.companion.open"
+	wsKeyCompanionAsk     = "ws.companion.approval"
+	wsKeyCompanionWatch   = "ws.companion.watch."
 	wsKeyAgentTokens      = "ws.agent.tokens"
 )
 

@@ -29,10 +29,17 @@ type Companion struct {
 	State     CompanionState
 	Situation CompanionSituation
 	Variant   int
+	Watching  int
 	Agent     WorkspaceAgent
 }
 
 func buildCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
+	companion := pickCompanion(running, all, now)
+	companion.Watching = len(running)
+	return companion
+}
+
+func pickCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	cutoff := now.Add(-companionRecentSpan)
 	finished := filterAgents(all, func(agent agentsapp.Summary) bool {
 		return isFinished(agent) && !agent.LastActivity.Before(cutoff)

@@ -37,9 +37,12 @@ type workspaceChatView struct {
 	Labels        string
 }
 
+const shortIDRunes = 8
+
 type workspaceTerminalView struct {
 	Active           bool
 	ID               string
+	ShortID          string
 	Title            string
 	Family           string
 	ModelID          string
@@ -87,7 +90,7 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, ch
 		},
 	}
 	if !panel.open {
-		view.Companion = companionViewFor(page, ws.Companion, chat.LeadByCLISession)
+		view.Companion = companionViewFor(page, ws.Companion, chat)
 		view.Feed = feedViews(page, ws.Feed, now)
 		view.Console = consoleViews(page, ws.Console)
 	}
@@ -112,6 +115,7 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 	terminal := workspaceTerminalView{
 		Active:           true,
 		ID:               ws.SelectedID,
+		ShortID:          truncateRunes(ws.SelectedID, shortIDRunes),
 		Title:            ws.SelectedID,
 		MessagesURL:      messagesURL(ws.SelectedID),
 		StreamURL:        streamURL(ws.SelectedID),

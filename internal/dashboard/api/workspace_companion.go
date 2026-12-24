@@ -1,6 +1,8 @@
 package api
 
 import (
+	"net/url"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -10,23 +12,55 @@ import (
 
 type companionView struct {
 	StateLabel string
+	Situation  string
 	Bubble     string
 	BubbleHref string
 	BubbleLink string
 	Name       string
+	Watching   string
 }
 
-func companionViewFor(page web.Page, companion application.Companion, leadByCLI map[string]string) companionView {
+func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
 	view := companionView{
 		StateLabel: page.T(wsKeyCompanionState + string(companion.State)),
+		Situation:  string(companion.Situation),
 		Name:       page.T(wsKeyCompanionName),
+		Watching:   page.Count(companion.Watching, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other"),
+	}
+	if leadID, ok := waitingLead(chat); ok {
+		view.StateLabel = page.T(wsKeyCompanionState + string(application.CompanionNeeds))
+		view.Situation = string(application.SituationWaiting)
+		view.Bubble = page.T(wsKeyCompanionAsk)
+		view.BubbleHref = leadHref(leadID)
+		view.BubbleLink = page.T(wsKeyCompanionOpen)
+		return view
 	}
 	view.Bubble = companionMessage(page, companion)
 	if companion.State == application.CompanionNeeds {
-		view.BubbleHref = workspaceHref(companion.Agent.ID, leadByCLI)
+		view.BubbleHref = workspaceHref(companion.Agent.ID, chat.LeadByCLISession)
 		view.BubbleLink = page.T(wsKeyCompanionOpen)
 	}
 	return view
+}
+
+func waitingLead(chat ChatPanelResult) (string, bool) {
+	cliIDs := make([]string, 0, len(chat.WaitingCLI))
+	for cliID, waiting := range chat.WaitingCLI {
+		if waiting {
+			cliIDs = append(cliIDs, cliID)
+		}
+	}
+	sort.Strings(cliIDs)
+	for _, cliID := range cliIDs {
+		if leadID := chat.LeadByCLISession[cliID]; leadID != "" {
+			return leadID, true
+		}
+	}
+	return "", false
+}
+
+func leadHref(leadID string) string {
+	return workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
 }
 
 func companionMessage(page web.Page, companion application.Companion) string {
