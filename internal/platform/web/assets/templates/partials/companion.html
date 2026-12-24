@@ -6,8 +6,8 @@
   </header>
   <div class="qw-companion-stage" data-companion-stage>
     <div class="qw-companion-floor" aria-hidden="true"></div>
-    <div{{if .BubbleID}} id="{{.BubbleID}}"{{end}} class="qw-companion-bubble" data-companion-bubble>
-      <p>{{.Bubble}}</p>
+    <div{{if .BubbleID}} id="{{.BubbleID}}"{{end}} class="qw-companion-bubble" data-companion-bubble{{if not .Bubble}} hidden{{end}}>
+      <p title="{{.Bubble}}">{{.Bubble}}</p>
       {{if .BubbleHref}}<a class="qw-companion-link" href="{{.BubbleHref}}">{{.BubbleLink}}</a>{{end}}
     </div>
     <div class="qw-companion-figure" data-companion-figure data-labels="{{.Labels}}" data-model-url="/static/models/companion.vrm">

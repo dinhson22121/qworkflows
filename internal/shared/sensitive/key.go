@@ -6,12 +6,25 @@ import (
 	"unicode"
 )
 
-var keyFragments = []string{
-	"token", "secret", "password", "passphrase", "passwd", "apikey", "accesskey", "privatekey",
-	"credential", "session", "cookie", "authorization",
+var strongFragments = []string{
+	"secret", "password", "passphrase", "passwd", "apikey", "accesskey", "privatekey",
+	"credential", "authorization", "connectionstring",
 }
 
+var keyFragments = append([]string{"token", "session", "cookie"}, strongFragments...)
+
 var wholeSegments = []string{"auth", "oauth", "pass", "pwd", "pw", "key", "bearer"}
+
+var strongSegments = []string{"pwd", "pw", "bearer"}
+
+var nonSecretSuffixes = []string{"count", "name", "id", "type", "length", "len", "url"}
+
+var compoundCredentialWords = []string{"pass", "pwd", "pw", "auth"}
+
+var compoundKeyPrefixes = []string{
+	"ssh", "api", "access", "private", "secret", "tls", "ssl", "jwt", "encryption", "signing",
+	"master", "service", "account", "client", "storage", "deploy", "license",
+}
 
 var keySeparators = strings.NewReplacer("_", "", "-", "")
 
@@ -31,32 +44,42 @@ func IsKey(key string) bool {
 	})
 }
 
-func IsWeakKey(key string) bool {
-	if !IsKey(key) {
+func IsStrongKey(key string) bool {
+	segments := keySegments(key)
+	if len(segments) > 0 && slices.Contains(nonSecretSuffixes, segments[len(segments)-1]) {
 		return false
 	}
 	normalized := keySeparators.Replace(strings.ToLower(key))
-	rest := strings.ReplaceAll(normalized, "tokens", "")
-	segments := keySegments(key)
-	if strongKeyMatch(rest, segments) {
-		return false
+	if strings.Contains(strings.ReplaceAll(normalized, "tokens", ""), "token") {
+		return true
 	}
-	return strings.Contains(normalized, "tokens") || slices.ContainsFunc(segments, isWeakSegment)
-}
-
-func strongKeyMatch(normalized string, segments []string) bool {
-	if strings.Contains(normalized, "token") || slices.ContainsFunc(keyFragments, func(fragment string) bool {
-		return fragment != "token" && strings.Contains(normalized, fragment)
+	if slices.ContainsFunc(strongFragments, func(fragment string) bool {
+		return strings.Contains(normalized, fragment)
 	}) {
 		return true
 	}
-	return slices.ContainsFunc(segments, func(segment string) bool {
-		return slices.Contains(wholeSegments, segment) && !isWeakSegment(segment)
-	})
+	if slices.ContainsFunc(segments, func(segment string) bool {
+		return slices.Contains(strongSegments, segment)
+	}) {
+		return true
+	}
+	return hasCompoundCredential(segments)
 }
 
-func isWeakSegment(segment string) bool {
-	return segment == "pass" || segment == "auth"
+func hasCompoundCredential(segments []string) bool {
+	for i := 1; i < len(segments); i++ {
+		if slices.Contains(compoundCredentialWords, segments[i]) {
+			return true
+		}
+		if segments[i] == "key" && slices.Contains(compoundKeyPrefixes, segments[i-1]) {
+			return true
+		}
+	}
+	return false
+}
+
+func IsWeakKey(key string) bool {
+	return IsKey(key) && !IsStrongKey(key)
 }
 
 func keySegments(key string) []string {

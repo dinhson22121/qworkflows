@@ -23,7 +23,7 @@ func TestWriteEnvFileCreatesAPrivateFileThatOnlyNeedsTheGoogleValues(t *testing.
 	if info.Mode().Perm() != privateFileMode {
 		t.Fatalf("mode = %v", info.Mode().Perm())
 	}
-	values, err := LoadDotEnv(path)
+	values, err := loadTestEnv(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestWriteEnvFileGeneratesANewSecretEachTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		values, err := LoadDotEnv(path)
+		values, err := loadTestEnv(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -89,14 +89,14 @@ func TestWriteEnvFileReportsAnUnusableHome(t *testing.T) {
 
 func TestFindEnvFilePrefersTheWorkingFolder(t *testing.T) {
 	work, home := t.TempDir(), t.TempDir()
-	got, err := FindEnvFile(work, home)
-	if err != nil || got != HomeEnvFile(home) {
-		t.Fatalf("got %q, %v", got, err)
+	got, err := LoadSettings(work, home)
+	if err != nil || got.Path != HomeEnvFile(home) {
+		t.Fatalf("got %q, %v", got.Path, err)
 	}
 	local := writeLocalEnv(t, work, 0o600)
-	got, err = FindEnvFile(work, home)
-	if err != nil || got != local {
-		t.Fatalf("got %q, %v", got, err)
+	got, err = LoadSettings(work, home)
+	if err != nil || got.Path != local {
+		t.Fatalf("got %q, %v", got.Path, err)
 	}
 }
 
@@ -115,7 +115,7 @@ func writeLocalEnv(t *testing.T, work string, mode os.FileMode) string {
 func TestFindEnvFileRefusesALocalFileThatOthersCanRead(t *testing.T) {
 	work := t.TempDir()
 	local := writeLocalEnv(t, work, 0o644)
-	_, err := FindEnvFile(work, t.TempDir())
+	_, err := LoadSettings(work, t.TempDir())
 	if err == nil {
 		t.Fatal("want an error")
 	}
@@ -128,7 +128,7 @@ func TestFindEnvFileRefusesGroupOrOtherBits(t *testing.T) {
 	for _, mode := range []os.FileMode{0o640, 0o604, 0o660} {
 		work := t.TempDir()
 		writeLocalEnv(t, work, mode)
-		if _, err := FindEnvFile(work, t.TempDir()); err == nil {
+		if _, err := LoadSettings(work, t.TempDir()); err == nil {
 			t.Fatalf("mode %v: want an error", mode)
 		}
 	}
@@ -140,7 +140,7 @@ func TestFindEnvFileRefusesASymbolicLink(t *testing.T) {
 	if err := os.Symlink(target, filepath.Join(work, ".env")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FindEnvFile(work, t.TempDir()); err == nil {
+	if _, err := LoadSettings(work, t.TempDir()); err == nil {
 		t.Fatal("want an error")
 	}
 }
@@ -150,30 +150,7 @@ func TestFindEnvFileRefusesAFolderNamedEnv(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(work, ".env"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := FindEnvFile(work, t.TempDir()); err == nil {
+	if _, err := LoadSettings(work, t.TempDir()); err == nil {
 		t.Fatal("want an error")
-	}
-}
-
-func TestReadableByOthersReportsGroupAndOtherReadBits(t *testing.T) {
-	home := t.TempDir()
-	path := HomeEnvFile(home)
-	if ReadableByOthers(path) {
-		t.Fatal("a missing file is not readable by others")
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, nil, 0o644); err != nil {
-		t.Fatal(err)
-	}
-	if !ReadableByOthers(path) {
-		t.Fatal("want true for mode 0644")
-	}
-	if err := os.Chmod(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	if ReadableByOthers(path) {
-		t.Fatal("want false for mode 0600")
 	}
 }
