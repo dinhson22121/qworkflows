@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"syscall"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -15,9 +16,13 @@ import (
 )
 
 const (
-	limitsDirMode   = 0o700
-	maxLimitsBytes  = 64 << 10
-	limitsTempNames = ".limits-*.json"
+	limitsDirMode    = 0o700
+	maxLimitsBytes   = 64 << 10
+	limitsTempNames  = ".limits-*.json"
+	limitsLockSuffix = ".lock"
+	limitsLockWait   = 200 * time.Millisecond
+	limitsLockPoll   = 10 * time.Millisecond
+	privateFileMode  = 0o600
 )
 
 var _ application.LimitsStore = LimitsFile{}
@@ -54,6 +59,51 @@ func (f LimitsFile) Load() (domain.UsageLimits, error) {
 		return domain.UsageLimits{}, fmt.Errorf("%w: %w", application.ErrCorruptLimits, err)
 	}
 	return domain.UsageLimits{FiveHour: document.FiveHour.toDomain(), SevenDay: document.SevenDay.toDomain()}, nil
+}
+
+func (f LimitsFile) Update(merge func(saved domain.UsageLimits) domain.UsageLimits) error {
+	unlock, err := f.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	saved, err := f.Load()
+	if errors.Is(err, application.ErrCorruptLimits) {
+		saved, err = domain.UsageLimits{}, nil
+	}
+	if err != nil {
+		return err
+	}
+	return f.Save(merge(saved))
+}
+
+func (f LimitsFile) lock() (func(), error) {
+	if err := os.MkdirAll(filepath.Dir(f.Path), limitsDirMode); err != nil {
+		return nil, fmt.Errorf("create limits folder: %w", err)
+	}
+	file, err := os.OpenFile(f.Path+limitsLockSuffix, os.O_CREATE|os.O_RDWR, privateFileMode)
+	if err != nil {
+		return nil, fmt.Errorf("open limits lock: %w", err)
+	}
+	deadline := time.Now().Add(limitsLockWait)
+	for {
+		err := syscall.Flock(int(file.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			return func() {
+				_ = syscall.Flock(int(file.Fd()), syscall.LOCK_UN)
+				file.Close()
+			}, nil
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) {
+			file.Close()
+			return nil, fmt.Errorf("lock limits file: %w", err)
+		}
+		if time.Now().After(deadline) {
+			file.Close()
+			return nil, application.ErrLimitsBusy
+		}
+		time.Sleep(limitsLockPoll)
+	}
 }
 
 // Save renames a finished temp file, because several sessions write while the dashboard reads.

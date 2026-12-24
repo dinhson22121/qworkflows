@@ -5,6 +5,7 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
@@ -70,6 +71,7 @@ func TestBuildOverviewUnpricedModelsSourcesAndProjects(t *testing.T) {
 	a1.Kind = agentsapp.KindLead
 	a1.Project = "alpha"
 	a1.Model = "gemini-4-neon"
+	a1.Usage = map[agentsdomain.UsageRate]agentsdomain.TokenUsage{{Model: "gemini-4-neon"}: {Output: 1}}
 	a1.Tool = agentsapp.ToolAgy
 	a1.LastActivity = testNow.Add(-2 * time.Minute)
 
@@ -83,6 +85,7 @@ func TestBuildOverviewUnpricedModelsSourcesAndProjects(t *testing.T) {
 	a3.Kind = agentsapp.KindLead
 	a3.Project = "beta"
 	a3.Model = "custom-model-x"
+	a3.Usage = map[agentsdomain.UsageRate]agentsdomain.TokenUsage{{Model: "custom-model-x"}: {Output: 1}}
 	a3.Tool = agentsapp.ToolClaudeCode
 	a3.Sandbox = "box-1"
 

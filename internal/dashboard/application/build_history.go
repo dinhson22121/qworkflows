@@ -12,6 +12,8 @@ import (
 const (
 	HistoryDefaultLimit     = 50
 	HistoryMaxLimit         = 500
+	HistoryMaxOpen          = 50
+	MaxHistoryIDBytes       = 256
 	MaxHistoryQueryRunes    = 100
 	HistorySelectedNone     = "none"
 	historyGroupPrefix      = "group:"
@@ -115,10 +117,12 @@ type HistoryPage struct {
 }
 
 type historyOptions struct {
-	types    []string
-	models   []string
-	sources  []string
-	projects []string
+	types         []string
+	models        []string
+	sources       []string
+	projects      []string
+	groupIDs      map[string]struct{}
+	selectableIDs map[string]struct{}
 }
 
 type historyBucket struct {
@@ -165,12 +169,32 @@ func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 }
 
 func collectHistoryOptions(all []agentsapp.Summary) historyOptions {
+	groupIDs, selectableIDs := collectHistoryIDs(all)
 	return historyOptions{
-		types:    distinctSorted(all, func(a agentsapp.Summary) string { return agentType(a) }),
-		models:   distinctSorted(all, func(a agentsapp.Summary) string { return a.Model }),
-		sources:  distinctSorted(all, func(a agentsapp.Summary) string { return sourceOf(a) }),
-		projects: distinctSorted(all, func(a agentsapp.Summary) string { return a.Project }),
+		types:         distinctSorted(all, func(a agentsapp.Summary) string { return agentType(a) }),
+		models:        distinctSorted(all, func(a agentsapp.Summary) string { return a.Model }),
+		sources:       distinctSorted(all, func(a agentsapp.Summary) string { return sourceOf(a) }),
+		projects:      distinctSorted(all, func(a agentsapp.Summary) string { return a.Project }),
+		groupIDs:      groupIDs,
+		selectableIDs: selectableIDs,
 	}
+}
+
+func collectHistoryIDs(all []agentsapp.Summary) (map[string]struct{}, map[string]struct{}) {
+	groupIDs := make(map[string]struct{})
+	selectableIDs := make(map[string]struct{}, len(all))
+	for _, a := range all {
+		selectableIDs[a.ID] = struct{}{}
+	}
+	for _, bucket := range groupHistoryAgents(all) {
+		id := bucket.agents[0].ID
+		if len(bucket.agents) > 1 {
+			id = historyGroupPrefix + bucket.key
+		}
+		groupIDs[id] = struct{}{}
+		selectableIDs[id] = struct{}{}
+	}
+	return groupIDs, selectableIDs
 }
 
 func normalizeHistoryFilter(raw HistoryFilter, opts historyOptions) HistoryFilter {
@@ -193,9 +217,19 @@ func normalizeHistoryFilter(raw HistoryFilter, opts historyOptions) HistoryFilte
 		Source:   allowOption(raw.Source, opts.sources),
 		Project:  allowOption(raw.Project, opts.projects),
 		Limit:    limit,
-		Selected: strings.TrimSpace(raw.Selected),
-		Open:     cleanOpenList(raw.Open),
+		Selected: knownSelection(strings.TrimSpace(raw.Selected), opts.selectableIDs),
+		Open:     cleanOpenList(raw.Open, opts.groupIDs),
 	}
+}
+
+func knownSelection(selected string, known map[string]struct{}) string {
+	if selected == HistorySelectedNone {
+		return selected
+	}
+	if _, ok := known[selected]; !ok {
+		return ""
+	}
+	return selected
 }
 
 func allowOption(raw string, allowed []string) string {
@@ -206,21 +240,22 @@ func allowOption(raw string, allowed []string) string {
 	return val
 }
 
-func cleanOpenList(open []string) []string {
-	if len(open) == 0 {
-		return nil
-	}
-	seen := make(map[string]struct{}, len(open))
-	out := make([]string, 0, len(open))
+func cleanOpenList(open []string, knownGroups map[string]struct{}) []string {
+	seen := make(map[string]struct{}, min(len(open), HistoryMaxOpen))
+	var out []string
 	for _, id := range open {
+		if len(out) == HistoryMaxOpen {
+			break
+		}
 		trimmed := strings.TrimSpace(id)
-		if trimmed == "" {
+		if _, dup := seen[trimmed]; dup || len(trimmed) > MaxHistoryIDBytes {
 			continue
 		}
-		if _, ok := seen[trimmed]; !ok {
-			seen[trimmed] = struct{}{}
-			out = append(out, trimmed)
+		if _, ok := knownGroups[trimmed]; !ok {
+			continue
 		}
+		seen[trimmed] = struct{}{}
+		out = append(out, trimmed)
 	}
 	return out
 }
@@ -372,7 +407,7 @@ func buildHistoryAgent(a agentsapp.Summary, groupTicket string, prices domain.Pr
 		Type:         agentType(a),
 		Family:       a.ModelFamily,
 		Model:        a.Model,
-		Task:         agentsapp.Redact(agentTask(a)),
+		Task:         agentTask(a),
 		Project:      a.Project,
 		Branch:       a.Branch,
 		Ticket:       ticket,
@@ -410,15 +445,23 @@ func addHistoryTokens(a, b HistoryTokens) HistoryTokens {
 }
 
 func agentHasUnpriced(a agentsapp.Summary, prices domain.PriceList) bool {
+	return len(agentUnpricedModels(a, prices)) > 0
+}
+
+func agentUnpricedModels(a agentsapp.Summary, prices domain.PriceList) []string {
 	if len(a.Usage) > 0 {
+		var models []string
 		for rate, usage := range a.Usage {
 			if rate.Model != "" && usage.Total() > 0 && !prices.Has(rate.Model) {
-				return true
+				models = append(models, rate.Model)
 			}
 		}
-		return false
+		return models
 	}
-	return a.Tokens.Total() > 0 && a.Model != "" && !prices.Has(a.Model)
+	if a.Tokens.Total() > 0 && a.Model != "" && !prices.Has(a.Model) {
+		return []string{a.Model}
+	}
+	return nil
 }
 
 func groupTimeMetrics(agents []agentsapp.Summary) (time.Time, time.Time, time.Duration) {
@@ -507,7 +550,7 @@ func matchesHistoryAgent(a agentsapp.Summary, groupTicket, groupBranch string, f
 
 func matchesHistoryQuery(a agentsapp.Summary, groupTicket, groupBranch, query string) bool {
 	haystacks := []string{
-		agentsapp.Redact(agentTask(a)),
+		agentTask(a),
 		a.Project,
 		historyAgentTicket(a),
 		groupTicket,

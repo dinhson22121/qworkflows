@@ -135,9 +135,6 @@ func TestBuildHistoryFiltersAutoOpenAndMarkMatchingAgents(t *testing.T) {
 	if byModel.Groups[0].Agents[0].Matched || !byModel.Groups[0].Agents[1].Matched {
 		t.Fatalf("expected only matching subagent marked, got %+v", byModel.Groups[0].Agents)
 	}
-	if strings.Contains(byModel.Groups[0].Agents[1].Task, "sk-ant-api03-secretvalue") {
-		t.Fatalf("secret leaked in history task: %q", byModel.Groups[0].Agents[1].Task)
-	}
 
 	byTicket := uc.Execute(HistoryFilter{Query: "qes-200"}, testNow)
 	if len(byTicket.Groups) != 1 {

@@ -16,6 +16,17 @@ type memoryLimits struct {
 
 func (m *memoryLimits) Load() (domain.UsageLimits, error) { return m.saved, m.loadErr }
 
+func (m *memoryLimits) Update(merge func(domain.UsageLimits) domain.UsageLimits) error {
+	saved, err := m.Load()
+	if errors.Is(err, ErrCorruptLimits) {
+		saved, err = domain.UsageLimits{}, nil
+	}
+	if err != nil {
+		return err
+	}
+	return m.Save(merge(saved))
+}
+
 func (m *memoryLimits) Save(limits domain.UsageLimits) error {
 	m.saves++
 	m.saved = limits
@@ -62,5 +73,21 @@ func TestRecordLimitsReplacesACorruptFileAndReportsSaveErrors(t *testing.T) {
 
 	if store.saves != 1 || !errors.Is(err, failure) {
 		t.Errorf("saves = %d, error = %v", store.saves, err)
+	}
+}
+
+type busyLimits struct{ memoryLimits }
+
+func (b *busyLimits) Update(func(domain.UsageLimits) domain.UsageLimits) error {
+	return ErrLimitsBusy
+}
+
+func TestRecordLimitsSkipsSavingWhileTheFileIsBusy(t *testing.T) {
+	store := &busyLimits{}
+
+	err := (RecordLimits{Store: store}).Execute(domain.UsageLimits{FiveHour: &domain.LimitWindow{}})
+
+	if err != nil || store.saves != 0 {
+		t.Fatalf("error = %v, saves = %d; want no error and no save", err, store.saves)
 	}
 }

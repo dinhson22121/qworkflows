@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"io"
 	"log"
 	"net/http"
@@ -61,17 +60,13 @@ func (h historyHandler) history(w http.ResponseWriter, r *http.Request) {
 
 func (h historyHandler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	filter := parseHistoryFilter(r.URL.Query())
-	var buf bytes.Buffer
-	if err := h.deps.History.ExportCSV(&buf, filter, h.deps.Now()); err != nil {
-		log.Printf("history export csv: %v", err)
-		http.Error(w, "export failed", http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+historyCSVFilename+`"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(buf.Bytes())
+	if err := h.deps.History.ExportCSV(w, filter, h.deps.Now()); err != nil {
+		log.Printf("history export csv: %v", err)
+	}
 }
 
 func parseHistoryFilter(q url.Values) application.HistoryFilter {

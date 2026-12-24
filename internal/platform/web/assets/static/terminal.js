@@ -14,6 +14,7 @@
   const MAX_SYNC_PAGES = 20;
   const CONNECTION_CHIP_ID = 'agent-connection';
   const HISTORY_NOTE_ID = 'agent-history-note';
+  const JUMP_LATEST_ID = 'terminal-jump-latest';
 
   const config = {
     messagesUrl: terminal.dataset.messagesUrl,
@@ -90,12 +91,35 @@
     return record;
   }
 
-  function follow(update) {
-    const atBottom = terminal.scrollHeight - terminal.scrollTop - terminal.clientHeight <= NEAR_BOTTOM_PX;
-    update();
-    if (atBottom) {
-      terminal.scrollTop = terminal.scrollHeight;
+  function isNearBottom() {
+    return terminal.scrollHeight - terminal.scrollTop - terminal.clientHeight <= NEAR_BOTTOM_PX;
+  }
+
+  function setJumpLatest(visible) {
+    const button = document.getElementById(JUMP_LATEST_ID);
+    if (button) {
+      button.hidden = !visible;
     }
+  }
+
+  function jumpToLatest() {
+    terminal.scrollTop = terminal.scrollHeight;
+    setJumpLatest(false);
+  }
+
+  function settleScroll(shouldFollow, rowsBefore) {
+    if (shouldFollow) {
+      jumpToLatest();
+    } else if (terminal.children.length > rowsBefore) {
+      setJumpLatest(true);
+    }
+  }
+
+  function follow(update) {
+    const shouldFollow = isNearBottom();
+    const rowsBefore = terminal.children.length;
+    update();
+    settleScroll(shouldFollow, rowsBefore);
   }
 
   function mount(record) {
@@ -305,16 +329,24 @@
 
   function onAgentChanged(event) {
     const payload = parseJson(event.data);
-    const status = document.getElementById('agent-status');
-    if (!status || payload?.agentId !== config.agentId) {
+    if (payload?.agentId !== config.agentId) {
       return;
     }
     if (typeof payload.epoch === 'number' && epoch !== null && payload.epoch !== epoch) {
       resetTerminal();
       loadTail().catch((error) => console.error('terminal: could not reload history', error));
     }
-    const label = payload.status === 'running' ? status.dataset.labelRunning : status.dataset.labelFinished;
-    status.textContent = label ?? '';
+    setAgentStatus(payload);
+  }
+
+  function setAgentStatus(payload) {
+    const status = document.getElementById('agent-status');
+    if (!status) {
+      return;
+    }
+    const running = payload.status === 'running';
+    status.classList.toggle('is-running', running);
+    status.textContent = (running ? status.dataset.labelRunning : status.dataset.labelFinished) ?? '';
   }
 
   function resetTerminal() {
@@ -356,6 +388,8 @@
       resetTerminal();
       return false;
     }
+    const shouldFollow = !historyLoaded || isNearBottom();
+    const rowsBefore = terminal.children.length;
     if (typeof body?.agent?.epoch === 'number') {
       epoch = body.agent.epoch;
     }
@@ -387,7 +421,7 @@
     if (queued) {
       drain();
     }
-    terminal.scrollTop = terminal.scrollHeight;
+    settleScroll(shouldFollow, rowsBefore);
     return true;
   }
 
@@ -476,6 +510,16 @@
     stream.addEventListener('error', () => setConnectionState(true));
     stream.addEventListener('message', onMessage);
     stream.addEventListener('agent_changed', onAgentChanged);
+  }
+
+  terminal.addEventListener('scroll', () => {
+    if (isNearBottom()) {
+      setJumpLatest(false);
+    }
+  });
+  const jumpButton = document.getElementById(JUMP_LATEST_ID);
+  if (jumpButton) {
+    jumpButton.addEventListener('click', jumpToLatest);
   }
 
   loadTail()

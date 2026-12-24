@@ -40,9 +40,8 @@ func StripTicketPrefix(text, ticket string) string {
 	if ticket == "" || trimmed == "" {
 		return trimmed
 	}
-	upper := strings.ToUpper(trimmed)
 	for _, prefix := range []string{"[" + ticket + "]", ticket} {
-		if !strings.HasPrefix(upper, prefix) {
+		if !hasASCIIPrefixFold(trimmed, prefix) {
 			continue
 		}
 		rest := trimmed[len(prefix):]
@@ -52,6 +51,25 @@ func StripTicketPrefix(text, ticket string) string {
 		return strings.TrimLeft(rest, " \t:-–—/")
 	}
 	return trimmed
+}
+
+func hasASCIIPrefixFold(text, prefix string) bool {
+	if len(text) < len(prefix) {
+		return false
+	}
+	for i := range len(prefix) {
+		if asciiUpper(text[i]) != prefix[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func asciiUpper(b byte) byte {
+	if b >= 'a' && b <= 'z' {
+		return b - ('a' - 'A')
+	}
+	return b
 }
 
 func isAlphaNum(b byte) bool {

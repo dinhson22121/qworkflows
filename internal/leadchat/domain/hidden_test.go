@@ -201,7 +201,7 @@ func TestDescribeHiddenCharsAcrossBranches(t *testing.T) {
 		{
 			name: "default branch escapes json value",
 			req:  ToolRequest{ToolName: "mcp__x__y", Input: map[string]any{"note": "a" + hiddenRLO}},
-			want: "{\n  \"note\": \"a" + `\u202E` + "\"\n}",
+			want: "+ other parameters\nnote: a" + `\u202E`,
 		},
 	}
 	for _, tt := range tests {

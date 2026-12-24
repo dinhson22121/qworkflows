@@ -567,3 +567,67 @@ describe('replaceLive details preservation', () => {
     assert.equal(details.textContent, 'new');
   });
 });
+
+function liveHtmlParser() {
+  return class {
+    parseFromString(html) {
+      const parsed = createDocument();
+      parsed.body.appendChild(el(parsed, 'MAIN', { id: 'live' }, [html]));
+      return parsed;
+    }
+  };
+}
+
+function pendingLiveEnv() {
+  const env = fakeEnv();
+  env.DOMParser = liveHtmlParser();
+  env.pending = [];
+  env.fetch = (url) => new Promise((resolve, reject) => {
+    env.pending.push({ url, resolve: (html) => resolve({ ok: true, status: 200, url, redirected: false, text: async () => html }), reject });
+  });
+  return env;
+}
+
+describe('refreshLive ordering', () => {
+  test('a response for an earlier selection does not overwrite a newer one that arrived first', async () => {
+    const env = pendingLiveEnv();
+    env.location.href = '/history?a=2';
+    const older = live.refreshLive(env);
+    env.location.href = '/history?a=1';
+    const newer = live.refreshLive(env);
+
+    env.pending[1].resolve('a=1 page');
+    await newer;
+    env.pending[0].resolve('a=2 page');
+    await older;
+
+    assert.equal(env.liveNode.textContent, 'a=1 page');
+  });
+
+  test('an earlier response that arrives first is ignored while the newer selection is on its way', async () => {
+    const env = pendingLiveEnv();
+    env.location.href = '/workspace?agent=old';
+    const scheduled = live.refreshLive(env);
+    env.location.href = '/workspace?agent=new';
+    const selection = live.refreshLive(env);
+
+    env.pending[0].resolve('old selection');
+    assert.equal(await scheduled, false);
+    assert.notEqual(env.liveNode.textContent, 'old selection');
+    env.pending[1].resolve('new selection');
+    assert.equal(await selection, true);
+
+    assert.equal(env.liveNode.textContent, 'new selection');
+  });
+
+  test('a failure of a superseded request does not report the page offline', async () => {
+    const env = pendingLiveEnv();
+    const stale = live.refreshLive(env);
+    const current = live.refreshLive(env);
+
+    env.pending[0].reject(new Error('network down'));
+    assert.equal(await stale, false);
+    env.pending[1].resolve('current page');
+    assert.equal(await current, true);
+  });
+});

@@ -23,7 +23,22 @@ type permissionRequest struct {
 	detail          string
 	detailTruncated bool
 	input           map[string]any
+	seq             int64
 	resolved        chan struct{}
+}
+
+func (req *permissionRequest) permissionEvent(state domain.SessionState) domain.ChatEvent {
+	return domain.ChatEvent{
+		Seq:             req.seq,
+		Kind:            domain.EventPermission,
+		RequestID:       req.id,
+		ToolName:        req.toolName,
+		ToolUseID:       req.toolUseID,
+		Summary:         req.summary,
+		Detail:          req.detail,
+		DetailTruncated: req.detailTruncated,
+		State:           state,
+	}
 }
 
 type decision struct {
@@ -37,7 +52,7 @@ type decision struct {
 
 func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 	if sess.markRequestSeen(ev.RequestID) {
-		s.respondDuplicate(sess, &permissionRequest{id: ev.RequestID})
+		s.respondDuplicate(sess, ev.RequestID)
 		return
 	}
 	req := toolRequest(ev)
@@ -86,22 +101,18 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 	}
 	sess.pending[req.id] = req
 	updateStateLocked(sess, domain.StateBusy)
-	sess.emitLocked(domain.ChatEvent{
-		Kind:            domain.EventPermission,
-		RequestID:       req.id,
-		ToolName:        req.toolName,
-		ToolUseID:       req.toolUseID,
-		Summary:         req.summary,
-		Detail:          req.detail,
-		DetailTruncated: req.detailTruncated,
-	})
+	sess.emitLocked(req.permissionEvent(sess.state))
+	req.seq = sess.seq
 	sess.mu.Unlock()
 	s.notifyListChanged()
 	go s.awaitDecision(sess, req)
 }
 
-func (s *Sessions) respondDuplicate(sess *session, req *permissionRequest) {
-	_ = s.respond(sess, req, false, reasonDuplicateID)
+func (s *Sessions) respondDuplicate(sess *session, requestID string) {
+	if original, claimed := sess.claimPending(requestID); claimed {
+		_ = s.settlePending(sess, original, decision{message: reasonDuplicateID, result: reasonDuplicateID, outcome: domain.AuditAutoDeny, user: sess.owner, by: byPolicy})
+	}
+	_ = s.respond(sess, &permissionRequest{id: requestID}, false, reasonDuplicateID)
 	sess.emit(domain.ChatEvent{Kind: domain.EventError, Text: reasonDuplicateID})
 }
 

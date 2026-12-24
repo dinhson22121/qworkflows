@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"crypto/sha256"
 	"maps"
 	"slices"
 	"time"
@@ -59,7 +60,7 @@ type Agent struct {
 
 	usageByMessage map[string]messageUsage
 	unkeyedUsage   []messageUsage
-	seenBlocks     map[string]struct{}
+	seenBlocks     map[[sha256.Size]byte]struct{}
 	hasUsage       bool
 	metaModel      string
 	modelObserved  bool
@@ -86,7 +87,7 @@ func newAgent(kind Kind, id, parentID, projectDir string) *Agent {
 		Project:        ProjectFromDir(projectDir),
 		Tokens:         map[string]TokenUsage{},
 		usageByMessage: map[string]messageUsage{},
-		seenBlocks:     map[string]struct{}{},
+		seenBlocks:     map[[sha256.Size]byte]struct{}{},
 	}
 }
 
@@ -134,12 +135,18 @@ func (a *Agent) Duration(now time.Time) time.Duration {
 }
 
 func (a *Agent) Clone() *Agent {
+	clone := a.CloneWithoutMessages()
+	clone.Messages = slices.Clone(a.Messages)
+	return clone
+}
+
+func (a *Agent) CloneWithoutMessages() *Agent {
 	clone := *a
 	clone.Tokens = maps.Clone(a.Tokens)
-	clone.Messages = slices.Clone(a.Messages)
+	clone.Messages = nil
 	clone.usageByMessage = maps.Clone(a.usageByMessage)
 	clone.unkeyedUsage = slices.Clone(a.unkeyedUsage)
-	clone.seenBlocks = maps.Clone(a.seenBlocks)
+	clone.seenBlocks = nil
 	return &clone
 }
 
