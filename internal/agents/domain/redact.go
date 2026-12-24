@@ -2,6 +2,7 @@ package domain
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/shared/sensitive"
@@ -15,6 +16,10 @@ const (
 	escapeChar       = '\\'
 	quoteChars       = "\"'\x60"
 )
+
+const maxVisibleDigits = 9
+
+var plainSwitches = []string{"true", "false", "enabled", "disabled", "on", "off", "yes", "no", "none", "null"}
 
 var authorizationSchemes = []string{"basic", "digest", "bearer", "negotiate", "ntlm", "token", "oauth", "hawk"}
 
@@ -51,6 +56,8 @@ var (
 	colonKeyPattern        = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*([` + quoteChars + `]?)`)
 	blockScalarPattern     = regexp.MustCompile(`(?m)^([ \t]*(?:-[ \t]+)?)` + keyPattern + `([ \t]*:[ \t]*)[|>][-+0-9]*[ \t\r]*$`)
 	urlPasswordPattern     = regexp.MustCompile(urlPasswordStart + `[^/\s@]+(@)`)
+	optionPattern          = regexp.MustCompile(`--` + keyPattern + `[ \t]+([` + quoteChars + `]?)`)
+	mysqlPasswordPattern   = regexp.MustCompile(`(\b(?:mysql|mysqldump|mysqladmin)\b[^\n]{0,200}?[ \t]-p)[^\s` + quoteChars + `-][^\s]*`)
 )
 
 type keyedPass struct {
@@ -59,11 +66,26 @@ type keyedPass struct {
 	needs    string
 }
 
+func optionValueEnd(text string, start int, quote byte) int {
+	if start < len(text) && text[start] == '-' {
+		return start
+	}
+	if quote != 0 {
+		return quotedValueEnd(text, start, quote)
+	}
+	end := start
+	for end < len(text) && !strings.ContainsRune(" \t\r\n", rune(text[end])) {
+		end++
+	}
+	return end
+}
+
 var keyedPasses = []keyedPass{
 	{jsonKeyPattern, quotedValueEnd, ""},
 	{jsonRawKeyPattern, jsonRawValueEnd, ""},
 	{escapedJSONKeyPattern, escapedValueEnd, `\"`},
 	{singleQuotedKeyPattern, colonValueEnd, "'"},
+	{optionPattern, optionValueEnd, "--"},
 	{equalsKeyPattern, equalsValueEnd, ""},
 	{colonKeyPattern, colonValueEnd, ""},
 }
@@ -95,6 +117,7 @@ func containsAny(text string, needles []string) bool {
 func Redact(text string) string {
 	text = applyTokenRules(text)
 	text = redactURLPasswords(text)
+	text = redactMysqlPasswords(text)
 	text = redactBlockScalars(text)
 	for _, pass := range keyedPasses {
 		if pass.needs != "" && !strings.Contains(text, pass.needs) {
@@ -110,6 +133,13 @@ func redactURLPasswords(text string) string {
 		return text
 	}
 	return urlPasswordPattern.ReplaceAllString(text, "${1}"+RedactedMarker+"${2}")
+}
+
+func redactMysqlPasswords(text string) string {
+	if !strings.Contains(text, "mysql") {
+		return text
+	}
+	return mysqlPasswordPattern.ReplaceAllString(text, "${1}"+RedactedMarker)
 }
 
 func redactBlockScalars(text string) string {
@@ -169,8 +199,12 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 		if sensitive.IsAuthorizationKey(key) {
 			start = skipAuthorizationScheme(text, start)
 		}
-		end := valueEnd(text, start, quoteOf(text, m))
-		if end == start {
+		quote := quoteOf(text, m)
+		end := valueEnd(text, start, quote)
+		if quote == 0 && m[0] > 0 && isQuoteByte(text[m[0]-1]) {
+			end = closingQuoteFrom(text, start, end, text[m[0]-1])
+		}
+		if end == start || (sensitive.IsWeakKey(key) && isVisibleWeakValue(text[start:end])) {
 			continue
 		}
 		b.WriteString(text[last:start])
@@ -179,6 +213,41 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 	}
 	b.WriteString(text[last:])
 	return b.String()
+}
+
+func isQuoteByte(c byte) bool {
+	return c == '"' || c == '\'' || c == '`'
+}
+
+func closingQuoteFrom(text string, start, end int, quote byte) int {
+	if i := strings.IndexByte(text[start:end], quote); i >= 0 {
+		return start + i
+	}
+	return end
+}
+
+func isVisibleWeakValue(value string) bool {
+	word, _, _ := strings.Cut(value, " ")
+	word = strings.TrimRight(word, ",;\t\r\n")
+	if slices.Contains(plainSwitches, strings.ToLower(word)) {
+		return true
+	}
+	return isPlainNumber(word)
+}
+
+func isPlainNumber(word string) bool {
+	digits := 0
+	for i := 0; i < len(word); i++ {
+		c := word[i]
+		switch {
+		case c >= '0' && c <= '9':
+			digits++
+		case (c == ',' || c == '.' || c == '_') && i > 0:
+		default:
+			return false
+		}
+	}
+	return digits > 0 && digits <= maxVisibleDigits && word[0] >= '0' && word[0] <= '9'
 }
 
 func quoteOf(text string, m []int) byte {

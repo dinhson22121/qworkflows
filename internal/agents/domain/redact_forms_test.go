@@ -59,6 +59,9 @@ var formSecretCases = []redactCase{
 
 var formOrdinaryCases = []redactCase{
 	{name: "keyboard key with true value is untouched", input: "keyboard: true"},
+	{name: "tokens count is untouched", input: "tokens: 1200"},
+	{name: "max tokens setting is untouched", input: "max_tokens=4096"},
+	{name: "quoted tokens input is untouched", input: `"tokens_input": 574`},
 	{name: "monkey assignment is untouched", input: "monkey = 1"},
 	{name: "go short declaration is untouched", input: "key := range m"},
 	{name: "python for loop is untouched", input: "for key, value in d"},
@@ -85,12 +88,6 @@ var formOrdinaryCases = []redactCase{
 	{name: "pgp word in prose is untouched", input: "the PGP private key was rotated"},
 }
 
-var formOverRedactedCases = []redactCase{
-	{name: "tokens count is redacted as today", input: "tokens: 1200", want: "tokens: " + RedactedMarker},
-	{name: "max tokens setting is redacted as today", input: "max_tokens=4096", want: "max_tokens=" + RedactedMarker},
-	{name: "quoted tokens input is redacted as today", input: `"tokens_input": 574`, want: `"tokens_input": ` + RedactedMarker},
-}
-
 func TestRedactReplacesFormsAddedByQES154(t *testing.T) {
 	for _, tt := range formSecretCases {
 		t.Run(tt.name, func(t *testing.T) {
@@ -106,16 +103,6 @@ func TestRedactKeepsOrdinaryFormsUnchanged(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if got := Redact(tt.input); got != tt.input {
 				t.Fatalf("Redact(%q) = %q, want unchanged", tt.input, got)
-			}
-		})
-	}
-}
-
-func TestRedactKeepsTodaysOverRedactionUnchanged(t *testing.T) {
-	for _, tt := range formOverRedactedCases {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := Redact(tt.input); got != tt.want {
-				t.Fatalf("Redact(%q) = %q, want %q", tt.input, got, tt.want)
 			}
 		})
 	}
@@ -142,6 +129,8 @@ func TestRedactHostileInputsStayFast(t *testing.T) {
 		"repeated scheme":    "https://u:",
 		"repeated block":     "password: |\n  x\n",
 		"repeated json key":  `"password":` + "\n",
+		"repeated option":    "--password ",
+		"repeated mysql":     "mysql x ",
 	}
 	for name, unit := range units {
 		input := strings.Repeat(unit, size/len(unit))

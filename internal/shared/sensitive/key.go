@@ -31,6 +31,34 @@ func IsKey(key string) bool {
 	})
 }
 
+func IsWeakKey(key string) bool {
+	if !IsKey(key) {
+		return false
+	}
+	normalized := keySeparators.Replace(strings.ToLower(key))
+	rest := strings.ReplaceAll(normalized, "tokens", "")
+	segments := keySegments(key)
+	if strongKeyMatch(rest, segments) {
+		return false
+	}
+	return strings.Contains(normalized, "tokens") || slices.ContainsFunc(segments, isWeakSegment)
+}
+
+func strongKeyMatch(normalized string, segments []string) bool {
+	if strings.Contains(normalized, "token") || slices.ContainsFunc(keyFragments, func(fragment string) bool {
+		return fragment != "token" && strings.Contains(normalized, fragment)
+	}) {
+		return true
+	}
+	return slices.ContainsFunc(segments, func(segment string) bool {
+		return slices.Contains(wholeSegments, segment) && !isWeakSegment(segment)
+	})
+}
+
+func isWeakSegment(segment string) bool {
+	return segment == "pass" || segment == "auth"
+}
+
 func keySegments(key string) []string {
 	runes := []rune(key)
 	var segments []string
