@@ -206,3 +206,17 @@ func TestLeadchatDoesNotImportDashboard(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestCLIWaitingMapKeysOnlyLeadsWaitingForApproval(t *testing.T) {
+	sessions := []application.SessionInfo{
+		{ID: "lead-1", CLISessionID: "cli-1", State: domain.StateWaitingApproval},
+		{ID: "lead-2", CLISessionID: "cli-2", State: domain.StateBusy},
+		{ID: "lead-3", State: domain.StateWaitingApproval},
+	}
+
+	got := cliWaitingMap(sessions)
+
+	if len(got) != 1 || !got["cli-1"] {
+		t.Fatalf("waiting map = %v, want only cli-1", got)
+	}
+}

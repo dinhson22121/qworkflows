@@ -68,9 +68,9 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, ch
 	view := workspaceView{
 		Page:        page,
 		Head:        workspaceHeadViews(page, ws),
-		RunningNote: page.T(wsKeyKPIRunningNote, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
-		Agents:      workspaceAgentViews(page, ws.Agents, now, chat.LeadByCLISession, chatChoice{open: panel.open, selectedLeadID: chat.SelectedLeadID}),
-		Graph:       workspaceGraphViews(page, ws.Graph, chat.LeadByCLISession),
+		RunningNote: page.T(wsKeyKPIRunningNote, ws.KPIs.RunningAgents, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
+		Agents:      workspaceAgentViews(page, ws.Agents, now, chat, chatChoice{open: panel.open, selectedLeadID: chat.SelectedLeadID}),
+		Graph:       workspaceGraphViews(page, ws.Graph, chat),
 		ShowSide:    !panel.open,
 		Filters:     workspaceFilterOptions(page),
 		PanelOpen:   panel.open,

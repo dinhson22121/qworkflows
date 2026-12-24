@@ -87,6 +87,9 @@ func TestWorkspaceGraphRendersLeadsSubagentsAndHiddenCount(t *testing.T) {
 	if !strings.Contains(body, "4 subagents not shown") {
 		t.Error("hidden subagent count missing")
 	}
+	if got := strings.Count(body, `class="ws-node-state"`); got != 4 {
+		t.Errorf("node state lines = %d, want 4", got)
+	}
 	if !strings.Contains(body, `class="ws-tag"`) {
 		t.Error("delegating label missing")
 	}

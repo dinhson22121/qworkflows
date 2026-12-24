@@ -8,7 +8,7 @@
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
   const LOGIN_PATH = '/login';
-  const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens'];
+  const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];
 
   function createRefreshScheduler(task, opts) {
     const {

@@ -11,7 +11,6 @@ const (
 	wsKeyLimit7           = "ws.kpi.limit7"
 	wsKeyGraphRoot        = "ws.graph.root"
 	wsKeyGraphDelegating  = "ws.graph.delegating"
-	wsKeyGraphMeta        = "ws.graph.meta"
 	wsKeyGraphHiddenLeads = "ws.graph.hidden_leads"
 	wsKeyGraphHiddenSubs  = "ws.graph.hidden_subagents"
 	wsKeyFeedStarted      = "ws.feed.started"

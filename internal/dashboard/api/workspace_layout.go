@@ -13,9 +13,9 @@ const (
 	graphRootWidth    = 170.0
 	graphRootHeight   = 40.0
 	graphNodeWidth    = 150.0
-	graphLeadHeight   = 56.0
-	graphChildHeight  = 52.0
-	graphChildPitch   = 64.0
+	graphLeadHeight   = 70.0
+	graphChildHeight  = 64.0
+	graphChildPitch   = 74.0
 	graphBusGap       = 20.0
 	graphBusDrop      = 14.0
 	graphLabelGap     = 26.0

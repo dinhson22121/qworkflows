@@ -32,13 +32,18 @@ type workspaceAgentView struct {
 	Selected    bool
 }
 
-func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, leadByCLI map[string]string, panel chatChoice) []workspaceAgentView {
+func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, chat ChatPanelResult, panel chatChoice) []workspaceAgentView {
 	views := make([]workspaceAgentView, 0, len(agents))
 	for _, agent := range agents {
 		activity := activityOf(page, agent.Activity, now)
+		tone := activityTone(agent.Activity.Kind)
+		if chat.WaitingCLI[agent.ID] {
+			activity.Label = page.T(keyActivityPrefix + activityWait)
+			tone = toneThinking
+		}
 		family := agentModelLabel(page, agent.Model, agent.Family)
 		views = append(views, workspaceAgentView{
-			Href:        workspaceHref(agent.ID, leadByCLI),
+			Href:        workspaceHref(agent.ID, chat.LeadByCLISession),
 			Activity:    activity,
 			Type:        typeLabel(page, agent.Type),
 			Family:      agent.Family,
@@ -47,9 +52,9 @@ func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now
 			Task:        agent.Task,
 			Tokens:      page.T(wsKeyAgentTokens, page.Compact(agent.Tokens)),
 			TokensTitle: page.Num(agent.Tokens),
-			Tone:        activityTone(agent.Activity.Kind),
+			Tone:        tone,
 			Search:      joinNonEmpty(" ", activity.Label, activity.Detail, agent.Type, agent.Task, agent.Family, agent.Model, family, agent.ID),
-			Selected:    panel.marks(agent, leadByCLI),
+			Selected:    panel.marks(agent, chat.LeadByCLISession),
 		})
 	}
 	return views

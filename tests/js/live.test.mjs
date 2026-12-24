@@ -79,6 +79,30 @@ describe('replaceLive', () => {
   });
 });
 
+describe('leads_changed', () => {
+  test('a leads_changed event refreshes the live region at once', async () => {
+    const stream = fakeStream();
+    const timers = fakeTimers();
+    let clock = 0;
+    const env = fakeEnv();
+    env.nowFn = () => clock;
+    let calls = 0;
+    env.fetch = () => {
+      calls += 1;
+      return Promise.resolve({ ok: true, status: 200, text: async () => '<main id="live"></main>' });
+    };
+    env.stream = stream;
+    env.setTimeout = timers.setTimeoutFn;
+    env.clearTimeout = timers.clearTimeoutFn;
+
+    live.start(env);
+    stream.emit('leads_changed');
+    await new Promise((resolve) => setImmediate(resolve));
+
+    assert.equal(calls, 1);
+  });
+});
+
 describe('syncRegions', () => {
   test('replaces the children of the synced regions only', () => {
     const current = fakeElement('ws-companion-bubble', { children: [{ textContent: 'old' }] });

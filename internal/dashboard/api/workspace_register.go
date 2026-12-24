@@ -33,6 +33,7 @@ type ChatPanelResult struct {
 	HasSelectedLead  bool
 	SelectedLeadID   string
 	LeadByCLISession map[string]string
+	WaitingCLI       map[string]bool
 }
 
 type ChatPanel interface {

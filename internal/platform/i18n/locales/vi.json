@@ -306,7 +306,6 @@
   "ws.agent.tokens": "%s token",
   "ws.graph.root": "Người dùng",
   "ws.graph.delegating": "Đang giao việc",
-  "ws.graph.meta": "%s token · %s",
   "ws.graph.hidden_leads": "+%d lead chưa hiển thị",
   "ws.graph.hidden_subagents": "+%d subagent chưa hiển thị",
   "ws.feed.sub": "Luồng trực tiếp",

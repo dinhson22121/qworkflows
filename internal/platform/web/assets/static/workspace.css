@@ -59,6 +59,8 @@
 }
 
 .ws-head {
+  position: relative;
+  z-index: 5;
   align-items: flex-start;
   flex-wrap: wrap;
 }
@@ -192,7 +194,7 @@
   position: absolute;
   right: 0;
   top: calc(100% + 8px);
-  z-index: 20;
+  z-index: 10;
   display: grid;
   gap: 12px;
   width: 300px;
@@ -330,6 +332,9 @@
 
 .ws-conversation {
   grid-area: conversation;
+  position: relative;
+  height: min(760px, calc(100vh - 140px));
+  min-height: 520px;
 }
 
 .ws-agents-list {
@@ -473,9 +478,14 @@
 }
 
 .ws-node-model,
-.ws-node-meta {
+.ws-node-meta,
+.ws-node-state {
   fill: var(--ink-muted);
   font: 11px var(--sans);
+}
+
+.ws-node-state {
+  fill: var(--ink-soft);
 }
 
 .ws-tag-bg {
@@ -773,8 +783,27 @@
   margin-left: auto;
 }
 
-.ws-terminal {
-  min-height: 320px;
+.ws-conversation > .chat-panel,
+.ws-conversation > .chat-panel > .chat-panel-head-wrap {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.ws-conversation > .chat-panel,
+.ws-conversation .terminal,
+.ws-conversation .chat-log {
+  width: 100%;
+  max-width: none;
+  box-sizing: border-box;
+}
+
+.ws-conversation .terminal,
+.ws-conversation .chat-log {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
 }
 
 .ws-panel-close {
@@ -782,10 +811,6 @@
   top: 12px;
   right: 14px;
   z-index: 3;
-}
-
-.ws-conversation {
-  position: relative;
 }
 
 .ws-conversation > .ws-panel-head,

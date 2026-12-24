@@ -75,7 +75,7 @@ func TestWorkspaceAgentViewsSearchIncludesModelAndDisplayedFamily(t *testing.T) 
 	page := mustWorkspacePage(t)
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
 		{ID: "a1", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Task: "ship"},
-	}, testNow, nil, chatChoice{})
+	}, testNow, ChatPanelResult{}, chatChoice{})
 	if len(views) != 1 {
 		t.Fatalf("len = %d, want 1", len(views))
 	}
@@ -92,7 +92,7 @@ func TestWorkspaceAgentViewsLinksManagedLeadSessionAndMarksOpenChat(t *testing.T
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
 		{ID: "cli-1", Type: "lead", Family: "opus"},
 		{ID: "sub-1", Type: "tdd-guide", Family: "sonnet"},
-	}, testNow, map[string]string{"cli-1": "lead-9"}, chatChoice{open: true, selectedLeadID: "lead-9"})
+	}, testNow, ChatPanelResult{LeadByCLISession: map[string]string{"cli-1": "lead-9"}}, chatChoice{open: true, selectedLeadID: "lead-9"})
 	if views[0].Href != "/workspace?lead=lead-9" || !views[0].Selected {
 		t.Fatalf("managed lead row = %+v, want /workspace?lead=lead-9 selected", views[0])
 	}
@@ -135,5 +135,27 @@ func TestFilterOptionsCoverStatusesAndFamilies(t *testing.T) {
 	}
 	if len(options.Families) != len(filterFamilies) || options.Families[0].Label != "Opus" {
 		t.Errorf("families = %+v", options.Families)
+	}
+}
+
+func TestWorkspaceAgentViewsShowLeadWaitingForApproval(t *testing.T) {
+	page := mustWorkspacePage(t)
+	views := workspaceAgentViews(page, []application.WorkspaceAgent{
+		{ID: "cli-1", Type: "lead", Family: "opus", Activity: application.Activity{Kind: "editing"}},
+	}, testNow, ChatPanelResult{WaitingCLI: map[string]bool{"cli-1": true}}, chatChoice{})
+
+	if views[0].Tone != toneThinking || views[0].Activity.Label != page.T(keyActivityPrefix+activityWait) {
+		t.Fatalf("waiting lead view = %+v", views[0])
+	}
+}
+
+func TestWorkspaceGraphShowsLeadWaitingForApproval(t *testing.T) {
+	page := mustWorkspacePage(t)
+	graph := application.Graph{Leads: []application.GraphLead{{ID: "cli-1", Type: "lead", Family: "opus", Activity: application.Activity{Kind: "editing"}}}}
+
+	view := workspaceGraphViews(page, graph, ChatPanelResult{WaitingCLI: map[string]bool{"cli-1": true}})
+
+	if got := view.Leads[0].State; !strings.Contains(got, page.T(keyActivityPrefix+activityWait)) {
+		t.Fatalf("lead meta = %q, want waiting state", got)
 	}
 }

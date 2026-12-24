@@ -10,10 +10,11 @@ import (
 const (
 	graphMaxNameRunes  = 20
 	graphMaxModelRunes = 22
-	graphMaxMetaRunes  = 26
+	graphMaxStateRunes = 24
 	graphNameBaseline  = 18.0
-	graphModelBaseline = 33.0
-	graphMetaBaseline  = 46.0
+	graphModelBaseline = 32.0
+	graphMetaBaseline  = 45.0
+	graphStateBaseline = 57.0
 	graphTagChar       = 6.4
 	graphTagPadding    = 12.0
 	graphTagHeight     = 16.0
@@ -51,11 +52,13 @@ type graphNodeView struct {
 	Name   string
 	Model  string
 	Meta   string
+	State  string
 	Class  string
 	Rect   graphRectView
 	NameY  string
 	ModelY string
 	MetaY  string
+	StateY string
 }
 
 type graphTagView struct {
@@ -68,7 +71,7 @@ type graphTagView struct {
 	Y     string
 }
 
-func workspaceGraphViews(page web.Page, graph application.Graph, leadByCLI map[string]string) workspaceGraphView {
+func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelResult) workspaceGraphView {
 	shapes := make([]graphLeadShape, 0, len(graph.Leads))
 	for _, lead := range graph.Leads {
 		shapes = append(shapes, graphLeadShape{Subagents: len(lead.Subagents), Delegating: lead.Delegating})
@@ -84,7 +87,11 @@ func workspaceGraphViews(page web.Page, graph application.Graph, leadByCLI map[s
 		Paths:     layout.Paths,
 	}
 	for index, lead := range graph.Leads {
-		leadNode := graphNodeFor(page, lead.Type, lead.Model, lead.Family, lead.Tokens, lead.Activity, true, layout.Leads[index], workspaceHref(lead.ID, leadByCLI))
+		leadActivity := lead.Activity
+		if chat.WaitingCLI[lead.ID] {
+			leadActivity.Kind = activityWait
+		}
+		leadNode := graphNodeFor(page, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index], workspaceHref(lead.ID, chat.LeadByCLISession))
 		group := graphLeadView{graphNodeView: leadNode}
 		for position, child := range lead.Subagents {
 			group.Subagents = append(group.Subagents, graphNodeFor(page, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position], agentSelectHref(child.ID)))
@@ -111,19 +118,21 @@ func graphNodeFor(page web.Page, agentType, model, family string, tokens int64, 
 	if running {
 		state = page.T(keyActivityPrefix + activity.Kind)
 	}
-	meta := page.T(wsKeyGraphMeta, page.Compact(tokens), state)
+	meta := page.T(wsKeyAgentTokens, page.Compact(tokens))
 	top := rect.Y
 	return graphNodeView{
 		Href:   href,
 		Title:  name + " · " + modelLabel + " · " + meta,
 		Name:   truncateRunes(name, graphMaxNameRunes),
 		Model:  truncateRunes(modelLabel, graphMaxModelRunes),
-		Meta:   truncateRunes(meta, graphMaxMetaRunes),
+		Meta:   meta,
+		State:  truncateRunes(state, graphMaxStateRunes),
 		Class:  nodeStateClass(running),
 		Rect:   rectView(rect),
 		NameY:  formatCoord(top + graphNameBaseline),
 		ModelY: formatCoord(top + graphModelBaseline),
 		MetaY:  formatCoord(top + graphMetaBaseline),
+		StateY: formatCoord(top + graphStateBaseline),
 	}
 }
 
