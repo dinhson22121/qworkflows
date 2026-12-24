@@ -46,6 +46,21 @@ func TestHygieneRejectsOversizedBody(t *testing.T) {
 	assertStatus(t, rec, http.StatusRequestEntityTooLarge, codeBodyTooLarge)
 }
 
+func TestHygieneAcceptsMaxLengthEscapedMessage(t *testing.T) {
+	env := newEnv(t, nil)
+	escapedRune := `\ud83d\ude00`
+	body := `{"text":"` + strings.Repeat(escapedRune, application.MaxMessageRunes) + `"}`
+	rec := env.postJSON(t, pathMessages, body)
+	assertStatus(t, rec, http.StatusNoContent, "")
+}
+
+func TestHygieneAcceptsMaxLengthVietnameseMessage(t *testing.T) {
+	env := newEnv(t, nil)
+	body := `{"text":"` + strings.Repeat("ệ", 6000) + `"}`
+	rec := env.postJSON(t, pathMessages, body)
+	assertStatus(t, rec, http.StatusNoContent, "")
+}
+
 func TestHygieneRejectsUnknownField(t *testing.T) {
 	env := newEnv(t, nil)
 	rec := env.postJSON(t, pathMessages, `{"text":"hi","extra":1}`)
