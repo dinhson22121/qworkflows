@@ -45,7 +45,8 @@ func RequireAuth(deps Deps, mux *http.ServeMux) func(http.Handler) http.Handler 
 				rejectSession(w, r, cookies, err)
 				return
 			}
-			ctx := context.WithValue(r.Context(), sessionContextKey{}, session)
+			ctx := deps.CurrentUser.Scope(r.Context(), session)
+			ctx = context.WithValue(ctx, sessionContextKey{}, session)
 			ctx = web.WithAccount(ctx, web.Account{Name: session.Name, Email: session.Email})
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})

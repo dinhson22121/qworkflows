@@ -1,6 +1,7 @@
 package application
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 
@@ -12,10 +13,15 @@ type CurrentUser struct {
 	clock       Clock
 	allowlist   domain.Allowlist
 	revocations SessionRevocations
+	ends        *SessionEnds
 }
 
-func NewCurrentUser(codec SessionCodec, clock Clock, allowlist domain.Allowlist, revocations SessionRevocations) *CurrentUser {
-	return &CurrentUser{codec: codec, clock: clock, allowlist: allowlist, revocations: revocations}
+func NewCurrentUser(codec SessionCodec, clock Clock, allowlist domain.Allowlist, revocations SessionRevocations, ends *SessionEnds) *CurrentUser {
+	return &CurrentUser{codec: codec, clock: clock, allowlist: allowlist, revocations: revocations, ends: ends}
+}
+
+func (u *CurrentUser) Scope(parent context.Context, session domain.Session) context.Context {
+	return u.ends.Scope(parent, session, func() bool { return u.allowlist.Allows(session.Email) })
 }
 
 func (u *CurrentUser) Execute(token string) (domain.Session, error) {
@@ -45,4 +51,5 @@ func (u *CurrentUser) revokeRemoved(session domain.Session) {
 	if err := u.revocations.Revoke(session.ID, session.ExpiresAt); err != nil {
 		slog.Error("revoke session of email removed from allowlist", "err", err)
 	}
+	u.ends.End(session.ID)
 }

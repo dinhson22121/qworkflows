@@ -112,12 +112,13 @@ func newFixtureWithRevocations(t *testing.T, secure bool, revocations applicatio
 		t.Fatalf("load i18n: %v", err)
 	}
 	clock := fixtureClock
+	ends := application.NewSessionEnds(time.Hour)
 	allowlist := domain.NewAllowlist(allowed)
 	deps := Deps{
 		StartLogin:    application.NewStartLogin(identity, &sequenceTokens{values: []string{"state-1", "nonce-1", "verifier-1"}}),
 		CompleteLogin: application.NewCompleteLogin(identity, allowlist, codec, clock, fixedTokens{value: testSessionID}),
-		CurrentUser:   application.NewCurrentUser(codec, clock, allowlist, revocations),
-		EndSession:    application.NewEndSession(codec, clock, revocations),
+		CurrentUser:   application.NewCurrentUser(codec, clock, allowlist, revocations, ends),
+		EndSession:    application.NewEndSession(codec, clock, revocations, ends),
 		LoginAttempts: codec,
 		CookieSecure:  secure,
 		Renderer:      renderer,
