@@ -350,9 +350,10 @@
       if (dot) {
         dot.className = 'chat-dot ' + stateDotClass(stateName);
       }
-      const labelNode = item.querySelector('.chat-lead-state');
-      if (labelNode) {
-        labelNode.textContent = stateLabel;
+      item.setAttribute('data-state', stateName);
+      const meta = item.querySelector('.chat-thread-meta');
+      if (meta) {
+        meta.textContent = threadMeta(item.getAttribute('data-project') ?? '', stateLabel, item.getAttribute('data-time') ?? '');
       }
       updated = true;
     });

@@ -411,12 +411,14 @@ describe('parseSuccessBody', () => {
 });
 
 describe('B11 live sidebar state and context refresh', () => {
-  test('syncSidebarLead updates matching lead dot and state text', () => {
+  test('syncSidebarLead updates matching lead dot, data-state and thread meta', () => {
     const dot = { className: 'chat-dot is-starting' };
-    const stateNode = { textContent: 'Starting' };
+    const meta = { textContent: 'proj · Starting · 01.01.2026' };
+    const attrs = { 'data-lead-id': 'lead-1', 'data-state': 'starting', 'data-project': 'proj', 'data-time': '01.01.2026' };
     const item = {
-      getAttribute: (name) => (name === 'data-lead-id' ? 'lead-1' : null),
-      querySelector: (sel) => (sel === '.chat-dot' ? dot : sel === '.chat-lead-state' ? stateNode : null),
+      getAttribute: (name) => attrs[name] ?? null,
+      setAttribute: (name, value) => { attrs[name] = value; },
+      querySelector: (sel) => (sel === '.chat-dot' ? dot : sel === '.chat-thread-meta' ? meta : null),
     };
     const doc = { querySelectorAll: () => [item] };
 
@@ -424,7 +426,8 @@ describe('B11 live sidebar state and context refresh', () => {
 
     assert.equal(updated, true);
     assert.equal(dot.className, 'chat-dot is-idle');
-    assert.equal(stateNode.textContent, 'Idle');
+    assert.equal(attrs['data-state'], 'idle');
+    assert.equal(meta.textContent, 'proj · Idle · 01.01.2026');
   });
 
   test('shouldRefreshContext triggers on permission decision and turn completion', () => {
