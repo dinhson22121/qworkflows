@@ -94,11 +94,6 @@
     return true;
   }
 
-  function situationOf({ situation, activity }) {
-    if (situation === 'working' && activity === 'replied') return 'finished';
-    return situation || 'idle';
-  }
-
   function reactToFailure(env, state, nowSec) {
     const { failedAt, situation } = state.input;
     const isNew = Number(failedAt) > state.worriedAt;
@@ -188,7 +183,7 @@
     const state = { input: null, shot: null, playing: null, from: null, last: null, quietSinceSec: 0, fidgetAtSec: Infinity, yawnAtSec: 0, dozedOff: false, worriedAt: 0 };
     return {
       observe(input, nowSec) {
-        const next = { situation: situationOf(input), activity: input.activity || '', failedAt: input.failedAt || '' };
+        const next = { situation: input.situation || 'idle', activity: input.activity || '', failedAt: input.failedAt || '' };
         const previous = state.input;
         state.input = next;
         if (!previous) {

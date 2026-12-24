@@ -158,7 +158,6 @@
   } else if (typeof document !== 'undefined') {
     bind({
       document,
-      localStorage: root.localStorage,
       matchMedia: root.matchMedia?.bind(root),
       navigator: root.navigator,
       location: root.location,

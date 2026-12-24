@@ -76,9 +76,9 @@ describe('companion reactions to changes', () => {
     assert.ok(Math.max(...frames.map((f) => f.face.happy)) > 0.6);
   });
 
-  test('claps once when the lead has replied, rests after that and can get bored', () => {
+  test('claps once when work finishes, rests after that and can get bored', () => {
     const director = setup({ first: working('running') });
-    director.observe(working('replied'), 5);
+    director.observe(FINISHED, 5);
     assert.equal(after(director, 5).name, 'cheer');
     director.observe(FINISHED, 20);
     assert.notEqual(after(director, 20).name, 'cheer');

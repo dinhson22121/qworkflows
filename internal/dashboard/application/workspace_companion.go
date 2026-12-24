@@ -47,16 +47,19 @@ func buildCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 
 func pickCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	cutoff := now.Add(-companionRecentSpan)
-	finished := filterAgents(all, func(agent agentsapp.Summary) bool {
-		return isFinished(agent) && !agent.LastActivity.Before(cutoff)
-	})
+	recent := func(agent agentsapp.Summary) bool { return !agent.LastActivity.Before(cutoff) }
+	finished := append(filterAgents(all, func(agent agentsapp.Summary) bool {
+		return isFinished(agent) && recent(agent)
+	}), filterAgents(running, func(agent agentsapp.Summary) bool {
+		return hasReplied(agent) && recent(agent)
+	})...)
 	if agent, ok := latestAgent(running, isWaitingAgent); ok {
 		return companionFor(CompanionNeeds, SituationWaiting, agent)
 	}
 	if agent, ok := latestAgent(running, isExecutingAgent); ok {
 		return companionFor(CompanionBusy, SituationWorking, agent)
 	}
-	if agent, ok := latestAgent(running, func(agentsapp.Summary) bool { return true }); ok {
+	if agent, ok := latestAgent(running, func(agent agentsapp.Summary) bool { return !hasReplied(agent) }); ok {
 		return companionFor(CompanionWatching, SituationWorking, agent)
 	}
 	if agent, ok := latestAgent(finished, func(agentsapp.Summary) bool { return true }); ok {
@@ -111,6 +114,10 @@ func latestAgent(agents []agentsapp.Summary, keep func(agentsapp.Summary) bool) 
 
 func isWaitingAgent(agent agentsapp.Summary) bool {
 	return agent.Activity.Kind == agentsapp.ActivityWaiting
+}
+
+func hasReplied(agent agentsapp.Summary) bool {
+	return agent.Activity.Kind == agentsapp.ActivityReplied
 }
 
 func isExecutingAgent(agent agentsapp.Summary) bool {

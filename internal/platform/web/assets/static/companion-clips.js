@@ -26,13 +26,11 @@
     return Object.freeze({ priority: PRIORITY.idle, blend: 0.4, fps: SMALL_FPS, loop: false, ...spec });
   }
 
+  const TAP_CURLS = Object.freeze([[0.55, 0.12, 0.45, 0.2], [0.12, 0.5, 0.15, 0.5]]);
+
   function typingKey(at, leftUp, rightUp) {
-    const hand = (side, up) => arm(side, up ? ARMS.typingUp : ARMS.typing);
-    return {
-      at,
-      bones: { ...both('typing', 0.15), ...hand('left', leftUp), ...hand('right', rightUp), ...aside(0.1, 0.05) },
-      gaze: [0.28, -0.14],
-    };
+    const hand = (side, up) => ({ ...arm(side, up ? ARMS.typingUp : ARMS.typing), ...handCurl(side, TAP_CURLS[up]) });
+    return { at, bones: { ...hand('left', leftUp), ...hand('right', rightUp), ...aside(0.1, 0.05) }, gaze: [0.28, -0.14] };
   }
 
   function typingClip() {
@@ -66,6 +64,12 @@
     bones: { ...both(hands, 0), ...openHands, ...head(-0.05, 0, 0.1) },
     face: { relaxed: 0, happy: 0.85 },
     root: [0, bounce],
+  });
+  const stretchKey = (at, sway) => ({
+    at,
+    bones: { ...both('stretch', 0.7), head: [-0.12, 0, sway], spine: [-0.04, 0, sway * 0.6], chest: [-0.08, 0, sway] },
+    face: { relaxed: 0.6, blink: 1 },
+    root: [0, 0.008],
   });
   const worriedFace = { relaxed: 0, sad: 0.75 };
   const sleeping = (pitch, chest) => ({
@@ -193,14 +197,16 @@
       ],
     }),
     stretch: clip({
-      duration: 3.2,
+      duration: 4.4,
       fps: LARGE_FPS,
       blend: 0.5,
       keys: [
-        { at: 0, bones: { ...both('stretch', 1), ...head(-0.05) }, face: { relaxed: 0.6, blink: 0.4 } },
-        { at: 1.1, bones: { ...both('stretch', 1.1), ...head(-0.2, 0, 0.1), ...lean(-0.05, -0.1) }, face: { relaxed: 0.6, blink: 1, aa: 0.2 }, root: [0, 0.008] },
-        { at: 2.4, bones: { ...both('stretch', 1.1), ...head(-0.22, 0, -0.04), ...lean(-0.06, -0.11) }, face: { relaxed: 0.6, blink: 1, aa: 0.2 }, root: [0, 0.008] },
-        { at: 3.2, bones: { ...both('stretch', 0.9), ...head(0) }, face: { relaxed: 0.65 } },
+        { at: 0, bones: { ...both('stretchRise', 0.5), ...head(0) }, face: { relaxed: 0.5 } },
+        { at: 0.6, bones: { ...both('stretchRise', 0.7), ...head(-0.05) }, face: { relaxed: 0.6, blink: 0.6 } },
+        stretchKey(1.5, 0.07),
+        stretchKey(2.5, 0.09),
+        stretchKey(3.4, -0.05),
+        { at: 4.4, bones: { ...both('stretchRise', 0.5), ...head(0) }, face: { relaxed: 0.65 } },
       ],
     }),
     yawn: clip({

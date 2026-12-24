@@ -43,3 +43,36 @@ func TestCompanionReportsOnlyARecentFailure(t *testing.T) {
 		})
 	}
 }
+
+func TestCompanionTreatsARepliedLeadAsFinishedThenResting(t *testing.T) {
+	replied := func(at time.Time) agentsapp.Summary {
+		lead := withActivity(demoLead("lead-a", agentsdomain.StatusRunning, testNow), agentsapp.ActivityReplied, at)
+		lead.LastActivity = at
+		return lead
+	}
+	thinking := withActivity(demoLead("lead-b", agentsdomain.StatusRunning, testNow), agentsapp.ActivityThinking, testNow)
+	thinking.LastActivity = testNow.Add(-time.Minute)
+	stale := testNow.Add(-companionRecentSpan - time.Second)
+	tests := []struct {
+		name      string
+		running   []agentsapp.Summary
+		state     CompanionState
+		situation CompanionSituation
+	}{
+		{"just replied", []agentsapp.Summary{replied(testNow)}, CompanionWatching, SituationFinished},
+		{"replied long ago", []agentsapp.Summary{replied(stale)}, CompanionResting, SituationIdle},
+		{"another still works", []agentsapp.Summary{replied(testNow), thinking}, CompanionWatching, SituationWorking},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := buildCompanion(tt.running, tt.running, testNow)
+
+			if got.State != tt.state || got.Situation != tt.situation {
+				t.Fatalf("companion = %q/%q, want %q/%q", got.State, got.Situation, tt.state, tt.situation)
+			}
+			if got.Situation != SituationWorking && got.Work != "" {
+				t.Errorf("Work = %q, want empty", got.Work)
+			}
+		})
+	}
+}
