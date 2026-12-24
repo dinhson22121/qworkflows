@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
@@ -50,7 +51,13 @@ func (h handler) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid agent id", http.StatusBadRequest)
 		return
 	}
-	replay, live, cancel := h.subscribe(r)
+	userKey := streamOwner(r)
+	if !h.streams.acquire(userKey) {
+		http.Error(w, "too many event streams", http.StatusTooManyRequests)
+		return
+	}
+	defer h.streams.release(userKey)
+	replay, live, cancel := h.deps.Events.Subscribe(parseLastEventID(r.Header.Get(headerLastEventID)))
 	defer cancel()
 
 	sse := newSSEWriter(w, h.deps.WriteDeadline)
@@ -64,21 +71,17 @@ func (h handler) events(w http.ResponseWriter, r *http.Request) {
 	logStreamEnd(h.pump(r.Context(), sse, live, filter))
 }
 
-func (h handler) subscribe(r *http.Request) ([]SequencedEvent, <-chan SequencedEvent, func()) {
-	raw := r.Header.Get(headerLastEventID)
-	replay, live, cancel := h.deps.Events.Subscribe(parseLastEventID(raw))
-	if raw == "" {
-		return nil, live, cancel
-	}
-	return replay, live, cancel
-}
-
 func parseLastEventID(raw string) int64 {
 	id, err := strconv.ParseInt(raw, 10, 64)
 	if err != nil || id < 0 {
-		return 0
+		return application.NoReplay
 	}
 	return id
+}
+
+func streamOwner(r *http.Request) string {
+	account, _ := web.AccountFromContext(r.Context())
+	return account.Email
 }
 
 func logStreamEnd(err error) {

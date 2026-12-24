@@ -27,6 +27,10 @@ func accountFrom(ctx context.Context) (Account, bool) {
 	return account, ok
 }
 
+func AccountFromContext(ctx context.Context) (Account, bool) {
+	return accountFrom(ctx)
+}
+
 func NewAccountView(account Account) AccountView {
 	label := strings.TrimSpace(account.Name)
 	if label == "" {

@@ -28,6 +28,7 @@ type streamFake struct {
 	owner     string
 	replay    []domain.ChatEvent
 	live      chan domain.ChatEvent
+	finished  bool
 	after     chan int64
 	users     chan string
 	cancelled chan struct{}
@@ -56,10 +57,11 @@ func (f *streamFake) Execute(user, _ string, afterSeq int64) (application.Subscr
 		return application.Subscription{}, application.ErrNotFound
 	}
 	return application.Subscription{
-		Info:   f.info,
-		Replay: f.replay,
-		Live:   f.live,
-		Cancel: func() { close(f.cancelled) },
+		Info:     f.info,
+		Replay:   f.replay,
+		Live:     f.live,
+		Finished: f.finished,
+		Cancel:   func() { close(f.cancelled) },
 	}, nil
 }
 
@@ -388,5 +390,35 @@ func TestEventsPermissionCarriesQuestionsOfQuestionCard(t *testing.T) {
 	options := question["options"].([]any)
 	if question["question"] != "Deploy to prod?" || question["multiSelect"] != true || len(options) != 2 {
 		t.Fatalf("question = %v", question)
+	}
+}
+
+func TestEventsFinishedSubscriptionEndsWithEndFrame(t *testing.T) {
+	stream := newStreamFake(chatEvent(1, domain.EventStatus, "stopped"))
+	stream.finished = true
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	c.frame(t)
+
+	if end := c.frame(t); !strings.HasPrefix(end, "event: end\n") {
+		t.Fatalf("frame after replay = %q, want end", end)
+	}
+}
+
+func TestEventsLiveEndEventWritesEndFrameAndStops(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	stream.live <- domain.ChatEvent{Kind: domain.EventEnd}
+
+	if end := c.frame(t); !strings.HasPrefix(end, "event: end\n") {
+		t.Fatalf("live frame = %q, want end", end)
+	}
+	select {
+	case <-stream.cancelled:
+	case <-time.After(streamTimeout):
+		t.Fatal("subscription was not cancelled after end")
 	}
 }

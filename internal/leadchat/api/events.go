@@ -15,6 +15,7 @@ const (
 	headerLastEventID = "Last-Event-ID"
 	eventNameChat     = "chat"
 	eventNameInfo     = "info"
+	eventNameEnd      = "end"
 )
 
 func (h handler) events(w http.ResponseWriter, r *http.Request, user string) {
@@ -60,7 +61,18 @@ func (h handler) stream(ctx context.Context, sse sseWriter, sub application.Subs
 			return err
 		}
 	}
+	if sub.Finished {
+		return writeEnd(sse)
+	}
 	return h.pump(ctx, sse, sub.Live)
+}
+
+func writeEnd(sse sseWriter) error {
+	frame, err := eventFrame("", eventNameEnd, struct{}{})
+	if err != nil {
+		return err
+	}
+	return sse.write(frame)
 }
 
 func (h handler) pump(ctx context.Context, sse sseWriter, live <-chan domain.ChatEvent) error {
@@ -77,6 +89,9 @@ func (h handler) pump(ctx context.Context, sse sseWriter, live <-chan domain.Cha
 		case ev, open := <-live:
 			if !open {
 				return nil
+			}
+			if ev.Kind == domain.EventEnd {
+				return writeEnd(sse)
 			}
 			if err := h.writeChat(sse, ev); err != nil {
 				return err

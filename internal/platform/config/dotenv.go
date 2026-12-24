@@ -3,6 +3,7 @@ package config
 import (
 	"bufio"
 	"io"
+	"strconv"
 	"strings"
 )
 
@@ -33,8 +34,11 @@ func parseDotEnvLine(line string) (string, string, bool) {
 }
 
 func parseValue(v string) string {
-	if len(v) > 0 && (v[0] == '"' || v[0] == '\'') {
-		if end := strings.IndexByte(v[1:], v[0]); end >= 0 {
+	if len(v) > 0 && v[0] == '"' {
+		return parseDoubleQuoted(v)
+	}
+	if len(v) > 0 && v[0] == '\'' {
+		if end := strings.IndexByte(v[1:], '\''); end >= 0 {
 			return v[1 : end+1]
 		}
 		return v
@@ -43,6 +47,29 @@ func parseValue(v string) string {
 		v = v[:i]
 	}
 	return strings.TrimSpace(v)
+}
+
+func parseDoubleQuoted(v string) string {
+	end := closingDoubleQuote(v)
+	if end < 0 {
+		return v
+	}
+	if unquoted, err := strconv.Unquote(v[:end+1]); err == nil {
+		return unquoted
+	}
+	return v[1:end]
+}
+
+func closingDoubleQuote(v string) int {
+	for i := 1; i < len(v); i++ {
+		switch v[i] {
+		case '\\':
+			i++
+		case '"':
+			return i
+		}
+	}
+	return -1
 }
 
 func Lookup(fileValues map[string]string, getenv func(string) string) func(string) string {

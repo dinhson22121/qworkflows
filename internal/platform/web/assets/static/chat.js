@@ -5,6 +5,7 @@
   const DETAIL_PREVIEW_LINES = 12;
   const EVENT_CHAT = 'chat';
   const EVENT_INFO = 'info';
+  const EVENT_END = 'end';
   const EVENT_SOURCE_CLOSED = 2;
   const STOPPED_STATE = 'stopped';
   const JSON_MEDIA_TYPE = /^application\/json\s*(;|$)/i;
@@ -360,9 +361,10 @@
       if (dot) {
         dot.className = 'chat-dot ' + stateDotClass(stateName);
       }
-      const labelNode = item.querySelector('.chat-lead-state');
-      if (labelNode) {
-        labelNode.textContent = stateLabel;
+      item.setAttribute('data-state', stateName);
+      const meta = item.querySelector('.chat-thread-meta');
+      if (meta) {
+        meta.textContent = threadMeta(item.getAttribute('data-project') ?? '', stateLabel, item.getAttribute('data-time') ?? '');
       }
       updated = true;
     });
@@ -508,6 +510,8 @@
     shouldRefreshContext,
     replaceContext,
     syncSidebarLead,
+    bindStart,
+    bindStream,
     syncLeadChips,
     replaceKeepingDetails,
     toggleOption,
@@ -883,13 +887,36 @@
     if (!form || !banner) {
       return;
     }
+    let starting = false;
     form.addEventListener('submit', (event) => {
       event.preventDefault();
+      if (starting) {
+        return;
+      }
+      starting = true;
+      const submit = form.querySelector('button[type="submit"]');
+      setBusy(submit, true);
       const body = { project: form.elements.project.value, model: form.elements.model.value };
       postJson(form.getAttribute('action'), body)
         .then((session) => win.location.assign(`${CHAT_HREF}${encodeURIComponent(session.id)}`))
-        .catch((error) => showBanner(banner, errorLabel(labels, error.code)));
+        .catch((error) => {
+          starting = false;
+          setBusy(submit, false);
+          showBanner(banner, errorLabel(labels, error.code));
+        });
     });
+  }
+
+  function setBusy(button, busy) {
+    if (!button) {
+      return;
+    }
+    button.disabled = busy;
+    if (busy) {
+      button.setAttribute('aria-busy', 'true');
+    } else {
+      button.removeAttribute('aria-busy');
+    }
   }
 
   function bindStop(config, ctx) {
@@ -945,11 +972,6 @@
 
   function bindStream(config, ctx) {
     const stream = new EventSource(config.streamUrl);
-    const closeWhenStopped = () => {
-      if (ctx.leadState === STOPPED_STATE) {
-        stream.close();
-      }
-    };
     stream.addEventListener(EVENT_INFO, (event) => {
       const info = parseJson(event.data);
       if (info) {
@@ -960,8 +982,10 @@
       const payload = parseJson(event.data);
       if (payload) {
         ctx.dispatch(payload);
-        closeWhenStopped();
       }
+    });
+    stream.addEventListener(EVENT_END, () => {
+      stream.close();
     });
     stream.addEventListener('error', () => {
       if (stream.readyState === EVENT_SOURCE_CLOSED) {

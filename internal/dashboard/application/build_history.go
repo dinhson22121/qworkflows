@@ -445,15 +445,23 @@ func addHistoryTokens(a, b HistoryTokens) HistoryTokens {
 }
 
 func agentHasUnpriced(a agentsapp.Summary, prices domain.PriceList) bool {
+	return len(agentUnpricedModels(a, prices)) > 0
+}
+
+func agentUnpricedModels(a agentsapp.Summary, prices domain.PriceList) []string {
 	if len(a.Usage) > 0 {
+		var models []string
 		for rate, usage := range a.Usage {
 			if rate.Model != "" && usage.Total() > 0 && !prices.Has(rate.Model) {
-				return true
+				models = append(models, rate.Model)
 			}
 		}
-		return false
+		return models
 	}
-	return a.Tokens.Total() > 0 && a.Model != "" && !prices.Has(a.Model)
+	if a.Tokens.Total() > 0 && a.Model != "" && !prices.Has(a.Model) {
+		return []string{a.Model}
+	}
+	return nil
 }
 
 func groupTimeMetrics(agents []agentsapp.Summary) (time.Time, time.Time, time.Duration) {

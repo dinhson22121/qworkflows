@@ -31,13 +31,6 @@ func runningAgent(id, role string) agentsapp.Summary {
 	}
 }
 
-func leadAgent(id string) agentsapp.Summary {
-	agent := runningAgent(id, "lead")
-	agent.Kind = string(agentsdomain.KindLead)
-	agent.AgentType = ""
-	return agent
-}
-
 func finishedAgent(agent agentsapp.Summary, activity time.Time) agentsapp.Summary {
 	agent.Status = string(agentsdomain.StatusFinished)
 	agent.LastActivity = activity
