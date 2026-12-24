@@ -7,12 +7,14 @@ import (
 )
 
 const (
-	maxCommandBytes = 2048
-	maxWordOverrun  = 2048
-	proseWordLimit  = 6
-	readsPerByte    = 16
-	minReadBudget   = 1 << 16
-	windowsSuffix   = ".exe"
+	maxCommandBytes   = 2048
+	maxWordOverrun    = 2048
+	proseWordLimit    = 6
+	readsPerByte      = 16
+	minReadBudget     = 1 << 16
+	windowsSuffix     = ".exe"
+	longValueBytes    = 64
+	maxValueExtension = 1 << 16
 )
 
 type commandHit struct {
@@ -107,7 +109,7 @@ func commandSites(before LineState, text string) []commandSite {
 		}
 		enclosing, quoteAt := quotes.advance(hit.start)
 		list, isList := listCommandAt(text, hit, enclosing)
-		source := commandSource{text: text, enclosing: enclosing, inTicks: quotes.ticks, inParens: quotes.parens > 0}
+		source := commandSource{text: text, enclosing: enclosing, inTicks: quotes.ticks, inParens: quotes.parens > 0, wrapper: wrapperQuote(text, hit)}
 		sites = append(sites, commandSite{hit, source, quoteAt, list, isList, standing == inProse})
 	}
 	return sites
@@ -141,6 +143,9 @@ func (r commandReading) readCommand(source commandSource, hit commandHit, inPros
 		if !lexer.next(&word) {
 			return args.spans, lexer.reachedEnd()
 		}
+		if !inProse {
+			lexer.extendPast(word, stop)
+		}
 		if repeats.restarts(word, args.loggedIn, source.text) || !args.take(word) {
 			return args.spans, false
 		}
@@ -153,6 +158,14 @@ func (r commandReading) readCommand(source commandSource, hit commandHit, inPros
 			return args.spans, false
 		}
 	}
+}
+
+func wrapperQuote(text string, hit commandHit) byte {
+	start := pathStart(text, hit.start)
+	if start == 0 || !isQuoteByte(text[start-1]) || wrappedInQuote(text[hit.end:], text[start-1]) {
+		return 0
+	}
+	return text[start-1]
 }
 
 type repeatGuard struct {
@@ -172,6 +185,14 @@ func (g *repeatGuard) restarts(word commandWord, loggedIn bool, text string) boo
 
 func endsUnquotedName(word commandWord, text string) bool {
 	return word.complete && len(word.to) > 0 && !isQuoteByte(text[min(word.to[len(word.to)-1], len(text)-1)])
+}
+
+func (l *wordLexer) extendPast(word commandWord, stop int) {
+	if len(word.value) <= longValueBytes {
+		return
+	}
+	extension := min(len(word.value), maxValueExtension)
+	l.soft, l.hard = min(l.soft+extension, stop), min(l.hard+extension, stop)
 }
 
 func (l *wordLexer) reachedEnd() bool {
@@ -244,7 +265,9 @@ func (q *quoteTracker) advance(to int) (byte, int) {
 		case '\n':
 			q.enclosing, q.ticks, q.parens = 0, false, 0
 		case escapeChar:
-			q.pos++
+			if q.enclosing != '\'' {
+				q.pos++
+			}
 		case '"', '\'':
 			q.toggle(c)
 		case '`':

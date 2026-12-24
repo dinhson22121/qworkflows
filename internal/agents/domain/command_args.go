@@ -16,7 +16,6 @@ type commandArgs struct {
 	secretNext bool
 	loggedIn   bool
 	prose      bool
-	option     string
 	spans      []textSpan
 }
 
@@ -50,7 +49,6 @@ func (a *commandArgs) readOption(word commandWord) {
 		return
 	}
 	name, _, glued := bytes.Cut(word.value, []byte("="))
-	a.option = string(name)
 	switch {
 	case slices.Contains(a.tool.longWords, string(name)):
 	case slices.Contains(a.tool.secretLong, string(name)):
@@ -93,7 +91,7 @@ func (a *commandArgs) shortOptions(word commandWord) {
 }
 
 func (a *commandArgs) hide(word commandWord, from int) {
-	if a.prose && !a.tool.proseValue(a.option, word.value[min(from, len(word.value)):]) {
+	if a.prose && !a.tool.proseValue(word.value[min(from, len(word.value)):]) {
 		return
 	}
 	from, ok := a.passwordStart(word.value, from)

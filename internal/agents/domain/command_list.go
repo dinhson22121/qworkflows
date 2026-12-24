@@ -108,6 +108,7 @@ func readList(list listCommand, hit commandHit, budget *int) ([]textSpan, bool) 
 			return args.spans, !ok && first.end >= len(args.text)
 		}
 		lexer.element(&word, first)
+		lexer.extendPast(word, len(lexer.text))
 		if len(word.value) == 0 {
 			args.pending = false
 		} else if !args.take(word) {

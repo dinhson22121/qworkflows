@@ -19,6 +19,8 @@ const (
 	holdMeasureRepeats  = 8
 	generatedStreams    = 1500
 	longScriptSplits    = 40
+	longValueStreams    = 100
+	longValuePiece      = 120
 	generatedStreamSeed = 167
 )
 
@@ -85,11 +87,11 @@ func TestLeadStreamSecretAfterEarlierMentionIsNeverEmittedRaw(t *testing.T) {
 
 func TestGeneratedStreamsMatchCompleteRedaction(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
-	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List, commandgen.Harmless}
+	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List, commandgen.Harmless, commandgen.Remote, commandgen.Prose}
 	for range generatedStreams {
 		template := generators[rng.Intn(len(generators))](rng)
 		if rng.Intn(2) == 0 {
-			template = strings.Repeat("prose word ", rng.Intn(14)) + template
+			template = prefixProse(rng, template)
 		}
 		text, _ := commandgen.Fill(template, streamCommandSecret)
 		assertCommandStream(t, text, randomPieces(rng, text))
@@ -97,6 +99,39 @@ func TestGeneratedStreamsMatchCompleteRedaction(t *testing.T) {
 			return
 		}
 	}
+}
+
+func TestGeneratedLongValueStreamsNeverEmitTheSecret(t *testing.T) {
+	rng := rand.New(rand.NewSource(generatedStreamSeed))
+	for range longValueStreams {
+		text, _ := commandgen.Fill(commandgen.Long(rng), streamCommandSecret)
+		assertCommandStream(t, text, chunks(text, holdPiece+rng.Intn(longValuePiece)))
+		if t.Failed() {
+			return
+		}
+	}
+}
+
+func TestLeadStreamCommandWithPemArgumentIsNeverEmittedRaw(t *testing.T) {
+	first := "curl -d \"-----BEGIN CERTIFICATE-----\n" + strings.Repeat("A", 540) + "\n-----END CERTIFICATE-----\" -u admin:"
+	text := first + streamCommandSecret + " https://example.com\n"
+	assertCommandStream(t, text, []string{first, text[len(first):]})
+}
+
+func prefixProse(rng *rand.Rand, template string) string {
+	prose := strings.Repeat("prose word ", rng.Intn(14))
+	if strings.HasPrefix(template, "\t") {
+		prose += "\n"
+	}
+	return prose + template
+}
+
+func chunks(text string, size int) []string {
+	var pieces []string
+	for len(text) > size {
+		pieces, text = append(pieces, text[:size]), text[size:]
+	}
+	return append(pieces, text)
 }
 
 func randomPieces(rng *rand.Rand, text string) []string {

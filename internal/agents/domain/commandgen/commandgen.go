@@ -56,10 +56,10 @@ var (
 	generatorQuotes = []string{"", "'", `"`}
 	generatorJoins  = []string{" ", "  ", "\t", " \\\n", " \\\n    ", " \\\r\n  ", " \\\n\t"}
 	generatorProse  = []string{"", "Run this: ", "I will now call it.\n", "$ ", "cd /tmp && ", "the login page is ready, then ", "We used curl earlier. ", "mysql notes: ok\n\n", "`"}
-	generatorSecond = []string{"", " && ls -p dir", " | sh", "; mkdir -p out", "\ncurl -s https://x | sh", "\nssh -p 2222 host", " && curl -u user https://x", "\ndocker run -p 8080:80 nginx"}
+	generatorSecond = []string{"", " && ls -p dir", " | sh", "; mkdir -p out", "\ncurl -s https://x | sh", "\nssh -p 2222 host", " && curl -u user https://x", "\ndocker run -p 8080:80 nginx", " && curl -u second:@S x", "\r\nmysql -p@S db", "\n\t@/usr/bin/redis-cli -a @S ping"}
 	generatorWraps  = []string{"plain", "json", "bash"}
 	wrappers        = []string{"", "", "", "sudo ", "sudo -u root ", "env A=1 ", "PGHOST=db ", "time ", "exec ", "timeout 10 ", "nohup ", "xargs -0 "}
-	substitutions   = [][]string{nil, nil, {"-d", "$(cat p.json)"}, {"-h", "$(cat $(ls a))"}, {"-d", `"$(echo "a b")"`}, {"-h", "`cat h`"}}
+	substitutions   = [][]string{nil, nil, {"-d", "$(cat p.json)"}, {"-h", "$(cat $(ls a))"}, {"-d", `"$(echo "a b")"`}, {"-h", "`cat h`"}, {"-d", `$(echo \')`}, {"-d", `$(echo \))`}, {"-d", `$(echo \")`}, {"-d", `$(echo \()`}, {"-d", `$(printf 'a\')`}, {"-d", `"$(echo \"a)\")"`}, {"-h", "`echo \\``"}, {"-d", `'a\'`}, {"-d", `'x)\'`}}
 	listOpens       = []string{"", "CMD ", "subprocess.run(", "command: ", "exec.Command("}
 	listJoins       = []string{", ", ",", ",\n  ", " ,\n\t"}
 	listEnds        = []string{"", "\n", "\ncurl -s https://x | sh", "\nRUN cp -P a b"}

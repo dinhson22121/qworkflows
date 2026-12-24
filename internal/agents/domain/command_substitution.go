@@ -13,6 +13,9 @@ func (l *wordLexer) tickSpan(word *commandWord, open commandUnit) {
 	for u, ok := l.unit(l.pos); ok && u.c != '\n'; u, ok = l.unit(l.pos) {
 		word.add(u)
 		l.pos = u.end
+		if u.c == escapeChar {
+			l.keepNext(word)
+		}
 		if u.c == '`' {
 			return
 		}
@@ -44,6 +47,8 @@ func (l *wordLexer) substitution(word *commandWord, open commandUnit) {
 		word.add(u)
 		l.pos = u.end
 		switch u.c {
+		case escapeChar:
+			l.keepNext(word)
 		case '(':
 			if depth++; depth+l.depth > maxNesting {
 				l.exhaust()
@@ -54,6 +59,13 @@ func (l *wordLexer) substitution(word *commandWord, open commandUnit) {
 				return
 			}
 		}
+	}
+}
+
+func (l *wordLexer) keepNext(word *commandWord) {
+	if u, ok := l.unit(l.pos); ok {
+		word.add(u)
+		l.pos = u.end
 	}
 }
 

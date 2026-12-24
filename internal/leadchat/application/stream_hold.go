@@ -78,11 +78,14 @@ func splitHeld(held string, line CommandLine) (release, keep string) {
 }
 
 func splitHeldFrom(held string, line CommandLine, lastAttempt int) (release, keep string, failedAt int, openPem string) {
-	if begin := strings.Index(held, pemBegin); begin >= 0 {
+	start, open := line.Open(held)
+	if begin := strings.Index(held, pemBegin); begin >= 0 && (!open || begin <= start) {
 		release, keep, openPem = splitPemHeld(held, begin)
-		return release, keep, 0, openPem
+		if !cutsThroughCommand(held, release, keep, line) {
+			return release, keep, 0, openPem
+		}
 	}
-	if start, ok := line.Open(held); ok {
+	if open {
 		release, keep = splitAtCommand(held, start, line)
 		return release, keep, 0, ""
 	}
@@ -97,6 +100,10 @@ func splitHeldFrom(held string, line CommandLine, lastAttempt int) (release, kee
 		return splitForced(held, limit, runes, lastAttempt, line)
 	}
 	return "", held, 0, ""
+}
+
+func cutsThroughCommand(held, release, keep string, line CommandLine) bool {
+	return release != "" && keep != "" && !strings.HasPrefix(keep, pemBegin) && !redactsConsistently(held, len(release), line)
 }
 
 func splitAtCommand(held string, start int, line CommandLine) (string, string) {
