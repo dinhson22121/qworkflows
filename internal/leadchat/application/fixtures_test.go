@@ -207,7 +207,7 @@ func newHarnessWith(t *testing.T, redact Redactor, clock Clock) *harness {
 	catalog, _ := domain.NewCatalog([]string{projectDir})
 	h := &harness{t: t, proc: newFakeProcess(), audit: &fakeAudit{}, projectDir: projectDir}
 	h.launcher = &fakeLauncher{proc: h.proc}
-	h.sessions = NewSessions(context.Background(), h.launcher, catalog, h.audit, redact, noOpenCommand, sequentialIDs(), clock)
+	h.sessions = NewSessions(context.Background(), h.launcher, catalog, h.audit, redact, plainLine(redact), sequentialIDs(), clock)
 	t.Cleanup(h.sessions.StopAll)
 	return h
 }

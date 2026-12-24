@@ -15,6 +15,8 @@ type commandArgs struct {
 	pending    bool
 	secretNext bool
 	loggedIn   bool
+	prose      bool
+	option     string
 	spans      []textSpan
 }
 
@@ -22,7 +24,7 @@ func (a *commandArgs) take(word commandWord) bool {
 	dashed := len(word.value) > 0 && word.value[0] == '-'
 	if a.pending {
 		a.pending = false
-		if !dashed || word.quoted {
+		if !dashed || word.quoted || word.literal {
 			if a.secretNext {
 				a.hide(word, 0)
 			}
@@ -30,7 +32,7 @@ func (a *commandArgs) take(word commandWord) bool {
 		}
 	}
 	if dashed {
-		a.option(word)
+		a.readOption(word)
 		return true
 	}
 	if a.tool.subcommand != "" && string(word.value) == a.tool.subcommand {
@@ -43,12 +45,14 @@ func startsProgramName(word []byte) bool {
 	return len(word) > 0 && (isASCIILetter(word[0]) || word[0] == '/' || word[0] == '.')
 }
 
-func (a *commandArgs) option(word commandWord) {
+func (a *commandArgs) readOption(word commandWord) {
 	if a.tool.subcommand != "" && !a.loggedIn {
 		return
 	}
 	name, _, glued := bytes.Cut(word.value, []byte("="))
+	a.option = string(name)
 	switch {
+	case slices.Contains(a.tool.longWords, string(name)):
 	case slices.Contains(a.tool.secretLong, string(name)):
 		a.longOption(word, len(name), glued)
 	case len(word.value) > 1 && word.value[1] != '-':
@@ -82,11 +86,16 @@ func (a *commandArgs) shortOptions(word commandWord) {
 		case containsByte(a.tool.valuedShort, letter):
 			a.pending, a.secretNext = rest == len(value), false
 			return
+		case !containsByte(a.tool.flags, letter):
+			return
 		}
 	}
 }
 
 func (a *commandArgs) hide(word commandWord, from int) {
+	if a.prose && !a.tool.proseValue(a.option, word.value[min(from, len(word.value)):]) {
+		return
+	}
 	from, ok := a.passwordStart(word.value, from)
 	if !ok || from >= len(word.value) {
 		return

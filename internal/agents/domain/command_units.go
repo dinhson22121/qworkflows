@@ -16,6 +16,8 @@ type commandUnit struct {
 type commandSource struct {
 	text      string
 	enclosing byte
+	inTicks   bool
+	inParens  bool
 }
 
 func (s commandSource) at(pos int) (commandUnit, bool) {
@@ -68,6 +70,9 @@ func (s commandSource) closesEnclosure(u commandUnit) bool {
 
 func (s commandSource) separates(u commandUnit) bool {
 	if u.c == '`' {
+		return s.inTicks
+	}
+	if u.c == ')' && s.inParens {
 		return true
 	}
 	if !containsByte(";|&)", u.c) {

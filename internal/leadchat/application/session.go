@@ -46,6 +46,7 @@ type session struct {
 	seq              int64
 	held             string
 	openPem          string
+	line             CommandLine
 	forcedAttemptLen int
 	events           []domain.ChatEvent
 	evictedThrough   int64

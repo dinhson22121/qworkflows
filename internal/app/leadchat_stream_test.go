@@ -102,7 +102,7 @@ func newStreamSessions(t *testing.T, proc *streamProcess) *leadchatapp.Sessions 
 		t.Fatal(err)
 	}
 	catalog, _ := leadchatdomain.NewCatalog([]string{dir})
-	return leadchatapp.NewSessions(context.Background(), streamLauncher{proc: proc}, catalog, discardAudit{}, agentsdomain.Redact, agentsdomain.OpenCommand, newLeadID, time.Now)
+	return leadchatapp.NewSessions(context.Background(), streamLauncher{proc: proc}, catalog, discardAudit{}, agentsdomain.Redact, commandLine{}, newLeadID, time.Now)
 }
 
 func streamedEvents(t *testing.T, text string, size int) []leadchatdomain.ChatEvent {

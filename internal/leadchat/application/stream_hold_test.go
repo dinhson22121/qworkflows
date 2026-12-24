@@ -95,7 +95,7 @@ func TestForcedReleaseNeverEmitsPartialSecretStraddlingTheCut(t *testing.T) {
 	redact := func(text string) string { return strings.ReplaceAll(text, secret, "[REDACTED]") }
 	head := strings.Repeat("a", maxHoldRunes-16)
 	first := head + secret[:20]
-	release, keep := splitHeld(first+strings.Repeat("b", 60), redact, noOpenCommand)
+	release, keep := splitHeld(first+strings.Repeat("b", 60), plainLine(redact))
 	if strings.Contains(redact(release), secret[:20]) {
 		t.Fatalf("release %q leaks a partial secret prefix", release[len(release)-30:])
 	}
@@ -109,9 +109,9 @@ func TestSecretStartingNearCapAndCompletedByNextDeltaIsNeverEmittedRaw(t *testin
 	redact := func(text string) string { return strings.ReplaceAll(text, secret, "[REDACTED]") }
 	head := strings.Repeat("a", maxHoldRunes-20)
 	held := head + secret[:25]
-	release, keep := splitHeld(held, redact, noOpenCommand)
+	release, keep := splitHeld(held, plainLine(redact))
 	held = keep + secret[25:] + strings.Repeat("c", 100)
-	second, rest := splitHeld(held, redact, noOpenCommand)
+	second, rest := splitHeld(held, plainLine(redact))
 	emitted := redact(release) + redact(second) + redact(rest)
 	if strings.Contains(emitted, secret[:20]) {
 		t.Fatalf("secret emitted raw")

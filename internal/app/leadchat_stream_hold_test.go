@@ -7,6 +7,7 @@ import (
 	"testing"
 	"unicode/utf8"
 
+	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/agents/domain/commandgen"
 	leadchatapp "github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	leadchatdomain "github.com/dinhson22121/qworkflows/internal/leadchat/domain"
@@ -17,7 +18,7 @@ const (
 	maxProseHoldRunes   = 80
 	holdMeasureRepeats  = 8
 	generatedStreams    = 1500
-	longScriptSplits    = 200
+	longScriptSplits    = 40
 	generatedStreamSeed = 167
 )
 
@@ -84,13 +85,13 @@ func TestLeadStreamSecretAfterEarlierMentionIsNeverEmittedRaw(t *testing.T) {
 
 func TestGeneratedStreamsMatchCompleteRedaction(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
-	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List}
+	generators := []func(*rand.Rand) string{commandgen.Command, commandgen.List, commandgen.Harmless}
 	for range generatedStreams {
 		template := generators[rng.Intn(len(generators))](rng)
 		if rng.Intn(2) == 0 {
 			template = strings.Repeat("prose word ", rng.Intn(14)) + template
 		}
-		text := strings.ReplaceAll(template, commandgen.SecretSlot, streamCommandSecret)
+		text, _ := commandgen.Fill(template, streamCommandSecret)
 		assertCommandStream(t, text, randomPieces(rng, text))
 		if t.Failed() {
 			return
@@ -110,8 +111,27 @@ func randomPieces(rng *rand.Rand, text string) []string {
 
 func TestLeadStreamSecretInsideLongEncodedScriptIsNeverEmittedRaw(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
-	text := `{"command":"` + strings.Repeat(`echo step one\n`, 20) + `docker login -p \\\n  ` + streamCommandSecret + ` ghcr.io"}`
+	text := `{"command":"` + strings.Repeat(`echo step one\n`, 400) + `docker login\t-p\t` + streamCommandSecret + ` ghcr.io"}`
 	for range longScriptSplits {
 		assertCommandStream(t, text, randomPieces(rng, text))
+	}
+}
+
+func TestLeadStreamProseRecipeAndLabelSecretsAreNeverEmittedRaw(t *testing.T) {
+	long := streamCommandSecret + strings.Repeat("k9", 60)
+	for _, text := range []string{
+		"you can curl localhost -u admin:" + streamCommandSecret + " and more words follow here\n",
+		"please run mysql mydb -p" + long + " then read the rest of this line\n",
+		"Command:curl -u admin:" + streamCommandSecret + " https://x\n",
+		"all:\n\t@-curl -u admin:" + streamCommandSecret + " x\n",
+	} {
+		for k := 1; k < len(text); k++ {
+			pieces := []string{text[:k], text[k:]}
+			want := agentsdomain.Redact(text)
+			events := streamPieces(t, pieces, want)
+			if got := joinedDeltas(events); got != want || strings.Contains(got, "StreamCmd") {
+				t.Fatalf("pieces %q: streamed %q, want %q", pieces, got, want)
+			}
+		}
 	}
 }

@@ -2,7 +2,6 @@ package domain
 
 import (
 	"math/rand"
-	"strings"
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/domain/commandgen"
@@ -29,8 +28,7 @@ func assertGenerated(t *testing.T, generate func(*rand.Rand) string) {
 	failures := 0
 	for range generatedCount {
 		template := generate(rng)
-		input := strings.ReplaceAll(template, commandgen.SecretSlot, generatorSecret)
-		want := strings.ReplaceAll(template, commandgen.SecretSlot, RedactedMarker)
+		input, want := commandgen.Fill(template, generatorSecret)
 		if got := Redact(input); got != want {
 			failures++
 			if failures <= 8 {
@@ -41,4 +39,8 @@ func assertGenerated(t *testing.T, generate func(*rand.Rand) string) {
 	if failures > 0 {
 		t.Fatalf("%d of %d generated commands wrong", failures, generatedCount)
 	}
+}
+
+func TestGeneratedHarmlessCommandsStayUnchanged(t *testing.T) {
+	assertGenerated(t, commandgen.Harmless)
 }

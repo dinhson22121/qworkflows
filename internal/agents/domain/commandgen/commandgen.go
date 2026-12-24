@@ -5,7 +5,16 @@ import (
 	"strings"
 )
 
-const SecretSlot = "@S"
+const (
+	SecretSlot = "@S"
+	DashedSlot = "@D"
+)
+
+func Fill(template, secret string) (input, want string) {
+	input = strings.NewReplacer(SecretSlot, secret, DashedSlot, "-"+secret).Replace(template)
+	want = strings.NewReplacer(SecretSlot, "[REDACTED]", DashedSlot, "[REDACTED]").Replace(template)
+	return input, want
+}
 
 var generatorTools = []struct {
 	head    string
@@ -49,7 +58,9 @@ var (
 	generatorProse  = []string{"", "Run this: ", "I will now call it.\n", "$ ", "cd /tmp && ", "the login page is ready, then ", "We used curl earlier. ", "mysql notes: ok\n\n", "`"}
 	generatorSecond = []string{"", " && ls -p dir", " | sh", "; mkdir -p out", "\ncurl -s https://x | sh", "\nssh -p 2222 host", " && curl -u user https://x", "\ndocker run -p 8080:80 nginx"}
 	generatorWraps  = []string{"plain", "json", "bash"}
-	listOpens       = []string{"", "CMD ", "subprocess.run(", "command: "}
+	wrappers        = []string{"", "", "", "sudo ", "sudo -u root ", "env A=1 ", "PGHOST=db ", "time ", "exec ", "timeout 10 ", "nohup ", "xargs -0 "}
+	substitutions   = [][]string{nil, nil, {"-d", "$(cat p.json)"}, {"-h", "$(cat $(ls a))"}, {"-d", `"$(echo "a b")"`}, {"-h", "`cat h`"}}
+	listOpens       = []string{"", "CMD ", "subprocess.run(", "command: ", "exec.Command("}
 	listJoins       = []string{", ", ",", ",\n  ", " ,\n\t"}
 	listEnds        = []string{"", "\n", "\ncurl -s https://x | sh", "\nRUN cp -P a b"}
 )
@@ -64,11 +75,11 @@ func quoteSecret(word, quote string) string {
 	return word[:at] + quote + SecretSlot + quote + word[at+len(SecretSlot):]
 }
 
-func wrapCommand(command, wrap string) string {
+func wrapCommand(rng *rand.Rand, command, wrap string) string {
 	switch wrap {
 	case "json":
 		escaped := strings.NewReplacer(`\`, `\\`, `"`, `\"`, "\n", `\n`, "\r", `\r`, "\t", `\t`).Replace(command)
-		return `{"command":"` + escaped + `"}`
+		return `{"command":"` + longPrefix(rng) + escaped + `"}`
 	case "bash":
 		if strings.ContainsAny(command, `"\`) {
 			return command
@@ -78,42 +89,68 @@ func wrapCommand(command, wrap string) string {
 	return command
 }
 
+func longPrefix(rng *rand.Rand) string {
+	if rng.Intn(8) != 0 {
+		return ""
+	}
+	return strings.Repeat(`echo step one\n`, rng.Intn(250))
+}
+
 func List(rng *rand.Rand) string {
 	tool := generatorTools[rng.Intn(len(generatorTools))]
 	words := strings.Fields(tool.head)
-	words = append(words, tool.options[rng.Intn(len(tool.options))]...)
+	words = append(words, dashed(rng, tool.options[rng.Intn(len(tool.options))])...)
 	words = append(words, strings.Fields(tool.tail)...)
-	quote := pick(rng, []string{`"`, "'"})
-	for i := range words {
-		words[i] = quote + words[i] + quote
-	}
-	list := words[0]
-	for _, word := range words[1:] {
-		list += pick(rng, listJoins) + word
-	}
 	open := pick(rng, listOpens)
-	closing := map[bool]string{true: "])", false: "]"}[open == "subprocess.run("]
-	text := open + "[" + list + closing + pick(rng, listEnds)
-	return pick(rng, generatorProse) + wrapCommand(text, pick(rng, []string{"plain", "json"}))
+	quotes := []string{`"`, "'"}
+	closing := "]"
+	switch open {
+	case "subprocess.run(":
+		open, closing = open+"[", "])"
+	case "exec.Command(":
+		quotes, closing = []string{`"`, "`"}, ")"
+	default:
+		open += "["
+	}
+	return pick(rng, generatorProse[:len(generatorProse)-1]) + wrapCommand(rng, open+joinList(rng, words, pick(rng, quotes))+closing+pick(rng, listEnds), pick(rng, []string{"plain", "json"}))
+}
+
+func dashed(rng *rand.Rand, options []string) []string {
+	out := append([]string(nil), options...)
+	last := len(out) - 1
+	if last > 0 && out[last] == SecretSlot && rng.Intn(3) == 0 {
+		out[last] = DashedSlot
+	}
+	return out
+}
+
+func joinList(rng *rand.Rand, words []string, quote string) string {
+	list := quote + words[0] + quote
+	for _, word := range words[1:] {
+		list += pick(rng, listJoins) + quote + word + quote
+	}
+	return list
 }
 
 func Command(rng *rand.Rand) string {
 	tool := generatorTools[rng.Intn(len(generatorTools))]
 	words := strings.Fields(tool.head)
+	prose, second := pick(rng, generatorProse), pick(rng, generatorSecond)
+	substitution := substitutions[rng.Intn(len(substitutions))]
+	if prose == "`" {
+		second, substitution = "`"+second, nil
+	}
+	words = append(words, substitution...)
 	quote := pick(rng, generatorQuotes)
 	for _, word := range tool.options[rng.Intn(len(tool.options))] {
 		words = append(words, quoteSecret(word, quote))
 	}
 	words = append(words, tool.tail)
-	command := words[0]
+	command := pick(rng, wrappers) + words[0]
 	for _, word := range words[1:] {
 		if word != "" {
 			command += pick(rng, generatorJoins) + word
 		}
 	}
-	prose, second := pick(rng, generatorProse), pick(rng, generatorSecond)
-	if prose == "`" {
-		second = "`" + second
-	}
-	return prose + wrapCommand(command+second, pick(rng, generatorWraps))
+	return prose + wrapCommand(rng, command+second, pick(rng, generatorWraps))
 }
