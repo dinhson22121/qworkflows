@@ -90,7 +90,7 @@
       <h3 id="chat-h-subs" class="chat-section">{{call $.T "chat.context.subagents"}}</h3>
       {{range $.Subagents}}
       <a class="chat-sub" href="/agents/{{.ID}}">
-        <span class="{{.ChipClass}}">{{.TeamLabel}}</span>
+        <span class="{{.ChipClass}}">{{.TypeLabel}}</span>
         <span class="chat-sub-title">{{.Title}} · {{.Model}}</span>
         <span class="chat-muted">{{.Status}}</span>
       </a>

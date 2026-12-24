@@ -37,9 +37,8 @@ func richOverview() application.Overview {
 			RunningAgents:    8,
 			Leads:            1,
 			Subagents:        5,
-			StaffedTeams:     5,
-			TotalTeams:       6,
-			EmptyTeams:       []string{"ba"},
+			WorkInProgress:   3,
+			WaitingForUser:   1,
 			Tokens:           73200,
 			TopFamily:        "opus",
 			TopFamilyPercent: 68,
@@ -47,14 +46,13 @@ func richOverview() application.Overview {
 			Projects:         3,
 		},
 		Rooms: []application.Room{
-			{Team: "lead", Count: 1, Agents: []application.AgentCard{
+			{Name: "TM-17", Project: "thiepmoi", Agents: []application.AgentCard{
 				{ID: "agent-1", Type: "lead", Family: "opus", Task: xssPayload, Project: "thiepmoi", Source: "claude_code", Duration: 2*time.Hour + 14*time.Minute, Tokens: 31200},
 			}},
-			{Team: "dev", Count: 1, Agents: []application.AgentCard{
+			{Name: "TM-18", Project: "thiepmoi", Agents: []application.AgentCard{
 				{ID: "agent-2", Type: "general-purpose", Family: "haiku", Task: "Sinh code", Duration: 18 * time.Minute, Tokens: 4200},
 			}},
-			{Team: "ba", Count: 0},
-			{Team: "qa", Count: 1, Agents: []application.AgentCard{
+			{Name: "demo", Project: "demo", Agents: []application.AgentCard{
 				{ID: "", Type: "test agent", Family: "sonnet", Task: "Chạy test", Source: "claude_code", Duration: 4 * time.Minute, Tokens: 5400},
 			}},
 		},
@@ -80,8 +78,8 @@ func richOverview() application.Overview {
 					{Family: "haiku", Tokens: 7300, Percent: 14, Cost: 0.06},
 				},
 				Roles: []application.Role{
-					{Team: "lead", Family: "opus", AgentType: "lead", Tokens: 31200, Cost: 1.19, Duration: 2 * time.Hour},
-					{Team: "ci", AgentType: "GitHub Actions", Duration: time.Minute},
+					{IsLead: true, Family: "opus", AgentType: "lead", Tokens: 31200, Cost: 1.19, Duration: 2 * time.Hour},
+					{AgentType: "GitHub Actions", Duration: time.Minute},
 				},
 			},
 			{
@@ -97,7 +95,7 @@ func richOverview() application.Overview {
 			},
 		},
 		Agents: []application.AgentRow{
-			{ID: "agent-1", Type: "lead", Team: "lead", Family: "opus", Task: "Điều phối", Project: "thiepmoi", Source: "claude_code", Duration: time.Minute, Tokens: 31200},
+			{ID: "agent-1", Type: "lead", Activity: application.Activity{Kind: "waiting", Since: testNow}, Family: "opus", Task: "Điều phối", Project: "thiepmoi", Source: "claude_code", Duration: time.Minute, Tokens: 31200},
 		},
 	}
 }

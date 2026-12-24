@@ -6,15 +6,13 @@ import (
 
 func buildKPIs(overview Overview, running []agentsapp.Summary) KPIs {
 	leads, subagents := countKinds(running)
-	staffed, total, empty := teamCoverage(overview.Rooms)
 	family, percent := dominantFamily(overview.Models)
 	return KPIs{
 		RunningAgents:    len(running),
 		Leads:            leads,
 		Subagents:        subagents,
-		StaffedTeams:     staffed,
-		TotalTeams:       total,
-		EmptyTeams:       empty,
+		WorkInProgress:   len(overview.Rooms),
+		WaitingForUser:   countWaiting(running),
 		Tokens:           overview.TotalTokens,
 		TopFamily:        family,
 		TopFamilyPercent: percent,
@@ -35,20 +33,10 @@ func countKinds(agents []agentsapp.Summary) (leads, subagents int) {
 	return leads, subagents
 }
 
-func teamCoverage(rooms []Room) (staffed, total int, empty []string) {
-	empty = []string{}
-	for _, room := range rooms {
-		if room.Team == agentsapp.TeamOther {
-			continue
-		}
-		total++
-		if room.Count > 0 {
-			staffed++
-		} else {
-			empty = append(empty, room.Team)
-		}
-	}
-	return staffed, total, empty
+func countWaiting(agents []agentsapp.Summary) int {
+	return len(filterAgents(agents, func(agent agentsapp.Summary) bool {
+		return agent.Activity.Kind == agentsapp.ActivityWaiting
+	}))
 }
 
 func dominantFamily(models []ModelUsage) (string, int) {

@@ -32,8 +32,8 @@ func xssEnv(t *testing.T) testEnv {
 			At: testNow, Tool: "Bash", Summary: xssPayload, Outcome: domain.AuditAllow,
 		}}}
 		d.Terminal = fakeTerminal{sessions: []TerminalSession{
-			{ID: subagentID, Project: "thiepmoi", Model: "haiku", Team: "dev", Status: "running", ParentID: testCLISessID, Type: "general-purpose"},
-			{ID: terminalID, Project: "demo", Model: "opus", Team: "qa", Status: "finished"},
+			{ID: subagentID, Project: "thiepmoi", Model: "haiku", Status: "running", ParentID: testCLISessID, Type: "general-purpose"},
+			{ID: terminalID, Project: "demo", Model: "opus", Status: "finished"},
 		}}
 	})
 }

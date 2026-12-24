@@ -20,7 +20,7 @@ const (
 type agentChangedJSON struct {
 	AgentID     string `json:"agentId"`
 	Status      string `json:"status"`
-	Team        string `json:"team"`
+	Activity    string `json:"activity"`
 	Model       string `json:"model"`
 	ModelFamily string `json:"modelFamily"`
 	TokensTotal int64  `json:"tokensTotal"`
@@ -48,7 +48,7 @@ func (h handler) events(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "invalid agent id", http.StatusBadRequest)
 		return
 	}
-	replay, live, cancel := h.deps.Events.Subscribe(parseLastEventID(r.Header.Get(headerLastEventID)))
+	replay, live, cancel := h.subscribe(r)
 	defer cancel()
 
 	sse := newSSEWriter(w, h.deps.WriteDeadline)
@@ -60,6 +60,15 @@ func (h handler) events(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	logStreamEnd(h.pump(r.Context(), sse, live, filter))
+}
+
+func (h handler) subscribe(r *http.Request) ([]SequencedEvent, <-chan SequencedEvent, func()) {
+	raw := r.Header.Get(headerLastEventID)
+	replay, live, cancel := h.deps.Events.Subscribe(parseLastEventID(raw))
+	if raw == "" {
+		return nil, live, cancel
+	}
+	return replay, live, cancel
 }
 
 func parseLastEventID(raw string) int64 {
@@ -151,7 +160,7 @@ func agentChangedPayload(s *application.Summary) (any, bool) {
 	return agentChangedJSON{
 		AgentID:     s.ID,
 		Status:      s.Status,
-		Team:        s.Team,
+		Activity:    s.Activity.Kind,
 		Model:       s.Model,
 		ModelFamily: s.ModelFamily,
 		TokensTotal: s.Tokens.Total(),

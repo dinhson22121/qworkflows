@@ -8,8 +8,8 @@ qworkflows reads the transcripts that Claude Code already writes. It sends them 
 
 | Page | What it is for |
 | --- | --- |
-| Overview | Running agents by team, tokens and cost by model, work grouped by ticket or branch |
-| Workspace | Running agents with a team graph, recent activity and a live conversation |
+| Overview | One room per piece of work with what each agent is doing now, tokens and cost by model, work grouped by ticket or branch |
+| Workspace | Running agents with a delegation graph, recent activity and a live conversation |
 | Chat | Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
 | Usage | Daily tokens and estimated cost by model, project and agent |
@@ -51,7 +51,6 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_HISTORY_DAYS` | Days of transcript history to load (`1`–`365`) | `30` |
 | `QW_SANDBOXES_DIR` | See [Sandboxes](#sandboxes) | `~/.qworkflows/sandboxes` |
 | `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |
-| `QW_TEAM_MAP` | Team of each agent type, for example `code-reviewer=qa,*build-resolver=dev` | built in |
 | `QW_PRICES` | Extra or changed prices in USD per million tokens: `model=input/output/cacheRead` | API list price |
 | `QW_AUDIT_LOG` | Log of every approval and denial | `data/leadchat-audit.jsonl` |
 | `QW_REVOCATIONS_FILE` | Signed-out sessions | `data/session-revocations.jsonl` |

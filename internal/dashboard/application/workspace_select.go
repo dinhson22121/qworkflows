@@ -24,7 +24,7 @@ func workspaceAgents(running []agentsapp.Summary, selectedID string) []Workspace
 	for _, agent := range running {
 		rows = append(rows, WorkspaceAgent{
 			ID:       agent.ID,
-			Team:     agent.Team,
+			Activity: agent.Activity,
 			Type:     agentType(agent),
 			Family:   agent.ModelFamily,
 			Model:    agent.Model,

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -93,8 +94,8 @@ func (a terminalAdapter) Execute(now time.Time) []leadchatapi.TerminalSession {
 			continue
 		}
 		out = append(out, leadchatapi.TerminalSession{
-			ID: s.ID, Project: s.Project, Model: s.ModelFamily, Team: s.Team, Status: s.Status,
-			Duration: s.Duration, ParentID: s.ParentID, Tokens: s.Tokens.Total(), Type: s.AgentType,
+			ID: s.ID, Project: s.Project, Model: s.ModelFamily, Status: s.Status,
+			Duration: s.Duration, ParentID: s.ParentID, Tokens: s.Tokens.Total(), Type: cmp.Or(s.AgentType, s.Kind),
 		})
 	}
 	return out

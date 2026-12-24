@@ -27,12 +27,12 @@ func renderOverview(t *testing.T, ov application.Overview, target string, header
 func TestOverviewRendersVietnameseByDefault(t *testing.T) {
 	_, body := renderOverview(t, richOverview(), "/", map[string]string{"Accept-Language": "vi-VN,vi;q=0.9"})
 
-	assertContains(t, body, "Phòng trống · không có agent đang chạy")
+	assertContains(t, body, "Chờ bạn")
 	assertContains(t, body, "thiếu số liệu")
 	assertContains(t, body, "Xem hội thoại →")
 	assertContains(t, body, "73.200")
 	assertContains(t, body, "● Trực tiếp (stream)")
-	assertContains(t, body, "Kiến trúc đang trống")
+	assertContains(t, body, "Việc đang làm")
 	assertContains(t, body, `<html lang="vi" data-theme="system">`)
 }
 
@@ -139,7 +139,7 @@ func TestOverviewLogoutIsPostForm(t *testing.T) {
 func TestOverviewRendersEmptyOverview(t *testing.T) {
 	_, body := renderOverview(t, application.Overview{}, "/", nil)
 
-	assertContains(t, body, "Tất cả đội có người")
+	assertContains(t, body, "Không agent nào chờ bạn")
 	assertContains(t, body, `class="ov-page"`)
 }
 

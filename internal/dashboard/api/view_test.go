@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestWorkCardDedupesProjectTitleAndCollapsesExtraRoles(t *testing.T) {
 	page := testPage(t, i18n.EN)
 	roles := make([]application.Role, 8)
 	for i := range roles {
-		roles[i] = application.Role{Team: "dev", Family: "opus", AgentType: "worker", Tokens: 1000}
+		roles[i] = application.Role{Family: "opus", AgentType: "worker", Tokens: 1000}
 	}
 	card := workCardOf(page, application.WorkCard{
 		Key:     "linhtinh",
@@ -69,18 +70,18 @@ func TestCostOrEmptyHidesCostWithoutTokens(t *testing.T) {
 	}
 }
 
-func TestRoleViewUsesFamilyAndAgentTypeDetail(t *testing.T) {
+func TestRoleViewUsesAgentTypeAndFamilyDetail(t *testing.T) {
 	page := testPage(t, i18n.EN)
 
 	views := roleViews(page, []application.Role{
-		{Team: "qa", Family: "haiku", AgentType: "tdd-guide", Tokens: 3100, Cost: 0.03, Duration: 6 * time.Minute},
-		{Team: "ci", AgentType: "GitHub Actions"},
+		{Family: "haiku", AgentType: "tdd-guide", Tokens: 3100, Cost: 0.03, Duration: 6 * time.Minute},
+		{AgentType: "GitHub Actions"},
 	})
 
-	if views[0].Detail != "Haiku · tdd-guide" || views[0].Dot != "ov-dot fam-haiku" || views[0].Role != "QA" {
+	if views[0].Detail != "Haiku" || views[0].Dot != "ov-dot fam-haiku" || views[0].Role != "tdd-guide" {
 		t.Errorf("first role = %+v", views[0])
 	}
-	if views[1].Detail != "GitHub Actions" || views[1].Dot != "ov-dot fam-other" || views[1].Tokens != "n/a" {
+	if views[1].Role != "GitHub Actions" || views[1].Dot != "ov-dot fam-other" || views[1].Tokens != "n/a" {
 		t.Errorf("second role = %+v", views[1])
 	}
 }
@@ -102,40 +103,16 @@ func TestWorkCardStatusAndPathReflectState(t *testing.T) {
 	}
 }
 
-func TestKPITeamsNoteListsEmptyTeams(t *testing.T) {
-	page := testPage(t, i18n.VI)
-
-	if got := teamsNote(page, nil); got != "Tất cả đội có người" {
-		t.Errorf("full note = %q", got)
-	}
-	if got := teamsNote(page, []string{"ba", "research"}); got != "Kiến trúc, Nghiên cứu đang trống" {
-		t.Errorf("empty note = %q", got)
-	}
-}
-
 func TestAgentCardWithoutIDHasNoLink(t *testing.T) {
 	page := testPage(t, i18n.VI)
 
-	card := agentCardOf(page, application.AgentCard{Family: "sonnet", Type: "test agent", Duration: 4 * time.Minute, Tokens: 5400})
+	card := agentCardOf(page, application.AgentCard{Family: "sonnet", Type: "test agent", Duration: 4 * time.Minute, Tokens: 5400}, testNow)
 
 	if card.Href != "" {
 		t.Errorf("href = %q, want empty", card.Href)
 	}
 	if card.Initial != "S" || card.FamilyClass != famSonnet || card.Who != "Sonnet · test agent" {
 		t.Errorf("card = %+v", card)
-	}
-}
-
-func TestRoomViewMarksEmptyRoomsAndFallsBackForUnknownTypes(t *testing.T) {
-	page := testPage(t, i18n.EN)
-
-	rooms := roomViews(page, []application.Room{{Team: "ba"}, {Team: "mystery", Agents: []application.AgentCard{{ID: "x"}}}})
-
-	if !rooms[0].Empty || rooms[0].EmptyLabel != "Empty room · no agent running" || rooms[0].Name != "Architecture" {
-		t.Errorf("empty room = %+v", rooms[0])
-	}
-	if rooms[1].Empty || rooms[1].Types != "" || rooms[1].Name != "mystery" {
-		t.Errorf("unknown room = %+v", rooms[1])
 	}
 }
 
@@ -146,5 +123,32 @@ func TestRangeOptionsMarkOnlyActiveRange(t *testing.T) {
 
 	if len(options) != 3 || options[2].ID != "week" || !options[2].Active || options[0].Active {
 		t.Errorf("range options = %+v", options)
+	}
+}
+
+func TestKPIWaitingNoteCountsAgentsWaitingForTheUser(t *testing.T) {
+	page := testPage(t, i18n.VI)
+
+	if got := waitingNote(page, 0); got != "Không agent nào chờ bạn" {
+		t.Errorf("note without waiting agents = %q", got)
+	}
+	if got := waitingNote(page, 2); got != "2 agent đang chờ bạn" {
+		t.Errorf("note with waiting agents = %q", got)
+	}
+}
+
+func TestRoomViewShowsWorkAndLiveActivity(t *testing.T) {
+	started := testNow.Add(-3 * time.Minute)
+	card := application.AgentCard{ID: "x", Type: "lead", Task: "feat/TM-17", Started: started, Activity: application.Activity{Kind: "testing", Detail: "go test ./...", Since: testNow.Add(-40 * time.Second)}}
+
+	rooms := roomViews(testPage(t, i18n.EN), []application.Room{{Name: "TM-17", Branch: "feat/TM-17", Project: "thiepmoi", Agents: []application.AgentCard{card}}}, testNow)
+
+	if rooms[0].Name != "TM-17" || !strings.HasPrefix(rooms[0].Detail, "thiepmoi · feat/TM-17") {
+		t.Errorf("room = %+v", rooms[0])
+	}
+	got := rooms[0].Agents[0]
+	want := activityView{Label: "Running tests", Detail: "go test ./...", Class: "act-testing", Since: sinceMillis(testNow.Add(-40 * time.Second)), Age: "40s"}
+	if got.Activity != want || got.Since != sinceMillis(started) || got.Task != "" {
+		t.Errorf("card = %+v, want activity %+v", got, want)
 	}
 }

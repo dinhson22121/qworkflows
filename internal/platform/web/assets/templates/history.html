@@ -22,9 +22,9 @@
         </select>
       </label>
       <label class="hist-field">
-        <span class="ov-muted ov-small">{{call .T "history.col.team"}}</span>
-        <select class="hist-select" name="team">
-          {{range .Teams}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
+        <span class="ov-muted ov-small">{{call .T "history.col.type"}}</span>
+        <select class="hist-select" name="type">
+          {{range .Types}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
         </select>
       </label>
       <label class="hist-field">
@@ -51,7 +51,6 @@
         <thead>
           <tr>
             <th scope="col">{{call .T "history.col.agent"}}</th>
-            <th scope="col">{{call .T "history.col.team"}}</th>
             <th scope="col">{{call .T "history.col.model"}}</th>
             <th scope="col">{{call .T "history.col.task"}}</th>
             <th scope="col">{{call .T "history.col.project"}}</th>
@@ -67,7 +66,6 @@
           {{range .Rows}}
           <tr>
             <td class="ov-strong hist-cell-agent">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-            <td class="hist-cell-team">{{.Team}}</td>
             <td class="hist-cell-model">{{.Model}}</td>
             <td class="hist-cell-task">{{.Task}}</td>
             <td class="hist-cell-project">{{.Project}}</td>

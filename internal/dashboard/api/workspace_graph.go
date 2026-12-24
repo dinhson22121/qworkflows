@@ -65,7 +65,7 @@ func workspaceGraphViews(page web.Page, graph application.Graph) workspaceGraphV
 
 func graphNodeFor(page web.Page, index, count int, node application.GraphNode) graphNodeView {
 	x, y, sine := placeOnRing(index, count)
-	label := teamLabel(page, node.Team)
+	label := typeLabel(page, node.Type)
 	width := pillWidth(label)
 	typeY := graphTypeAbove
 	if sine > graphBelowThreshold {
@@ -73,7 +73,7 @@ func graphNodeFor(page web.Page, index, count int, node application.GraphNode) g
 	}
 	return graphNodeView{
 		Label:     label,
-		Type:      node.Type,
+		Type:      nodeActivity(page, node),
 		NodeClass: strokeClass(node.Family),
 		X:         formatCoord(x),
 		Y:         formatCoord(y),
@@ -83,6 +83,13 @@ func graphNodeFor(page web.Page, index, count int, node application.GraphNode) g
 		LabelY:    formatCoord(y + graphLabelBaseline),
 		TypeY:     formatCoord(y + typeY),
 	}
+}
+
+func nodeActivity(page web.Page, node application.GraphNode) string {
+	if !node.Running {
+		return page.T(keyStatusFinished)
+	}
+	return page.T(keyActivityPrefix + node.Activity.Kind)
 }
 
 func placeOnRing(index, count int) (x, y, sine float64) {

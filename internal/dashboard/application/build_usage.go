@@ -36,7 +36,6 @@ type UsageProject struct {
 type UsageAgent struct {
 	ID      string
 	Type    string
-	Team    string
 	Family  string
 	Model   string
 	Project string
@@ -87,7 +86,6 @@ func (b BuildUsage) Execute(requestedDays int, now time.Time) UsageReport {
 		topAgents = append(topAgents, UsageAgent{
 			ID:      agent.ID,
 			Type:    agentType(agent),
-			Team:    agent.Team,
 			Family:  agent.ModelFamily,
 			Model:   agent.Model,
 			Project: agent.Project,

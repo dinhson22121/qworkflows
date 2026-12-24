@@ -19,7 +19,7 @@ type Summary struct {
 	Description  string
 	Model        string
 	ModelFamily  string
-	Team         string
+	Activity     Activity
 	Status       string
 	FirstSeen    time.Time
 	LastActivity time.Time
@@ -32,9 +32,20 @@ type Summary struct {
 	Partial      bool
 }
 
+type Activity struct {
+	Kind   string
+	Detail string
+	Since  time.Time
+}
+
+func activityOf(a *domain.Agent) Activity {
+	current := a.Activity()
+	return Activity{Kind: string(current.Kind), Detail: current.Detail, Since: current.Since}
+}
+
 const weekWindow = 7 * 24 * time.Hour
 
-func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Summary {
+func Summarize(a *domain.Agent, now time.Time) Summary {
 	return Summary{
 		ID:           a.ID,
 		ParentID:     a.ParentID,
@@ -48,7 +59,7 @@ func Summarize(a *domain.Agent, resolver domain.TeamResolver, now time.Time) Sum
 		Description:  a.Description,
 		Model:        a.Model,
 		ModelFamily:  domain.ModelFamily(a.Model),
-		Team:         a.Team(resolver),
+		Activity:     activityOf(a),
 		Status:       string(a.Status(now)),
 		FirstSeen:    a.FirstSeen,
 		LastActivity: a.LastActivity,
@@ -69,8 +80,8 @@ func nowFrom(clock func() time.Time) time.Time {
 	return clock()
 }
 
-func snapshotOf(a *domain.Agent, resolver domain.TeamResolver, clock func() time.Time) Summary {
-	return Summarize(a, resolver, nowFrom(clock))
+func snapshotOf(a *domain.Agent, clock func() time.Time) Summary {
+	return Summarize(a, nowFrom(clock))
 }
 
 func startOfDay(now time.Time) time.Time {

@@ -58,8 +58,8 @@ func TestBuildHistoryFiltersAndFallsBackOnInvalidValues(t *testing.T) {
 		t.Fatalf("byBranch = %+v", byBranch.Rows)
 	}
 
-	invalid := uc.Execute(HistoryFilter{Status: "bogus", Team: "nope", Project: "missing", Page: -3}, testNow)
-	if invalid.Filter.Status != "" || invalid.Filter.Team != "" || invalid.Filter.Project != "" || invalid.Page != 1 {
+	invalid := uc.Execute(HistoryFilter{Status: "bogus", Type: "nope", Project: "missing", Page: -3}, testNow)
+	if invalid.Filter.Status != "" || invalid.Filter.Type != "" || invalid.Filter.Project != "" || invalid.Page != 1 {
 		t.Fatalf("invalid filter not defaulted: %+v", invalid.Filter)
 	}
 	if len(invalid.Rows) != 2 {
@@ -76,13 +76,13 @@ func TestBuildHistoryFiltersAndFallsBackOnInvalidValues(t *testing.T) {
 	}
 }
 
-func TestBuildHistoryTrimsTeamAndProjectWhenMatching(t *testing.T) {
+func TestBuildHistoryMatchesTypeAndProjectWhenMatching(t *testing.T) {
 	agent := runningAgent("padded", " dev ")
 	agent.Project = " demo "
 	agent.LastActivity = testNow
 	uc := BuildHistory{Agents: fakeAgents{agents: []agentsapp.Summary{agent}}, Prices: domain.APIListPrices()}
 
-	page := uc.Execute(HistoryFilter{Team: "dev", Project: "demo"}, testNow)
+	page := uc.Execute(HistoryFilter{Type: "dev", Project: "demo"}, testNow)
 	if len(page.Rows) != 1 || page.Rows[0].ID != "padded" {
 		t.Fatalf("rows = %+v, want padded agent matched after trimming", page.Rows)
 	}

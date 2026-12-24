@@ -2,13 +2,23 @@ package domain
 
 import (
 	"encoding/json"
+	"slices"
+	"strings"
 	"time"
 )
 
-const speedFast = "fast"
+const (
+	speedFast           = "fast"
+	stopToolUse         = "tool_use"
+	interruptedPrefix   = "[Request interrupted"
+	localCommandPrefix  = "<local-command"
+	slashCommandPrefix  = "<command-"
+	shellPassthroughTag = "<bash-"
+)
 
 type rawLine struct {
 	Type      string      `json:"type"`
+	IsMeta    bool        `json:"isMeta"`
 	Timestamp string      `json:"timestamp"`
 	Cwd       string      `json:"cwd"`
 	GitBranch string      `json:"gitBranch"`
@@ -18,6 +28,7 @@ type rawLine struct {
 type rawMessage struct {
 	ID      string          `json:"id"`
 	Model   string          `json:"model"`
+	Stop    string          `json:"stop_reason"`
 	Content json.RawMessage `json:"content"`
 	Usage   *rawUsage       `json:"usage"`
 }
@@ -55,9 +66,39 @@ func ParseEntry(line []byte) (Entry, bool) {
 		entry.Usage = toTokenUsage(raw.Message.Usage)
 		entry.Fast = raw.Message.Usage != nil && raw.Message.Usage.Speed == speedFast
 		entry.Blocks = parseContent(raw.Message.Content)
+		entry.StopReason = raw.Message.Stop
+		entry.EndsTurn = endsTurn(raw.Message.Stop, entry.Blocks)
+	}
+	if raw.Type == RoleUser {
+		entry.StartsTurn, entry.Interrupted = readUserTurn(raw.IsMeta, entry.Blocks)
 	}
 	return entry, true
 }
+
+// Claude Code repeats the stop reason on every line of a message, so only the line with the text closes the turn.
+func endsTurn(stopReason string, blocks []Block) bool {
+	return stopReason != "" && stopReason != stopToolUse && slices.ContainsFunc(blocks, isTextBlock)
+}
+
+func readUserTurn(isMeta bool, blocks []Block) (starts, interrupted bool) {
+	index := slices.IndexFunc(blocks, isTextBlock)
+	if index < 0 {
+		return false, false
+	}
+	text := blocks[index].Text
+	if strings.HasPrefix(text, interruptedPrefix) {
+		return false, true
+	}
+	return !isMeta && !isLocalCommand(text), false
+}
+
+func isLocalCommand(text string) bool {
+	return strings.HasPrefix(text, localCommandPrefix) ||
+		strings.HasPrefix(text, slashCommandPrefix) ||
+		strings.HasPrefix(text, shellPassthroughTag)
+}
+
+func isTextBlock(block Block) bool { return block.Kind == BlockText }
 
 func parseTimestamp(value string) time.Time {
 	parsed, err := time.Parse(time.RFC3339Nano, value)

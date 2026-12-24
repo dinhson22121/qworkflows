@@ -41,7 +41,6 @@ func TestBuildUsageSumsDailyToTotalAcrossMidnightAndDST(t *testing.T) {
 		{
 			ID:          "a1",
 			Kind:        agentsapp.KindLead,
-			Team:        agentsapp.TeamLead,
 			Project:     "alpha",
 			Model:       "claude-opus-4-6",
 			ModelFamily: agentsapp.FamilyOpus,
@@ -81,7 +80,6 @@ func TestBuildUsageCapsProjectsAndAgentsAtTenWithOtherBucket(t *testing.T) {
 		agents = append(agents, agentsapp.Summary{
 			ID:          fmt.Sprintf("a-%02d", i),
 			Kind:        agentsapp.KindLead,
-			Team:        agentsapp.TeamLead,
 			Project:     fmt.Sprintf("proj-%02d", i),
 			Model:       "claude-opus-4-6",
 			ModelFamily: agentsapp.FamilyOpus,

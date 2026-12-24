@@ -23,6 +23,8 @@ const (
 const (
 	RunningWindowLead     = 2 * time.Minute
 	RunningWindowSubagent = 15 * time.Minute
+	RunningWindowTurn     = 15 * time.Minute
+	RunningWindowTool     = 30 * time.Minute
 	MaxMessages           = 500
 )
 
@@ -62,6 +64,8 @@ type Agent struct {
 	modelObserved  bool
 	projectFromCwd bool
 	nextSeq        int64
+	pending        []pendingTool
+	turn           turnState
 }
 
 func NewLead(sessionID, projectDir string) *Agent {
@@ -128,13 +132,6 @@ func (a *Agent) Duration(now time.Time) time.Duration {
 	return max(end.Sub(a.FirstSeen), 0)
 }
 
-func (a *Agent) Team(resolver TeamResolver) string {
-	if a.Kind == KindLead {
-		return TeamLead
-	}
-	return resolver.Resolve(a.AgentType)
-}
-
 func (a *Agent) Clone() *Agent {
 	clone := *a
 	clone.Tokens = maps.Clone(a.Tokens)
@@ -146,8 +143,16 @@ func (a *Agent) Clone() *Agent {
 }
 
 func (a *Agent) runningWindow() time.Duration {
-	if a.Kind == KindLead {
+	switch {
+	case len(a.pending) > 0:
+		return RunningWindowTool
+	case a.turn == turnWorking:
+		return RunningWindowTurn
+	case a.turn == turnEnded && a.Kind == KindSubagent:
+		return 0
+	case a.Kind == KindLead:
 		return RunningWindowLead
+	default:
+		return RunningWindowSubagent
 	}
-	return RunningWindowSubagent
 }

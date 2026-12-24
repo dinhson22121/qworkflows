@@ -49,7 +49,7 @@ type agentJSON struct {
 	Description  string    `json:"description"`
 	Model        string    `json:"model"`
 	ModelFamily  string    `json:"modelFamily"`
-	Team         string    `json:"team"`
+	Activity     string    `json:"activity"`
 	Status       string    `json:"status"`
 	TokensTotal  int64     `json:"tokensTotal"`
 	Epoch        int       `json:"epoch"`
@@ -164,7 +164,7 @@ func agentDTO(s application.Summary) agentJSON {
 		Description:  domain.Redact(s.Description),
 		Model:        s.Model,
 		ModelFamily:  s.ModelFamily,
-		Team:         s.Team,
+		Activity:     s.Activity.Kind,
 		Status:       s.Status,
 		TokensTotal:  s.Tokens.Total(),
 		Epoch:        s.Epoch,

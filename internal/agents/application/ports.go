@@ -25,6 +25,7 @@ type AgentRepository interface {
 	Mutate(id string, create func() *domain.Agent, fn func(*domain.Agent))
 	Get(id string) (*domain.Agent, bool)
 	List() []*domain.Agent
+	Each(visit func(*domain.Agent))
 }
 
 type TranscriptLoader interface {

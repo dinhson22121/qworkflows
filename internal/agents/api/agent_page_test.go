@@ -86,7 +86,6 @@ func TestAgentPageEscapesDescription(t *testing.T) {
 func TestAgentPageHeadingFallsBackToLead(t *testing.T) {
 	detail := testDetail()
 	detail.Summary.AgentType = ""
-	detail.Summary.Team = domain.TeamLead
 	detail.Summary.ParentID = ""
 	detail.Summary.Status = string(domain.StatusFinished)
 	mux := newTestHandler(t, Deps{Get: fakeGet{details: map[string]application.AgentDetail{testAgentID: detail}}})

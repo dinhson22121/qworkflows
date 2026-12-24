@@ -36,7 +36,7 @@ type LimitUsage struct {
 
 type WorkspaceAgent struct {
 	ID       string
-	Team     string
+	Activity Activity
 	Type     string
 	Family   string
 	Model    string
@@ -52,10 +52,11 @@ type Graph struct {
 }
 
 type GraphNode struct {
-	ID     string
-	Team   string
-	Type   string
-	Family string
+	ID       string
+	Activity Activity
+	Running  bool
+	Type     string
+	Family   string
 }
 
 type FeedKind string
@@ -67,7 +68,7 @@ const (
 
 type FeedEntry struct {
 	At   time.Time
-	Team string
+	Type string
 	Kind FeedKind
 	Text string
 }

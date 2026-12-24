@@ -2,7 +2,6 @@ package api
 
 const (
 	wsKeyTitle          = "ws.title"
-	wsKeyKPIRunning     = "ws.kpi.running"
 	wsKeyKPIRunningNote = "ws.kpi.running.note"
 	wsKeyKPITokens      = "ws.kpi.tokens"
 	wsKeyKPITokensNote  = "ws.kpi.tokens.note"

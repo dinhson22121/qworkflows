@@ -136,24 +136,6 @@ func TestAgentDurationIsNeverNegativeAndTracksStatus(t *testing.T) {
 	}
 }
 
-func TestAgentTeamUsesLeadConstantOrResolver(t *testing.T) {
-	resolver := NewTeamResolver([]TeamRule{{Pattern: "*build-resolver", Team: "dev"}})
-	lead := NewLead("s", "-p")
-	sub := NewSubagent("agent-1", "s", "-p")
-	sub.AgentType = "java-build-resolver"
-	unnamed := NewSubagent("agent-2", "s", "-p")
-
-	if got := lead.Team(resolver); got != TeamLead {
-		t.Fatalf("lead Team() = %q, want %q", got, TeamLead)
-	}
-	if got := sub.Team(resolver); got != "dev" {
-		t.Fatalf("subagent Team() = %q, want %q", got, "dev")
-	}
-	if got := unnamed.Team(resolver); got != TeamOther {
-		t.Fatalf("unnamed subagent Team() = %q, want %q", got, TeamOther)
-	}
-}
-
 func TestAgentTotalTokensSumsAcrossModels(t *testing.T) {
 	lead := NewLead("s", "-p")
 	lead.Tokens["claude-opus-5-5"] = TokenUsage{Input: 1, Output: 2}

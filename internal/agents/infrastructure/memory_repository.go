@@ -48,3 +48,11 @@ func (r *MemoryRepository) List() []*domain.Agent {
 	}
 	return agents
 }
+
+func (r *MemoryRepository) Each(visit func(*domain.Agent)) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, agent := range r.agents {
+		visit(agent)
+	}
+}

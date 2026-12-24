@@ -12,7 +12,6 @@ type BuildOverview struct {
 	Agents   AgentLister
 	Branches BranchInspector
 	Prices   domain.PriceList
-	Teams    []string
 }
 
 const recentMaxAge = 7 * 24 * time.Hour
@@ -24,7 +23,7 @@ func (b BuildOverview) Execute(ctx context.Context, rng Range, now time.Time) Ov
 	models, totalTokens, totalCost := buildModels(agentsInRange(recent, running, rng, now), b.Prices)
 	overview := Overview{
 		Range:       rng,
-		Rooms:       buildRooms(b.teams(), running),
+		Rooms:       buildRooms(recent),
 		Models:      models,
 		TotalTokens: totalTokens,
 		TotalCost:   totalCost,
@@ -40,13 +39,6 @@ func filterRecent(all []agentsapp.Summary, now time.Time) []agentsapp.Summary {
 	return filterAgents(all, func(agent agentsapp.Summary) bool {
 		return isRunning(agent) || !agent.LastActivity.Before(cutoff)
 	})
-}
-
-func (b BuildOverview) teams() []string {
-	if len(b.Teams) == 0 {
-		return defaultTeams
-	}
-	return b.Teams
 }
 
 func buildAgentRows(running []agentsapp.Summary) []AgentRow {

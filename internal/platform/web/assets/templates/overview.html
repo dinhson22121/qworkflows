@@ -41,7 +41,7 @@
               <h3 class="ov-room-name">{{.Name}}</h3>
               <span class="ov-room-count">{{.Count}}</span>
             </div>
-            <p class="ov-room-types">{{.Types}}</p>
+            <p class="ov-room-types">{{.Detail}}</p>
             <div class="ov-room-agents">
               {{range .Agents}}
               <div class="ov-agent">
@@ -51,16 +51,19 @@
                 </div>
                 <div class="ov-agent-card">
                   <span class="ov-agent-who">{{.Who}}</span>
-                  <span class="ov-agent-task">{{.Task}}</span>
-                  <span class="ov-agent-meta"{{if .MetaTitle}} title="{{.MetaTitle}}"{{end}}>{{.Meta}}</span>
+                  {{if .Task}}<span class="ov-agent-task">{{.Task}}</span>{{end}}
+                  {{with .Activity}}<span class="ov-activity {{.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span><strong>{{.Label}}</strong>{{if .Since}}<span class="ov-activity-age" data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>
+                  {{if .Detail}}<span class="ov-activity-detail" title="{{.Detail}}">{{.Detail}}</span>{{end}}{{end}}
+                  <span class="ov-agent-meta" title="{{.TokensTitle}}"><span{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Age}}</span> · {{.Tokens}}</span>
                   {{if .Href}}<a class="ov-agent-link" href="{{.Href}}">{{.LinkText}}</a>{{end}}
                 </div>
               </div>
               {{end}}
-              {{if .Empty}}<p class="ov-room-empty">{{.EmptyLabel}}</p>{{end}}
             </div>
             <span class="ov-room-foot" aria-hidden="true"></span>
           </article>
+          {{else}}
+          <p class="ov-room-empty">{{call .T "overview.room.empty"}}</p>
           {{end}}
         </div>
       </section>
@@ -150,7 +153,7 @@
           <thead>
             <tr>
               <th scope="col">{{call .T "overview.table.agent"}}</th>
-              <th scope="col">{{call .T "overview.table.team"}}</th>
+              <th scope="col">{{call .T "overview.table.activity"}}</th>
               <th scope="col">{{call .T "overview.table.model"}}</th>
               <th scope="col">{{call .T "overview.table.task"}}</th>
               <th scope="col">{{call .T "overview.table.project"}}</th>
@@ -163,12 +166,12 @@
             {{range .Rows}}
             <tr>
               <td class="ov-strong">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-              <td>{{.Team}}</td>
+              <td><span class="ov-activity {{.Activity.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span>{{.Activity.Label}}</span></td>
               <td>{{.Model}}</td>
               <td>{{.Task}}</td>
               <td>{{.Project}}</td>
               <td>{{.Source}}</td>
-              <td class="ov-num">{{.Age}}</td>
+              <td class="ov-num"{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Age}}</td>
               <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>
             </tr>
             {{end}}

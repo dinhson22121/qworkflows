@@ -3,11 +3,14 @@ package api
 import (
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
@@ -22,7 +25,6 @@ const (
 	minPercent       = 0
 	maxPercent       = 100
 	agentPathPrefix  = "/agents/"
-	listSeparator    = ", "
 	dotSeparator     = " · "
 	atSeparator      = " @ "
 	keyModelStarting = "model.starting"
@@ -85,11 +87,39 @@ func translated(page web.Page, key string) string {
 	return value
 }
 
-func teamLabel(page web.Page, team string) string {
-	if label := translated(page, keyTeamPrefix+team); label != "" {
+func typeLabel(page web.Page, agentType string) string {
+	if label := translated(page, keyTypePrefix+agentType); label != "" {
 		return label
 	}
-	return team
+	return agentType
+}
+
+type activityView struct {
+	Label  string
+	Detail string
+	Class  string
+	Since  string
+	Age    string
+}
+
+func activityOf(page web.Page, activity application.Activity, now time.Time) activityView {
+	view := activityView{
+		Label:  page.T(keyActivityPrefix + activity.Kind),
+		Detail: activity.Detail,
+		Class:  "act-" + activity.Kind,
+	}
+	if !activity.Since.IsZero() {
+		view.Since = sinceMillis(activity.Since)
+		view.Age = page.Dur(now.Sub(activity.Since))
+	}
+	return view
+}
+
+func sinceMillis(at time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	return strconv.FormatInt(at.UnixMilli(), 10)
 }
 
 func sourceLabel(page web.Page, source string) string {

@@ -14,7 +14,7 @@ const (
 	recentAuditFetch     = recentAuditRows * 3
 	maxRecentTerminals   = 5
 	terminalStatusActive = "running"
-	prefixTeam           = "team."
+	prefixAgentType      = "agent.type."
 	chipOpus             = "chip-opus"
 	chipSonnet           = "chip-sonnet"
 	chipHaiku            = "chip-haiku"
@@ -52,7 +52,7 @@ type agentLinkView struct {
 	Title     string
 	Model     string
 	Status    string
-	TeamLabel string
+	TypeLabel string
 	ChipClass string
 }
 
@@ -180,7 +180,7 @@ func agentLink(page web.Page, s TerminalSession, title string) agentLinkView {
 		Title:     title,
 		Model:     modelOrStarting(page, s.Model),
 		Status:    labelOr(page.T, prefixTerminalStatus, s.Status),
-		TeamLabel: teamLabel(page, s.Team),
+		TypeLabel: labelOr(page.T, prefixAgentType, s.Type),
 		ChipClass: "chat-chip " + chipClass(s.Model),
 	}
 }
@@ -270,10 +270,6 @@ func labelOr(translate func(string, ...any) string, prefix, value string) string
 		return label
 	}
 	return value
-}
-
-func teamLabel(page web.Page, team string) string {
-	return labelOr(page.T, prefixTeam, team)
 }
 
 func chipClass(model string) string {

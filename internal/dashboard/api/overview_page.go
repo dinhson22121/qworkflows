@@ -9,7 +9,8 @@ import (
 
 func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 	rng := application.ParseRange(r.URL.Query().Get(queryRange))
-	overview := h.deps.Overview.Execute(r.Context(), rng, h.deps.Now())
+	now := h.deps.Now()
+	overview := h.deps.Overview.Execute(r.Context(), rng, now)
 	page := web.NewPage(h.deps.Bundle, r, overviewTitleKey, overviewBodyClass, liveScript).WithNav("overview")
-	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, newOverviewView(page, overview, rng))
+	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, newOverviewView(page, overview, rng, now))
 }

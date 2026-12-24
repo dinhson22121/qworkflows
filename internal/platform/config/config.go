@@ -13,12 +13,10 @@ import (
 
 const (
 	defaultAddr            = "127.0.0.1:8090"
-	defaultTeamMap         = "code-reviewer=qa,security-reviewer=qa,tdd-guide=qa,general-purpose=dev,*build-resolver=dev,Plan=ba,planner=ba,ui-designer=design,Explore=research,web-fetch=research"
 	defaultRevocationsFile = "data/session-revocations.jsonl"
 	DefaultHistoryDays     = 30
 	minHistoryDays         = 1
 	maxHistoryDays         = 365
-	teamOther              = "other"
 	priceRateCount         = 3
 	minSessionSecretBytes  = 32
 )
@@ -28,7 +26,6 @@ type Config struct {
 	BaseURL            string
 	TranscriptsDir     string
 	SandboxesDir       string
-	TeamRules          []TeamRule
 	PriceOverrides     map[string]TokenPrice
 	AllowedEmails      []string
 	GoogleClientID     string
@@ -48,11 +45,6 @@ type TokenPrice struct {
 	CacheRead float64
 }
 
-type TeamRule struct {
-	Pattern string
-	Team    string
-}
-
 func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	cfg := Config{
 		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
@@ -68,11 +60,6 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		AuditLogPath:       valueOr(getenv("QW_AUDIT_LOG"), filepath.Join("data", "leadchat-audit.jsonl")),
 		LimitsFile:         LimitsFile(getenv, homeDir),
 	}
-	rules, err := ParseTeamRules(valueOr(getenv("QW_TEAM_MAP"), defaultTeamMap))
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.TeamRules = rules
 	prices, err := ParsePrices(getenv("QW_PRICES"))
 	if err != nil {
 		return Config{}, err
@@ -154,19 +141,6 @@ func (c Config) IsEmailAllowed(email string) bool {
 	return false
 }
 
-func ParseTeamRules(raw string) ([]TeamRule, error) {
-	var rules []TeamRule
-	for _, pair := range splitList(raw) {
-		pattern, team, ok := strings.Cut(pair, "=")
-		pattern, team = strings.TrimSpace(pattern), strings.TrimSpace(team)
-		if !ok || pattern == "" || team == "" {
-			return nil, fmt.Errorf("invalid QW_TEAM_MAP entry %q", pair)
-		}
-		rules = append(rules, TeamRule{Pattern: pattern, Team: team})
-	}
-	return rules, nil
-}
-
 func ParsePrices(raw string) (map[string]TokenPrice, error) {
 	prices := map[string]TokenPrice{}
 	for _, pair := range splitList(raw) {
@@ -196,8 +170,6 @@ func parseTokenPrice(raw string) (TokenPrice, error) {
 	}
 	return TokenPrice{Input: rates[0], Output: rates[1], CacheRead: rates[2]}, nil
 }
-
-func DefaultTeam() string { return teamOther }
 
 func ParseHistoryDays(raw string) (int, error) {
 	trimmed := strings.TrimSpace(raw)

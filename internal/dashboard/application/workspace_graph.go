@@ -64,10 +64,11 @@ func graphNodes(all []agentsapp.Summary, leadID string, now time.Time) []GraphNo
 	nodes := make([]GraphNode, 0, len(children))
 	for _, child := range children {
 		nodes = append(nodes, GraphNode{
-			ID:     child.ID,
-			Team:   child.Team,
-			Type:   agentType(child),
-			Family: child.ModelFamily,
+			ID:       child.ID,
+			Activity: child.Activity,
+			Running:  isRunning(child),
+			Type:     agentType(child),
+			Family:   child.ModelFamily,
 		})
 	}
 	return nodes

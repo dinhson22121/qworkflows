@@ -25,7 +25,6 @@ type terminalJSON struct {
 	ID              string `json:"id"`
 	Project         string `json:"project"`
 	Model           string `json:"model"`
-	Team            string `json:"team"`
 	Status          string `json:"status"`
 	Type            string `json:"type"`
 	DurationSeconds int64  `json:"durationSeconds"`
@@ -104,7 +103,6 @@ func terminalsJSON(sessions []TerminalSession) []terminalJSON {
 			ID:              s.ID,
 			Project:         s.Project,
 			Model:           s.Model,
-			Team:            s.Team,
 			Status:          s.Status,
 			Type:            s.Type,
 			DurationSeconds: int64(s.Duration / time.Second),

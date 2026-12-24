@@ -3,14 +3,19 @@ package domain
 import (
 	"bytes"
 	"encoding/json"
+	"path"
+	"strings"
 )
 
 const (
 	MaxContentRunes = 20000
 	MaxSummaryRunes = 300
+	MaxDetailRunes  = 120
 )
 
 var summaryFields = []string{"command", "file_path", "path", "pattern", "url", "description", "prompt", "query"}
+
+var detailFields = []string{"description", "file_path", "path", "pattern", "query", "url", "command", "skill"}
 
 func truncateRunes(s string, limit int) string {
 	count := 0
@@ -36,8 +41,28 @@ func summarizeInput(raw json.RawMessage) string {
 	return truncateRunes(compactJSON(raw), MaxSummaryRunes)
 }
 
+func describeInput(tool string, raw json.RawMessage) string {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(raw, &fields) != nil {
+		return ""
+	}
+	detail := firstField(fields, detailFields)
+	if detail == "" {
+		return tool
+	}
+	if path.IsAbs(detail) && !strings.ContainsAny(detail, " \n") {
+		detail = path.Base(detail)
+	}
+	firstLine, _, _ := strings.Cut(strings.TrimSpace(Redact(detail)), "\n")
+	return truncateRunes(firstLine, MaxDetailRunes)
+}
+
 func firstSummaryField(fields map[string]json.RawMessage) string {
-	for _, key := range summaryFields {
+	return firstField(fields, summaryFields)
+}
+
+func firstField(fields map[string]json.RawMessage, keys []string) string {
+	for _, key := range keys {
 		var value string
 		if json.Unmarshal(fields[key], &value) == nil && value != "" {
 			return value

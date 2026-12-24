@@ -25,6 +25,7 @@ func (a *Agent) applyBlock(entry Entry, block Block) (Message, bool) {
 		}
 		return a.appendMessage(Message{Role: entry.Role, Text: block.Text, Time: entry.Timestamp}), true
 	case BlockToolUse:
+		a.startTool(entry, block)
 		return a.appendMessage(Message{
 			Role:      RoleTool,
 			Text:      block.Text,
@@ -33,6 +34,7 @@ func (a *Agent) applyBlock(entry Entry, block Block) (Message, bool) {
 			Time:      entry.Timestamp,
 		}), true
 	case BlockToolResult:
+		a.finishTool(block.ToolUseID)
 		return a.attachResult(block)
 	default:
 		return Message{}, false

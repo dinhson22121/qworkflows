@@ -38,12 +38,11 @@ func TestHistoryPageRendersRowsLinksAndPagination(t *testing.T) {
 		TotalMatched: 30,
 		Page:         2,
 		TotalPages:   2,
-		Teams:        []string{"dev", "qa"},
+		Types:        []string{"general-purpose", "code-reviewer"},
 		Projects:     []string{"qgate"},
 		Rows: []application.HistoryRow{{
 			ID:           "agent-9",
 			Type:         "code-reviewer",
-			Team:         "qa",
 			Family:       "opus",
 			Task:         "review <script>auth</script>",
 			Project:      "qgate",

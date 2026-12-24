@@ -47,7 +47,7 @@ func TestWorkGroupsInheritParentBranchAndIncludeFinishedSubagents(t *testing.T) 
 	if card.PRNumber != 12 || card.Place != placeDirectory || card.Path != "/w/lead" {
 		t.Errorf("card branch status = %+v", card)
 	}
-	if len(card.Roles) != 2 || card.Roles[0].Team != leadType || card.Roles[1].Team != "dev" {
+	if len(card.Roles) != 2 || !card.Roles[0].IsLead || card.Roles[1].AgentType != "dev-agent" {
 		t.Errorf("roles = %+v, want lead then dev", card.Roles)
 	}
 	if !reflect.DeepEqual(inspector.calls, []string{"|TM-9-z", "/w/lead|TM-5-feature"}) {

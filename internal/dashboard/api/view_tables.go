@@ -1,6 +1,8 @@
 package api
 
 import (
+	"time"
+
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -16,7 +18,8 @@ type modelView struct {
 type agentRowView struct {
 	Href        string
 	Type        string
-	Team        string
+	Activity    activityView
+	Since       string
 	Model       string
 	Task        string
 	Project     string
@@ -40,7 +43,7 @@ func modelViews(page web.Page, models []application.ModelUsage) []modelView {
 	return views
 }
 
-func agentRowViews(page web.Page, agents []application.AgentRow) []agentRowView {
+func agentRowViews(page web.Page, agents []application.AgentRow, now time.Time) []agentRowView {
 	views := make([]agentRowView, 0, len(agents))
 	for _, a := range agents {
 		href := ""
@@ -49,8 +52,9 @@ func agentRowViews(page web.Page, agents []application.AgentRow) []agentRowView 
 		}
 		views = append(views, agentRowView{
 			Href:        href,
-			Type:        a.Type,
-			Team:        teamLabel(page, a.Team),
+			Type:        typeLabel(page, a.Type),
+			Activity:    activityOf(page, a.Activity, now),
+			Since:       sinceMillis(a.Started),
 			Model:       modelFamilyLabel(page, a.Model, a.Family),
 			Task:        a.Task,
 			Project:     a.Project,

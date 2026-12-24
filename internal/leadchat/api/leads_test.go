@@ -96,7 +96,7 @@ func TestListLeadsReturnsProjectNamesAndModelsOnly(t *testing.T) {
 func TestListLeadsIncludesTerminalSessionsWithoutParentLinks(t *testing.T) {
 	env := newEnv(t, func(d *Deps) {
 		d.Terminal = fakeTerminal{sessions: []TerminalSession{{
-			ID: "agent-1", Project: "thiepmoi", Model: "opus", Team: "dev",
+			ID: "agent-1", Project: "thiepmoi", Model: "opus",
 			Status: "running", Duration: 90 * time.Second, ParentID: testCLISessID, Tokens: 10, Type: "general-purpose",
 		}}}
 	})

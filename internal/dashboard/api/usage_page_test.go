@@ -51,7 +51,7 @@ func TestUsagePageRendersTotalsDailyBarsTablesAndEstimateNote(t *testing.T) {
 			{IsOther: true, Agents: 1, Tokens: 23456, Cost: 0.5},
 		},
 		TopAgents: []application.UsageAgent{
-			{ID: "agent-1", Type: "lead", Team: "lead", Family: "opus", Model: "claude-opus-4-6", Project: "qworkflows", Tokens: 100000, Cost: 4.0},
+			{ID: "agent-1", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Project: "qworkflows", Tokens: 100000, Cost: 4.0},
 		},
 	}}
 

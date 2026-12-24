@@ -38,14 +38,15 @@
       <section class="ws-card ws-agents" aria-labelledby="h-agents">
         <div class="ws-panel-head">
           <h2 id="h-agents" class="qw-panel-title">{{call .T "ws.agents.title"}}</h2>
-          <span class="ws-muted">{{.Running}}</span>
+          <span class="ws-muted ws-small">{{.RunningNote}}</span>
         </div>
         {{range .Agents}}
         <a class="ws-agent-row{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{if .Selected}} aria-current="true"{{end}}>
-          <span class="ws-chip {{.ChipClass}}">{{.Team}}</span>
+          <span class="ws-chip {{.ChipClass}}">{{.Activity.Label}}</span>
           <span class="ws-agent-body">
             <span class="ws-agent-line"><span class="ws-strong">{{.Type}}</span><span class="ws-muted ws-small">{{.Family}}</span></span>
             <span class="ws-muted ws-small ws-ellipsis">{{.Task}}</span>
+            {{if .Activity.Detail}}<span class="ws-soft ws-small ws-ellipsis" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>{{end}}
           </span>
           <span class="ws-mono ws-row-tokens" title="{{.TokensTitle}}">{{.Tokens}}</span>
         </a>
@@ -84,7 +85,7 @@
           <li class="ws-feed-item">
             <span class="ws-mono ws-muted ws-small">{{.Time}}</span>
             <span class="ws-feed-body">
-              <span class="ws-strong ws-small">{{.Team}}</span>
+              <span class="ws-strong ws-small">{{.Type}}</span>
               <span class="ws-soft ws-small">{{.Text}}</span>
             </span>
           </li>

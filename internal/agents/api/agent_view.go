@@ -15,7 +15,6 @@ const (
 	keyStatusFinished     = "status.finished"
 	keyAgentStatusRunning = "agent.status.running"
 	keyAgentStatusDone    = "agent.status.finished"
-	keyTeamPrefix         = "team."
 	columnSeparator       = " · "
 	avatarFallback        = "?"
 	famOther              = "fam-other"
@@ -43,20 +42,11 @@ func agentStatusKey(status string) string {
 	return keyAgentStatusDone
 }
 
-func teamLabel(translate func(string, ...any) string, team string) string {
-	key := keyTeamPrefix + team
-	label := translate(key)
-	if label == key {
-		return team
-	}
-	return label
-}
-
 func headingType(s application.Summary) string {
 	if s.AgentType != "" {
 		return s.AgentType
 	}
-	return domain.TeamLead
+	return application.KindLead
 }
 
 func joinNonEmpty(values ...string) string {
