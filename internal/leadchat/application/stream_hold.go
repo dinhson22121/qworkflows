@@ -18,6 +18,8 @@ const (
 	maxBackoffSteps = 8
 )
 
+var commandWords = []string{"curl", "login", "redis-cli", "sshpass", "mysql"}
+
 func (s *Sessions) holdDelta(sess *session, text string) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
@@ -73,6 +75,10 @@ func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (re
 		release, keep, openPem = splitPemHeld(held, begin)
 		return release, keep, 0, openPem
 	}
+	if openCommandLine(held) {
+		release, keep = splitCommandHeld(held, redact)
+		return release, keep, 0, ""
+	}
 	limit := holdStart(held)
 	if limit == 0 {
 		return "", held, 0, ""
@@ -84,6 +90,28 @@ func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (re
 		return splitForced(held, limit, runes, lastAttempt, redact)
 	}
 	return "", held, 0, ""
+}
+
+func openCommandLine(held string) bool {
+	line := held[lineCut(held):]
+	for _, word := range commandWords {
+		if strings.Contains(line, word) {
+			return true
+		}
+	}
+	return false
+}
+
+func splitCommandHeld(held string, redact func(string) string) (release, keep string) {
+	cut := lineCut(held)
+	if cut > 0 && redactsConsistently(held, cut, redact) {
+		return held[:cut], held[cut:]
+	}
+	if utf8.RuneCountInString(held) > maxHoldRunes {
+		limit := holdStart(held)
+		return held[:limit], held[limit:]
+	}
+	return "", held
 }
 
 func splitForced(held string, limit, runes, lastAttempt int, redact func(string) string) (string, string, int, string) {
