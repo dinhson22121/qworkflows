@@ -11,17 +11,12 @@
   const PAUSED_CLASS = 'is-paused';
   const MOUNTED_CLASS = 'is-mounted';
   const TALK_MS = 1800;
-  const WAVE_SITUATIONS = ['waiting', 'finished'];
   const REFRESHED_EVENT = 'qw:refreshed';
 
   function nextPaused(stored, reduced) {
     if (stored === '1') return true;
     if (stored === '0') return false;
     return Boolean(reduced);
-  }
-
-  function nextWave(previous, current) {
-    return current !== previous && WAVE_SITUATIONS.includes(current);
   }
 
   function parseLabels(text) {
@@ -32,29 +27,62 @@
     }
   }
 
-  function situationOf(subtitle) {
-    return subtitle?.querySelector?.('[data-situation]')?.dataset?.situation ?? '';
+  function stateOf(subtitle) {
+    const data = subtitle?.querySelector?.('[data-situation]')?.dataset ?? {};
+    return { situation: data.situation ?? '', activity: data.activity ?? '', failedAt: data.failed ?? '' };
+  }
+
+  function safeStorage(read) {
+    const attempt = (action) => {
+      try {
+        return action(read());
+      } catch {
+        return null;
+      }
+    };
+    return {
+      getItem: (key) => attempt((storage) => storage?.getItem(key) ?? null),
+      setItem: (key, value) => attempt((storage) => storage?.setItem(key, value)),
+    };
+  }
+
+  function bindPageCache(env, onHide, onRevive) {
+    env.addEventListener?.('pagehide', onHide);
+    env.addEventListener?.('pageshow', (event) => {
+      if (event.persisted) onRevive();
+    });
   }
 
   function createMount(env, figure, toggle, labels, reduced, isPaused, setPaused) {
     let controller = null;
+    let state = stateOf(null);
+    let remounted = false;
+    const showArt = () => {
+      controller = null;
+      figure.classList.remove(MOUNTED_CLASS);
+      if (toggle) toggle.hidden = false;
+    };
     const mount = () => {
       controller = env.QWCompanion3D.mountCompanion(figure, {
         modelUrl: figure.dataset.modelUrl,
         labels,
         reducedMotion: reduced,
         paused: isPaused(),
+        state,
         onPausedChange: setPaused,
+        onContextLost: showArt,
+        onContextRestored() {
+          if (remounted || controller !== null) return;
+          remounted = true;
+          mount();
+        },
         onReady(ready) {
           controller = ready;
+          controller.setState?.(state);
           figure.classList.add(MOUNTED_CLASS);
           if (toggle) toggle.hidden = true;
         },
-        onError() {
-          controller = null;
-          figure.classList.remove(MOUNTED_CLASS);
-          if (toggle) toggle.hidden = false;
-        },
+        onError: showArt,
       });
     };
     const dispose = () => {
@@ -62,14 +90,16 @@
       controller = null;
       figure.classList.remove(MOUNTED_CLASS);
     };
-    env.addEventListener?.('pagehide', dispose);
-    env.addEventListener?.('pageshow', (event) => {
-      if (event.persisted && controller === null) mount();
+    bindPageCache(env, dispose, () => {
+      if (controller === null) mount();
     });
     return {
       mount,
       dispose,
-      wave: () => controller?.wave(),
+      setState(next) {
+        state = next;
+        controller?.setState?.(next);
+      },
       talk: (active) => controller?.setTalking(active),
     };
   }
@@ -78,13 +108,10 @@
     const subtitle = card.querySelector(SUBTITLE_SELECTOR);
     const bubble = card.querySelector(BUBBLE_SELECTOR);
     if (!subtitle || !bubble || !env.document?.addEventListener) return null;
-    let situation = situationOf(subtitle);
     let text = bubble.textContent.trim();
     let talkTimer = null;
     const react = () => {
-      const nextSituation = situationOf(subtitle);
-      if (nextWave(situation, nextSituation)) companion?.wave();
-      situation = nextSituation;
+      companion?.setState(stateOf(subtitle));
       const nextText = bubble.textContent.trim();
       if (nextText === text) return;
       text = nextText;
@@ -101,9 +128,9 @@
     const toggle = card?.querySelector?.(TOGGLE_SELECTOR);
     const figure = card?.querySelector?.(FIGURE_SELECTOR);
     if (!stage || !figure) return null;
-    const storage = env.localStorage;
+    const storage = safeStorage(() => env.localStorage);
     const reduced = env.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    let paused = nextPaused(storage?.getItem(PAUSED_KEY) ?? null, reduced);
+    let paused = nextPaused(storage.getItem(PAUSED_KEY), reduced);
     const render = () => {
       stage.classList.toggle(PAUSED_CLASS, paused);
       if (toggle) {
@@ -113,7 +140,7 @@
     };
     const setPaused = (next) => {
       paused = next;
-      storage?.setItem(PAUSED_KEY, paused ? '1' : '0');
+      storage.setItem(PAUSED_KEY, paused ? '1' : '0');
       render();
     };
     render();
@@ -122,7 +149,8 @@
     const companion = env.QWCompanion3D && labels
       ? createMount(env, figure, toggle, labels, reduced, () => paused, setPaused)
       : null;
-    if (companion) companion.mount();
+    companion?.setState(stateOf(card.querySelector(SUBTITLE_SELECTOR)));
+    companion?.mount();
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }
@@ -138,14 +166,16 @@
     return results;
   }
 
-  const api = { nextPaused, nextWave, parseLabels, mountCard, bindAll };
+  const api = { nextPaused, parseLabels, safeStorage, mountCard, bindAll };
   root.QWCompanion = api;
   if (typeof module !== 'undefined') {
     module.exports = api;
   } else if (typeof document !== 'undefined') {
     bindAll({
       document,
-      localStorage: root.localStorage,
+      get localStorage() {
+        return root.localStorage;
+      },
       matchMedia: root.matchMedia?.bind(root),
       addEventListener: root.addEventListener?.bind(root),
       QWCompanion3D: root.QWCompanion3D,

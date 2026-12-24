@@ -33,11 +33,12 @@ func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	})
 	tokens := accountsinfra.CryptoTokenGenerator{}
 	allowlist := accountsdomain.NewAllowlist(cfg.AllowedEmails)
+	ends := accountsapp.NewSessionEnds()
 	return accountsapi.Deps{
 		StartLogin:    accountsapp.NewStartLogin(identity, tokens),
 		CompleteLogin: accountsapp.NewCompleteLogin(identity, allowlist, codec, clock, tokens),
-		CurrentUser:   accountsapp.NewCurrentUser(codec, clock, allowlist, revocations),
-		EndSession:    accountsapp.NewEndSession(codec, clock, revocations),
+		CurrentUser:   accountsapp.NewCurrentUser(codec, clock, allowlist, revocations, ends),
+		EndSession:    accountsapp.NewEndSession(codec, clock, revocations, ends),
 		LoginAttempts: codec,
 		CookieSecure:  cfg.SecureCookies(),
 		Renderer:      renderer,

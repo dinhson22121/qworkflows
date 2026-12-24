@@ -283,7 +283,7 @@ func TestReadCappedLineAcceptsLineExactlyAtLimit(t *testing.T) {
 }
 
 func TestIsDuplicateToolUseIgnoresEmptyIDs(t *testing.T) {
-	seen := map[string]struct{}{}
+	seen := newDedupeWindow()
 	withID := application.ProcessEvent{Kind: application.ProcToolUse, ToolUseID: "t1"}
 	withoutID := application.ProcessEvent{Kind: application.ProcToolUse}
 

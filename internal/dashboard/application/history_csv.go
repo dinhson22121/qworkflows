@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 var historyCSVHeader = []string{
@@ -32,21 +33,19 @@ var historyCSVHeader = []string{
 }
 
 func SanitizeCSVCell(value string) string {
-	if value == "" {
-		return ""
+	trimmed := strings.TrimLeftFunc(value, isIgnoredCSVLead)
+	if trimmed == "" {
+		return value
 	}
-	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r':
+	switch trimmed[0] {
+	case '=', '+', '-', '@':
 		return "'" + value
 	}
-	trimmed := strings.TrimLeft(value, " \t\r\n")
-	if trimmed != "" {
-		switch trimmed[0] {
-		case '=', '+', '-', '@':
-			return "'" + value
-		}
-	}
 	return value
+}
+
+func isIgnoredCSVLead(r rune) bool {
+	return unicode.IsSpace(r) || unicode.IsControl(r) || r == '\uFEFF'
 }
 
 const utf8BOM = "\xEF\xBB\xBF"

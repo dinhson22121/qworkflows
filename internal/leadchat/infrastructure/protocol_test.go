@@ -420,7 +420,7 @@ func assertJSONEquals(t *testing.T, raw []byte, want map[string]any) {
 
 func TestParseLineDedupesRepeatedAssistantTextLine(t *testing.T) {
 	line := `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"hello"}]}}`
-	seen := map[string]struct{}{}
+	seen := newDedupeWindow()
 
 	first := parseLine([]byte(line), seen)
 	second := parseLine([]byte(line), seen)
@@ -435,7 +435,7 @@ func TestParseLineDedupesRepeatedAssistantTextLine(t *testing.T) {
 }
 
 func TestParseLineKeepsDistinctTextBlocksOfSameMessage(t *testing.T) {
-	seen := map[string]struct{}{}
+	seen := newDedupeWindow()
 	one := `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"one"}]}}`
 	two := `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"two"}]}}`
 	otherMessage := `{"type":"assistant","message":{"id":"msg_2","content":[{"type":"text","text":"one"}]}}`

@@ -15,6 +15,7 @@ const (
 	headerLastEventID = "Last-Event-ID"
 	eventNameChat     = "chat"
 	eventNameInfo     = "info"
+	eventNameEnd      = "end"
 )
 
 func (h handler) events(w http.ResponseWriter, r *http.Request, user string) {
@@ -60,7 +61,18 @@ func (h handler) stream(ctx context.Context, sse sseWriter, sub application.Subs
 			return err
 		}
 	}
+	if sub.Finished {
+		return writeEnd(sse)
+	}
 	return h.pump(ctx, sse, sub.Live)
+}
+
+func writeEnd(sse sseWriter) error {
+	frame, err := eventFrame("", eventNameEnd, struct{}{})
+	if err != nil {
+		return err
+	}
+	return sse.write(frame)
 }
 
 func (h handler) pump(ctx context.Context, sse sseWriter, live <-chan domain.ChatEvent) error {
@@ -77,6 +89,9 @@ func (h handler) pump(ctx context.Context, sse sseWriter, live <-chan domain.Cha
 		case ev, open := <-live:
 			if !open {
 				return nil
+			}
+			if ev.Kind == domain.EventEnd {
+				return writeEnd(sse)
 			}
 			if err := h.writeChat(sse, ev); err != nil {
 				return err
@@ -107,6 +122,19 @@ func (h handler) chatFrame(ev domain.ChatEvent) (string, error) {
 		Decision:        ev.Decision,
 		IsError:         ev.IsError,
 		State:           string(ev.State),
+		Questions:       questionsJSON(ev.Questions),
 	}
 	return eventFrame(strconv.FormatInt(ev.Seq, 10), eventNameChat, payload)
+}
+
+func questionsJSON(questions []domain.Question) []questionJSON {
+	out := make([]questionJSON, 0, len(questions))
+	for _, q := range questions {
+		options := make([]optionJSON, 0, len(q.Options))
+		for _, o := range q.Options {
+			options = append(options, optionJSON{Label: o.Label, Description: o.Description})
+		}
+		out = append(out, questionJSON{Question: q.Text, Header: q.Header, Options: options, MultiSelect: q.MultiSelect})
+	}
+	return out
 }

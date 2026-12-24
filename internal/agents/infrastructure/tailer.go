@@ -53,8 +53,8 @@ func (t *Tailer) ReadBatches(path string, file *os.File, batchBytes int, onBatch
 	return nil
 }
 
-func (t *Tailer) SeekToEnd(path string) error {
-	info, err := os.Stat(path)
+func (t *Tailer) SeekToEnd(path string, file *os.File) error {
+	info, err := file.Stat()
 	if err != nil {
 		return fmt.Errorf("stat transcript: %w", err)
 	}

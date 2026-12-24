@@ -33,6 +33,7 @@ const (
 	EventPermissionDecided EventKind = "permission_decided"
 	EventStatus            EventKind = "status"
 	EventError             EventKind = "error"
+	EventEnd               EventKind = "end"
 )
 
 type ChatEvent struct {
@@ -45,6 +46,7 @@ type ChatEvent struct {
 	Summary         string
 	Detail          string
 	DetailTruncated bool
+	Questions       []Question
 	Decision        string
 	IsError         bool
 	State           SessionState
@@ -61,6 +63,8 @@ const (
 	AuditTimeout        AuditOutcome = "timeout"
 	AuditCancelled      AuditOutcome = "cancelled"
 	AuditDeliveryFailed AuditOutcome = "delivery_failed"
+	AuditAnswered       AuditOutcome = "answered"
+	AuditSkipped        AuditOutcome = "skipped"
 )
 
 type AuditEntry struct {

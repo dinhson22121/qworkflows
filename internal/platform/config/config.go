@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
@@ -220,7 +222,7 @@ func normalizeBaseURL(raw string) (string, error) {
 	if u.Scheme == "http" && !isLoopbackHost(u.Hostname()) {
 		return "", errInsecureBaseURL
 	}
-	return u.Scheme + "://" + strings.ToLower(u.Host), nil
+	return u.Scheme + "://" + web.WithoutDefaultPort(u.Scheme, strings.ToLower(u.Host)), nil
 }
 
 func splitList(raw string) []string {

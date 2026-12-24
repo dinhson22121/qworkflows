@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"io"
 	"net/http"
 	"strings"
@@ -24,11 +25,10 @@ func (f *fakeHistory) Execute(filter application.HistoryFilter, _ time.Time) app
 
 func (f *fakeHistory) ExportCSV(w io.Writer, filter application.HistoryFilter, _ time.Time) error {
 	f.gotFilter = filter
-	if f.csvErr != nil {
-		return f.csvErr
+	if _, err := io.WriteString(w, f.csvBody); err != nil {
+		return err
 	}
-	_, err := io.WriteString(w, f.csvBody)
-	return err
+	return f.csvErr
 }
 
 func newHistoryHandler(t *testing.T, uc HistoryUseCase) http.Handler {
@@ -137,6 +137,15 @@ func TestHistoryPageRendersGroupsInspectorAndUnpricedTooltip(t *testing.T) {
 		if strings.Contains(body, forbidden) {
 			t.Errorf("body should not contain %q", forbidden)
 		}
+	}
+}
+
+func TestHistoryExportCSVKeepsStatusWhenTheExportFailsAfterFirstByte(t *testing.T) {
+	uc := &fakeHistory{csvBody: "id,task\n", csvErr: errors.New("client gone")}
+	rec := get(t, newHistoryHandler(t, uc), "/history/export.csv", nil)
+
+	if rec.Code != http.StatusOK || rec.Body.String() != "id,task\n" {
+		t.Fatalf("status = %d, body = %q; want the streamed bytes under 200", rec.Code, rec.Body.String())
 	}
 }
 

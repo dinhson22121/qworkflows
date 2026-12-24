@@ -12,8 +12,8 @@ const (
 )
 
 func (a *Agent) ApplyMeta(meta SubagentMeta) {
-	a.AgentType = meta.AgentType
-	a.Description = meta.Description
+	a.AgentType = Redact(meta.AgentType)
+	a.Description = Redact(meta.Description)
 	a.Finished = meta.Finished
 	a.AdoptWorkspace(meta.Workspace)
 	if meta.Model == "" {
@@ -51,11 +51,17 @@ func (a *Agent) observeContext(entry Entry) {
 		a.adoptProjectFromCwd(entry.Cwd)
 	}
 	if entry.GitBranch != "" {
-		a.Branch = knownBranch(entry.GitBranch)
+		a.applyBranch(knownBranch(entry.GitBranch))
 	}
 	if entry.Model != "" && entry.Model != syntheticModel {
 		a.Model = entry.Model
 		a.modelObserved = true
+	}
+}
+
+func (a *Agent) applyBranch(branch string) {
+	if branch != a.Branch {
+		a.Branch = Redact(branch)
 	}
 }
 

@@ -33,6 +33,7 @@ type Deps struct {
 	Start         StartUseCase
 	Send          SendUseCase
 	Decide        DecideUseCase
+	Answer        AnswerUseCase
 	Stop          StopUseCase
 	List          ListUseCase
 	Subscribe     SubscribeUseCase

@@ -3,6 +3,7 @@ package infrastructure
 import (
 	"bufio"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -45,16 +46,43 @@ func readWorkspaces(path string) map[string]string {
 		return folders
 	}
 	defer file.Close()
-	scanner := bufio.NewScanner(file)
-	scanner.Buffer(nil, maxHistoryLineBytes)
-	for scanner.Scan() {
+	eachBoundedLine(bufio.NewReader(file), func(line []byte) {
 		var row struct {
 			ConversationID string `json:"conversationId"`
 			Workspace      string `json:"workspace"`
 		}
-		if json.Unmarshal(scanner.Bytes(), &row) == nil && row.ConversationID != "" && filepath.IsAbs(row.Workspace) {
+		if json.Unmarshal(line, &row) == nil && row.ConversationID != "" && filepath.IsAbs(row.Workspace) {
 			folders[row.ConversationID] = row.Workspace
 		}
-	}
+	})
 	return folders
+}
+
+func eachBoundedLine(reader *bufio.Reader, visit func(line []byte)) {
+	var line []byte
+	tooLong := false
+	for {
+		chunk, err := reader.ReadSlice('\n')
+		if !tooLong {
+			if len(line)+len(chunk) > maxHistoryLineBytes {
+				tooLong, line = true, nil
+			} else {
+				line = append(line, chunk...)
+			}
+		}
+		switch {
+		case errors.Is(err, bufio.ErrBufferFull):
+			continue
+		case err == nil:
+			if !tooLong {
+				visit(line)
+			}
+			line, tooLong = line[:0], false
+		default:
+			if !tooLong && len(line) > 0 {
+				visit(line)
+			}
+			return
+		}
+	}
 }

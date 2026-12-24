@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -22,7 +23,7 @@ func TestWriteEnvFileCreatesAPrivateFileThatOnlyNeedsTheGoogleValues(t *testing.
 	if info.Mode().Perm() != privateFileMode {
 		t.Fatalf("mode = %v", info.Mode().Perm())
 	}
-	values, err := LoadDotEnv(path)
+	values, err := loadTestEnv(path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +66,7 @@ func TestWriteEnvFileGeneratesANewSecretEachTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		values, err := LoadDotEnv(path)
+		values, err := loadTestEnv(path)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -88,14 +89,68 @@ func TestWriteEnvFileReportsAnUnusableHome(t *testing.T) {
 
 func TestFindEnvFilePrefersTheWorkingFolder(t *testing.T) {
 	work, home := t.TempDir(), t.TempDir()
-	if got := FindEnvFile(work, home); got != HomeEnvFile(home) {
-		t.Fatalf("got %q", got)
+	got, err := LoadSettings(work, home)
+	if err != nil || got.Path != HomeEnvFile(home) {
+		t.Fatalf("got %q, %v", got.Path, err)
 	}
+	local := writeLocalEnv(t, work, 0o600)
+	got, err = LoadSettings(work, home)
+	if err != nil || got.Path != local {
+		t.Fatalf("got %q, %v", got.Path, err)
+	}
+}
+
+func writeLocalEnv(t *testing.T, work string, mode os.FileMode) string {
+	t.Helper()
 	local := filepath.Join(work, ".env")
-	if err := os.WriteFile(local, nil, 0o600); err != nil {
+	if err := os.WriteFile(local, nil, mode); err != nil {
 		t.Fatal(err)
 	}
-	if got := FindEnvFile(work, home); got != local {
-		t.Fatalf("got %q", got)
+	if err := os.Chmod(local, mode); err != nil {
+		t.Fatal(err)
+	}
+	return local
+}
+
+func TestFindEnvFileRefusesALocalFileThatOthersCanRead(t *testing.T) {
+	work := t.TempDir()
+	local := writeLocalEnv(t, work, 0o644)
+	_, err := LoadSettings(work, t.TempDir())
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	if !strings.Contains(err.Error(), local) || !strings.Contains(err.Error(), "chmod 600 "+local) {
+		t.Fatalf("error does not name the file and the fix: %v", err)
+	}
+}
+
+func TestFindEnvFileRefusesGroupOrOtherBits(t *testing.T) {
+	for _, mode := range []os.FileMode{0o640, 0o604, 0o660} {
+		work := t.TempDir()
+		writeLocalEnv(t, work, mode)
+		if _, err := LoadSettings(work, t.TempDir()); err == nil {
+			t.Fatalf("mode %v: want an error", mode)
+		}
+	}
+}
+
+func TestFindEnvFileRefusesASymbolicLink(t *testing.T) {
+	work, elsewhere := t.TempDir(), t.TempDir()
+	target := writeLocalEnv(t, elsewhere, 0o600)
+	if err := os.Symlink(target, filepath.Join(work, ".env")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadSettings(work, t.TempDir()); err == nil {
+		t.Fatal("want an error")
+	}
+}
+
+func TestFindEnvFileRefusesAFolderNamedEnv(t *testing.T) {
+	work := t.TempDir()
+	if err := os.Mkdir(filepath.Join(work, ".env"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadSettings(work, t.TempDir()); err == nil {
+		t.Fatal("want an error")
 	}
 }

@@ -196,6 +196,14 @@
     }
   }
 
+  function openStorage(win) {
+    try {
+      return win.localStorage;
+    } catch {
+      return null;
+    }
+  }
+
   function createController(env) {
     const { win, doc, fetchFn, storage, NotificationCtor, nowFn, locks, stream } = env;
     const badge = doc.getElementById(BADGE_ID);
@@ -385,7 +393,7 @@
       win: window,
       doc: document,
       fetchFn: window.fetch.bind(window),
-      storage: window.localStorage,
+      storage: openStorage(window),
       NotificationCtor: typeof window.Notification === 'function' ? window.Notification : undefined,
       nowFn: Date.now,
       locks: typeof navigator !== 'undefined' ? navigator.locks : undefined,

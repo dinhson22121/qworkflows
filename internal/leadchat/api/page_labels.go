@@ -15,6 +15,13 @@ const (
 	keyPermQuestion     = "chat.perm.question"
 	keyPermAllow        = "chat.perm.allow"
 	keyPermDeny         = "chat.perm.deny"
+	keyQuestionAria     = "chat.question.aria"
+	keyQuestionAnswer   = "chat.question.answer"
+	keyQuestionSkip     = "chat.question.skip"
+	keyQuestionOther    = "chat.question.other"
+	keyQuestionHint     = "chat.question.placeholder"
+	keyQuestionMulti    = "chat.question.multi"
+	keyQuestionNotice   = "chat.question.notice"
 	keyDetailShowFull   = "chat.detail.show_full"
 	keyDetailMustExpand = "chat.detail.must_expand"
 	keyDetailTruncated  = "chat.detail.truncated_warning"
@@ -35,6 +42,7 @@ var (
 	decisionNames = []string{
 		string(domain.AuditAllow), string(domain.AuditDeny), string(domain.AuditAutoAllow),
 		string(domain.AuditAutoDeny), string(domain.AuditTimeout), string(domain.AuditCancelled), string(domain.AuditDeliveryFailed),
+		string(domain.AuditAnswered), string(domain.AuditSkipped), string(application.DisplayQuestionTimeout),
 	}
 	eventCodes = []string{application.CodeLineTooLarge, application.CodeLineTooLargeSkipped, application.StatusReady, application.StatusTurnComplete}
 	leadStates = []string{
@@ -44,7 +52,7 @@ var (
 )
 
 func chatLabelKeys() []string {
-	keys := []string{keyPermAria, keyPermNotice, keyPermQuestion, keyPermAllow, keyPermDeny, keyDetailShowFull, keyDetailMustExpand, keyDetailTruncated, keyDetailDenied, keyStreamClosed, keyErrorGeneric, keyErrorNetwork, keyLeadTitle}
+	keys := []string{keyPermAria, keyPermNotice, keyPermQuestion, keyPermAllow, keyPermDeny, keyQuestionAria, keyQuestionAnswer, keyQuestionSkip, keyQuestionOther, keyQuestionHint, keyQuestionMulti, keyQuestionNotice, keyDetailShowFull, keyDetailMustExpand, keyDetailTruncated, keyDetailDenied, keyStreamClosed, keyErrorGeneric, keyErrorNetwork, keyLeadTitle}
 	keys = appendPrefixed(keys, prefixDecision, decisionNames)
 	keys = appendPrefixed(keys, prefixState, leadStates)
 	keys = appendPrefixed(keys, prefixError, errorCodes)

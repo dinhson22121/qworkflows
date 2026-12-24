@@ -20,12 +20,13 @@
   maxPitch: 0.35,
   dragSensitivity: 0.008,
   keyRotateStep: 0.12,
-  alignX: 0.21,
+  alignX: 0,
+  frameHeadTopRatio: 0.36,
   cameraFov: 26,
-  waveDurationSec: 1.4,
-  blinkPeriodSec: 4.2,
-  blinkDurationSec: 0.16,
-  smileWeight: 0.28,
+  lookReach: 1,
+  compactStagePx: 260,
+  clickSlopPx: 6,
+  clickReach: 0.25,
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
   });
 
@@ -67,101 +68,15 @@
   };
   }
 
-  function frameRateFor(interactive, talking) {
+  function frameRateFor(interactive, talking, motionFps = DEFAULTS.idleFps) {
   if (interactive) {
     return DEFAULTS.activeFps;
   }
-  return talking ? DEFAULTS.maxFps : DEFAULTS.idleFps;
+  return Math.max(talking ? DEFAULTS.maxFps : DEFAULTS.idleFps, motionFps);
   }
 
   function sizeChanged(prev, next, minDeltaPx = DEFAULTS.resizeMinDeltaPx) {
   return Math.abs(next.width - prev.width) >= minDeltaPx || Math.abs(next.height - prev.height) >= minDeltaPx;
-  }
-
-  const NO_WAVE = Object.freeze({
-  active: false,
-  blend: 0,
-  upperArmX: 0,
-  upperArmY: 0,
-  upperArmZ: 0,
-  lowerArmX: 0,
-  lowerArmY: 0,
-  lowerArmZ: 0,
-  handX: 0,
-  handZ: 0,
-  });
-
-  function computeIdlePose(timeSec) {
-  const t = Number.isFinite(timeSec) ? timeSec : 0;
-  return {
-    breathY: Math.sin(t * 1.9) * 0.005,
-    chestPitch: Math.sin(t * 1.9) * 0.022,
-    spineSwayZ: Math.sin(t * 0.85) * 0.02,
-    headYaw: Math.sin(t * 0.55) * 0.055,
-    headPitch: Math.sin(t * 1.1) * 0.02,
-    leftArmZ: -1.24 - Math.sin(t * 0.9) * 0.025,
-    rightArmZ: 1.24 + Math.sin(t * 0.9) * 0.025,
-    leftLowerArmY: -0.22,
-    rightLowerArmY: 0.22,
-  };
-  }
-
-  function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durationSec = DEFAULTS.blinkDurationSec) {
-  if (!Number.isFinite(timeSec) || periodSec <= 0 || durationSec <= 0) {
-    return 0;
-  }
-  const phase = ((timeSec % periodSec) + periodSec) % periodSec;
-  const windowStart = periodSec - durationSec;
-  if (phase < windowStart) {
-    return 0;
-  }
-  const u = (phase - windowStart) / durationSec;
-  return Math.sin(u * Math.PI);
-  }
-
-  function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
-  if (!Number.isFinite(elapsedSec) || elapsedSec < 0 || elapsedSec >= durationSec || durationSec <= 0) {
-    return {
-      active: false,
-      blend: 0,
-      upperArmX: 0,
-      upperArmY: 0,
-      upperArmZ: 0,
-      lowerArmX: 0,
-      lowerArmY: 0,
-      lowerArmZ: 0,
-      handX: 0,
-      handZ: 0,
-    };
-  }
-  const progress = elapsedSec / durationSec;
-  const edge = 0.2;
-  let blend = 1;
-  if (progress < edge) {
-    blend = progress / edge;
-  } else if (progress > 1 - edge) {
-    blend = (1 - progress) / edge;
-  }
-  const osc = Math.sin(progress * Math.PI * 6);
-  return {
-    active: true,
-    blend,
-    upperArmX: 0,
-    upperArmY: -0.2,
-    upperArmZ: 0.72,
-    lowerArmX: 0,
-    lowerArmY: 1.45,
-    lowerArmZ: -2.22 + osc * 0.16,
-    handX: 0,
-    handZ: osc * 0.18,
-  };
-  }
-
-  function computeTalkingWeight(timeSec, talking) {
-  if (!talking || !Number.isFinite(timeSec)) {
-    return 0;
-  }
-  return (0.5 + 0.5 * Math.sin(timeSec * 14)) * 0.55;
   }
 
   function createNoopController() {
@@ -170,6 +85,7 @@
     pause() {},
     wave() {},
     setTalking() {},
+    setState() {},
     resetView() {},
     dispose() {},
   };
@@ -284,74 +200,63 @@
   return { topWrap, bottomWrap, toggleBtn };
   }
 
-  function frameCompanion(engine, vrm, camera) {
+  function frameForBody({ headTopY, hipsY, centerX, centerZ, fov, viewHeightPx = 1, reservePx = 0, headTopPx = null }) {
+  const bodyHeight = Math.max(headTopY - hipsY, 0.3);
+  const view = Math.max(viewHeightPx, 1);
+  const reserve = Math.min(Math.max(reservePx / view, 0), 0.4);
+  const headTop = headTopPx === null ? DEFAULTS.frameHeadTopRatio : Math.min(Math.max(headTopPx / view, 0), 0.6);
+  const visibleH = bodyHeight / (1 - headTop - reserve);
+  const tanHalf = Math.tan((fov * Math.PI) / 360);
+  return {
+    targetX: centerX,
+    targetY: hipsY - reserve * visibleH + visibleH / 2,
+    targetZ: centerZ,
+    baseDistance: Math.max(visibleH / (2 * tanHalf), 0.85),
+  };
+  }
+
+  function bodyMeasures(engine, vrm) {
   const box = new engine.Box3().setFromObject(vrm.scene);
-  const size = box.getSize(new engine.Vector3());
   const center = box.getCenter(new engine.Vector3());
   const hips = vrm.humanoid?.getNormalizedBoneNode('hips');
   const hipsPos = new engine.Vector3();
-  let hipsY = box.min.y + size.y * 0.5;
+  let hipsY = box.min.y + box.getSize(new engine.Vector3()).y * 0.5;
   if (hips) {
     hips.getWorldPosition(hipsPos);
     hipsY = hipsPos.y;
   }
-  const halfHeight = Math.max(box.max.y - hipsY, size.y * 0.48);
-  const headroom = halfHeight * 0.14;
-  const focusY = hipsY + halfHeight * 0.52 + headroom * 0.35;
-  const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
-  const baseDistance = Math.max(((halfHeight + headroom) * 0.52) / tanHalf, 0.85);
-  camera.near = 0.05;
-  camera.far = 20;
-  camera.updateProjectionMatrix();
-  return { targetX: center.x, targetY: focusY, targetZ: center.z, baseDistance, halfHeight };
+  return { headTopY: box.max.y, hipsY, centerX: center.x, centerZ: center.z };
   }
 
-  function setBoneRot(vrm, name, x, y, z) {
-  const bone = vrm.humanoid?.getNormalizedBoneNode(name);
-  if (!bone) {
-    return;
+  function applyFrame(vrm, frame, { timeSec, talking, still, look }) {
+  const pose = root.QWCompanionPose;
+  const life = pose.lifeAt(timeSec, still ? 0 : frame.breathRate);
+  const head = life.bones.head ?? [0, 0, 0];
+  const added = { ...life.bones, head: [head[0] + look.pitch, head[1] + look.yaw, head[2]] };
+  for (const [name, rotation] of Object.entries(frame.bones)) {
+    const bone = vrm.humanoid?.getNormalizedBoneNode(name);
+    const quat = added[name] ? pose.quatMultiply(rotation, pose.quatFromEuler(added[name])) : rotation;
+    bone?.quaternion.set(...quat);
   }
-  bone.rotation.set(x, y, z);
+  vrm.scene.position.x = frame.root[0] + life.root[0];
+  vrm.scene.position.y = frame.root[1] + life.root[1];
+  for (const [name, weight] of Object.entries(pose.faceAt(frame.face, { timeSec, talking, still }))) {
+    vrm.expressionManager?.setValue(name, weight);
+  }
   }
 
-  function applyPose(vrm, elapsedSec, waveStartSec, talking) {
-  const idle = computeIdlePose(elapsedSec);
-  const wave = waveStartSec === null ? NO_WAVE : computeWavePose(elapsedSec - waveStartSec);
-  setBoneRot(vrm, 'spine', 0, 0, idle.spineSwayZ);
-  setBoneRot(vrm, 'chest', idle.chestPitch, 0, 0);
-  setBoneRot(vrm, 'head', idle.headPitch, idle.headYaw, 0);
-  setBoneRot(vrm, 'leftUpperArm', 0, 0, idle.leftArmZ);
-  setBoneRot(vrm, 'leftLowerArm', 0, idle.leftLowerArmY, 0);
-  if (wave.active) {
-    const b = wave.blend;
-    setBoneRot(
-      vrm,
-      'rightUpperArm',
-      wave.upperArmX * b,
-      wave.upperArmY * b,
-      idle.rightArmZ * (1 - b) + wave.upperArmZ * b,
-    );
-    setBoneRot(
-      vrm,
-      'rightLowerArm',
-      wave.lowerArmX * b,
-      idle.rightLowerArmY * (1 - b) + wave.lowerArmY * b,
-      wave.lowerArmZ * b,
-    );
-    setBoneRot(vrm, 'rightHand', wave.handX * b, 0, wave.handZ * b);
-  } else {
-    setBoneRot(vrm, 'rightUpperArm', 0, 0, idle.rightArmZ);
-    setBoneRot(vrm, 'rightLowerArm', 0, idle.rightLowerArmY, 0);
-    setBoneRot(vrm, 'rightHand', 0, 0, 0);
+  function isClickOnCharacter(down, up, box) {
+  const moved = Math.hypot(up.x - down.x, up.y - down.y);
+  const offCentre = Math.abs(up.x - (box.left + box.width / 2));
+  return moved <= DEFAULTS.clickSlopPx && offCentre <= box.width * DEFAULTS.clickReach;
   }
-  vrm.scene.position.y = idle.breathY;
-  const em = vrm.expressionManager;
-  if (em) {
-    em.setValue('happy', DEFAULTS.smileWeight);
-    em.setValue('blink', computeBlinkWeight(elapsedSec));
-    em.setValue('aa', computeTalkingWeight(elapsedSec, talking));
-  }
-  return wave.active;
+
+  function watchContext(canvas, { onLost, onRestored }) {
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    onLost();
+  });
+  canvas.addEventListener('webglcontextrestored', () => onRestored());
   }
 
   function disposeObject(root) {
@@ -398,6 +303,544 @@
   return out;
   }
 
+  function createState(env) {
+  const { doc, win, labels, options, reducedMotion } = env;
+  const motion = root.QWCompanionMotion;
+  return {
+    doc,
+    win,
+    labels,
+    options,
+    reducedMotion,
+    element: env.element,
+    stage: createStage(doc, labels),
+    disposed: false,
+    paused: typeof options.paused === 'boolean' ? options.paused : reducedMotion,
+    visible: !doc.hidden,
+    inView: true,
+    talking: false,
+    zoom: DEFAULTS.defaultZoom,
+    yaw: 0,
+    pitch: 0,
+    elapsedSec: 0,
+    director: null,
+    clock: typeof options.clock === 'function' ? options.clock : () => win.performance.now() / 1000,
+    motionFps: DEFAULTS.idleFps,
+    contextLost: false,
+    pressedAt: null,
+    look: motion.initialLook(),
+    pendingPoint: null,
+    random: typeof options.random === 'function' ? options.random : Math.random,
+    alignX: typeof options.alignX === 'number' && Number.isFinite(options.alignX) ? options.alignX : DEFAULTS.alignX,
+    rafId: null,
+    lastTickMs: null,
+    renderer: null,
+    scene: null,
+    camera: null,
+    pivot: null,
+    vrm: null,
+    engine: null,
+    body: null,
+    resizeObserver: null,
+    intersectionObserver: null,
+    dragging: false,
+    dragX: 0,
+    dragY: 0,
+    appliedSize: { width: 0, height: 0 },
+    lastResizeMs: -Infinity,
+    resizeTimer: null,
+    limiter: createFrameLimiter(DEFAULTS.maxFps),
+    controls: null,
+    controller: null,
+  };
+  }
+
+  function createStage(doc, labels) {
+  const stage = doc.createElement('div');
+  stage.className = 'c3d-stage';
+  stage.tabIndex = 0;
+  stage.setAttribute('role', 'region');
+  stage.setAttribute('aria-label', labels.stage);
+  return stage;
+  }
+
+  function createLoop(s) {
+  const motion = () => root.QWCompanionMotion;
+  const NO_LOOK = Object.freeze({ pitch: 0, yaw: 0 });
+
+  function motionStill() {
+    return s.paused || s.reducedMotion;
+  }
+
+  function lookFps() {
+    return motion().lookMoving(s.look) ? DEFAULTS.maxFps : DEFAULTS.idleFps;
+  }
+
+  function aimEyes(gaze = [0, 0]) {
+    const head = s.vrm?.humanoid?.getNormalizedBoneNode('head');
+    if (!head || !s.vrm.lookAt || !s.engine) {
+      return;
+    }
+    const at = new s.engine.Vector3();
+    head.getWorldPosition(at);
+    const reach = DEFAULTS.lookReach;
+    const yaw = s.look.yaw + gaze[0];
+    const pitch = s.look.pitch + gaze[1];
+    s.vrm.lookAt.lookAt(new s.engine.Vector3(
+      at.x + Math.sin(yaw) * reach,
+      at.y + Math.sin(pitch) * reach,
+      at.z + Math.cos(yaw) * reach,
+    ));
+  }
+
+  function poseNow() {
+    const frame = s.director.frame(s.clock());
+    const look = frame.name.startsWith('doze') ? NO_LOOK : motion().headOffset(s.look);
+    s.motionFps = frame.fps;
+    applyFrame(s.vrm, frame, { timeSec: s.elapsedSec, talking: s.talking, still: false, look });
+    aimEyes(frame.gaze);
+  }
+
+  function poseStill() {
+    const frame = s.director.still();
+    applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: NO_LOOK });
+    aimEyes();
+    s.vrm.update(0);
+  }
+
+  function renderOnce() {
+    if (!s.renderer || !s.scene || !s.camera || s.disposed) {
+      return;
+    }
+    s.renderer.render(s.scene, s.camera);
+  }
+
+  function shouldAnimate() {
+    return !s.disposed && !s.paused && s.visible && s.inView && Boolean(s.vrm);
+  }
+
+  function stopLoop() {
+    if (s.rafId !== null) {
+      s.win.cancelAnimationFrame(s.rafId);
+      s.rafId = null;
+    }
+    s.lastTickMs = null;
+  }
+
+  function advanceLook(dt) {
+    s.look = motion().stepLook(s.look, {
+      nowSec: s.elapsedSec,
+      dtSec: dt,
+      point: s.pendingPoint,
+      rect: s.pendingPoint ? s.stage.getBoundingClientRect() : null,
+      allowed: !s.reducedMotion,
+    });
+    s.pendingPoint = null;
+  }
+
+  function tick(nowMs) {
+    s.rafId = null;
+    if (!shouldAnimate()) {
+      return;
+    }
+    s.rafId = s.win.requestAnimationFrame(tick);
+    if (!s.limiter.shouldRender(nowMs, frameRateFor(s.dragging, s.talking, Math.max(s.motionFps, lookFps())))) {
+      return;
+    }
+    const dt = s.lastTickMs === null ? 0 : Math.min((nowMs - s.lastTickMs) / 1000, 0.1);
+    s.lastTickMs = nowMs;
+    s.elapsedSec += dt;
+    advanceLook(dt);
+    poseNow();
+    s.vrm.update(dt);
+    s.renderer.render(s.scene, s.camera);
+  }
+
+  function updateLoopState() {
+    if (shouldAnimate()) {
+      if (s.rafId === null) {
+        s.limiter.reset();
+        s.lastTickMs = null;
+        s.rafId = s.win.requestAnimationFrame(tick);
+      }
+      return;
+    }
+    stopLoop();
+  }
+
+  return {
+    motionStill,
+    poseStill,
+    renderOnce,
+    stopLoop,
+    updateLoopState,
+  };
+  }
+
+  function createCamera(s, loop) {
+  function reservePx() {
+    const value = s.win.getComputedStyle?.(s.stage).getPropertyValue('--c3d-reserve-bottom');
+    return Number.parseFloat(value) || 0;
+  }
+
+  function headTopPx() {
+    const value = s.win.getComputedStyle?.(s.stage).getPropertyValue('--c3d-head-top');
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function applyCamera() {
+    if (!s.camera || !s.body) {
+      return;
+    }
+    const frame = frameForBody({
+      ...s.body,
+      fov: s.camera.fov,
+      viewHeightPx: s.stage.clientHeight,
+      reservePx: reservePx(),
+      headTopPx: headTopPx(),
+    });
+    const dist = frame.baseDistance / s.zoom;
+    const visH = 2 * dist * Math.tan((s.camera.fov * Math.PI) / 360);
+    const shiftX = -visH * (s.camera.aspect || 1) * s.alignX;
+    s.camera.position.set(frame.targetX + shiftX, frame.targetY, frame.targetZ + dist);
+    s.camera.lookAt(frame.targetX + shiftX, frame.targetY, frame.targetZ);
+  }
+
+  function applyOrbit() {
+    if (!s.pivot) {
+      return;
+    }
+    s.pivot.rotation.y = s.yaw;
+    s.pivot.rotation.x = s.pitch;
+  }
+
+  function applyResize() {
+    s.resizeTimer = null;
+    if (!s.renderer || !s.camera || s.disposed) {
+      return;
+    }
+    s.lastResizeMs = s.win.performance.now();
+    const dpr = Math.min(s.win.devicePixelRatio || 1, DEFAULTS.maxDpr);
+    const next = { width: Math.max(1, s.stage.clientWidth), height: Math.max(1, s.stage.clientHeight) };
+    const dprChanged = dpr !== s.renderer.getPixelRatio();
+    const sizeDiffers = sizeChanged(s.appliedSize, next);
+    if (!dprChanged && !sizeDiffers) {
+      return;
+    }
+    if (dprChanged) {
+      s.renderer.setPixelRatio(dpr);
+    }
+    if (sizeDiffers) {
+      s.appliedSize = next;
+      s.renderer.setSize(next.width, next.height, false);
+    }
+    s.camera.aspect = s.appliedSize.width / s.appliedSize.height;
+    s.camera.updateProjectionMatrix();
+    applyCamera();
+    loop.renderOnce();
+  }
+
+  function scheduleResize() {
+    if (s.disposed || s.resizeTimer !== null) {
+      return;
+    }
+    const waitMs = DEFAULTS.resizeIntervalMs - (s.win.performance.now() - s.lastResizeMs);
+    if (waitMs <= 0) {
+      applyResize();
+      return;
+    }
+    s.resizeTimer = s.win.setTimeout(applyResize, waitMs);
+  }
+
+  return { applyCamera, applyOrbit, applyResize, scheduleResize };
+  }
+
+  function createInput(s, camera, loop) {
+  function onDocPointerMove(ev) {
+    if (s.disposed || !s.visible || !s.inView || loop.motionStill()) {
+      return;
+    }
+    s.pendingPoint = { x: ev.clientX, y: ev.clientY };
+  }
+
+  function onVisibilityChange() {
+    s.visible = !s.doc.hidden;
+    loop.updateLoopState();
+  }
+
+  function onPointerDown(ev) {
+    if (ev.target?.closest?.('.c3d-controls')) {
+      return;
+    }
+    s.pressedAt = { x: ev.clientX, y: ev.clientY };
+    s.dragging = true;
+    s.dragX = ev.clientX;
+    s.dragY = ev.clientY;
+    s.stage.classList.add('is-dragging');
+    s.stage.setPointerCapture?.(ev.pointerId);
+  }
+
+  function onPointerMove(ev) {
+    if (!s.dragging) {
+      return;
+    }
+    const dx = ev.clientX - s.dragX;
+    const dy = ev.clientY - s.dragY;
+    s.dragX = ev.clientX;
+    s.dragY = ev.clientY;
+    const next = clampOrbit(s.yaw + dx * DEFAULTS.dragSensitivity, s.pitch + dy * DEFAULTS.dragSensitivity);
+    s.yaw = next.yaw;
+    s.pitch = next.pitch;
+    camera.applyOrbit();
+    loop.renderOnce();
+  }
+
+  function onPointerUp(ev) {
+    if (!s.dragging) {
+      return;
+    }
+    s.dragging = false;
+    s.stage.classList.remove('is-dragging');
+    s.stage.releasePointerCapture?.(ev.pointerId);
+    reactToClick(ev);
+  }
+
+  function reactToClick(ev) {
+    if (ev.type !== 'pointerup' || loop.motionStill()) {
+      return;
+    }
+    const up = { x: ev.clientX, y: ev.clientY };
+    if (isClickOnCharacter(s.pressedAt, up, s.stage.getBoundingClientRect())) {
+      s.director.poke(s.clock());
+    }
+  }
+
+  function zoomBy(direction) {
+    s.zoom = stepZoom(s.zoom, direction);
+    camera.applyCamera();
+    loop.renderOnce();
+  }
+
+  function onKeyDown(ev) {
+    if (hasCommandModifier(ev)) return;
+    switch (ev.key) {
+      case '+':
+      case '=':
+        ev.preventDefault();
+        zoomBy(1);
+        break;
+      case '-':
+      case '_':
+        ev.preventDefault();
+        zoomBy(-1);
+        break;
+      case '0':
+        ev.preventDefault();
+        s.controller.resetView();
+        break;
+      case ' ':
+        ev.preventDefault();
+        if (s.paused) s.controller.play();
+        else s.controller.pause();
+        break;
+      case 'ArrowLeft':
+        ev.preventDefault();
+        s.yaw = clampOrbit(s.yaw - DEFAULTS.keyRotateStep, s.pitch).yaw;
+        camera.applyOrbit();
+        loop.renderOnce();
+        break;
+      case 'ArrowRight':
+        ev.preventDefault();
+        s.yaw = clampOrbit(s.yaw + DEFAULTS.keyRotateStep, s.pitch).yaw;
+        camera.applyOrbit();
+        loop.renderOnce();
+        break;
+      case 'w':
+      case 'W':
+        s.controller.wave();
+        break;
+      default:
+        break;
+    }
+  }
+
+  return { onDocPointerMove, onVisibilityChange, onPointerDown, onPointerMove, onPointerUp, onKeyDown };
+  }
+
+  function syncPlayButton(s) {
+  s.controls.toggleBtn.replaceChildren(makeIcon(s.doc, s.paused ? 'play' : 'pause'));
+  s.controls.toggleBtn.setAttribute('aria-label', s.paused ? s.labels.play : s.labels.pause);
+  }
+
+  function createPlayback(s, loop) {
+  const motion = () => root.QWCompanionMotion;
+  return {
+    play() {
+      if (s.disposed) return;
+      s.paused = false;
+      syncPlayButton(s);
+      s.options.onPausedChange?.(s.paused);
+      loop.updateLoopState();
+    },
+    pause() {
+      if (s.disposed) return;
+      s.paused = true;
+      syncPlayButton(s);
+      s.options.onPausedChange?.(s.paused);
+      loop.stopLoop();
+      s.look = motion().initialLook();
+      s.pendingPoint = null;
+      if (s.vrm) loop.poseStill();
+      loop.renderOnce();
+    },
+    setState(state) {
+      if (s.disposed) return;
+      s.director.observe(state, s.clock());
+      if (s.paused && s.vrm) {
+        loop.poseStill();
+        loop.renderOnce();
+      }
+    },
+  };
+  }
+
+  function createController(s, camera, loop) {
+  return {
+    ...createPlayback(s, loop),
+    wave() {
+      if (s.disposed || loop.motionStill()) return;
+      s.director.wave(s.clock());
+    },
+    setTalking(active) {
+      s.talking = Boolean(active);
+    },
+    resetView() {
+      s.zoom = DEFAULTS.defaultZoom;
+      s.yaw = 0;
+      s.pitch = 0;
+      camera.applyOrbit();
+      camera.applyCamera();
+      loop.renderOnce();
+    },
+    dispose() {
+      if (s.disposed) return;
+      s.disposed = true;
+      loop.stopLoop();
+      disposeListeners(s);
+      s.resizeObserver?.disconnect();
+      s.intersectionObserver?.disconnect();
+      disposeScene(s);
+    },
+  };
+  }
+
+  function disposeListeners(s) {
+  s.doc.removeEventListener('visibilitychange', s.inputHandlers.onVisibilityChange);
+  s.doc.removeEventListener('pointermove', s.inputHandlers.onDocPointerMove);
+  s.stage.removeEventListener('pointerdown', s.inputHandlers.onPointerDown);
+  s.stage.removeEventListener('pointermove', s.inputHandlers.onPointerMove);
+  s.stage.removeEventListener('pointerup', s.inputHandlers.onPointerUp);
+  s.stage.removeEventListener('pointercancel', s.inputHandlers.onPointerUp);
+  s.stage.removeEventListener('keydown', s.inputHandlers.onKeyDown);
+  if (s.resizeTimer !== null) {
+    s.win.clearTimeout(s.resizeTimer);
+    s.resizeTimer = null;
+  }
+  }
+
+  function disposeScene(s) {
+  if (s.vrm) {
+    s.engine?.VRMUtils?.deepDispose?.(s.vrm.scene);
+    disposeObject(s.vrm.scene);
+    s.vrm = null;
+  }
+  if (s.renderer) {
+    s.renderer.dispose();
+    if (!s.contextLost) s.renderer.forceContextLoss?.();
+    s.renderer = null;
+  }
+  s.scene = null;
+  s.camera = null;
+  s.pivot = null;
+  s.stage.remove();
+  }
+
+  function addLights(engine, scene) {
+  scene.add(new engine.HemisphereLight(0xfffaf2, 0x3b3632, 1.15));
+  const keyLight = new engine.DirectionalLight(0xfff5e8, 1.35);
+  keyLight.position.set(-1.2, 2.0, 2.2);
+  scene.add(keyLight);
+  const rimLight = new engine.DirectionalLight(0xd07a5b, 0.8);
+  rimLight.position.set(1.4, 1.6, -1.8);
+  scene.add(rimLight);
+  }
+
+  async function loadModel(s, engine, loader) {
+  const gltf = await loader.loadAsync(s.options.modelUrl);
+  if (s.disposed) {
+    if (gltf?.userData?.vrm) {
+      engine.VRMUtils?.deepDispose?.(gltf.userData.vrm.scene);
+      disposeObject(gltf.userData.vrm.scene);
+    }
+    return null;
+  }
+  const loadedVrm = gltf?.userData?.vrm;
+  if (!loadedVrm) {
+    throw new Error('loaded file is not a valid VRM model');
+  }
+  return loadedVrm;
+  }
+
+  function attachDom(s, input) {
+  s.stage.appendChild(s.renderer.domElement);
+  s.stage.appendChild(s.controls.topWrap);
+  s.stage.appendChild(s.controls.bottomWrap);
+  s.element.appendChild(s.stage);
+  watchContext(s.renderer.domElement, {
+    onLost() {
+      s.contextLost = true;
+      s.controller.dispose();
+      s.options.onContextLost?.();
+    },
+    onRestored: () => s.options.onContextRestored?.(),
+  });
+  s.doc.addEventListener('visibilitychange', input.onVisibilityChange);
+  s.doc.addEventListener('pointermove', input.onDocPointerMove, root.QWCompanionMotion.LOOK_LISTENER_OPTIONS);
+  s.stage.addEventListener('pointerdown', input.onPointerDown);
+  s.stage.addEventListener('pointermove', input.onPointerMove);
+  s.stage.addEventListener('pointerup', input.onPointerUp);
+  s.stage.addEventListener('pointercancel', input.onPointerUp);
+  s.stage.addEventListener('keydown', input.onKeyDown);
+  }
+
+  function observeStage(s, camera, loop) {
+  if (typeof s.win.ResizeObserver === 'function') {
+    s.resizeObserver = new s.win.ResizeObserver(() => camera.scheduleResize());
+    s.resizeObserver.observe(s.stage);
+  }
+  if (typeof s.win.IntersectionObserver === 'function') {
+    s.intersectionObserver = new s.win.IntersectionObserver((entries) => {
+      s.inView = entries.some((entry) => entry.isIntersecting);
+      loop.updateLoopState();
+    });
+    s.intersectionObserver.observe(s.stage);
+  }
+  }
+
+  function buildSceneGraph(s) {
+  const engine = s.engine;
+  s.renderer = new engine.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
+  s.renderer.setClearColor(0x000000, 0);
+  s.renderer.outputColorSpace = engine.SRGBColorSpace;
+  s.renderer.domElement.className = 'c3d-canvas';
+  s.scene = new engine.Scene();
+  s.camera = new engine.PerspectiveCamera(DEFAULTS.cameraFov, 1, 0.05, 20);
+  s.pivot = new engine.Group();
+  s.scene.add(s.pivot);
+  addLights(engine, s.scene);
+  }
+
   function mountCompanion(element, options = {}) {
   const labels = validateLabels(options.labels);
   const doc = element?.ownerDocument ?? globalThis.document;
@@ -414,436 +857,93 @@
     ? options.reducedMotion
     : Boolean(win.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
-  const stage = doc.createElement('div');
-  stage.className = 'c3d-stage';
-  stage.tabIndex = 0;
-  stage.setAttribute('role', 'region');
-  stage.setAttribute('aria-label', labels.stage);
+  const s = createState({ doc, win, element, labels, options, reducedMotion });
+  const loop = createLoop(s);
+  const camera = createCamera(s, loop);
+  const input = createInput(s, camera, loop);
+  s.inputHandlers = input;
+  s.loop = loop;
+  s.cameraRig = camera;
+  s.controller = createController(s, camera, loop);
+  s.director = root.QWCompanionDirector.createDirector({
+    random: s.random,
+    isCompact: () => s.stage.clientHeight < DEFAULTS.compactStagePx,
+  });
+  if (options.state) s.director.observe(options.state, s.clock());
+  s.controls = buildControls(doc, labels, createControlHandlers(s, camera, loop));
+  syncPlayButton(s);
+  loadScene(s, camera, loop, input, { onReady, onError });
+  return s.controller;
+  }
 
-  let disposed = false;
-  let paused = typeof options.paused === 'boolean' ? options.paused : reducedMotion;
-  let visible = !doc.hidden;
-  let inView = true;
-  let talking = false;
-  let zoom = DEFAULTS.defaultZoom;
-  let yaw = 0;
-  let pitch = 0;
-  let elapsedSec = 0;
-  let waveStartSec = null;
-  let rafId = null;
-  let lastTickMs = null;
-  let renderer = null;
-  let scene = null;
-  let camera = null;
-  let pivot = null;
-  let vrm = null;
-  let engine = null;
-  let framing = null;
-  let resizeObserver = null;
-  let intersectionObserver = null;
-  let dragging = false;
-  let dragX = 0;
-  let dragY = 0;
-  let appliedSize = { width: 0, height: 0 };
-  let lastResizeMs = -Infinity;
-  let resizeTimer = null;
-  const limiter = createFrameLimiter(DEFAULTS.maxFps);
-
-  const controls = buildControls(doc, labels, {
+  function createControlHandlers(s, camera, loop) {
+  return {
     onZoomIn() {
-      zoom = stepZoom(zoom, 1);
-      applyCamera();
-      renderOnce();
+      s.zoom = stepZoom(s.zoom, 1);
+      camera.applyCamera();
+      loop.renderOnce();
     },
     onZoomOut() {
-      zoom = stepZoom(zoom, -1);
-      applyCamera();
-      renderOnce();
+      s.zoom = stepZoom(s.zoom, -1);
+      camera.applyCamera();
+      loop.renderOnce();
     },
     onReset() {
-      controller.resetView();
+      s.controller.resetView();
     },
     onTogglePlay() {
-      if (paused) {
-        controller.play();
+      if (s.paused) {
+        s.controller.play();
       } else {
-        controller.pause();
+        s.controller.pause();
       }
-    },
-  });
-
-  function syncPlayButton() {
-    controls.toggleBtn.replaceChildren(makeIcon(doc, paused ? 'play' : 'pause'));
-    controls.toggleBtn.setAttribute('aria-label', paused ? labels.play : labels.pause);
-  }
-  syncPlayButton();
-
-  const alignX = typeof options.alignX === 'number' && Number.isFinite(options.alignX)
-    ? options.alignX
-    : DEFAULTS.alignX;
-
-  function applyCamera() {
-    if (!camera || !framing) {
-      return;
-    }
-    const dist = framing.baseDistance / zoom;
-    const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
-    const visW = visH * (camera.aspect || 1);
-    const shiftX = -visW * alignX;
-    camera.position.set(framing.targetX + shiftX, framing.targetY, framing.targetZ + dist);
-    camera.lookAt(framing.targetX + shiftX, framing.targetY, framing.targetZ);
-  }
-
-  function applyOrbit() {
-    if (!pivot) {
-      return;
-    }
-    pivot.rotation.y = yaw;
-    pivot.rotation.x = pitch;
-  }
-
-  function applyResize() {
-    resizeTimer = null;
-    if (!renderer || !camera || disposed) {
-      return;
-    }
-    lastResizeMs = win.performance.now();
-    const dpr = Math.min(win.devicePixelRatio || 1, DEFAULTS.maxDpr);
-    const next = { width: Math.max(1, stage.clientWidth), height: Math.max(1, stage.clientHeight) };
-    const dprChanged = dpr !== renderer.getPixelRatio();
-    const sizeDiffers = sizeChanged(appliedSize, next);
-    if (!dprChanged && !sizeDiffers) {
-      return;
-    }
-    if (dprChanged) {
-      renderer.setPixelRatio(dpr);
-    }
-    if (sizeDiffers) {
-      appliedSize = next;
-      renderer.setSize(next.width, next.height, false);
-    }
-    camera.aspect = appliedSize.width / appliedSize.height;
-    camera.updateProjectionMatrix();
-    applyCamera();
-    renderOnce();
-  }
-
-  function scheduleResize() {
-    if (disposed || resizeTimer !== null) {
-      return;
-    }
-    const waitMs = DEFAULTS.resizeIntervalMs - (win.performance.now() - lastResizeMs);
-    if (waitMs <= 0) {
-      applyResize();
-      return;
-    }
-    resizeTimer = win.setTimeout(applyResize, waitMs);
-  }
-
-  function renderOnce() {
-    if (!renderer || !scene || !camera || disposed) {
-      return;
-    }
-    renderer.render(scene, camera);
-  }
-
-  function isInteractive() {
-    return waveStartSec !== null || dragging;
-  }
-
-  function shouldAnimate() {
-    return !disposed && !paused && visible && inView && Boolean(vrm);
-  }
-
-  function stopLoop() {
-    if (rafId !== null) {
-      win.cancelAnimationFrame(rafId);
-      rafId = null;
-    }
-    lastTickMs = null;
-  }
-
-  function tick(nowMs) {
-    rafId = null;
-    if (!shouldAnimate()) {
-      return;
-    }
-    rafId = win.requestAnimationFrame(tick);
-    if (!limiter.shouldRender(nowMs, frameRateFor(isInteractive(), talking))) {
-      return;
-    }
-    const dt = lastTickMs === null ? 0 : Math.min((nowMs - lastTickMs) / 1000, 0.1);
-    lastTickMs = nowMs;
-    elapsedSec += dt;
-    const stillWaving = applyPose(vrm, elapsedSec, waveStartSec, talking);
-    if (!stillWaving && waveStartSec !== null) {
-      waveStartSec = null;
-    }
-    vrm.update(dt);
-    renderer.render(scene, camera);
-  }
-
-  function updateLoopState() {
-    if (shouldAnimate()) {
-      if (rafId === null) {
-        limiter.reset();
-        lastTickMs = null;
-        rafId = win.requestAnimationFrame(tick);
-      }
-      return;
-    }
-    stopLoop();
-  }
-
-  function onVisibilityChange() {
-    visible = !doc.hidden;
-    updateLoopState();
-  }
-
-  function onPointerDown(ev) {
-    if (ev.target?.closest?.('.c3d-controls')) {
-      return;
-    }
-    dragging = true;
-    dragX = ev.clientX;
-    dragY = ev.clientY;
-    stage.classList.add('is-dragging');
-    stage.setPointerCapture?.(ev.pointerId);
-  }
-
-  function onPointerMove(ev) {
-    if (!dragging) {
-      return;
-    }
-    const dx = ev.clientX - dragX;
-    const dy = ev.clientY - dragY;
-    dragX = ev.clientX;
-    dragY = ev.clientY;
-    const next = clampOrbit(yaw + dx * DEFAULTS.dragSensitivity, pitch + dy * DEFAULTS.dragSensitivity);
-    yaw = next.yaw;
-    pitch = next.pitch;
-    applyOrbit();
-    renderOnce();
-  }
-
-  function onPointerUp(ev) {
-    if (!dragging) {
-      return;
-    }
-    dragging = false;
-    stage.classList.remove('is-dragging');
-    stage.releasePointerCapture?.(ev.pointerId);
-  }
-
-  function onKeyDown(ev) {
-    if (hasCommandModifier(ev)) return;
-    switch (ev.key) {
-      case '+':
-      case '=':
-        ev.preventDefault();
-        zoom = stepZoom(zoom, 1);
-        applyCamera();
-        renderOnce();
-        break;
-      case '-':
-      case '_':
-        ev.preventDefault();
-        zoom = stepZoom(zoom, -1);
-        applyCamera();
-        renderOnce();
-        break;
-      case '0':
-        ev.preventDefault();
-        controller.resetView();
-        break;
-      case ' ':
-        ev.preventDefault();
-        if (paused) controller.play();
-        else controller.pause();
-        break;
-      case 'ArrowLeft':
-        ev.preventDefault();
-        yaw = clampOrbit(yaw - DEFAULTS.keyRotateStep, pitch).yaw;
-        applyOrbit();
-        renderOnce();
-        break;
-      case 'ArrowRight':
-        ev.preventDefault();
-        yaw = clampOrbit(yaw + DEFAULTS.keyRotateStep, pitch).yaw;
-        applyOrbit();
-        renderOnce();
-        break;
-      case 'w':
-      case 'W':
-        controller.wave();
-        break;
-      default:
-        break;
-    }
-  }
-
-  const controller = {
-    play() {
-      if (disposed) return;
-      paused = false;
-      syncPlayButton();
-      options.onPausedChange?.(paused);
-      updateLoopState();
-    },
-    pause() {
-      if (disposed) return;
-      paused = true;
-      syncPlayButton();
-      options.onPausedChange?.(paused);
-      stopLoop();
-    },
-    wave() {
-      if (disposed || !vrm) return;
-      waveStartSec = elapsedSec;
-      if (paused) {
-        applyPose(vrm, elapsedSec + DEFAULTS.waveDurationSec * 0.45, waveStartSec, talking);
-        for (let i = 0; i < 10; i++) {
-          vrm.update(0.016);
-        }
-        renderOnce();
-      }
-    },
-    setTalking(active) {
-      talking = Boolean(active);
-      if (vrm && paused) {
-        applyPose(vrm, elapsedSec, waveStartSec, talking);
-        vrm.update(0);
-        renderOnce();
-      }
-    },
-    resetView() {
-      zoom = DEFAULTS.defaultZoom;
-      yaw = 0;
-      pitch = 0;
-      applyOrbit();
-      applyCamera();
-      renderOnce();
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      stopLoop();
-      doc.removeEventListener('visibilitychange', onVisibilityChange);
-      stage.removeEventListener('pointerdown', onPointerDown);
-      stage.removeEventListener('pointermove', onPointerMove);
-      stage.removeEventListener('pointerup', onPointerUp);
-      stage.removeEventListener('pointercancel', onPointerUp);
-      stage.removeEventListener('keydown', onKeyDown);
-      if (resizeTimer !== null) {
-        win.clearTimeout(resizeTimer);
-        resizeTimer = null;
-      }
-      resizeObserver?.disconnect();
-      intersectionObserver?.disconnect();
-      if (vrm) {
-        engine?.VRMUtils?.deepDispose?.(vrm.scene);
-        disposeObject(vrm.scene);
-        vrm = null;
-      }
-      if (renderer) {
-        renderer.dispose();
-        renderer.forceContextLoss?.();
-        renderer = null;
-      }
-      scene = null;
-      camera = null;
-      pivot = null;
-      stage.remove();
     },
   };
+  }
 
-  const engineUrl = options.engineUrl ?? DEFAULTS.engineUrl;
+  function poseForMeasure(s) {
+  const frame = root.QWCompanionDirector.createDirector().still();
+  applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: { pitch: 0, yaw: 0 } });
+  }
+
+  function loadScene(s, camera, loop, input, { onReady, onError }) {
+  const engineUrl = s.options.engineUrl ?? DEFAULTS.engineUrl;
   import(engineUrl)
     .then(async (mod) => {
-      if (disposed) return;
-      engine = mod;
-      renderer = new engine.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'low-power' });
-      renderer.setClearColor(0x000000, 0);
-      renderer.outputColorSpace = engine.SRGBColorSpace;
-      renderer.domElement.className = 'c3d-canvas';
-
-      scene = new engine.Scene();
-      camera = new engine.PerspectiveCamera(DEFAULTS.cameraFov, 1, 0.05, 20);
-      pivot = new engine.Group();
-      scene.add(pivot);
-
-      const hemi = new engine.HemisphereLight(0xfffaf2, 0x3b3632, 1.15);
-      scene.add(hemi);
-      const keyLight = new engine.DirectionalLight(0xfff5e8, 1.35);
-      keyLight.position.set(1.2, 2.0, 2.2);
-      scene.add(keyLight);
-      const rimLight = new engine.DirectionalLight(0xdce6f2, 0.45);
-      rimLight.position.set(-1.6, 1.2, -1.4);
-      scene.add(rimLight);
-
-      const loader = new engine.GLTFLoader();
-      registerCspTexturePlugin(loader, engine);
-      loader.register((parser) => new engine.VRMLoaderPlugin(parser, { autoUpdateHumanBones: true }));
-
-      const gltf = await loader.loadAsync(options.modelUrl);
-      if (disposed) {
-        if (gltf?.userData?.vrm) {
-          engine.VRMUtils?.deepDispose?.(gltf.userData.vrm.scene);
-          disposeObject(gltf.userData.vrm.scene);
-        }
-        return;
-      }
-      const loadedVrm = gltf?.userData?.vrm;
-      if (!loadedVrm) {
-        throw new Error('loaded file is not a valid VRM model');
-      }
-      engine.VRMUtils.rotateVRM0(loadedVrm);
-      vrm = loadedVrm;
-      pivot.add(vrm.scene);
-
-      stage.appendChild(renderer.domElement);
-      stage.appendChild(controls.topWrap);
-      stage.appendChild(controls.bottomWrap);
-      element.appendChild(stage);
-
-      doc.addEventListener('visibilitychange', onVisibilityChange);
-      stage.addEventListener('pointerdown', onPointerDown);
-      stage.addEventListener('pointermove', onPointerMove);
-      stage.addEventListener('pointerup', onPointerUp);
-      stage.addEventListener('pointercancel', onPointerUp);
-      stage.addEventListener('keydown', onKeyDown);
-
-      if (typeof win.ResizeObserver === 'function') {
-        resizeObserver = new win.ResizeObserver(() => scheduleResize());
-        resizeObserver.observe(stage);
-      }
-      if (typeof win.IntersectionObserver === 'function') {
-        intersectionObserver = new win.IntersectionObserver((entries) => {
-          inView = entries.some((entry) => entry.isIntersecting);
-          updateLoopState();
-        });
-        intersectionObserver.observe(stage);
-      }
-
-      applyPose(vrm, 0, null, false);
+      if (s.disposed) return;
+      s.engine = mod;
+      buildSceneGraph(s);
+      const loader = new mod.GLTFLoader();
+      registerCspTexturePlugin(loader, mod);
+      loader.register((parser) => new mod.VRMLoaderPlugin(parser, { autoUpdateHumanBones: true }));
+      const loadedVrm = await loadModel(s, mod, loader);
+      if (!loadedVrm) return;
+      mod.VRMUtils.rotateVRM0(loadedVrm);
+      s.vrm = loadedVrm;
+      s.pivot.add(s.vrm.scene);
+      attachDom(s, input);
+      observeStage(s, camera, loop);
+      poseForMeasure(s);
       for (let i = 0; i < 12; i++) {
-        vrm.update(0.016);
+        s.vrm.update(0.016);
       }
-      framing = frameCompanion(engine, vrm, camera);
-      applyOrbit();
-      applyCamera();
-      applyResize();
-      onReady(controller);
-      updateLoopState();
+      s.body = bodyMeasures(mod, s.vrm);
+      camera.applyOrbit();
+      camera.applyCamera();
+      camera.applyResize();
+      if (s.paused) {
+        loop.poseStill();
+        loop.renderOnce();
+      }
+      onReady(s.controller);
+      loop.updateLoopState();
     })
     .catch((err) => {
-      if (!disposed) {
-        controller.dispose();
+      if (!s.disposed) {
+        s.controller.dispose();
         onError(err);
       }
     });
-
-  return controller;
   }
 
   const api = {
@@ -853,14 +953,14 @@
     stepZoom,
     clampOrbit,
     createFrameLimiter,
-    computeIdlePose,
-    computeBlinkWeight,
-    computeWavePose,
-    computeTalkingWeight,
     validateLabels,
     hasCommandModifier,
     frameRateFor,
     sizeChanged,
+    frameForBody,
+    isClickOnCharacter,
+    watchContext,
+    applyFrame,
     mountCompanion,
   };
 

@@ -122,10 +122,10 @@ func TestEventsHonoursLastEventIDHeader(t *testing.T) {
 		header string
 		want   int64
 	}{
-		{name: "absent header starts at zero", header: "", want: 0},
+		{name: "absent header replays nothing", header: "", want: application.NoReplay},
 		{name: "valid id resumes", header: "7", want: 7},
-		{name: "non numeric falls back to zero", header: "abc", want: 0},
-		{name: "negative falls back to zero", header: "-3", want: 0},
+		{name: "non numeric replays nothing", header: "abc", want: application.NoReplay},
+		{name: "negative replays nothing", header: "-3", want: application.NoReplay},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

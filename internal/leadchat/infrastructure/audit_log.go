@@ -22,6 +22,8 @@ const (
 	auditReadWindow = 1 << 20
 	auditScanWindow = 64 << 20
 	auditChunkSize  = 64 << 10
+	auditMaxBytes   = 64 << 20
+	rotatedSuffix   = ".1"
 	lineDelimiter   = '\n'
 )
 
@@ -30,6 +32,7 @@ type FileAuditLog struct {
 	path          string
 	scanWindow    int64
 	chunkSize     int64
+	maxBytes      int64
 	afterSnapshot func()
 }
 
@@ -48,17 +51,23 @@ type auditRecord struct {
 	Result    string `json:"result"`
 }
 
+type auditSource struct {
+	file *os.File
+	size int64
+}
+
 func NewFileAuditLog(path string) (*FileAuditLog, error) {
 	if err := os.MkdirAll(filepath.Dir(path), auditDirPerm); err != nil {
 		return nil, err
 	}
-	if err := touchFile(path); err != nil {
+	f, err := openAuditFile(path)
+	if err != nil {
 		return nil, err
 	}
-	if err := os.Chmod(path, auditFilePerm); err != nil {
+	if err := f.Close(); err != nil {
 		return nil, err
 	}
-	return &FileAuditLog{path: path, scanWindow: auditScanWindow, chunkSize: auditChunkSize}, nil
+	return &FileAuditLog{path: path, scanWindow: auditScanWindow, chunkSize: auditChunkSize, maxBytes: auditMaxBytes}, nil
 }
 
 func (l *FileAuditLog) Append(entry domain.AuditEntry) error {
@@ -68,20 +77,19 @@ func (l *FileAuditLog) Append(entry domain.AuditEntry) error {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return appendLine(l.path, line)
+	return appendLine(l.path, line, l.rotationLimit())
 }
 
 func (l *FileAuditLog) Recent(limit int) ([]domain.AuditEntry, error) {
 	if limit <= 0 {
 		return []domain.AuditEntry{}, nil
 	}
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	size, err := fileSize(l.path)
+	sources, err := l.snapshotSources()
 	if err != nil {
 		return nil, err
 	}
-	entries, _, err := scanNewest(l.path, size, auditReadWindow, l.chunk(), limit, anyEntry)
+	defer closeSources(sources)
+	entries, _, err := scanSources(sources, auditReadWindow, l.chunk(), limit, anyEntry)
 	return entries, err
 }
 
@@ -89,14 +97,15 @@ func (l *FileAuditLog) RecentFor(user string, limit int) ([]domain.AuditEntry, b
 	if limit <= 0 {
 		return []domain.AuditEntry{}, false, nil
 	}
-	size, err := l.snapshotSize()
+	sources, err := l.snapshotSources()
 	if err != nil {
 		return nil, false, err
 	}
+	defer closeSources(sources)
 	if l.afterSnapshot != nil {
 		l.afterSnapshot()
 	}
-	entries, truncated, err := scanNewest(l.path, size, l.scanWindow, l.chunk(), limit, ownedBy(user))
+	entries, truncated, err := scanSources(sources, l.scanWindow, l.chunk(), limit, ownedBy(user))
 	if err != nil {
 		return nil, false, err
 	}
@@ -110,38 +119,77 @@ func (l *FileAuditLog) chunk() int64 {
 	return auditChunkSize
 }
 
-func (l *FileAuditLog) snapshotSize() (int64, error) {
+func (l *FileAuditLog) rotationLimit() int64 {
+	if l.maxBytes > 0 {
+		return l.maxBytes
+	}
+	return auditMaxBytes
+}
+
+func (l *FileAuditLog) snapshotSources() ([]auditSource, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	return fileSize(l.path)
+	var sources []auditSource
+	for _, path := range []string{l.path, rotatedPath(l.path)} {
+		src, found, err := openSource(path)
+		if err != nil {
+			closeSources(sources)
+			return nil, err
+		}
+		if found {
+			sources = append(sources, src)
+		}
+	}
+	return sources, nil
 }
 
-func fileSize(path string) (int64, error) {
-	info, err := os.Stat(path)
+func openSource(path string) (auditSource, bool, error) {
+	f, err := os.Open(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return 0, nil
+		return auditSource{}, false, nil
 	}
 	if err != nil {
-		return 0, err
+		return auditSource{}, false, err
 	}
-	return info.Size(), nil
+	info, err := f.Stat()
+	if err != nil {
+		return auditSource{}, false, errors.Join(err, f.Close())
+	}
+	return auditSource{file: f, size: info.Size()}, true, nil
 }
 
-func touchFile(path string) error {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, auditFilePerm)
+func closeSources(sources []auditSource) {
+	for _, src := range sources {
+		_ = src.file.Close()
+	}
+}
+
+func rotatedPath(path string) string {
+	return path + rotatedSuffix
+}
+
+func openAuditFile(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR|auditNoFollow, auditFilePerm)
 	if err != nil {
+		return nil, err
+	}
+	if err := f.Chmod(auditFilePerm); err != nil {
+		return nil, errors.Join(err, f.Close())
+	}
+	return f, nil
+}
+
+func appendLine(path string, line []byte, limit int64) (err error) {
+	payload := append(line, lineDelimiter)
+	if err := rotateIfFull(path, int64(len(payload)), limit); err != nil {
 		return err
 	}
-	return f.Close()
-}
-
-func appendLine(path string, line []byte) (err error) {
-	f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_RDWR, auditFilePerm)
+	f, err := openAuditFile(path)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, f.Close()) }()
-	payload, err := withLeadingDelimiterIfTorn(f, append(line, lineDelimiter))
+	payload, err = withLeadingDelimiterIfTorn(f, payload)
 	if err != nil {
 		return err
 	}
@@ -149,6 +197,23 @@ func appendLine(path string, line []byte) (err error) {
 		return err
 	}
 	return f.Sync()
+}
+
+func rotateIfFull(path string, incoming, limit int64) error {
+	info, err := os.Lstat(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.Mode().IsRegular() || info.Size()+incoming <= limit {
+		return nil
+	}
+	if err := os.Rename(path, rotatedPath(path)); err != nil {
+		return err
+	}
+	return os.Chmod(rotatedPath(path), auditFilePerm)
 }
 
 func withLeadingDelimiterIfTorn(f *os.File, payload []byte) ([]byte, error) {
@@ -171,20 +236,30 @@ func endsWithTornLine(f *os.File) (bool, error) {
 	return last[0] != lineDelimiter, nil
 }
 
-func scanNewest(path string, size, window, chunk int64, limit int, keep func(domain.AuditEntry) bool) ([]domain.AuditEntry, bool, error) {
+func scanSources(sources []auditSource, window, chunk int64, limit int, keep func(domain.AuditEntry) bool) ([]domain.AuditEntry, bool, error) {
+	entries := []domain.AuditEntry{}
+	truncated := false
+	for _, src := range sources {
+		remaining := limit - len(entries)
+		if remaining <= 0 {
+			break
+		}
+		found, cut, err := scanNewestFrom(src.file, src.size, window, chunk, remaining, keep)
+		if err != nil {
+			return nil, false, err
+		}
+		entries = append(entries, found...)
+		truncated = truncated || cut
+	}
+	return entries, truncated, nil
+}
+
+func scanNewestFrom(r io.ReaderAt, size, window, chunk int64, limit int, keep func(domain.AuditEntry) bool) ([]domain.AuditEntry, bool, error) {
 	if size == 0 {
 		return []domain.AuditEntry{}, false, nil
 	}
-	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return []domain.AuditEntry{}, false, nil
-	}
-	if err != nil {
-		return nil, false, err
-	}
-	defer func() { _ = f.Close() }()
 	offset := max(0, size-window)
-	entries, err := scanBackwards(f, offset, size, chunk, limit, keep)
+	entries, err := scanBackwards(r, offset, size, chunk, limit, keep)
 	if err != nil {
 		return nil, false, err
 	}
