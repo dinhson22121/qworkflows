@@ -10,7 +10,7 @@ import (
 
 func TestEndSessionRevokesSessionIDUntilExpiry(t *testing.T) {
 	revocations := newFakeRevocations()
-	useCase := NewEndSession(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), revocations)
+	useCase := NewEndSession(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), revocations, NewSessionEnds())
 
 	if err := useCase.Execute("token"); err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -26,7 +26,7 @@ func TestEndSessionRevokesSessionIDUntilExpiry(t *testing.T) {
 
 func TestEndSessionReportsUnusableToken(t *testing.T) {
 	revocations := newFakeRevocations()
-	useCase := NewEndSession(&fakeCodec{decodeErr: domain.ErrInvalidSession}, fixedClock(loginNow), revocations)
+	useCase := NewEndSession(&fakeCodec{decodeErr: domain.ErrInvalidSession}, fixedClock(loginNow), revocations, NewSessionEnds())
 
 	err := useCase.Execute("garbage")
 
@@ -41,7 +41,7 @@ func TestEndSessionReportsUnusableToken(t *testing.T) {
 func TestEndSessionReturnsStoreErrorWhenRevocationFails(t *testing.T) {
 	revocations := newFakeRevocations()
 	revocations.revokeErr = errFake
-	useCase := NewEndSession(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), revocations)
+	useCase := NewEndSession(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), revocations, NewSessionEnds())
 
 	err := useCase.Execute("token")
 

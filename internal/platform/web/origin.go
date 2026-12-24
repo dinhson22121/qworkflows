@@ -3,6 +3,7 @@ package web
 import (
 	"net/http"
 	"net/url"
+	"strings"
 )
 
 func OriginOf(rawURL string) (string, bool) {
@@ -10,7 +11,17 @@ func OriginOf(rawURL string) (string, bool) {
 	if err != nil || u.Scheme == "" || u.Host == "" {
 		return "", false
 	}
-	return u.Scheme + "://" + u.Host, true
+	return u.Scheme + "://" + WithoutDefaultPort(u.Scheme, u.Host), true
+}
+
+func WithoutDefaultPort(scheme, host string) string {
+	switch {
+	case scheme == "https" && strings.HasSuffix(host, ":443"):
+		return strings.TrimSuffix(host, ":443")
+	case scheme == "http" && strings.HasSuffix(host, ":80"):
+		return strings.TrimSuffix(host, ":80")
+	}
+	return host
 }
 
 func IsSameOrigin(r *http.Request, allowedOrigin string) bool {

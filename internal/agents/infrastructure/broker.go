@@ -73,6 +73,9 @@ func (b *Broker) Subscribe(lastEventID int64) ([]SequencedEvent, <-chan Sequence
 }
 
 func (b *Broker) eventsAfter(lastEventID int64) []SequencedEvent {
+	if lastEventID < 0 {
+		return nil
+	}
 	start := sort.Search(len(b.history), func(i int) bool {
 		return b.history[i].ID > lastEventID
 	})

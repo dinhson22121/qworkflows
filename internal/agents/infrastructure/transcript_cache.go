@@ -31,6 +31,16 @@ func (s fileStamp) equal(other fileStamp) bool {
 	return s.size == other.size && s.modTime.Equal(other.modTime)
 }
 
+type inflightKey struct {
+	key      transcriptCacheKey
+	size     int64
+	modified int64
+}
+
+func inflightKeyOf(key transcriptCacheKey, stamp fileStamp) inflightKey {
+	return inflightKey{key: key, size: stamp.size, modified: stamp.modTime.UnixNano()}
+}
+
 type cachedTranscript struct {
 	stamp     fileStamp
 	messages  []domain.Message
@@ -55,8 +65,9 @@ type CachedTranscriptLoader struct {
 
 	mu       sync.Mutex
 	entries  map[transcriptCacheKey]*cachedTranscript
-	inflight map[transcriptCacheKey]*inflightLoad
+	inflight map[inflightKey]*inflightLoad
 	timer    *time.Timer
+	closed   bool
 }
 
 func NewCachedTranscriptLoader(loader FileTranscriptLoader) *CachedTranscriptLoader {
@@ -75,24 +86,25 @@ func (c *CachedTranscriptLoader) LoadMessages(sandbox, path string) ([]domain.Me
 		return nil, err
 	}
 	key := transcriptCacheKey{sandbox: sandbox, path: path}
+	flight := inflightKeyOf(key, stamp)
 
 	c.mu.Lock()
 	if msgs, ok := c.lookupLocked(key, stamp, c.now()); ok {
 		c.mu.Unlock()
 		return msgs, nil
 	}
-	if call, ok := c.inflight[key]; ok {
+	if call, ok := c.inflight[flight]; ok {
 		c.mu.Unlock()
 		return waitInflight(call)
 	}
 	call := &inflightLoad{done: make(chan struct{})}
 	if c.inflight == nil {
-		c.inflight = map[transcriptCacheKey]*inflightLoad{}
+		c.inflight = map[inflightKey]*inflightLoad{}
 	}
-	c.inflight[key] = call
+	c.inflight[flight] = call
 	c.mu.Unlock()
 
-	c.executeLoad(key, stamp, call)
+	c.executeLoad(flight, stamp, call)
 	if call.err != nil {
 		return nil, call.err
 	}
@@ -107,31 +119,32 @@ func (c *CachedTranscriptLoader) Close() {
 		c.timer = nil
 	}
 	clear(c.entries)
+	c.closed = true
 }
 
-func (c *CachedTranscriptLoader) executeLoad(key transcriptCacheKey, stamp fileStamp, call *inflightLoad) {
+func (c *CachedTranscriptLoader) executeLoad(flight inflightKey, stamp fileStamp, call *inflightLoad) {
 	completed := false
 	defer func() {
 		if !completed {
 			call.panicked = true
 			call.panicVal = recover()
-			c.finishInflight(key, call, stamp, false)
+			c.finishInflight(flight, call, stamp, false)
 			panic(call.panicVal)
 		}
 	}()
-	msgs, err := c.Loader.LoadMessages(key.sandbox, key.path)
+	msgs, err := c.Loader.LoadMessages(flight.key.sandbox, flight.key.path)
 	call.messages = msgs
 	call.err = err
 	completed = true
-	c.finishInflight(key, call, stamp, err == nil)
+	c.finishInflight(flight, call, stamp, err == nil)
 }
 
-func (c *CachedTranscriptLoader) finishInflight(key transcriptCacheKey, call *inflightLoad, stamp fileStamp, cacheable bool) {
+func (c *CachedTranscriptLoader) finishInflight(flight inflightKey, call *inflightLoad, stamp fileStamp, cacheable bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	delete(c.inflight, key)
-	if cacheable {
-		c.storeLocked(key, stamp, call.messages, c.now())
+	delete(c.inflight, flight)
+	if cacheable && !c.closed {
+		c.storeLocked(flight.key, stamp, call.messages, c.now())
 	}
 	close(call.done)
 }
@@ -211,6 +224,9 @@ func (c *CachedTranscriptLoader) sweepExpired() {
 }
 
 func (c *CachedTranscriptLoader) scheduleSweepLocked(now time.Time) {
+	if c.closed {
+		return
+	}
 	if len(c.entries) == 0 {
 		if c.timer != nil {
 			c.timer.Stop()
