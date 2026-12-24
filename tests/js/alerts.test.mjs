@@ -57,7 +57,7 @@ describe('diffAlerts', () => {
     });
     assert.equal(second.events.length, 2);
     assert.equal(second.events[0].kind, 'approval');
-    assert.equal(second.events[0].href, '/chat?lead=l1');
+    assert.equal(second.events[0].href, '/workspace?lead=l1');
     assert.equal(formatNotificationBody(second.events[0]), 'alpha · lead');
     assert.equal(second.events[1].kind, 'finished');
     assert.equal(second.events[1].href, '/agents/a1');
@@ -173,7 +173,7 @@ describe('createController', () => {
     assert.equal(notifications[0].title, 'Approval needed');
     assert.equal(notifications[0].opts.body, 'demo · lead');
     notifications[0].onclick();
-    assert.equal(win.location.href, '/chat?lead=l1');
+    assert.equal(win.location.href, '/workspace?lead=l1');
   });
 
   it('uses Web Locks to deduplicate concurrent tabs sharing storage', async () => {

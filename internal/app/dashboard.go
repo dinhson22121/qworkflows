@@ -1,6 +1,7 @@
 package app
 
 import (
+	"net/http"
 	"os/exec"
 	"time"
 
@@ -9,6 +10,7 @@ import (
 	dashboardapp "github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 	dashboardinfra "github.com/dinhson22121/qworkflows/internal/dashboard/infrastructure"
+	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -39,13 +41,31 @@ func ghAvailable() bool {
 	return err == nil
 }
 
-func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.WorkspaceDeps {
+type chatPanelAdapter struct {
+	panel leadchatapi.Panel
+}
+
+func (a chatPanelAdapter) RenderPanel(r *http.Request, page web.Page, leadID string, forceAgent bool) (dashboardapi.ChatPanelResult, error) {
+	res, err := a.panel.RenderPanel(r, page, leadID, forceAgent)
+	if err != nil {
+		return dashboardapi.ChatPanelResult{}, err
+	}
+	return dashboardapi.ChatPanelResult{
+		HTML:             res.HTML,
+		HeadHTML:         res.HeadHTML,
+		HasSelectedLead:  res.HasSelectedLead,
+		SelectedLeadID:   res.SelectedLeadID,
+		LeadByCLISession: res.LeadByCLISession,
+	}, nil
+}
+
+func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, chat dashboardapi.ChatPanel) dashboardapi.WorkspaceDeps {
 	workspace := dashboardapp.BuildWorkspace{
 		Agents: agents,
 		Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile},
 		Prices: pricesFrom(cfg),
 	}
-	return dashboardapi.WorkspaceDeps{Workspace: workspace, Renderer: renderer, Bundle: bundle, Now: time.Now}
+	return dashboardapi.WorkspaceDeps{Workspace: workspace, Chat: chat, Renderer: renderer, Bundle: bundle, Now: time.Now}
 }
 
 func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.HistoryDeps {

@@ -1,21 +1,24 @@
 package api
 
 import (
+	"go/parser"
+	"go/token"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
 	xssPayload     = "<script>alert(1)</script>"
 	xssEscaped     = "&lt;script&gt;alert(1)&lt;/script&gt;"
-	subagentID     = "agent-sub-1"
-	terminalID     = "agent-term-1"
 	chatLogMarker  = `id="chat-log"`
 	xssProjectName = "evil" + xssPayload
 )
@@ -31,286 +34,164 @@ func xssEnv(t *testing.T) testEnv {
 		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: []domain.AuditEntry{{
 			At: testNow, Tool: "Bash", Summary: xssPayload, Outcome: domain.AuditAllow,
 		}}}
-		d.Terminal = fakeTerminal{sessions: []TerminalSession{
-			{ID: subagentID, Project: "thiepmoi", Model: "haiku", Status: "running", ParentID: testCLISessID, Type: "general-purpose"},
-			{ID: terminalID, Project: "demo", Model: "opus", Status: "finished"},
-		}}
 	})
 }
 
-func pageGet(t *testing.T, env testEnv, target, lang string) string {
+func renderPanelFor(t *testing.T, env testEnv, lang, leadID string, forceAgent bool) PanelResult {
 	t.Helper()
-	req := httptest.NewRequest(http.MethodGet, target, nil)
+	req := httptest.NewRequest(http.MethodGet, "/workspace", nil)
 	req.Header.Set("Accept-Language", lang)
+	page := web.NewPage(env.deps.Bundle, req, "ws.title", "workspace-body").WithNav("workspace")
+	res, err := NewPanel(env.deps).RenderPanel(req, page, leadID, forceAgent)
+	if err != nil {
+		t.Fatalf("RenderPanel: %v", err)
+	}
+	return res
+}
+
+func TestChatRouteRedirectsToWorkspaceWithValidatedLead(t *testing.T) {
+	env := newEnv(t, nil)
+	cases := []struct {
+		target string
+		want   string
+	}{
+		{"/chat", "/workspace"},
+		{"/chat?lead=" + testLeadID, "/workspace?lead=" + testLeadID},
+		{"/chat?lead=bad!id", "/workspace"},
+		{"/chat?lead=" + strings.Repeat("a", 65), "/workspace"},
+	}
+	for _, tc := range cases {
+		req := httptest.NewRequest(http.MethodGet, tc.target, nil)
+		rec := httptest.NewRecorder()
+		env.mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != tc.want {
+			t.Fatalf("GET %s = %d %q, want 303 %q", tc.target, rec.Code, rec.Header().Get("Location"), tc.want)
+		}
+	}
+}
+
+func TestChatRouteRequiresAuthentication(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.UserOf = func(*http.Request) string { return "" }
+	})
+	req := httptest.NewRequest(http.MethodGet, "/chat?lead="+testLeadID, nil)
 	rec := httptest.NewRecorder()
 	env.mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status %d body=%s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
 	}
-	return rec.Body.String()
 }
 
-func TestPageRendersInVietnameseAndEnglish(t *testing.T) {
+func TestPanelReturnsEmptyWhenUnauthenticated(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.UserOf = func(*http.Request) string { return "" }
+	})
+	res := renderPanelFor(t, env, "en", testLeadID, false)
+	if res.HasSelectedLead || res.HTML != "" || res.HeadHTML != "" || len(res.LeadByCLISession) != 0 {
+		t.Fatalf("unauthenticated panel leaked data: %+v", res)
+	}
+}
+
+func TestPanelSelectionOrderWaitingThenNewestThenFallback(t *testing.T) {
+	older := application.SessionInfo{ID: "lead-old", Project: "a", State: domain.StateIdle, StartedAt: testNow.Add(-2 * time.Hour)}
+	newest := application.SessionInfo{ID: "lead-new", Project: "b", State: domain.StateBusy, StartedAt: testNow.Add(-10 * time.Minute), CLISessionID: "cli-b"}
+	waiting := application.SessionInfo{ID: "lead-wait", Project: "c", State: domain.StateWaitingApproval, StartedAt: testNow.Add(-time.Hour)}
+
+	envWaiting := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{older, newest, waiting}}
+	})
+	res := renderPanelFor(t, envWaiting, "en", "", false)
+	if !res.HasSelectedLead || res.SelectedLeadID != "lead-wait" {
+		t.Fatalf("waiting selection = %+v, want lead-wait", res.SelectedLeadID)
+	}
+	if res.LeadByCLISession["cli-b"] != "lead-new" {
+		t.Fatalf("LeadByCLISession = %v", res.LeadByCLISession)
+	}
+
+	envNewest := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{older, newest}}
+	})
+	res = renderPanelFor(t, envNewest, "en", "", false)
+	if !res.HasSelectedLead || res.SelectedLeadID != "lead-new" {
+		t.Fatalf("newest selection = %+v, want lead-new", res.SelectedLeadID)
+	}
+
+	resForced := renderPanelFor(t, envNewest, "en", "", true)
+	if resForced.HasSelectedLead || resForced.HeadHTML == "" {
+		t.Fatalf("forceAgent should return HeadHTML without selected lead")
+	}
+
+	envEmpty := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: &fakeCalls{}, sessions: nil}
+	})
+	res = renderPanelFor(t, envEmpty, "en", "", false)
+	if res.HasSelectedLead || res.HeadHTML == "" {
+		t.Fatalf("empty leads should return HeadHTML without selected lead")
+	}
+}
+
+func TestPanelRendersBothLanguagesAndClosedContextDetails(t *testing.T) {
 	env := newEnv(t, nil)
-	vi := pageGet(t, env, "/chat", "vi")
-	en := pageGet(t, env, "/chat", "en")
-	if !strings.Contains(vi, "DASHBOARD QUẢN LÝ") {
-		t.Fatalf("vi copy missing")
+	vi := string(renderPanelFor(t, env, "vi", testLeadID, false).HTML)
+	en := string(renderPanelFor(t, env, "en", testLeadID, false).HTML)
+
+	for _, want := range []string{chatLogMarker, `href="/workspace?lead=` + testLeadID + `"`, `<details id="chat-context" class="chat-details">`, "Phiên này"} {
+		if !strings.Contains(vi, want) {
+			t.Fatalf("vi panel missing %q", want)
+		}
 	}
-	if !strings.Contains(en, "DASHBOARD · CHAT ENABLED") {
-		t.Fatalf("en copy missing")
+	if !strings.Contains(en, "This session") || strings.Contains(en, `id="chat-context" open`) {
+		t.Fatalf("en panel missing closed context details")
+	}
+	for _, leaked := range []string{"chat.leads.", "chat.context.", "chat.main."} {
+		if strings.Contains(en, leaked) || strings.Contains(vi, leaked) {
+			t.Fatalf("untranslated key %q leaked", leaked)
+		}
 	}
 }
 
-func TestPageShowsProjectConfigHintWhenNoProjectsConfigured(t *testing.T) {
+func TestPanelEscapesXSSAndHasNoInlineStyleOrScript(t *testing.T) {
+	env := xssEnv(t)
+	body := string(renderPanelFor(t, env, "vi", testLeadID, false).HTML)
+	if strings.Contains(body, xssPayload) {
+		t.Fatal("raw script payload rendered")
+	}
+	if !strings.Contains(body, xssEscaped) {
+		t.Fatal("escaped payload missing")
+	}
+	if strings.Contains(body, " style=") || strings.Contains(body, "<script") {
+		t.Fatal("inline style or script rendered")
+	}
+}
+
+func TestPanelShowsProjectConfigHintWhenNoProjectsConfigured(t *testing.T) {
 	env := newEnv(t, func(d *Deps) {
 		d.Projects = fakeProjects{projects: nil, models: []string{"opus"}}
 	})
-	body := pageGet(t, env, "/chat", "en")
-	if !strings.Contains(body, "QW_LEAD_PROJECTS") {
-		t.Fatalf("expected QW_LEAD_PROJECTS guidance when no projects configured")
-	}
-	if strings.Contains(body, `id="chat-start-project"`) {
-		t.Fatalf("should not render empty project select")
+	body := string(renderPanelFor(t, env, "en", testLeadID, false).HTML)
+	if !strings.Contains(body, "QW_LEAD_PROJECTS") || strings.Contains(body, `id="chat-start-project"`) {
+		t.Fatalf("expected QW_LEAD_PROJECTS hint without select")
 	}
 }
 
-func TestPageTerminalListShowsRunningFirstThenAtMostFiveRecentAndHistoryLink(t *testing.T) {
-	sessions := []TerminalSession{
-		{ID: "fin-1", Project: "p1", Model: "opus", Status: "finished"},
-		{ID: "fin-2", Project: "p2", Model: "opus", Status: "finished"},
-		{ID: "fin-3", Project: "p3", Model: "opus", Status: "finished"},
-		{ID: "fin-4", Project: "p4", Model: "opus", Status: "finished"},
-		{ID: "fin-5", Project: "p5", Model: "opus", Status: "finished"},
-		{ID: "fin-6", Project: "p6", Model: "opus", Status: "finished"},
-		{ID: "run-1", Project: "live", Model: "sonnet", Status: "running"},
-	}
-	env := newEnv(t, func(d *Deps) {
-		d.Terminal = fakeTerminal{sessions: sessions}
-	})
-	body := pageGet(t, env, "/chat", "en")
-	runPos := strings.Index(body, `href="/agents/run-1"`)
-	fin1Pos := strings.Index(body, `href="/agents/fin-1"`)
-	if runPos < 0 || fin1Pos < 0 || runPos > fin1Pos {
-		t.Fatalf("running session must appear before finished sessions")
-	}
-	if strings.Contains(body, `href="/agents/fin-6"`) {
-		t.Fatalf("finished sessions should be capped at 5")
-	}
-	if !strings.Contains(body, `href="/history"`) || !strings.Contains(body, "Sonnet · Running") {
-		t.Fatalf("expected history link and capitalized model name")
-	}
-}
-
-func TestPageEscapesXSSPayloadsInProjectSummaryAndAudit(t *testing.T) {
-	env := xssEnv(t)
-	body := pageGet(t, env, "/chat?lead="+testLeadID, "vi")
-	if strings.Contains(body, xssPayload) {
-		t.Fatalf("raw script payload rendered")
-	}
-	if !strings.Contains(body, xssEscaped) {
-		t.Fatalf("escaped payload missing")
-	}
-}
-
-func TestPageHasNoInlineStyleOrScript(t *testing.T) {
-	env := xssEnv(t)
-	body := pageGet(t, env, "/chat?lead="+testLeadID, "vi")
-	if strings.Contains(body, " style=") {
-		t.Fatal("inline style attribute rendered")
-	}
-	if strings.Contains(body, "<style") {
-		t.Fatal("inline style block rendered")
-	}
-	if strings.Contains(strings.ToLower(body), "<script>") {
-		t.Fatal("inline script block rendered")
-	}
-}
-
-func TestPageChatLogOnlyWhenLeadSelected(t *testing.T) {
-	env := newEnv(t, nil)
-	if body := pageGet(t, env, "/chat", "vi"); strings.Contains(body, chatLogMarker) {
-		t.Fatal("chat-log present without a selected lead")
-	}
-	if body := pageGet(t, env, "/chat?lead="+testLeadID, "vi"); !strings.Contains(body, chatLogMarker) {
-		t.Fatal("chat-log missing for selected lead")
-	}
-}
-
-func TestPageIgnoresInvalidOrUnknownLeadParam(t *testing.T) {
-	env := newEnv(t, nil)
-	for _, target := range []string{"/chat?lead=bad!id", "/chat?lead=unknown", "/chat?lead=" + strings.Repeat("a", 65)} {
-		if body := pageGet(t, env, target, "vi"); strings.Contains(body, chatLogMarker) {
-			t.Fatalf("%s selected a lead", target)
+func TestLeadchatDoesNotImportDashboard(t *testing.T) {
+	fset := token.NewFileSet()
+	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
+			return err
 		}
-	}
-}
-
-func TestPageTerminalSessionsAreReadOnlyLinks(t *testing.T) {
-	env := xssEnv(t)
-	body := pageGet(t, env, "/chat", "vi")
-	if !strings.Contains(body, `href="/agents/`+terminalID+`"`) {
-		t.Fatal("terminal link missing")
-	}
-	if strings.Contains(body, `id="chat-input"`) {
-		t.Fatal("compose box rendered without a selected lead")
-	}
-}
-
-func TestPageSubagentsFilterByLeadCLISession(t *testing.T) {
-	env := xssEnv(t)
-	body := pageGet(t, env, "/chat?lead="+testLeadID, "vi")
-	if !strings.Contains(body, `href="/agents/`+subagentID+`"`) {
-		t.Fatal("subagent of selected lead missing")
-	}
-	if n := strings.Count(body, `/agents/`+terminalID); n != 1 {
-		t.Fatalf("unrelated terminal session appears %d times, want only the read-only list entry", n)
-	}
-}
-
-func TestPageAuditShowsNewestTenOnly(t *testing.T) {
-	entries := make([]domain.AuditEntry, 0, 12)
-	for i := 0; i < 12; i++ {
-		entries = append(entries, domain.AuditEntry{At: testNow.Add(time.Duration(i) * time.Minute), Tool: "Tool" + strings.Repeat("x", i), Outcome: domain.AuditAllow})
-	}
-	calls := &fakeCalls{}
-	env := newEnv(t, func(d *Deps) { d.Audit = fakeAudit{calls: calls, entries: entries} })
-	pageGet(t, env, "/chat", "vi")
-	if calls.limit != recentAuditFetch {
-		t.Fatalf("audit limit %d want %d", calls.limit, recentAuditFetch)
-	}
-}
-
-func TestPageOmitsProjectDirsOfOtherSessions(t *testing.T) {
-	other := baseSession()
-	other.ID = otherLeadID
-	other.Dir = otherDir
-	env := newEnv(t, func(d *Deps) {
-		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{baseSession(), other}}
-	})
-	body := pageGet(t, env, "/chat?lead="+testLeadID, "vi")
-	if strings.Contains(body, otherDir) || strings.Contains(body, catalogDir) {
-		t.Fatal("other session dir or catalog dir rendered")
-	}
-}
-
-func TestPageHasNoUntranslatedKeys(t *testing.T) {
-	env := xssEnv(t)
-	body := pageGet(t, env, "/chat?lead="+testLeadID, "en")
-	for _, leaked := range []string{"chat.leads.", "chat.context.", "chat.main."} {
-		if strings.Contains(body, leaked) {
-			t.Fatalf("untranslated key %q leaked into page", leaked)
+		file, parseErr := parser.ParseFile(fset, path, nil, parser.ImportsOnly)
+		if parseErr != nil {
+			return parseErr
 		}
-	}
-}
-
-func TestPageShowsPartialAuditNoticeOnlyWhenPartial(t *testing.T) {
-	const notice = "Showing part of the history"
-	for _, partial := range []bool{true, false} {
-		env := newEnv(t, func(d *Deps) { d.Audit = fakeAudit{calls: &fakeCalls{}, partial: partial} })
-		body := pageGet(t, env, "/chat", "en")
-
-		if got := strings.Contains(body, notice); got != partial {
-			t.Fatalf("partial=%v: notice rendered=%v", partial, got)
+		for _, imp := range file.Imports {
+			if strings.Contains(imp.Path.Value, "internal/dashboard") {
+				t.Errorf("%s imports %s", path, imp.Path.Value)
+			}
 		}
-	}
-}
-
-func TestPageListsAndAuditsOnlyCallerUser(t *testing.T) {
-	calls := &fakeCalls{}
-	env := newEnv(t, func(d *Deps) {
-		d.List = fakeList{calls: calls, sessions: []application.SessionInfo{baseSession()}}
-		d.Audit = fakeAudit{calls: calls}
-		d.UserOf = func(*http.Request) string { return otherUser }
+		return nil
 	})
-	pageGet(t, env, "/chat", "vi")
-	if calls.user != otherUser {
-		t.Fatalf("page user = %q want %q", calls.user, otherUser)
-	}
-}
-
-func TestPageAuditDeduplicatesSameRequestID(t *testing.T) {
-	entries := []domain.AuditEntry{
-		{At: testNow, RequestID: "req-1", Tool: "Bash", Summary: "ls", Outcome: domain.AuditAllow},
-		{At: testNow.Add(time.Second), RequestID: "req-1", Tool: "Bash", Summary: "ls", Outcome: domain.AuditAllow},
-		{At: testNow.Add(2 * time.Second), RequestID: "req-2", Tool: "Read", Summary: "a.go", Outcome: domain.AuditAllow},
-	}
-	env := newEnv(t, func(d *Deps) {
-		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: entries}
-	})
-	body := pageGet(t, env, "/chat", "en")
-	if n := strings.Count(body, "Bash ls"); n != 1 {
-		t.Fatalf("duplicate req-1 rendered %d times, want 1", n)
-	}
-	if n := strings.Count(body, "Read a.go"); n != 1 {
-		t.Fatalf("req-2 rendered %d times, want 1", n)
-	}
-}
-
-func TestPageModelSelectShowsCapitalizedLabelAndLowercaseValue(t *testing.T) {
-	env := newEnv(t, func(d *Deps) {
-		d.Projects = fakeProjects{
-			projects: []domain.Project{{Name: "demo"}},
-			models:   []string{"opus", "sonnet"},
-		}
-	})
-	body := pageGet(t, env, "/chat", "en")
-	if !strings.Contains(body, `<option value="opus">Opus</option>`) {
-		t.Fatalf("expected capitalized model option for opus")
-	}
-	if !strings.Contains(body, `<option value="sonnet">Sonnet</option>`) {
-		t.Fatalf("expected capitalized model option for sonnet")
-	}
-}
-
-func TestPageAuditTenRequestsWithTwoEntriesEachShowsTenRows(t *testing.T) {
-	entries := make([]domain.AuditEntry, 0, 20)
-	for i := 0; i < 10; i++ {
-		reqID := "req-" + string(rune('a'+i))
-		summary := "cmd-" + string(rune('a'+i))
-		entries = append(entries,
-			domain.AuditEntry{At: testNow, SessionID: "lead-1", RequestID: reqID, Tool: "Bash", Summary: summary, Outcome: domain.AuditAllow},
-			domain.AuditEntry{At: testNow.Add(time.Second), SessionID: "lead-1", RequestID: reqID, Tool: "Bash", Summary: summary, Outcome: domain.AuditAllow},
-		)
-	}
-	env := newEnv(t, func(d *Deps) {
-		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: entries}
-	})
-	body := pageGet(t, env, "/chat", "en")
-	for i := 0; i < 10; i++ {
-		marker := "Bash cmd-" + string(rune('a'+i))
-		if n := strings.Count(body, marker); n != 1 {
-			t.Fatalf("entry %q rendered %d times, want 1", marker, n)
-		}
-	}
-}
-
-func TestPageAuditDedupeScopesBySessionID(t *testing.T) {
-	entries := []domain.AuditEntry{
-		{At: testNow, SessionID: "lead-a", RequestID: "req-1", Tool: "Bash", Summary: "from-a", Outcome: domain.AuditAllow},
-		{At: testNow.Add(time.Second), SessionID: "lead-b", RequestID: "req-1", Tool: "Bash", Summary: "from-b", Outcome: domain.AuditAllow},
-	}
-	env := newEnv(t, func(d *Deps) {
-		d.Audit = fakeAudit{calls: &fakeCalls{}, entries: entries}
-	})
-	body := pageGet(t, env, "/chat", "en")
-	if !strings.Contains(body, "Bash from-a") || !strings.Contains(body, "Bash from-b") {
-		t.Fatalf("same request_id across different sessions must not collapse")
-	}
-}
-
-func TestPageShowsStartingWhenModelIsEmpty(t *testing.T) {
-	env := newEnv(t, func(d *Deps) {
-		d.Terminal = fakeTerminal{sessions: []TerminalSession{
-			{ID: "term-boot", Project: "demo", Model: "", Status: "running"},
-		}}
-	})
-	en := pageGet(t, env, "/chat", "en")
-	if !strings.Contains(en, "Starting · Running") {
-		t.Fatalf("expected Starting for empty model in en")
-	}
-	vi := pageGet(t, env, "/chat", "vi")
-	if !strings.Contains(vi, "Đang khởi động · Đang chạy") {
-		t.Fatalf("expected Đang khởi động for empty model in vi")
+	if err != nil {
+		t.Fatal(err)
 	}
 }

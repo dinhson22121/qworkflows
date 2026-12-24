@@ -116,23 +116,26 @@
       </section>
     </div>
 
-    {{if .Terminal.Active}}
-    <section class="ws-card ws-terminal-panel" aria-labelledby="h-chat">
+    <section class="ws-card ws-conversation" aria-labelledby="h-chat">
+      {{if .Chat.Active}}
+      {{.Chat.HTML}}
+      {{else}}
+      {{if .Chat.HeadHTML}}{{.Chat.HeadHTML}}{{end}}
+      {{if .Terminal.Active}}
       <div class="ws-panel-head ws-chat-head">
         <h2 id="h-chat" class="qw-panel-title">{{.Terminal.Title}}</h2>
         <span class="ws-mono ws-muted ws-small">{{.Terminal.Family}}</span>
         <span class="ws-mono ws-muted ws-small ws-push-end">{{.Terminal.ID}}</span>
       </div>
       <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
-    </section>
-    {{else}}
-    <section class="ws-card ws-terminal-panel" aria-labelledby="h-chat">
+      {{else}}
       <div class="ws-panel-head">
         <h2 id="h-chat" class="qw-panel-title">{{call .T "ws.chat.label"}}</h2>
       </div>
       <p class="ws-empty">{{call .T "ws.chat.empty"}}</p>
+      {{end}}
+      {{end}}
     </section>
-    {{end}}
   </div>
 </div>
 {{end}}

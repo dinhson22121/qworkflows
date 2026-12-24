@@ -434,15 +434,16 @@ describe('B11 live sidebar state and context refresh', () => {
     assert.equal(chat.shouldRefreshContext({ kind: 'assistant_delta', state: 'busy' }, 'busy'), false);
   });
 
-  test('replaceContext swaps only chat-context children', () => {
+  test('replaceContext swaps only chat-context children and preserves details open state', () => {
     let replaced = null;
-    const current = { replaceChildren: (...nodes) => { replaced = nodes; } };
+    const current = { open: true, replaceChildren: (...nodes) => { replaced = nodes; } };
     const next = { childNodes: ['audit-1', 'sub-1'] };
     const ok = chat.replaceContext(
       { getElementById: (id) => (id === 'chat-context' ? current : null) },
       { getElementById: (id) => (id === 'chat-context' ? next : null) },
     );
     assert.equal(ok, true);
+    assert.equal(current.open, true);
     assert.deepEqual(replaced, ['audit-1', 'sub-1']);
   });
 

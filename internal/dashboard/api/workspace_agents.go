@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/url"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -20,13 +21,19 @@ type workspaceAgentView struct {
 	Selected    bool
 }
 
-func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time) []workspaceAgentView {
+func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, leadByCLI map[string]string, selectedLeadID string) []workspaceAgentView {
 	views := make([]workspaceAgentView, 0, len(agents))
 	for _, agent := range agents {
 		activity := activityOf(page, agent.Activity, now)
 		family := modelFamilyLabel(page, agent.Model, agent.Family)
+		href := agentSelectHref(agent.ID)
+		selected := selectedLeadID == "" && agent.Selected
+		if leadID, ok := leadByCLI[agent.ID]; ok {
+			href = workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+			selected = selectedLeadID != "" && selectedLeadID == leadID
+		}
 		views = append(views, workspaceAgentView{
-			Href:        agentSelectHref(agent.ID),
+			Href:        href,
 			Activity:    activity,
 			Type:        typeLabel(page, agent.Type),
 			Family:      family,
@@ -35,7 +42,7 @@ func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now
 			TokensTitle: page.Num(agent.Tokens),
 			ChipClass:   chipClass(agent.Family),
 			Search:      joinNonEmpty(" ", activity.Label, activity.Detail, agent.Type, agent.Task, agent.Family, agent.Model, family, agent.ID),
-			Selected:    agent.Selected,
+			Selected:    selected,
 		})
 	}
 	return views

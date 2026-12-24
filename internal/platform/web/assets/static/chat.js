@@ -290,7 +290,11 @@
     if (!current || !next) {
       return false;
     }
+    const wasOpen = current.open === true;
     current.replaceChildren(...Array.from(next.childNodes));
+    if (wasOpen) {
+      current.open = true;
+    }
     return true;
   }
 
@@ -604,7 +608,7 @@
       event.preventDefault();
       const body = { project: form.elements.project.value, model: form.elements.model.value };
       postJson(form.getAttribute('action'), body)
-        .then((session) => root.location.assign(`/chat?lead=${encodeURIComponent(session.id)}`))
+        .then((session) => root.location.assign(`/workspace?lead=${encodeURIComponent(session.id)}`))
         .catch((error) => showBanner(banner, errorLabel(labels, error.code)));
     });
   }

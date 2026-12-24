@@ -51,7 +51,7 @@
           kind: 'approval',
           project: String(lead.project || '').trim(),
           agentType: 'lead',
-          href: '/chat?lead=' + encodeURIComponent(lead.id),
+          href: '/workspace?lead=' + encodeURIComponent(lead.id),
         });
       }
     }

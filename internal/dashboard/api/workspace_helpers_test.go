@@ -147,11 +147,25 @@ func TestWorkspaceAgentViewsSearchIncludesModelAndDisplayedFamily(t *testing.T) 
 	page := mustWorkspacePage(t)
 	views := workspaceAgentViews(page, []application.WorkspaceAgent{
 		{ID: "a1", Type: "lead", Family: "opus", Model: "claude-opus-4-6", Task: "ship"},
-	}, testNow)
+	}, testNow, nil, "")
 	if len(views) != 1 {
 		t.Fatalf("len = %d, want 1", len(views))
 	}
 	if !strings.Contains(views[0].Search, "claude-opus-4-6") || !strings.Contains(views[0].Search, "Opus") {
 		t.Fatalf("Search = %q, want model and displayed family", views[0].Search)
+	}
+}
+
+func TestWorkspaceAgentViewsLinksManagedLeadSessionToLeadQuery(t *testing.T) {
+	page := mustWorkspacePage(t)
+	views := workspaceAgentViews(page, []application.WorkspaceAgent{
+		{ID: "cli-1", Type: "lead", Family: "opus", Selected: false},
+		{ID: "sub-1", Type: "tdd-guide", Family: "sonnet", Selected: true},
+	}, testNow, map[string]string{"cli-1": "lead-9"}, "lead-9")
+	if views[0].Href != "/workspace?lead=lead-9" || !views[0].Selected {
+		t.Fatalf("managed lead row = %+v, want /workspace?lead=lead-9 selected", views[0])
+	}
+	if views[1].Href != "/workspace?agent=sub-1" || views[1].Selected {
+		t.Fatalf("other row = %+v, want /workspace?agent=sub-1 unselected", views[1])
 	}
 }
