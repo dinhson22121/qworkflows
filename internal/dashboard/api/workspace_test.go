@@ -360,7 +360,8 @@ func TestWorkspaceRendersChatPanelOutsideLiveAndLinksManagedAgent(t *testing.T) 
 func TestWorkspaceAgentQueryForcesReadOnlyTerminalWithChatHead(t *testing.T) {
 	chat := &fakeChatPanel{
 		result: ChatPanelResult{
-			HeadHTML: template.HTML(`<div id="chat-root">chips</div>`),
+			HasLeads: true,
+			HeadHTML: template.HTML(`<div class="chat-bar">chips</div>`),
 		},
 	}
 	mux := http.NewServeMux()
@@ -379,8 +380,37 @@ func TestWorkspaceAgentQueryForcesReadOnlyTerminalWithChatHead(t *testing.T) {
 	if !chat.gotForce {
 		t.Fatal("expected forceAgent=true for ?agent= query")
 	}
-	if !strings.Contains(body, `id="chat-root"`) || !strings.Contains(body, `id="terminal"`) {
-		t.Fatal("expected both chat head chips and read-only terminal")
+	if !strings.Contains(body, `id="chat-root"`) || !strings.Contains(body, `class="chat-bar"`) || !strings.Contains(body, `id="terminal"`) {
+		t.Fatal("expected chip bar and read-only terminal when managed leads exist")
+	}
+}
+
+func TestWorkspaceAgentQueryWithoutLeadsPutsNewButtonInHeading(t *testing.T) {
+	chat := &fakeChatPanel{
+		result: ChatPanelResult{
+			NewButtonHTML: template.HTML(`<button id="chat-new-toggle">+ New lead</button>`),
+			StartFormHTML: template.HTML(`<form id="chat-start" hidden></form>`),
+			Labels:        `{}`,
+		},
+	}
+	mux := http.NewServeMux()
+	RegisterWorkspace(mux, WorkspaceDeps{
+		Workspace: &fakeWorkspace{ws: richWorkspace()},
+		Chat:      chat,
+		Renderer:  mustRenderer(t),
+		Bundle:    mustBundle(t),
+		Now:       func() time.Time { return testNow },
+	})
+
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/workspace?agent=agent-1", nil))
+	body := rec.Body.String()
+
+	if strings.Contains(body, `class="chat-bar"`) {
+		t.Fatal("must not render empty chat-bar when there are no managed leads")
+	}
+	if !strings.Contains(body, `id="chat-root"`) || !strings.Contains(body, `id="chat-new-toggle"`) || !strings.Contains(body, `id="chat-start"`) || !strings.Contains(body, `id="terminal"`) {
+		t.Fatal("expected inline new-lead button, start form, and read-only terminal")
 	}
 }
 

@@ -26,9 +26,14 @@ type workspaceView struct {
 }
 
 type workspaceChatView struct {
-	Active   bool
-	HTML     template.HTML
-	HeadHTML template.HTML
+	Enabled       bool
+	Active        bool
+	HasLeads      bool
+	HTML          template.HTML
+	HeadHTML      template.HTML
+	NewButtonHTML template.HTML
+	StartFormHTML template.HTML
+	Labels        string
 }
 
 type workspaceTerminalView struct {
@@ -63,9 +68,14 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, ch
 		TotalCost:        page.Money(ws.TotalCost),
 		Terminal:         terminal,
 		Chat: workspaceChatView{
-			Active:   chat.HasSelectedLead,
-			HTML:     chat.HTML,
-			HeadHTML: chat.HeadHTML,
+			Enabled:       chat.HasSelectedLead || chat.HeadHTML != "" || chat.NewButtonHTML != "",
+			Active:        chat.HasSelectedLead,
+			HasLeads:      chat.HasLeads,
+			HTML:          chat.HTML,
+			HeadHTML:      chat.HeadHTML,
+			NewButtonHTML: chat.NewButtonHTML,
+			StartFormHTML: chat.StartFormHTML,
+			Labels:        chat.Labels,
 		},
 	}
 }

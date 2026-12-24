@@ -136,8 +136,8 @@ func TestPanelSelectionOrderWaitingThenNewestThenFallback(t *testing.T) {
 		d.List = fakeList{calls: &fakeCalls{}, sessions: nil}
 	})
 	res = renderPanelFor(t, envEmpty, "en", "", false)
-	if res.HasSelectedLead || res.HeadHTML == "" {
-		t.Fatalf("empty leads should return HeadHTML without selected lead")
+	if res.HasSelectedLead || res.HasLeads || res.HeadHTML != "" || res.NewButtonHTML == "" || res.StartFormHTML == "" {
+		t.Fatalf("empty leads should return inline button and form without chip bar: %+v", res)
 	}
 }
 

@@ -10,37 +10,51 @@ import (
 )
 
 const (
-	graphCenterX        = 230.0
-	graphCenterY        = 165.0
-	graphRadiusX        = 165.0
-	graphRadiusY        = 118.0
-	graphMaxNodes       = 12
-	graphDualRingMin    = 7
-	graphOuterScale     = 1.16
-	graphInnerScale     = 0.70
-	graphStartAngle     = -math.Pi / 2
-	graphBelowThreshold = 0.2
-	graphPillTop        = -11.0
-	graphPillPadding    = 22.0
-	graphCharWidth      = 8.0
-	graphLabelBaseline  = 4.0
-	graphTypeBelow      = 28.0
-	graphTypeAbove      = -17.0
-	coordRound          = 10.0
-	coordPrecision      = 1
+	graphWidth         = 300.0
+	graphHeight        = 440.0
+	graphCenterX       = 150.0
+	graphLeadYEmpty    = 210.0
+	graphLeadYTop      = 38.0
+	graphLeadLabelOff  = 4.0
+	graphColLeft       = 76.0
+	graphColRight      = 224.0
+	graphRowSingleY    = 180.0
+	graphRowTop        = 104.0
+	graphRowBottom     = 404.0
+	graphMaxRowPitch   = 74.0
+	graphMaxNodes      = 12
+	graphPillHeight    = 24.0
+	graphPillHalfH     = 12.0
+	graphPillMaxWidth  = 132.0
+	graphPillMinWidth  = 64.0
+	graphPillPadding   = 18.0
+	graphCharWidth     = 7.2
+	graphLabelBaseline = 4.0
+	graphTypeOffset    = 25.0
+	graphMaxLabelRunes = 14
+	graphMaxTypeRunes  = 16
+	coordRound         = 10.0
+	coordPrecision     = 1
 )
+
+type graphBox struct {
+	left, top, right, bottom float64
+}
 
 type workspaceGraphView struct {
 	CX        string
 	CY        string
+	LeadTextY string
 	LeadClass string
 	LeadLabel string
+	Empty     bool
 	Nodes     []graphNodeView
 }
 
 type graphNodeView struct {
 	Label     string
 	Type      string
+	Title     string
 	NodeClass string
 	X         string
 	Y         string
@@ -53,38 +67,44 @@ type graphNodeView struct {
 
 func workspaceGraphViews(page web.Page, graph application.Graph) workspaceGraphView {
 	count := min(len(graph.Nodes), graphMaxNodes)
+	cy := graphLeadYEmpty
+	if count > 0 {
+		cy = graphLeadYTop
+	}
 	nodes := make([]graphNodeView, 0, count)
 	for index, node := range graph.Nodes[:count] {
 		nodes = append(nodes, graphNodeFor(page, index, count, node))
 	}
 	return workspaceGraphView{
 		CX:        formatCoord(graphCenterX),
-		CY:        formatCoord(graphCenterY),
+		CY:        formatCoord(cy),
+		LeadTextY: formatCoord(cy + graphLeadLabelOff),
 		LeadClass: strokeClass(graph.LeadFamily),
 		LeadLabel: page.T(wsKeyGraphLead),
+		Empty:     count == 0,
 		Nodes:     nodes,
 	}
 }
 
 func graphNodeFor(page web.Page, index, count int, node application.GraphNode) graphNodeView {
-	x, y, sine := placeNode(index, count)
-	label := typeLabel(page, node.Type)
+	x, y := placeNode(index, count)
+	fullLabel := typeLabel(page, node.Type)
+	fullType := nodeActivity(page, node)
+	label := truncateRunes(fullLabel, graphMaxLabelRunes)
+	activity := truncateRunes(fullType, graphMaxTypeRunes)
 	width := pillWidth(label)
-	typeY := graphTypeAbove
-	if sine > graphBelowThreshold {
-		typeY = graphTypeBelow
-	}
 	return graphNodeView{
 		Label:     label,
-		Type:      nodeActivity(page, node),
+		Type:      activity,
+		Title:     fullLabel + " · " + fullType,
 		NodeClass: strokeClass(node.Family),
 		X:         formatCoord(x),
 		Y:         formatCoord(y),
 		RectX:     formatCoord(x - width/2),
-		RectY:     formatCoord(y + graphPillTop),
+		RectY:     formatCoord(y - graphPillHalfH),
 		Width:     formatCoord(width),
 		LabelY:    formatCoord(y + graphLabelBaseline),
-		TypeY:     formatCoord(y + typeY),
+		TypeY:     formatCoord(y + graphTypeOffset),
 	}
 }
 
@@ -95,27 +115,40 @@ func nodeActivity(page web.Page, node application.GraphNode) string {
 	return page.T(keyActivityPrefix + node.Activity.Kind)
 }
 
-func placeNode(index, count int) (x, y, sine float64) {
-	x, y, sine = placeOnRing(index, count)
-	if count >= graphDualRingMin {
-		scale := graphOuterScale
-		if index%2 == 1 {
-			scale = graphInnerScale
-		}
-		x = graphCenterX + (x-graphCenterX)*scale
-		y = graphCenterY + (y-graphCenterY)*scale
+func placeNode(index, count int) (x, y float64) {
+	if count <= 1 {
+		return graphCenterX, graphRowSingleY
 	}
-	return x, y, sine
+	rows := (count + 1) / 2
+	row := index / 2
+	col := index % 2
+	x = graphColLeft
+	if col == 1 {
+		x = graphColRight
+	}
+	if row == rows-1 && count%2 == 1 {
+		x = graphCenterX
+	}
+	if rows == 1 {
+		return x, graphRowSingleY
+	}
+	span := graphRowBottom - graphRowTop
+	pitch := min(graphMaxRowPitch, span/float64(rows-1))
+	startY := graphRowTop + (span-pitch*float64(rows-1))/2
+	return x, startY + float64(row)*pitch
 }
 
-func placeOnRing(index, count int) (x, y, sine float64) {
-	angle := graphStartAngle + float64(index)/float64(count)*2*math.Pi
-	sine = math.Sin(angle)
-	return graphCenterX + graphRadiusX*math.Cos(angle), graphCenterY + graphRadiusY*sine, sine
+func truncateRunes(s string, maxRunes int) string {
+	if utf8.RuneCountInString(s) <= maxRunes {
+		return s
+	}
+	runes := []rune(s)
+	return string(runes[:maxRunes-1]) + "…"
 }
 
 func pillWidth(label string) float64 {
-	return float64(utf8.RuneCountInString(label))*graphCharWidth + graphPillPadding
+	w := float64(utf8.RuneCountInString(label))*graphCharWidth + graphPillPadding
+	return min(max(w, graphPillMinWidth), graphPillMaxWidth)
 }
 
 func formatCoord(value float64) string {
