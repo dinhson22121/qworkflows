@@ -53,6 +53,7 @@ type Agent struct {
 	Epoch             int
 	FirstSeen         time.Time
 	LastActivity      time.Time
+	LastFailureAt     time.Time
 	Tokens            map[string]TokenUsage
 	Messages          []Message
 	TranscriptPath    string

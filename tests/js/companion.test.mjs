@@ -27,13 +27,6 @@ describe('companion shared helpers', () => {
     assert.equal(companion.nextPaused(null, false), false);
   });
 
-  test('nextWave triggers on transition to waiting or finished only', () => {
-    assert.equal(companion.nextWave('working', 'waiting'), true);
-    assert.equal(companion.nextWave('working', 'finished'), true);
-    assert.equal(companion.nextWave('waiting', 'waiting'), false);
-    assert.equal(companion.nextWave('idle', 'working'), false);
-  });
-
   test('parseLabels parses valid JSON and returns null on bad input', () => {
     assert.deepEqual(companion.parseLabels('{"stage":"3D"}'), { stage: '3D' });
     assert.equal(companion.parseLabels('not-json'), null);
@@ -44,7 +37,7 @@ describe('companion shared helpers', () => {
 describe('companion mountCard and bindAll', () => {
   test('mounts 3D viewer, toggles fallback art, and observes bubble/situation changes', () => {
     let mountedOpts = null;
-    let waved = 0;
+    const states = [];
     const talking = [];
     const docListeners = [];
     const stage = { classList: fakeClassList() };
@@ -76,7 +69,7 @@ describe('companion mountCard and bindAll', () => {
       },
     };
     const ctrl = {
-      wave() { waved += 1; },
+      setState(state) { states.push(state); },
       setTalking(v) { talking.push(v); },
       dispose() {},
     };
@@ -104,7 +97,77 @@ describe('companion mountCard and bindAll', () => {
     sitEl.dataset.situation = 'waiting';
     bubble.textContent = 'Need approval';
     docListeners.find((listener) => listener.type === 'qw:refreshed').fn();
-    assert.equal(waved, 1);
+    assert.deepEqual(states.at(-1), { situation: 'waiting', activity: '', failedAt: '' });
     assert.equal(talking[0], true);
+  });
+});
+
+function card(dataset = { situation: 'working', activity: 'testing', failedAt: '' }) {
+  const figure = {
+    classList: fakeClassList(),
+    dataset: { modelUrl: '/m.vrm', labels: JSON.stringify({ zoomIn: 'In', zoomOut: 'Out', reset: 'R', play: 'P', pause: 'Pa', stage: '3D' }) },
+  };
+  const parts = {
+    '[data-companion-stage]': { classList: fakeClassList() },
+    '[data-companion-figure]': figure,
+    '[data-companion-subtitle]': { querySelector: () => ({ dataset }) },
+    '[data-companion-bubble]': { textContent: 'x' },
+  };
+  return { figure, element: { querySelector: (selector) => parts[selector] ?? null } };
+}
+
+function fakeViewer() {
+  const mounts = [];
+  const states = [];
+  return {
+    mounts,
+    states,
+    mountCompanion(_el, options) {
+      mounts.push(options);
+      const controller = { setState: (state) => states.push(state), setTalking() {}, dispose() {} };
+      options.onReady(controller);
+      return controller;
+    },
+  };
+}
+
+describe('companion data for the motions', () => {
+  test('hands the situation, the kind of work and the last failure to the viewer at mount', () => {
+    const viewer = fakeViewer();
+    const { element } = card({ situation: 'working', activity: 'testing', failed: '42' });
+    companion.mountCard({ QWCompanion3D: viewer }, element);
+    assert.deepEqual(viewer.states, [{ situation: 'working', activity: 'testing', failedAt: '42' }]);
+  });
+});
+
+describe('companion storage guard', () => {
+  test('keeps working when reading or writing storage throws', () => {
+    const viewer = fakeViewer();
+    const { element } = card();
+    const env = { QWCompanion3D: viewer, get localStorage() { throw new Error('denied'); } };
+    assert.doesNotThrow(() => companion.mountCard(env, element));
+    assert.doesNotThrow(() => viewer.mounts[0].onPausedChange(true));
+    const full = companion.safeStorage(() => ({ getItem() { throw new Error('denied'); }, setItem() { throw new Error('full'); } }));
+    assert.equal(full.getItem('k'), null);
+    assert.doesNotThrow(() => full.setItem('k', 'v'));
+  });
+});
+
+describe('companion lost graphics context', () => {
+  test('brings the picture back and mounts again at most once', () => {
+    const viewer = fakeViewer();
+    const { element, figure } = card();
+    companion.mountCard({ QWCompanion3D: viewer }, element);
+
+    viewer.mounts[0].onContextLost();
+    assert.equal(figure.classList.classes.has('is-mounted'), false);
+    viewer.mounts[0].onContextRestored();
+    assert.equal(viewer.mounts.length, 2);
+    assert.equal(figure.classList.classes.has('is-mounted'), true);
+
+    viewer.mounts[1].onContextLost();
+    viewer.mounts[1].onContextRestored();
+    assert.equal(viewer.mounts.length, 2);
+    assert.equal(figure.classList.classes.has('is-mounted'), false);
   });
 });

@@ -16,6 +16,7 @@ func (a *Agent) ResetTranscript() {
 	a.hasUsage = false
 	a.FirstSeen = time.Time{}
 	a.LastActivity = time.Time{}
+	a.LastFailureAt = time.Time{}
 	a.Model = a.metaModel
 	a.modelObserved = false
 	a.pending = nil
