@@ -88,7 +88,11 @@ func newFakeEvents(replay ...SequencedEvent) *fakeEvents {
 
 func (f *fakeEvents) Subscribe(lastEventID int64) ([]SequencedEvent, <-chan SequencedEvent, func()) {
 	f.subscribed <- lastEventID
-	return f.replay, f.live, func() { close(f.cancelled) }
+	var replay []SequencedEvent
+	if lastEventID >= 0 {
+		replay = f.replay
+	}
+	return replay, f.live, func() { close(f.cancelled) }
 }
 
 func testSummary(id string) application.Summary {

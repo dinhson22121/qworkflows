@@ -7,11 +7,15 @@ import (
 	"io"
 	"mime"
 	"net/http"
+
+	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 )
 
 const (
-	maxBodyBytes = 16 << 10
-	mediaJSON    = "application/json"
+	maxEscapedRuneBytes = 12
+	jsonEnvelopeBytes   = 256
+	maxBodyBytes        = application.MaxMessageRunes*maxEscapedRuneBytes + jsonEnvelopeBytes
+	mediaJSON           = "application/json"
 )
 
 var (

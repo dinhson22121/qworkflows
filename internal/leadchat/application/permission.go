@@ -23,7 +23,22 @@ type permissionRequest struct {
 	detail          string
 	detailTruncated bool
 	input           map[string]any
+	seq             int64
 	resolved        chan struct{}
+}
+
+func (req *permissionRequest) permissionEvent(state domain.SessionState) domain.ChatEvent {
+	return domain.ChatEvent{
+		Seq:             req.seq,
+		Kind:            domain.EventPermission,
+		RequestID:       req.id,
+		ToolName:        req.toolName,
+		ToolUseID:       req.toolUseID,
+		Summary:         req.summary,
+		Detail:          req.detail,
+		DetailTruncated: req.detailTruncated,
+		State:           state,
+	}
 }
 
 type decision struct {
@@ -86,15 +101,8 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 	}
 	sess.pending[req.id] = req
 	updateStateLocked(sess, domain.StateBusy)
-	sess.emitLocked(domain.ChatEvent{
-		Kind:            domain.EventPermission,
-		RequestID:       req.id,
-		ToolName:        req.toolName,
-		ToolUseID:       req.toolUseID,
-		Summary:         req.summary,
-		Detail:          req.detail,
-		DetailTruncated: req.detailTruncated,
-	})
+	sess.emitLocked(req.permissionEvent(sess.state))
+	req.seq = sess.seq
 	sess.mu.Unlock()
 	s.notifyListChanged()
 	go s.awaitDecision(sess, req)

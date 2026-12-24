@@ -71,6 +71,9 @@ func listSandboxDirs(root string) []string {
 }
 
 func shortenHomePath(path, home string) string {
+	if path == "" {
+		return ""
+	}
 	clean := filepath.Clean(path)
 	if home == "" {
 		return clean

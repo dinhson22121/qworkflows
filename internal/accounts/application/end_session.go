@@ -10,10 +10,11 @@ type EndSession struct {
 	codec       SessionCodec
 	clock       Clock
 	revocations SessionRevocations
+	ends        *SessionEnds
 }
 
-func NewEndSession(codec SessionCodec, clock Clock, revocations SessionRevocations) *EndSession {
-	return &EndSession{codec: codec, clock: clock, revocations: revocations}
+func NewEndSession(codec SessionCodec, clock Clock, revocations SessionRevocations, ends *SessionEnds) *EndSession {
+	return &EndSession{codec: codec, clock: clock, revocations: revocations, ends: ends}
 }
 
 func (u *EndSession) Execute(token string) error {
@@ -21,7 +22,9 @@ func (u *EndSession) Execute(token string) error {
 	if err != nil {
 		return err
 	}
-	if err := u.revocations.Revoke(session.ID, session.ExpiresAt); err != nil {
+	err = u.revocations.Revoke(session.ID, session.ExpiresAt)
+	u.ends.End(session.ID)
+	if err != nil {
 		return fmt.Errorf("%w: %w", domain.ErrSessionStoreUnavailable, err)
 	}
 	return nil

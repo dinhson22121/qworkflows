@@ -98,6 +98,7 @@
         <p id="agent-history-note" class="agent-history-note" role="status" hidden>{{call $.T "agent.history_unavailable"}}</p>
         <span id="agent-status" hidden data-label-running="{{call $.T "terminal.running"}}" data-label-finished="{{call $.T "status.finished"}}"></span>
         <section id="terminal" class="terminal chat-log" role="log" aria-live="polite" data-agent-id="{{.ID}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-label-lines="{{call $.T "terminal.lines"}}" data-label-running="{{call $.T "terminal.running"}}" data-label-result-error="{{call $.T "terminal.error"}}" data-label-reconnecting="{{call $.T "terminal.reconnecting"}}"></section>
+        <button id="terminal-jump-latest" class="terminal-jump" type="button" hidden>{{call $.T "terminal.jump_latest"}}</button>
         <footer class="chat-readonly">{{.ViewOnlyNote}}</footer>
         {{else}}
         <p class="chat-empty">{{call $.T "chat.page.empty"}}</p>

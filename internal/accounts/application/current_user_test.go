@@ -14,7 +14,7 @@ func activeOwner() domain.Session {
 
 func TestCurrentUserReturnsDecodedActiveSession(t *testing.T) {
 	active := activeOwner()
-	useCase := NewCurrentUser(&fakeCodec{decoded: active}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), newFakeRevocations())
+	useCase := NewCurrentUser(&fakeCodec{decoded: active}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), newFakeRevocations(), NewSessionEnds())
 
 	session, err := useCase.Execute("token")
 
@@ -29,7 +29,7 @@ func TestCurrentUserReturnsDecodedActiveSession(t *testing.T) {
 func TestCurrentUserRejectsExpiredSessionEvenIfCodecAcceptsIt(t *testing.T) {
 	expired := activeOwner()
 	expired.ExpiresAt = loginNow.Add(-time.Second)
-	useCase := NewCurrentUser(&fakeCodec{decoded: expired}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), newFakeRevocations())
+	useCase := NewCurrentUser(&fakeCodec{decoded: expired}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), newFakeRevocations(), NewSessionEnds())
 
 	_, err := useCase.Execute("token")
 
@@ -39,7 +39,7 @@ func TestCurrentUserRejectsExpiredSessionEvenIfCodecAcceptsIt(t *testing.T) {
 }
 
 func TestCurrentUserPropagatesCodecError(t *testing.T) {
-	useCase := NewCurrentUser(&fakeCodec{decodeErr: domain.ErrInvalidSession}, fixedClock(loginNow), domain.NewAllowlist(nil), newFakeRevocations())
+	useCase := NewCurrentUser(&fakeCodec{decodeErr: domain.ErrInvalidSession}, fixedClock(loginNow), domain.NewAllowlist(nil), newFakeRevocations(), NewSessionEnds())
 
 	_, err := useCase.Execute("garbage")
 
@@ -49,7 +49,7 @@ func TestCurrentUserPropagatesCodecError(t *testing.T) {
 }
 
 func TestCurrentUserRejectsSessionAfterEmailRemovedFromAllowlist(t *testing.T) {
-	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), newFakeRevocations())
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), newFakeRevocations(), NewSessionEnds())
 
 	_, err := useCase.Execute("token")
 
@@ -61,7 +61,7 @@ func TestCurrentUserRejectsSessionAfterEmailRemovedFromAllowlist(t *testing.T) {
 func TestCurrentUserMatchesAllowlistCaseInsensitively(t *testing.T) {
 	session := activeOwner()
 	session.Email = "OWNER@Example.com"
-	useCase := NewCurrentUser(&fakeCodec{decoded: session}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), newFakeRevocations())
+	useCase := NewCurrentUser(&fakeCodec{decoded: session}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), newFakeRevocations(), NewSessionEnds())
 
 	if _, err := useCase.Execute("token"); err != nil {
 		t.Fatalf("Execute() error = %v", err)
@@ -73,7 +73,7 @@ func TestCurrentUserRejectsRevokedSession(t *testing.T) {
 	if err := revocations.Revoke("session-1", loginNow.Add(time.Hour)); err != nil {
 		t.Fatalf("Revoke() error = %v", err)
 	}
-	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), revocations)
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), revocations, NewSessionEnds())
 
 	_, err := useCase.Execute("token")
 
@@ -85,7 +85,7 @@ func TestCurrentUserRejectsRevokedSession(t *testing.T) {
 func TestCurrentUserFailsClosedWhenRevocationStoreErrors(t *testing.T) {
 	revocations := newFakeRevocations()
 	revocations.isRevokeErr = errFake
-	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), revocations)
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"owner@example.com"}), revocations, NewSessionEnds())
 
 	session, err := useCase.Execute("token")
 
@@ -99,7 +99,7 @@ func TestCurrentUserFailsClosedWhenRevocationStoreErrors(t *testing.T) {
 
 func TestCurrentUserRevokesSessionWhenEmailLeavesAllowlist(t *testing.T) {
 	revocations := newFakeRevocations()
-	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), revocations)
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), revocations, NewSessionEnds())
 
 	_, err := useCase.Execute("token")
 
@@ -114,7 +114,7 @@ func TestCurrentUserRevokesSessionWhenEmailLeavesAllowlist(t *testing.T) {
 func TestCurrentUserStillRejectsRemovedEmailWhenRevokeFails(t *testing.T) {
 	revocations := newFakeRevocations()
 	revocations.revokeErr = errFake
-	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), revocations)
+	useCase := NewCurrentUser(&fakeCodec{decoded: activeOwner()}, fixedClock(loginNow), domain.NewAllowlist([]string{"someone@example.com"}), revocations, NewSessionEnds())
 
 	_, err := useCase.Execute("token")
 

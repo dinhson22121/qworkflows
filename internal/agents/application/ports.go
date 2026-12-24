@@ -38,6 +38,8 @@ type WorkspaceLocator interface {
 	Workspace(sessionID string) string
 }
 
+const NoReplay int64 = -1
+
 type SequencedEvent struct {
 	ID int64
 	Event

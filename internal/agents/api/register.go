@@ -44,11 +44,12 @@ type Deps struct {
 }
 
 type handler struct {
-	deps Deps
+	deps    Deps
+	streams *streamLimiter
 }
 
 func Register(mux *http.ServeMux, deps Deps) {
-	h := handler{deps: withDefaults(deps)}
+	h := handler{deps: withDefaults(deps), streams: newStreamLimiter()}
 	mux.HandleFunc(routeAgentPage, h.agentPage)
 	mux.HandleFunc(routeMessages, h.messages)
 	mux.HandleFunc(routeEvents, h.events)

@@ -136,7 +136,7 @@ func TestSecurityHeadersSetsHardeningHeaders(t *testing.T) {
 	next := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
-	handler := SecurityHeaders(next)
+	handler := SecurityHeaders(next, false)
 	rec := httptest.NewRecorder()
 
 	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/", nil))
