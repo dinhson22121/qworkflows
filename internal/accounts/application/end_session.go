@@ -22,8 +22,9 @@ func (u *EndSession) Execute(token string) error {
 	if err != nil {
 		return err
 	}
+	err = u.revocations.Revoke(session.ID, session.ExpiresAt)
 	u.ends.End(session.ID)
-	if err := u.revocations.Revoke(session.ID, session.ExpiresAt); err != nil {
+	if err != nil {
 		return fmt.Errorf("%w: %w", domain.ErrSessionStoreUnavailable, err)
 	}
 	return nil

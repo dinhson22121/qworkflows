@@ -20,8 +20,18 @@ func NewCurrentUser(codec SessionCodec, clock Clock, allowlist domain.Allowlist,
 	return &CurrentUser{codec: codec, clock: clock, allowlist: allowlist, revocations: revocations, ends: ends}
 }
 
-func (u *CurrentUser) Scope(parent context.Context, session domain.Session) context.Context {
-	return u.ends.Scope(parent, session, func() bool { return u.allowlist.Allows(session.Email) })
+func (u *CurrentUser) Scope(parent context.Context, session domain.Session) (context.Context, func(), error) {
+	ctx, release := u.ends.Scope(parent, session)
+	revoked, err := u.revocations.IsRevoked(session.ID)
+	if err != nil {
+		release()
+		return nil, nil, fmt.Errorf("%w: %w", domain.ErrSessionStoreUnavailable, err)
+	}
+	if revoked {
+		release()
+		return nil, nil, domain.ErrSessionRevoked
+	}
+	return ctx, release, nil
 }
 
 func (u *CurrentUser) Execute(token string) (domain.Session, error) {

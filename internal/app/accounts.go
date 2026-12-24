@@ -15,8 +15,6 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-const sessionRecheckInterval = time.Minute
-
 func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bundle) (accountsapi.Deps, error) {
 	clock := accountsapp.Clock(time.Now)
 	codec, err := accountsinfra.NewHMACSessionCodec([]byte(cfg.SessionSecret), clock)
@@ -35,7 +33,7 @@ func newAccountsDeps(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	})
 	tokens := accountsinfra.CryptoTokenGenerator{}
 	allowlist := accountsdomain.NewAllowlist(cfg.AllowedEmails)
-	ends := accountsapp.NewSessionEnds(sessionRecheckInterval)
+	ends := accountsapp.NewSessionEnds()
 	return accountsapi.Deps{
 		StartLogin:    accountsapp.NewStartLogin(identity, tokens),
 		CompleteLogin: accountsapp.NewCompleteLogin(identity, allowlist, codec, clock, tokens),

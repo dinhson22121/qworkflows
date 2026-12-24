@@ -3,28 +3,27 @@ package application
 import (
 	"context"
 	"sync"
-	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
 )
 
 type SessionEnds struct {
-	recheck time.Duration
-	mu      sync.Mutex
-	next    uint64
-	scopes  map[string]map[uint64]context.CancelFunc
+	mu     sync.Mutex
+	next   uint64
+	scopes map[string]map[uint64]context.CancelFunc
 }
 
-func NewSessionEnds(recheck time.Duration) *SessionEnds {
-	return &SessionEnds{recheck: recheck, scopes: map[string]map[uint64]context.CancelFunc{}}
+func NewSessionEnds() *SessionEnds {
+	return &SessionEnds{scopes: map[string]map[uint64]context.CancelFunc{}}
 }
 
-func (e *SessionEnds) Scope(parent context.Context, session domain.Session, allowed func() bool) context.Context {
+func (e *SessionEnds) Scope(parent context.Context, session domain.Session) (context.Context, func()) {
 	ctx, cancel := context.WithDeadline(parent, session.ExpiresAt)
 	key := e.add(session.ID, cancel)
-	context.AfterFunc(ctx, func() { e.remove(session.ID, key) })
-	go e.watchAllowlist(ctx, cancel, allowed)
-	return ctx
+	return ctx, func() {
+		cancel()
+		e.remove(session.ID, key)
+	}
 }
 
 func (e *SessionEnds) End(sessionID string) {
@@ -65,21 +64,5 @@ func (e *SessionEnds) remove(sessionID string, key uint64) {
 	delete(scopes, key)
 	if len(scopes) == 0 {
 		delete(e.scopes, sessionID)
-	}
-}
-
-func (e *SessionEnds) watchAllowlist(ctx context.Context, cancel context.CancelFunc, allowed func() bool) {
-	ticker := time.NewTicker(e.recheck)
-	defer ticker.Stop()
-	for {
-		select {
-		case <-ctx.Done():
-			return
-		case <-ticker.C:
-			if !allowed() {
-				cancel()
-				return
-			}
-		}
 	}
 }
