@@ -22,6 +22,7 @@ var useCaseErrors = []errorMapping{
 	{application.ErrSessionStopped, http.StatusConflict, codeSessionStopped},
 	{application.ErrUnknownRequest, http.StatusConflict, codeUnknownRequest},
 	{application.ErrInvalidAnswers, http.StatusBadRequest, codeInvalidAnswers},
+	{application.ErrInvalidDecision, http.StatusBadRequest, codeInvalidDecision},
 	{application.ErrLeadNotReady, http.StatusConflict, codeLeadNotReady},
 	{application.ErrLeadBusy, http.StatusConflict, codeLeadBusy},
 	{application.ErrUnsupportedPlatform, http.StatusNotImplemented, codeUnsupportedPlatform},

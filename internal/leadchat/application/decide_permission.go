@@ -10,6 +10,9 @@ func (c DecidePermission) Execute(user, id, requestID string, allow bool) error 
 	if err != nil {
 		return err
 	}
+	if _, question := sess.pendingQuestion(requestID); question && allow {
+		return ErrInvalidDecision
+	}
 	req, claimed := sess.claimPending(requestID)
 	if !claimed {
 		return ErrUnknownRequest

@@ -466,8 +466,9 @@ func agentUnpricedModels(a agentsapp.Summary, prices domain.PriceList) []string 
 	if len(a.Usage) > 0 {
 		var models []string
 		for rate, usage := range a.Usage {
-			if rate.Model != "" && usage.Total() > 0 && !prices.Has(rate.Model) {
-				models = append(models, rate.Model)
+			name := usageModelName(rate.Model, a.Model)
+			if name != "" && usage.Total() > 0 && !prices.Has(name) {
+				models = append(models, name)
 			}
 		}
 		return models

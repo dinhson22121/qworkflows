@@ -285,3 +285,94 @@ test('a tab that joins does not make the other tabs refresh', async () => {
   assert.equal(secondOpens, 0);
   [owner, second, third].forEach((tab) => tab.close());
 });
+
+describe('QWStream when the server refuses the stream', () => {
+  function refuse(source) {
+    source.readyState = 2;
+    source.emit('error');
+    source.readyState = 0;
+  }
+
+  function fakeTimers() {
+    const pending = new Map();
+    const delays = [];
+    let id = 0;
+    return {
+      delays,
+      pending,
+      setTimeout(fn, ms) { pending.set(++id, fn); delays.push(ms); return id; },
+      clearTimeout(timer) { pending.delete(timer); },
+      async run() {
+        for (const [timer, fn] of [...pending]) {
+          pending.delete(timer);
+          fn();
+        }
+        await flush();
+      },
+    };
+  }
+
+  function tabs(count, { locks = createFakeLocks() } = {}) {
+    const EventSource = createFakeEventSourceClass();
+    const BroadcastChannel = createChannelBus();
+    const timers = fakeTimers();
+    const opened = Array.from({ length: count }, () => streamMod.connect({
+      ...makeTabEnv({ locks, BroadcastChannel, EventSource }),
+      setTimeout: timers.setTimeout,
+      clearTimeout: timers.clearTimeout,
+    }));
+    const latest = () => EventSource.instances.at(-1);
+    const live = () => EventSource.instances.filter((source) => !source.closed);
+    return { opened, timers, latest, live, EventSource, close: () => opened.forEach((tab) => tab.close()) };
+  }
+
+  for (const [name, options] of [['shared', {}], ['without locks', { locks: null }]]) {
+    test(`${name}: reconnects with a doubling delay capped at 30 s and starts over after open`, async () => {
+      const h = tabs(1, options);
+      await flush();
+      for (let i = 0; i < 7; i++) {
+        refuse(h.latest());
+        assert.equal(h.live().length, 0);
+        await h.timers.run();
+      }
+      h.latest().emit('open');
+      refuse(h.latest());
+
+      assert.deepEqual(h.timers.delays, [1000, 2000, 4000, 8000, 16000, 30000, 30000, 1000]);
+      h.close();
+    });
+  }
+
+  test('the lock is released, so another tab opens the stream, and only one stays open', async () => {
+    const h = tabs(3);
+    await flush();
+    refuse(h.latest());
+    await flush();
+
+    assert.equal(h.EventSource.instances.length, 2);
+    assert.equal(h.live().length, 1);
+    await h.timers.run();
+    assert.equal(h.live().length, 1);
+    h.close();
+  });
+
+  test('a network error that the browser retries itself is left alone', async () => {
+    const h = tabs(1);
+    await flush();
+    h.latest().emit('error');
+
+    assert.equal(h.latest().closed, false);
+    assert.equal(h.timers.delays.length, 0);
+    h.close();
+  });
+
+  test('a closed connection never reconnects', async () => {
+    const h = tabs(1);
+    await flush();
+    refuse(h.latest());
+    h.close();
+    await h.timers.run();
+
+    assert.equal(h.EventSource.instances.length, 1);
+  });
+});

@@ -185,6 +185,14 @@ func TestDecideMapsUnknownRequestToConflict(t *testing.T) {
 	assertStatus(t, rec, http.StatusConflict, codeUnknownRequest)
 }
 
+func TestDecideMapsAllowOnAQuestionToBadRequest(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Decide = fakeDecide{calls: &fakeCalls{}, err: application.ErrInvalidDecision}
+	})
+	rec := env.postJSON(t, pathPermission, jsonAllowBody)
+	assertStatus(t, rec, http.StatusBadRequest, codeInvalidDecision)
+}
+
 func TestDecideAnswerForwardsAnswers(t *testing.T) {
 	answers := []domain.QuestionAnswer{}
 	env := newEnv(t, func(d *Deps) {

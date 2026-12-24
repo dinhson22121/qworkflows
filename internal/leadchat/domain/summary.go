@@ -16,12 +16,20 @@ const (
 )
 
 func Summarize(req ToolRequest) string {
-	return SummarizeRedacted(req, keepText)
+	return SummarizeText(summaryText(req))
+}
+
+func SummarizeText(text string) string {
+	return SummarizeTextRedacted(text, keepText)
 }
 
 func SummarizeRedacted(req ToolRequest, redact func(string) string) string {
-	text := escapeHiddenChars(strings.Join(strings.Fields(summaryText(req)), " "))
-	return Truncate(redact(prefixRunes(text, maxSummaryRunes+redactSpanRunes)), maxSummaryRunes)
+	return SummarizeTextRedacted(summaryText(req), redact)
+}
+
+func SummarizeTextRedacted(text string, redact func(string) string) string {
+	normalized := escapeHiddenChars(strings.Join(strings.Fields(text), " "))
+	return Truncate(redact(prefixRunes(normalized, maxSummaryRunes+redactSpanRunes)), maxSummaryRunes)
 }
 
 func keepText(text string) string {
