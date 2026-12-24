@@ -86,6 +86,7 @@ func New(cfg config.Config) (*App, error) {
 	leadchatapi.Register(mux, chat.deps)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
+	handler = web.CanonicalHost(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler)
 	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, chat.run}}, nil
 }
