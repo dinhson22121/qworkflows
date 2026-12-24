@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
@@ -44,7 +45,9 @@ func RequireAuth(deps Deps, mux *http.ServeMux) func(http.Handler) http.Handler 
 				rejectSession(w, r, cookies, err)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), sessionContextKey{}, session)))
+			ctx := context.WithValue(r.Context(), sessionContextKey{}, session)
+			ctx = web.WithAccount(ctx, web.Account{Name: session.Name, Email: session.Email})
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
 }

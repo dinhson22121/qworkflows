@@ -88,10 +88,10 @@
     </nav>
     {{end}}
     {{else if eq .TotalKnown 0}}
-    <div class="qw-empty"><span class="qw-art qw-art-book" aria-hidden="true"></span><p>{{call .T "history.empty.none"}}</p></div>
+    <div class="qw-empty">{{template "empty_icon"}}<p>{{call .T "history.empty.none"}}</p></div>
     {{else}}
     <div class="qw-empty">
-      <span class="qw-art qw-art-book" aria-hidden="true"></span>
+      {{template "empty_icon"}}
       <p>{{call .T "history.empty.no_match"}}</p>
       <a class="hist-clear" href="/history">{{call .T "history.filter.clear"}}</a>
     </div>
