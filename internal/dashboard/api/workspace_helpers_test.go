@@ -192,7 +192,7 @@ func TestCompanionKeepsAgentStateWithoutWaitingLead(t *testing.T) {
 
 func TestConsoleViewsShowSeconds(t *testing.T) {
 	page := testPage(t, i18n.EN)
-	at := time.Date(2026, 12, 24, 9, 5, 7, 0, time.UTC)
+	at := time.Date(2026, 12, 24, 9, 5, 7, 0, time.Local)
 
 	views := consoleViews(page, []application.ConsoleLine{{At: at, Type: "lead", Detail: "run tests"}})
 
@@ -218,5 +218,19 @@ func TestPanelStateHighlightsChatNavOnlyInChatMode(t *testing.T) {
 	}
 	if got := (panelState{open: true, terminal: true}).nav(); got != navWorkspace {
 		t.Fatalf("terminal panel nav = %q, want %q", got, navWorkspace)
+	}
+}
+
+func TestConsoleViewsUseLocalTime(t *testing.T) {
+	page := testPage(t, i18n.EN)
+	original := time.Local
+	time.Local = time.FixedZone("UTC+7", 7*3600)
+	t.Cleanup(func() { time.Local = original })
+	at := time.Date(2026, 12, 24, 2, 5, 7, 0, time.UTC)
+
+	views := consoleViews(page, []application.ConsoleLine{{At: at, Type: "lead", Detail: "run tests"}})
+
+	if !strings.Contains(views[0].Text, "[09:05:07]") {
+		t.Fatalf("console line = %q, want local time 09:05:07", views[0].Text)
 	}
 }

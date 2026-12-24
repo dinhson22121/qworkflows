@@ -19,7 +19,7 @@ func consoleViews(page web.Page, lines []application.ConsoleLine) []consoleLineV
 			text = page.T(keyActivityPrefix + line.Kind)
 		}
 		views = append(views, consoleLineView{
-			Text: "[" + line.At.Format(consoleTimeLayout) + "] " + typeLabel(page, line.Type) + ": " + text,
+			Text: "[" + line.At.Local().Format(consoleTimeLayout) + "] " + typeLabel(page, line.Type) + ": " + text,
 		})
 	}
 	return views
