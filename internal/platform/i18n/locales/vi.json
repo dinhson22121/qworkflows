@@ -360,7 +360,7 @@
   "overview.v2.running.title": "Văn phòng đang chạy",
   "overview.v2.running.value": "%d đang chạy",
   "overview.v2.running.empty": "Sẵn sàng nhận việc",
-  "overview.v2.running.link": "Mở Không gian làm việc →",
+  "overview.v2.running.link": "Mở Workspace →",
   "overview.v2.waiting.title": "Cần chú ý",
   "overview.v2.waiting.value": "%d đang chờ",
   "overview.v2.waiting.empty": "Không có yêu cầu chờ duyệt",

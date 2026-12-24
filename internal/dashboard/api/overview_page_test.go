@@ -10,11 +10,8 @@ import (
 
 func TestOverviewRendersV2SectionsAndEscapesXSS(t *testing.T) {
 	fake := &fakeOverview{overview: richOverview()}
-	chat := &fakeChatPanel{result: ChatPanelResult{
-		WaitingCLI:       map[string]bool{"agent-1": true},
-		LeadByCLISession: map[string]string{"agent-1": "lead-9"},
-	}}
-	rec := get(t, newTestHandlerWithChat(t, fake, chat), "/", map[string]string{"Accept-Language": "en"})
+	leads := fakeWaitingLeads{{LeadID: "lead-9", CLISessionID: "agent-1"}}
+	rec := get(t, newTestHandlerWithLeads(t, fake, leads), "/", map[string]string{"Accept-Language": "en"})
 
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d, want 200", rec.Code)

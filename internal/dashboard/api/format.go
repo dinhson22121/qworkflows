@@ -99,13 +99,14 @@ const (
 )
 
 func typeLabel(page web.Page, agentType string) string {
-	if agentType == agentTypeSelf {
-		agentType = agentTypeGeneral
+	trimmed := strings.TrimSpace(agentType)
+	if trimmed == "" || trimmed == agentTypeSelf {
+		trimmed = agentTypeGeneral
 	}
-	if label := translated(page, keyTypePrefix+agentType); label != "" {
+	if label := translated(page, keyTypePrefix+trimmed); label != "" {
 		return label
 	}
-	return agentType
+	return trimmed
 }
 
 type activityView struct {

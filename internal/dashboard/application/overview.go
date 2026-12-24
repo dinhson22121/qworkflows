@@ -36,16 +36,16 @@ const (
 )
 
 type Overview struct {
-	RunningCount   int
-	LeadCount      int
-	SubagentCount  int
-	WaitingCount   int
-	UnpricedModels []string
-	Desks          []FloorDesk
-	OverflowAgents int
-	Sources        []DataSource
-	Companion      Companion
-	Projects       []RecentProject
+	RunningCount    int
+	LeadCount       int
+	SubagentCount   int
+	WaitingAgentIDs []string
+	UnpricedModels  []string
+	Desks           []FloorDesk
+	OverflowAgents  int
+	Sources         []DataSource
+	Companion       Companion
+	Projects        []RecentProject
 }
 
 type FloorDesk struct {

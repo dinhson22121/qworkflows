@@ -12,6 +12,7 @@ import (
 const (
 	maxFloorDesks     = 6
 	studioDeskCount   = 2
+	minFullRowProject = 3
 	maxRecentProjects = 6
 	zoneLeadStudio    = "studio"
 	zoneSubagentBay   = "bay"
@@ -26,34 +27,34 @@ type BuildOverview struct {
 func (b BuildOverview) Execute(now time.Time) Overview {
 	all := b.Agents.Execute(now)
 	running := filterAgents(all, isRunning)
-	leads, subs, waiting := countRunningKinds(running)
+	leads, subs, waitingIDs := countRunningKinds(running)
 	desks, overflow := assignFloorDesks(running)
 	return Overview{
-		RunningCount:   len(running),
-		LeadCount:      leads,
-		SubagentCount:  subs,
-		WaitingCount:   waiting,
-		UnpricedModels: findUnpricedModels(all, b.Prices),
-		Desks:          desks,
-		OverflowAgents: overflow,
-		Sources:        buildSourceStatuses(b.Sources, all),
-		Companion:      buildCompanion(running, all, now),
-		Projects:       buildRecentProjects(all),
+		RunningCount:    len(running),
+		LeadCount:       leads,
+		SubagentCount:   subs,
+		WaitingAgentIDs: waitingIDs,
+		UnpricedModels:  findUnpricedModels(all, b.Prices),
+		Desks:           desks,
+		OverflowAgents:  overflow,
+		Sources:         buildSourceStatuses(b.Sources, all),
+		Companion:       buildCompanion(running, all, now),
+		Projects:        buildRecentProjects(all),
 	}
 }
 
-func countRunningKinds(running []agentsapp.Summary) (leads, subs, waiting int) {
+func countRunningKinds(running []agentsapp.Summary) (leads, subs int, waitingIDs []string) {
 	for _, agent := range running {
 		if agent.Kind == agentsapp.KindLead {
 			leads++
 		} else {
 			subs++
 		}
-		if agent.Activity.Kind == "waiting" {
-			waiting++
+		if agent.Activity.Kind == agentsapp.ActivityWaiting {
+			waitingIDs = append(waitingIDs, agent.ID)
 		}
 	}
-	return leads, subs, waiting
+	return leads, subs, waitingIDs
 }
 
 func findUnpricedModels(all []agentsapp.Summary, prices domain.PriceList) []string {
@@ -223,8 +224,10 @@ func buildRecentProjects(all []agentsapp.Summary) []RecentProject {
 		}
 		return projects[i].Name < projects[j].Name
 	})
-	if len(projects) > maxRecentProjects {
+	if len(projects) >= maxRecentProjects {
 		projects = projects[:maxRecentProjects]
+	} else if len(projects) > minFullRowProject {
+		projects = projects[:minFullRowProject]
 	}
 	return projects
 }

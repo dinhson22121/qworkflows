@@ -1,12 +1,11 @@
-package app
+package infrastructure
 
 import (
 	"os"
 	"path/filepath"
 	"testing"
 
-	dashboardapp "github.com/dinhson22121/qworkflows/internal/dashboard/application"
-	"github.com/dinhson22121/qworkflows/internal/platform/config"
+	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 )
 
 func TestSourceInspectorListsConfiguredSourcesAndSandboxes(t *testing.T) {
@@ -23,22 +22,23 @@ func TestSourceInspectorListsConfiguredSourcesAndSandboxes(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	got := sourceInspector{cfg: config.Config{
+	got := SourceInspector{
 		TranscriptsDir: transcripts,
 		AgyDir:         filepath.Join(root, "missing-agy"),
 		SandboxesDir:   sandboxes,
-	}}.Sources()
+		HomeDir:        root,
+	}.Sources()
 
 	if len(got) != 3 {
 		t.Fatalf("len(sources) = %d, want 3: %+v", len(got), got)
 	}
-	if got[0].Kind != dashboardapp.SourceKindClaude || !got[0].Available {
+	if got[0].Kind != application.SourceKindClaude || !got[0].Available || got[0].Path != "~/projects" {
 		t.Errorf("claude source = %+v", got[0])
 	}
-	if got[1].Kind != dashboardapp.SourceKindAgy || got[1].Available {
+	if got[1].Kind != application.SourceKindAgy || got[1].Available || got[1].Path != "~/missing-agy" {
 		t.Errorf("agy source = %+v", got[1])
 	}
-	if got[2].Kind != dashboardapp.SourceKindSandbox || got[2].Name != "box-b" || !got[2].Available {
+	if got[2].Kind != application.SourceKindSandbox || got[2].Name != "box-b" || !got[2].Available || got[2].Path != "~/sandboxes/box-b" {
 		t.Errorf("sandbox source = %+v", got[2])
 	}
 }

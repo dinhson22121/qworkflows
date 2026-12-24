@@ -23,9 +23,18 @@ type OverviewUseCase interface {
 	Execute(now time.Time) application.Overview
 }
 
+type WaitingLead struct {
+	LeadID       string
+	CLISessionID string
+}
+
+type WaitingLeadLister interface {
+	WaitingLeads(r *http.Request) []WaitingLead
+}
+
 type Deps struct {
 	Overview OverviewUseCase
-	Chat     ChatPanel
+	Leads    WaitingLeadLister
 	Renderer *web.Renderer
 	Bundle   *i18n.Bundle
 	Now      func() time.Time

@@ -2,6 +2,7 @@ package api
 
 import (
 	"net/url"
+	"sort"
 	"strings"
 	"time"
 
@@ -11,7 +12,6 @@ import (
 
 const (
 	chatPath        = "/chat"
-	projectTimeForm = "01/02 15:04"
 	maxUnpricedNote = 3
 )
 
@@ -40,6 +40,7 @@ type overviewView struct {
 type floorDeskView struct {
 	SlotClass   string
 	Href        string
+	Title       string
 	Type        string
 	Model       string
 	ModelID     string
@@ -48,11 +49,11 @@ type floorDeskView struct {
 }
 
 type sourceStatusView struct {
-	Name         string
-	Path         string
-	Available    bool
-	StateLabel   string
-	LastActivity string
+	Name       string
+	Path       string
+	Title      string
+	Available  bool
+	StateLabel string
 }
 
 type recentProjectView struct {
@@ -62,8 +63,9 @@ type recentProjectView struct {
 	HistoryHref string
 }
 
-func newOverviewView(page web.Page, ov application.Overview, chat ChatPanelResult, now time.Time) overviewView {
-	waitingCount, waitingHref := waitingSummary(ov, chat)
+func newOverviewView(page web.Page, ov application.Overview, waitingLeads []WaitingLead, now time.Time) overviewView {
+	chat := chatResultFromWaitingLeads(waitingLeads)
+	waitingCount, waitingHref := waitingSummary(ov.WaitingAgentIDs, waitingLeads)
 	unpricedVal, unpricedNote, unpricedWarn := unpricedSummary(page, ov.UnpricedModels)
 	sources, lastSync := sourceStatusViews(page, ov.Sources, now)
 	return overviewView{
@@ -89,6 +91,25 @@ func newOverviewView(page web.Page, ov application.Overview, chat ChatPanelResul
 	}
 }
 
+func chatResultFromWaitingLeads(leads []WaitingLead) ChatPanelResult {
+	if len(leads) == 0 {
+		return ChatPanelResult{}
+	}
+	res := ChatPanelResult{
+		WaitingCLI:       make(map[string]bool, len(leads)),
+		LeadByCLISession: make(map[string]string, len(leads)),
+	}
+	for _, wl := range leads {
+		key := wl.CLISessionID
+		if key == "" {
+			key = wl.LeadID
+		}
+		res.WaitingCLI[key] = true
+		res.LeadByCLISession[key] = wl.LeadID
+	}
+	return res
+}
+
 func stateChipLabel(page web.Page, running int) string {
 	if running == 0 {
 		return page.T("overview.v2.state.idle")
@@ -107,19 +128,30 @@ func runningNoteLabel(page web.Page, ov application.Overview) string {
 	)
 }
 
-func waitingSummary(ov application.Overview, chat ChatPanelResult) (int, string) {
-	leadWaiting := 0
-	for _, waiting := range chat.WaitingCLI {
-		if waiting {
-			leadWaiting++
+func waitingSummary(waitingAgentIDs []string, waitingLeads []WaitingLead) (int, string) {
+	seen := make(map[string]struct{}, len(waitingAgentIDs)+len(waitingLeads))
+	for _, id := range waitingAgentIDs {
+		if id != "" {
+			seen[id] = struct{}{}
 		}
 	}
-	total := max(ov.WaitingCount, leadWaiting)
-	if leadID, ok := waitingLead(chat); ok {
-		return total, chatPath + "?lead=" + url.QueryEscape(leadID)
+	leadIDs := make([]string, 0, len(waitingLeads))
+	for _, wl := range waitingLeads {
+		key := wl.CLISessionID
+		if key == "" {
+			key = "lead:" + wl.LeadID
+		}
+		seen[key] = struct{}{}
+		if wl.LeadID != "" {
+			leadIDs = append(leadIDs, wl.LeadID)
+		}
 	}
-	if total > 0 {
-		return total, workspacePath
+	sort.Strings(leadIDs)
+	if len(leadIDs) > 0 {
+		return len(seen), chatPath + "?lead=" + url.QueryEscape(leadIDs[0])
+	}
+	if len(seen) > 0 {
+		return len(seen), workspacePath
 	}
 	return 0, ""
 }
@@ -163,14 +195,18 @@ func floorOverflowLabel(page web.Page, overflow int) string {
 func floorDeskViews(page web.Page, desks []application.FloorDesk, now time.Time) []floorDeskView {
 	out := make([]floorDeskView, 0, len(desks))
 	for _, d := range desks {
+		role := typeLabel(page, d.Type)
+		model := agentModelLabel(page, d.Model, d.Family)
+		act := activityOf(page, d.Activity, now)
 		out = append(out, floorDeskView{
 			SlotClass:   "ov-desk-" + string(rune('0'+d.Slot)),
 			Href:        chatPath + "?agent=" + url.QueryEscape(d.ID),
-			Type:        typeLabel(page, d.Type),
-			Model:       agentModelLabel(page, d.Model, d.Family),
+			Title:       strings.TrimSpace(role + " " + model + " · " + act.Label),
+			Type:        role,
+			Model:       model,
 			ModelID:     d.Model,
 			FamilyClass: familyClass(d.Family),
-			Activity:    activityOf(page, d.Activity, now),
+			Activity:    act,
 		})
 	}
 	return out
@@ -184,19 +220,19 @@ func sourceStatusViews(page web.Page, sources []application.DataSource, now time
 		if s.Available {
 			stateKey = "source.reading"
 		}
-		lastAct := ""
+		title := s.Path
 		if !s.LastActivity.IsZero() {
-			lastAct = page.Dur(now.Sub(s.LastActivity))
+			title = s.Path + dotSeparator + page.Dur(now.Sub(s.LastActivity))
 			if s.LastActivity.After(newest) {
 				newest = s.LastActivity
 			}
 		}
 		out = append(out, sourceStatusView{
-			Name:         sourceDisplayName(s),
-			Path:         s.Path,
-			Available:    s.Available,
-			StateLabel:   page.T(stateKey),
-			LastActivity: lastAct,
+			Name:       sourceDisplayName(s),
+			Path:       s.Path,
+			Title:      title,
+			Available:  s.Available,
+			StateLabel: page.T(stateKey),
 		})
 	}
 	lastSync := ""
@@ -226,7 +262,7 @@ func recentProjectViews(page web.Page, projects []application.RecentProject) []r
 		}
 		out = append(out, recentProjectView{
 			Name:        p.Name,
-			LastActive:  page.T("overview.v2.projects.active", p.LastActivity.Local().Format(projectTimeForm)),
+			LastActive:  page.T("overview.v2.projects.active", page.DateTime(p.LastActivity)),
 			ChatHref:    chatHref,
 			HistoryHref: historyPath + "?project=" + url.QueryEscape(p.Name),
 		})

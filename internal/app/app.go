@@ -79,7 +79,7 @@ func New(cfg config.Config) (*App, error) {
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
 	chatPanel := chatPanelAdapter{panel: leadchatapi.NewPanel(chat.deps)}
-	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle, chatPanel))
+	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle, chat.deps.List))
 	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle, chatPanel))
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))

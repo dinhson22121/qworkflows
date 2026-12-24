@@ -29,11 +29,11 @@ func (f *fakeOverview) Execute(now time.Time) application.Overview {
 
 func richOverview() application.Overview {
 	return application.Overview{
-		RunningCount:   7,
-		LeadCount:      2,
-		SubagentCount:  5,
-		WaitingCount:   1,
-		UnpricedModels: []string{"gemini-4-neon", "custom-model"},
+		RunningCount:    7,
+		LeadCount:       2,
+		SubagentCount:   5,
+		WaitingAgentIDs: []string{"agent-1"},
+		UnpricedModels:  []string{"gemini-4-neon", "custom-model"},
 		Desks: []application.FloorDesk{
 			{Slot: 0, Zone: "studio", ID: "agent-1", Type: "lead", IsLead: true, Family: "opus", Model: "claude-opus-4-6", Activity: application.Activity{Kind: "waiting", Since: testNow}},
 			{Slot: 2, Zone: "bay", ID: "agent-2", Type: "general-purpose", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing", Since: testNow.Add(-20 * time.Second)}},
@@ -74,17 +74,23 @@ func mustRenderer(t *testing.T) *web.Renderer {
 	return renderer
 }
 
-func newTestHandler(t *testing.T, usecase OverviewUseCase) http.Handler {
-	t.Helper()
-	return newTestHandlerWithChat(t, usecase, nil)
+type fakeWaitingLeads []WaitingLead
+
+func (f fakeWaitingLeads) WaitingLeads(_ *http.Request) []WaitingLead {
+	return f
 }
 
-func newTestHandlerWithChat(t *testing.T, usecase OverviewUseCase, chat ChatPanel) http.Handler {
+func newTestHandler(t *testing.T, usecase OverviewUseCase) http.Handler {
+	t.Helper()
+	return newTestHandlerWithLeads(t, usecase, nil)
+}
+
+func newTestHandlerWithLeads(t *testing.T, usecase OverviewUseCase, leads WaitingLeadLister) http.Handler {
 	t.Helper()
 	mux := http.NewServeMux()
 	Register(mux, Deps{
 		Overview: usecase,
-		Chat:     chat,
+		Leads:    leads,
 		Renderer: mustRenderer(t),
 		Bundle:   mustBundle(t),
 		Now:      func() time.Time { return testNow },

@@ -10,7 +10,7 @@
     </div>
     <div class="ov-head-right">
       <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
-      <span id="ws-head-live" class="ov-state-chip{{if .HasRunning}} is-running{{end}}">{{.StateChip}}</span>
+      <span id="ov-state-wrap"><span class="ov-state-chip{{if .HasRunning}} is-running{{end}}">{{.StateChip}}</span></span>
     </div>
   </header>
 
@@ -53,11 +53,11 @@
             {{if .Desks}}
             <div class="ov-desks">
               {{range .Desks}}
-              <a class="ov-desk-chip {{.SlotClass}}" href="{{.Href}}">
+              <a class="ov-desk-chip {{.SlotClass}}" href="{{.Href}}" title="{{.Title}}">
                 <span class="ov-desk-top">
                   <span class="ov-desk-dot {{.FamilyClass}}" aria-hidden="true"></span>
                   <strong class="ov-desk-type">{{.Type}}</strong>
-                  <span class="ov-desk-model" title="{{.ModelID}}">{{.Model}}</span>
+                  <span class="ov-desk-model">{{.Model}}</span>
                 </span>
                 <span class="ov-desk-act">{{.Activity.Label}}</span>
               </a>
@@ -75,12 +75,11 @@
         </header>
         <ul class="ov-source-list">
           {{range .Sources}}
-          <li class="ov-source-item">
-            <div class="ov-source-info">
+          <li class="ov-source-item" title="{{.Title}}">
+            <span class="ov-source-info">
               <strong class="ov-source-name">{{.Name}}</strong>
               <span class="ov-source-path">{{.Path}}</span>
-              {{if .LastActivity}}<span class="ov-source-age">{{.LastActivity}}</span>{{end}}
-            </div>
+            </span>
             <span class="ov-source-state{{if .Available}} is-ok{{else}} is-missing{{end}}">{{.StateLabel}}</span>
           </li>
           {{end}}

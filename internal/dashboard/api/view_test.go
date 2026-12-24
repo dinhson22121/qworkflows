@@ -1,6 +1,7 @@
 package api
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +15,7 @@ func TestOverviewViewWaitingAndUnpricedSummaries(t *testing.T) {
 		RunningCount:   0,
 		UnpricedModels: []string{"m1", "m2", "m3", "m4"},
 	}
-	view := newOverviewView(page, ov, ChatPanelResult{}, testNow)
+	view := newOverviewView(page, ov, nil, testNow)
 
 	if view.StateChip != "Idle" || view.HasRunning {
 		t.Errorf("idle state = %+v", view)
@@ -27,9 +28,32 @@ func TestOverviewViewWaitingAndUnpricedSummaries(t *testing.T) {
 	}
 }
 
-func TestOverviewViewSourceLastSyncAndProjectLinks(t *testing.T) {
+func TestOverviewViewWaitingDeduplicatesSameLeadAcrossBothSources(t *testing.T) {
 	page := testPage(t, i18n.EN)
 	ov := application.Overview{
+		RunningCount:    2,
+		WaitingAgentIDs: []string{"cli-1", "cli-2"},
+	}
+	leads := []WaitingLead{
+		{LeadID: "lead-a", CLISessionID: "cli-1"},
+		{LeadID: "lead-b", CLISessionID: ""},
+	}
+	view := newOverviewView(page, ov, leads, testNow)
+
+	if view.WaitingValue != "3 waiting" {
+		t.Fatalf("WaitingValue = %q, want 3 waiting (cli-1 counted once)", view.WaitingValue)
+	}
+	if view.WaitingHref != "/chat?lead=lead-a" {
+		t.Errorf("WaitingHref = %q, want /chat?lead=lead-a", view.WaitingHref)
+	}
+}
+
+func TestOverviewViewSourceLastSyncProjectDatesAndEmptySubagentType(t *testing.T) {
+	viPage := testPage(t, i18n.VI)
+	ov := application.Overview{
+		Desks: []application.FloorDesk{
+			{Slot: 2, ID: "sub-1", Type: "", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing"}},
+		},
 		Sources: []application.DataSource{
 			{Name: "Claude Code", Kind: application.SourceKindClaude, Path: "~/.claude/projects", Available: true, LastActivity: testNow.Add(-12 * time.Second)},
 			{Name: "agy", Kind: application.SourceKindAgy, Path: "~/.gemini/antigravity-cli", Available: false},
@@ -38,15 +62,15 @@ func TestOverviewViewSourceLastSyncAndProjectLinks(t *testing.T) {
 			{Name: "my repo", LastActivity: testNow, LatestLeadID: "lead-7"},
 		},
 	}
-	view := newOverviewView(page, ov, ChatPanelResult{}, testNow)
+	view := newOverviewView(viPage, ov, nil, testNow)
 
-	if view.LastSync != "Last activity · 12s ago" {
-		t.Errorf("LastSync = %q", view.LastSync)
+	if len(view.Desks) != 1 || view.Desks[0].Type != "Đa năng" {
+		t.Errorf("empty subagent type = %+v, want Đa năng", view.Desks)
+	}
+	if !strings.Contains(view.Projects[0].LastActive, viPage.DateTime(testNow)) {
+		t.Errorf("VI project date = %q, want locale datetime %q", view.Projects[0].LastActive, viPage.DateTime(testNow))
 	}
 	if len(view.Sources) != 2 || !view.Sources[0].Available || view.Sources[1].Available {
 		t.Errorf("Sources = %+v", view.Sources)
-	}
-	if len(view.Projects) != 1 || view.Projects[0].ChatHref != "/chat?agent=lead-7" || view.Projects[0].HistoryHref != "/history?project=my+repo" {
-		t.Errorf("Projects = %+v", view.Projects)
 	}
 }

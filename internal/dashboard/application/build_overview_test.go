@@ -22,7 +22,7 @@ func TestBuildOverviewEmptyState(t *testing.T) {
 		Prices: domain.APIListPrices(),
 	}.Execute(testNow)
 
-	if ov.RunningCount != 0 || ov.WaitingCount != 0 || ov.OverflowAgents != 0 {
+	if ov.RunningCount != 0 || len(ov.WaitingAgentIDs) != 0 || ov.OverflowAgents != 0 {
 		t.Fatalf("counts = %+v, want all zero", ov)
 	}
 	if len(ov.UnpricedModels) != 0 || len(ov.Desks) != 0 || len(ov.Sources) != 0 || len(ov.Projects) != 0 {
@@ -47,12 +47,12 @@ func TestBuildOverviewDesksPlacementAndOverflow(t *testing.T) {
 			agents[i].Kind = agentsapp.KindSubagent
 		}
 	}
-	agents[0].Activity = Activity{Kind: "waiting"}
+	agents[0].Activity = Activity{Kind: agentsapp.ActivityWaiting}
 
 	ov := BuildOverview{Agents: fakeAgents{agents: agents}, Prices: domain.APIListPrices()}.Execute(testNow)
 
-	if ov.RunningCount != 7 || ov.LeadCount != 2 || ov.SubagentCount != 5 || ov.WaitingCount != 1 {
-		t.Fatalf("counts = running:%d leads:%d subs:%d waiting:%d", ov.RunningCount, ov.LeadCount, ov.SubagentCount, ov.WaitingCount)
+	if ov.RunningCount != 7 || ov.LeadCount != 2 || ov.SubagentCount != 5 || len(ov.WaitingAgentIDs) != 1 || ov.WaitingAgentIDs[0] != "lead-1" {
+		t.Fatalf("counts = running:%d leads:%d subs:%d waiting:%v", ov.RunningCount, ov.LeadCount, ov.SubagentCount, ov.WaitingAgentIDs)
 	}
 	if len(ov.Desks) != 6 || ov.OverflowAgents != 1 {
 		t.Fatalf("desks=%d overflow=%d, want 6 and 1", len(ov.Desks), ov.OverflowAgents)

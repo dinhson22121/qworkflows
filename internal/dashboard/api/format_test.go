@@ -23,7 +23,8 @@ func testPage(t *testing.T, lang i18n.Lang) web.Page {
 		Money: func(usd float64) string {
 			return bundle.Money(lang, usd)
 		},
-		Dur: func(d time.Duration) string { return bundle.Duration(lang, d) },
+		Dur:      func(d time.Duration) string { return bundle.Duration(lang, d) },
+		DateTime: func(at time.Time) string { return bundle.DateTime(lang, at) },
 	}
 }
 

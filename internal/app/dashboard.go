@@ -2,10 +2,6 @@ package app
 
 import (
 	"net/http"
-	"os"
-	"path/filepath"
-	"sort"
-	"strings"
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -14,88 +10,51 @@ import (
 	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 	dashboardinfra "github.com/dinhson22121/qworkflows/internal/dashboard/infrastructure"
 	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
+	leadchatdomain "github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, chat dashboardapi.ChatPanel) dashboardapi.Deps {
+func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, leads leadchatapi.ListUseCase) dashboardapi.Deps {
 	overview := dashboardapp.BuildOverview{
-		Agents:  agents,
-		Prices:  pricesFrom(cfg),
-		Sources: sourceInspector{cfg: cfg},
-	}
-	return dashboardapi.Deps{Overview: overview, Chat: chat, Renderer: renderer, Bundle: bundle, Now: time.Now}
-}
-
-type sourceInspector struct {
-	cfg config.Config
-}
-
-func (s sourceInspector) Sources() []dashboardapp.DataSource {
-	home, _ := os.UserHomeDir()
-	sources := []dashboardapp.DataSource{
-		{
-			Name:      "Claude Code",
-			Kind:      dashboardapp.SourceKindClaude,
-			Path:      shortenHomePath(s.cfg.TranscriptsDir, home),
-			Available: dirExists(s.cfg.TranscriptsDir),
-		},
-		{
-			Name:      "agy",
-			Kind:      dashboardapp.SourceKindAgy,
-			Path:      shortenHomePath(s.cfg.AgyDir, home),
-			Available: dirExists(s.cfg.AgyDir),
+		Agents: agents,
+		Prices: pricesFrom(cfg),
+		Sources: dashboardinfra.SourceInspector{
+			TranscriptsDir: cfg.TranscriptsDir,
+			AgyDir:         cfg.AgyDir,
+			SandboxesDir:   cfg.SandboxesDir,
 		},
 	}
-	for _, name := range listSandboxDirs(s.cfg.SandboxesDir) {
-		dir := filepath.Join(s.cfg.SandboxesDir, name)
-		sources = append(sources, dashboardapp.DataSource{
-			Name:      name,
-			Kind:      dashboardapp.SourceKindSandbox,
-			Path:      shortenHomePath(dir, home),
-			Available: true,
-		})
+	return dashboardapi.Deps{
+		Overview: overview,
+		Leads:    waitingLeadAdapter{list: leads},
+		Renderer: renderer,
+		Bundle:   bundle,
+		Now:      time.Now,
 	}
-	return sources
 }
 
-func dirExists(path string) bool {
-	if strings.TrimSpace(path) == "" {
-		return false
-	}
-	info, err := os.Stat(path)
-	return err == nil && info.IsDir()
+type waitingLeadAdapter struct {
+	list leadchatapi.ListUseCase
 }
 
-func listSandboxDirs(root string) []string {
-	entries, err := os.ReadDir(root)
-	if err != nil {
+func (a waitingLeadAdapter) WaitingLeads(r *http.Request) []dashboardapi.WaitingLead {
+	user := sessionEmail(r)
+	if user == "" {
 		return nil
 	}
-	var names []string
-	for _, entry := range entries {
-		if entry.IsDir() && !strings.HasPrefix(entry.Name(), ".") {
-			names = append(names, entry.Name())
+	sessions := a.list.Execute(user)
+	out := make([]dashboardapi.WaitingLead, 0, len(sessions))
+	for _, sess := range sessions {
+		if sess.State == leadchatdomain.StateWaitingApproval {
+			out = append(out, dashboardapi.WaitingLead{
+				LeadID:       sess.ID,
+				CLISessionID: sess.CLISessionID,
+			})
 		}
 	}
-	sort.Strings(names)
-	return names
-}
-
-func shortenHomePath(path, home string) string {
-	clean := filepath.Clean(path)
-	if home == "" {
-		return clean
-	}
-	cleanHome := filepath.Clean(home)
-	if clean == cleanHome {
-		return "~"
-	}
-	if strings.HasPrefix(clean, cleanHome+string(filepath.Separator)) {
-		return "~" + strings.TrimPrefix(clean, cleanHome)
-	}
-	return clean
+	return out
 }
 
 func pricesFrom(cfg config.Config) dashboarddomain.PriceList {
