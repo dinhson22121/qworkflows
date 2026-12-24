@@ -70,7 +70,7 @@ func newAgentPageView(page web.Page, s application.Summary) agentPageView {
 		FamilyClass:   familyClass(s.ModelFamily),
 		Heading:       model + " · " + headingType(s),
 		HeadingID:     s.Model,
-		Subtitle:      joinNonEmpty(domain.Redact(s.Description), s.Project),
+		Subtitle:      joinNonEmpty(s.Description, s.Project),
 		Status:        s.Status,
 		StatusLabel:   translate(agentStatusKey(s.Status)),
 		LabelRunning:  translate(keyStatusRunning),

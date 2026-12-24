@@ -137,7 +137,7 @@ func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce 
 	if !event.Has(fsnotify.Create) && !event.Has(fsnotify.Write) {
 		return
 	}
-	if event.Has(fsnotify.Create) && isDir(path) {
+	if event.Has(fsnotify.Create) && w.isDirEntry(path) {
 		w.adoptDir(fsw, path)
 		return
 	}

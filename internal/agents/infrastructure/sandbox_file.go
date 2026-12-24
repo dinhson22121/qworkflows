@@ -26,6 +26,18 @@ func openInside(root, path string) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("open sandbox file: %w", err)
 	}
+	return requireRegular(file)
+}
+
+func openRegularFile(path string) (*os.File, error) {
+	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	if err != nil {
+		return nil, err
+	}
+	return requireRegular(file)
+}
+
+func requireRegular(file *os.File) (*os.File, error) {
 	info, err := file.Stat()
 	if err == nil && !info.Mode().IsRegular() {
 		err = errNotRegularFile

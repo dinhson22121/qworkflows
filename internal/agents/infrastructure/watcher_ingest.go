@@ -89,7 +89,7 @@ func (w *Watcher) handle(path string) {
 
 func (w *Watcher) open(path string) (*os.File, error) {
 	if w.Sandbox == "" {
-		return os.Open(path)
+		return openRegularFile(path)
 	}
 	return openInside(w.Root, path)
 }
@@ -128,4 +128,16 @@ func readMeta(file *os.File) ([]byte, error) {
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+func (w *Watcher) isDirEntry(path string) bool {
+	info, err := w.statEntry(path)
+	return err == nil && info.IsDir()
+}
+
+func (w *Watcher) statEntry(path string) (fs.FileInfo, error) {
+	if w.Sandbox == "" {
+		return os.Stat(path)
+	}
+	return os.Lstat(path)
 }

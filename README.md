@@ -42,7 +42,7 @@ make build
 
 ## Settings
 
-Environment variables win over the settings file. The settings file is `.env` in the current folder if there is one, otherwise `~/.qworkflows/env`.
+Environment variables win over the settings file. The settings file is `.env` in the current folder if there is one, otherwise `~/.qworkflows/env`; a `.env` is used only when it is your own regular file with mode 600, and otherwise the app stops and names it, so a cloned repository's `.env` is never used.
 
 | Setting | Meaning | Default |
 | --- | --- | --- |

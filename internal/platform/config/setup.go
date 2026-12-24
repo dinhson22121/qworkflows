@@ -9,15 +9,19 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"syscall"
 )
 
 const (
-	localEnvFile     = ".env"
-	homeFolder       = ".qworkflows"
-	homeEnvFile      = "env"
-	privateDirMode   = 0o700
-	privateFileMode  = 0o600
-	envFileStructure = `QW_ADDR=%s
+	localEnvFile          = ".env"
+	homeFolder            = ".qworkflows"
+	homeEnvFile           = "env"
+	privateDirMode        = 0o700
+	privateFileMode       = 0o600
+	groupAndOtherBits     = 0o077
+	groupAndOtherReadBits = 0o044
+	refusedEnvFileFormat  = "settings file %s refused: %s. If it is your own file, run `chmod 600 %s`; otherwise start qworkflows from another folder"
+	envFileStructure      = `QW_ADDR=%s
 QW_BASE_URL=http://%s
 QW_ALLOWED_EMAILS=
 GOOGLE_CLIENT_ID=
@@ -36,12 +40,43 @@ func HomeEnvFile(homeDir string) string {
 	return filepath.Join(homeDir, homeFolder, homeEnvFile)
 }
 
-func FindEnvFile(workDir, homeDir string) string {
+func FindEnvFile(workDir, homeDir string) (string, error) {
 	local := filepath.Join(workDir, localEnvFile)
-	if _, err := os.Stat(local); err == nil {
-		return local
+	info, err := os.Lstat(local)
+	if errors.Is(err, fs.ErrNotExist) {
+		return HomeEnvFile(homeDir), nil
 	}
-	return HomeEnvFile(homeDir)
+	if err != nil {
+		return "", err
+	}
+	if reason := privateFileProblem(info); reason != "" {
+		return "", fmt.Errorf(refusedEnvFileFormat, local, reason, local)
+	}
+	return local, nil
+}
+
+func privateFileProblem(info fs.FileInfo) string {
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		return "it is a symbolic link"
+	case !info.Mode().IsRegular():
+		return "it is not a regular file"
+	case !isOwnedByCurrentUser(info):
+		return "it belongs to another user"
+	case info.Mode().Perm()&groupAndOtherBits != 0:
+		return "group or other users can access it"
+	}
+	return ""
+}
+
+func isOwnedByCurrentUser(info fs.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return ok && int(stat.Uid) == os.Getuid()
+}
+
+func ReadableByOthers(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().Perm()&groupAndOtherReadBits != 0
 }
 
 func WriteEnvFile(homeDir string) (string, error) {

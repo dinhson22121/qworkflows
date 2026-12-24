@@ -143,7 +143,7 @@ func recordedAgentOf(s agentsapp.Summary) leadchatapp.RecordedAgent {
 		Ticket:       dashboarddomain.TicketKey(s.Branch),
 		Source:       sourceOf(s.Tool),
 		AgentType:    s.AgentType,
-		Description:  agentsdomain.Redact(s.Description),
+		Description:  s.Description,
 		Model:        agentsdomain.ModelDisplayName(s.Model),
 		Status:       s.Status,
 		Tokens:       s.Tokens.Total(),

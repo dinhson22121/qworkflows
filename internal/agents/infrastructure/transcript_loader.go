@@ -47,7 +47,7 @@ func (l FileTranscriptLoader) stat(sandbox, path string) (fileStamp, error) {
 
 func (l FileTranscriptLoader) open(sandbox, path string) (*os.File, error) {
 	if sandbox == "" {
-		return os.Open(path)
+		return openRegularFile(path)
 	}
 	return openInside(filepath.Join(l.SandboxesDir, sandbox), path)
 }
