@@ -58,7 +58,7 @@ var (
 	colonKeyPattern        = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*([` + quoteChars + `]?)`)
 	blockScalarPattern     = regexp.MustCompile(`(?m)^([ \t]*(?:-[ \t]+)?)` + keyPattern + `([ \t]*:[ \t]*)[|>][-+0-9]*[ \t\r]*$`)
 	urlPasswordPattern     = regexp.MustCompile(urlPasswordStart + `[^/?#\s"'\x60,;<>]+(@)`)
-	cliSecretPattern       = regexp.MustCompile(`(\b(?:curl\b[^\n]{0,300}?[ \t](?:-u|--user)[ \t]+[^\s:'"\x60]*:|(?:docker|podman)[ \t]+login\b[^\n]{0,300}?[ \t]-p[ \t]+|redis-cli\b[^\n]{0,300}?[ \t]-a[ \t]+))[^\s'"\x60-][^\s'"\x60]*`)
+	cliSecretPattern       = regexp.MustCompile(`(\b(?:curl\b[^\n]{0,300}?[ \t](?:-u|--user)[ \t]+[^\s:'"\x60]*:|(?:docker|podman)[ \t]+login\b[^\n]{0,300}?[ \t]-p[ \t]+|redis-cli\b[^\n]{0,300}?[ \t]-a[ \t]+|sshpass\b[^\n]{0,300}?[ \t]-p[ \t]+))[^\s'"\x60-][^\s'"\x60]*`)
 	optionPattern          = regexp.MustCompile(`--` + keyPattern + `[ \t]+([` + quoteChars + `]?)`)
 	mysqlPasswordPattern   = regexp.MustCompile(`(\b(?:mysql|mysqldump|mysqladmin)\b[^\n]{0,200}?[ \t]-p)[^\s` + quoteChars + `-][^\s]*`)
 )
@@ -140,7 +140,7 @@ func redactURLPasswords(text string) string {
 }
 
 func redactCLISecrets(text string) string {
-	if !containsAny(text, []string{"curl", "login", "redis-cli"}) {
+	if !containsAny(text, []string{"curl", "login", "redis-cli", "sshpass"}) {
 		return text
 	}
 	return cliSecretPattern.ReplaceAllString(text, "${1}"+RedactedMarker)
@@ -215,7 +215,7 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 		if quote == 0 && m[0] > 0 && isQuoteByte(text[m[0]-1]) {
 			end = closingQuoteFrom(text, start, end, text[m[0]-1])
 		}
-		if end == start || (quote == 0 && isNonSecretLiteral(text[start:end])) || (sensitive.IsWeakKey(key) && !weakValueIsSecret(text[start:end], quote != 0)) {
+		if end == start || (quote == 0 && isNonSecretLiteral(key, text[start:end])) || (sensitive.IsWeakKey(key) && !weakValueIsSecret(text[start:end], quote != 0)) {
 			continue
 		}
 		b.WriteString(text[last:start])
@@ -239,8 +239,14 @@ func closingQuoteFrom(text string, start, end int, quote byte) int {
 
 var schemaWords = []string{"string", "str", "bool", "boolean", "int", "number", "null", "nil", "none", "undefined", "required", "optional", "true", "false"}
 
-func isNonSecretLiteral(value string) bool {
-	return slices.Contains(schemaWords, firstWord(value)) || isPlainProse(value)
+func isNonSecretLiteral(key, value string) bool {
+	whole := strings.TrimRight(strings.TrimSpace(value), ",;")
+	return slices.Contains(schemaWords, whole) || (isProseExemptKey(key) && isPlainProse(value))
+}
+
+func isProseExemptKey(key string) bool {
+	normalized := strings.ToLower(strings.NewReplacer("_", "", "-", "", ".", "").Replace(key))
+	return strings.Contains(normalized, "token") || strings.Contains(normalized, "credential")
 }
 
 func isPlainProse(value string) bool {

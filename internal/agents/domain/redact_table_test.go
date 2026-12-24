@@ -40,6 +40,10 @@ var tableHideCases = []redactCase{
 	{name: "strong password single word value", input: "password: correct", want: "password: " + RedactedMarker},
 	{name: "client secret quoted with spaces", input: `client_secret: "x y z"`, want: `client_secret: "` + RedactedMarker + `"`},
 	{name: "api key equals short value", input: "api_key = abc", want: "api_key = " + RedactedMarker},
+	{name: "password with lowercase phrase is a passphrase", input: "password: correct horse battery", want: "password: " + RedactedMarker},
+	{name: "passphrase phrase value", input: "passphrase: correct horse battery staple", want: "passphrase: " + RedactedMarker},
+	{name: "schema words listed together are not a type", input: "password: string, required", want: "password: " + RedactedMarker},
+	{name: "sshpass dash p value", input: "sshpass -p hunter2 ssh host", want: "sshpass -p " + RedactedMarker + " ssh host"},
 	{name: "aws secret access key", input: "AWS_SECRET_ACCESS_KEY=abc123", want: "AWS_SECRET_ACCESS_KEY=" + RedactedMarker},
 }
 
@@ -74,6 +78,8 @@ var tableKeepCases = []redactCase{
 	{name: "type annotation bool", input: "token: bool"},
 	{name: "go struct field with type", input: "Password string"},
 	{name: "prose after token colon", input: "the token: is missing"},
+	{name: "token with lowercase phrase stays readable", input: "token: correct horse battery"},
+	{name: "credential with lowercase phrase stays readable", input: "credential: correct horse battery"},
 	{name: "uuid after session key", input: "session_id: 90300815-ce78-40cf-aa38-392e4200faf7"},
 	{name: "word hex id after session key", input: "session: agent-a2dd12e5a322df872"},
 	{name: "compound key that is not secret", input: "primary_pass_count: 3"},
