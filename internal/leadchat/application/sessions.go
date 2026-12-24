@@ -229,6 +229,7 @@ func (s *Sessions) stopSession(sess *session, by string) bool {
 		}
 	}
 	sess.cancel()
+	s.recordOrphanApprovals(sess)
 	for _, req := range claimed {
 		s.appendAudit(sess, s.entry(sess, req, sess.owner, domain.AuditCancelled, by))
 	}

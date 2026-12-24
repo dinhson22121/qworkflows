@@ -79,6 +79,13 @@ describe('lead stream reconnect', () => {
     assert.equal(h.delays.at(-1), 1000);
   });
 
+  test('settles the open cards when the lead stops and the stream ends', (t) => {
+    const h = harness(t, down);
+    h.created[0].listeners.end();
+    assert.equal(h.settled(), 1);
+    assert.equal(h.created[0].closed, true);
+  });
+
   test('says the lead is gone and stops retrying', async (t) => {
     const h = harness(t, listed('other'));
     await h.fail(2);

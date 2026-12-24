@@ -22,7 +22,7 @@ func readBatches(file io.ReadSeeker, offset int64, limit int, onBatch func(lines
 	var lines [][]byte
 	var batchBytes int
 	var delivered, pending int64
-	consumed, err := streamLines(file, offset, func(line []byte, end int64) {
+	consumed, err := streamLines(file, offset, nil, func(line []byte, end int64) {
 		if len(lines) > 0 && batchBytes+len(line) > limit {
 			onBatch(lines, true)
 			delivered = pending
@@ -42,7 +42,7 @@ func readBatches(file io.ReadSeeker, offset int64, limit int, onBatch func(lines
 	return consumed, nil
 }
 
-func streamLines(file io.ReadSeeker, offset int64, onLine func(line []byte, end int64)) (int64, error) {
+func streamLines(file io.ReadSeeker, offset int64, onUnterminated func(line []byte), onLine func(line []byte, end int64)) (int64, error) {
 	if _, err := file.Seek(offset, io.SeekStart); err != nil {
 		return 0, fmt.Errorf("seek transcript: %w", err)
 	}
@@ -51,6 +51,9 @@ func streamLines(file io.ReadSeeker, offset int64, onLine func(line []byte, end 
 	for {
 		line, size, tooLong, err := readLine(reader)
 		if errors.Is(err, io.EOF) {
+			if onUnterminated != nil && !tooLong && len(line) > 0 {
+				onUnterminated(line)
+			}
 			return consumed, nil
 		}
 		if err != nil {
@@ -83,6 +86,8 @@ func readLine(reader *bufio.Reader) ([]byte, int64, bool, error) {
 			return bytes.TrimRight(line, lineTerminators), size, tooLong, nil
 		case errors.Is(err, bufio.ErrBufferFull):
 			continue
+		case errors.Is(err, io.EOF):
+			return bytes.TrimRight(line, lineTerminators), size, tooLong, err
 		default:
 			return nil, 0, false, err
 		}
