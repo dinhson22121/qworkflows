@@ -7,14 +7,8 @@
   const RELAXED_CURL = Object.freeze([0.18, 0.28, 0.38, 0.48]);
   const FOLDED_CURL = Object.freeze([0.5, 0.6, 0.7, 0.8]);
   const OPEN_CURL = Object.freeze([0.04, 0.06, 0.1, 0.14]);
-  const ARM_SWAY = 0.02;
-  const SMILE_WEIGHT = 0.65;
   const BLINK_PERIOD_SEC = 4.2;
   const BLINK_DURATION_SEC = 0.16;
-  const WAVE_DURATION_SEC = 1.4;
-  const WAVE_EDGE = 0.2;
-  const REST_PERIOD_SEC = 30;
-  const REST_WINDOW = Object.freeze({ start: 21, end: 30, ramp: 1.5 });
 
   function handCurl(side, curls) {
     const bones = {};
@@ -25,6 +19,13 @@
       bones[`${side}${finger}Distal`] = [0, 0, z * DISTAL_CURL];
     });
     return bones;
+  }
+
+  const mirrorEuler = ([x, y, z]) => [x, -y, -z];
+
+  function arm(side, [upper, lower, hand]) {
+    const turn = side === 'left' ? (euler) => euler : mirrorEuler;
+    return { [`${side}UpperArm`]: turn(upper), [`${side}LowerArm`]: turn(lower), [`${side}Hand`]: turn(hand) };
   }
 
   const THUMBS = Object.freeze({ leftThumbMetacarpal: [0, 0.45, 0], rightThumbMetacarpal: [0, -0.45, 0] });
@@ -53,84 +54,58 @@
     rightHand: [0, -0.02, 0.46],
   });
 
-  const WAVE = Object.freeze({
-    ...handCurl('right', OPEN_CURL),
-    rightThumbMetacarpal: [0, -0.1, 0],
-    rightUpperArm: [0, -0.2, 0.72],
-    rightLowerArm: [0, 1.45, -2.22],
-    rightHand: [0, 0, 0],
+  const ARMS = Object.freeze({
+    typing: [[-0.57, -2.32, -2.16], [-1.21, -1.42, 0.52], [0.18, 0.1, 0.23]],
+    chin: [[-0.78, -1.78, -1.96], [-0.35, -2.61, 0.64], [-0.15, -0.04, -0.41]],
+    support: [[-0.26, -0.48, -1.43], [0.17, -1.49, -0.52], [-0.17, -0.13, -0.41]],
+    raised: [[-0.36, 0.01, -0.84], [-1.05, -2.2, -0.18], [0.16, -0.09, 0.21]],
+    raisedIn: [[-0.32, -0.05, -0.86], [-0.97, -2.38, -0.18], [0.17, -0.3, 0.14]],
+    raisedOut: [[-0.3, -0.04, -0.87], [-1.23, -1.96, -0.19], [0.15, 0.03, 0.24]],
+    typingUp: [[-0.65, -2.25, -2.24], [-1.18, -1.6, 0.52], [0.19, -0.01, 0.17]],
+    clap: [[0.03, -0.75, -1.05], [-0.14, -1.92, -0.05], [0.14, -0.45, 0.61]],
+    clapOpen: [[0, -0.41, -1.05], [-0.02, -1.95, -0.03], [0.13, -0.45, 0.61]],
+    clasp: [[-0.74, 0.93, -0.9], [1.32, -2.12, -0.33], [0.16, -0.48, 0.36]],
+    mouth: [[-0.49, -1.05, -1.4], [0.09, -2.48, 0.54], [-0.17, 0.45, -0.46]],
+    stretch: [[-1.1, 0.37, -0.05], [-0.13, -2.34, 0.02], [0.01, 0.39, 0.31]],
+    behind: [[0.51, -0.58, -1.1], [0.78, -1.12, -0.25], [0.15, 0.12, 0.28]],
   });
 
-  function blendPose(base, target, weight) {
-    const out = {};
-    for (const [bone, from] of Object.entries(base)) {
-      const to = target[bone] ?? from;
-      out[bone] = from.map((value, i) => value + (to[i] - value) * weight);
+  function quatMultiply([ax, ay, az, aw], [bx, by, bz, bw]) {
+    return [
+      aw * bx + ax * bw + ay * bz - az * by,
+      aw * by - ax * bz + ay * bw + az * bx,
+      aw * bz + ax * by - ay * bx + az * bw,
+      aw * bw - ax * bx - ay * by - az * bz,
+    ];
+  }
+
+  function quatFromEuler([x, y, z]) {
+    const half = (angle) => [Math.sin(angle / 2), Math.cos(angle / 2)];
+    const [sx, cx] = half(x);
+    const [sy, cy] = half(y);
+    const [sz, cz] = half(z);
+    return quatMultiply(quatMultiply([sx, 0, 0, cx], [0, sy, 0, cy]), [0, 0, sz, cz]);
+  }
+
+  function slerp(from, to, weight) {
+    let dot = from[0] * to[0] + from[1] * to[1] + from[2] * to[2] + from[3] * to[3];
+    const sign = dot < 0 ? -1 : 1;
+    dot *= sign;
+    let a = 1 - weight;
+    let b = weight;
+    if (dot < 0.9995) {
+      const theta = Math.acos(dot);
+      a = Math.sin(a * theta) / Math.sin(theta);
+      b = Math.sin(b * theta) / Math.sin(theta);
     }
-    return out;
+    const out = from.map((value, i) => value * a + to[i] * sign * b);
+    const length = Math.hypot(...out);
+    return out.map((value) => value / length);
   }
 
   function smoothStep(x) {
     const u = Math.min(Math.max(x, 0), 1);
     return u * u * (3 - 2 * u);
-  }
-
-  function computeRestWeight(timeSec) {
-    if (!Number.isFinite(timeSec)) {
-      return 0;
-    }
-    const phase = ((timeSec % REST_PERIOD_SEC) + REST_PERIOD_SEC) % REST_PERIOD_SEC;
-    const { start, end, ramp } = REST_WINDOW;
-    if (phase < start || phase >= end) {
-      return 0;
-    }
-    return Math.min(smoothStep((phase - start) / ramp), smoothStep((end - phase) / ramp));
-  }
-
-  function computeIdlePose(timeSec) {
-    const t = Number.isFinite(timeSec) ? timeSec : 0;
-    return {
-      breathY: Math.sin(t * 1.9) * 0.005,
-      chestPitch: Math.sin(t * 1.9) * 0.022,
-      spineSwayZ: Math.sin(t * 0.85) * 0.02,
-      headYaw: Math.sin(t * 0.55) * 0.055,
-      headPitch: Math.sin(t * 1.1) * 0.02,
-      headRoll: 0.04,
-      armSway: Math.sin(t * 0.9) * ARM_SWAY,
-      weightX: Math.sin(t * 0.45) * 0.01,
-    };
-  }
-
-  function computeWavePose(elapsedSec, durationSec = WAVE_DURATION_SEC) {
-    if (!Number.isFinite(elapsedSec) || elapsedSec < 0 || elapsedSec >= durationSec || durationSec <= 0) {
-      return { active: false, blend: 0, swing: 0 };
-    }
-    const progress = elapsedSec / durationSec;
-    const blend = Math.min(1, progress / WAVE_EDGE, (1 - progress) / WAVE_EDGE);
-    return { active: true, blend, swing: Math.sin(progress * Math.PI * 6) };
-  }
-
-  function wavePoseAt(swing) {
-    const [x, y, z] = WAVE.rightLowerArm;
-    return { ...WAVE, rightLowerArm: [x, y, z + swing * 0.16], rightHand: [0, 0, swing * 0.18] };
-  }
-
-  function composeBody({ timeSec, waveElapsedSec, head }) {
-    const idle = computeIdlePose(timeSec);
-    const wave = computeWavePose(waveElapsedSec);
-    const rest = blendPose(REST, FOLDED, computeRestWeight(timeSec));
-    rest.leftUpperArm[2] -= idle.armSway;
-    rest.rightUpperArm[2] += idle.armSway;
-    return {
-      bones: {
-        ...blendPose(rest, wavePoseAt(wave.swing), wave.blend),
-        spine: [0, 0, idle.spineSwayZ],
-        chest: [idle.chestPitch, 0, 0],
-        head: [idle.headPitch + head.pitch, idle.headYaw + head.yaw, idle.headRoll + head.roll],
-      },
-      offset: { x: idle.weightX, y: idle.breathY },
-      waving: wave.active,
-    };
   }
 
   function computeBlinkWeight(timeSec, periodSec = BLINK_PERIOD_SEC, durationSec = BLINK_DURATION_SEC) {
@@ -152,27 +127,41 @@
     return (0.5 + 0.5 * Math.sin(timeSec * 14)) * 0.55;
   }
 
-  function composeFace({ timeSec, talking, still }) {
+  function lifeAt(timeSec, rate = 1) {
+    const t = (Number.isFinite(timeSec) ? timeSec : 0) * rate;
     return {
-      relaxed: SMILE_WEIGHT,
-      blink: still ? 0 : computeBlinkWeight(timeSec),
-      aa: still ? 0 : computeTalkingWeight(timeSec, talking),
+      bones: {
+        spine: [0, 0, Math.sin(t * 0.85) * 0.018],
+        chest: [Math.sin(t * 1.9) * 0.022, 0, 0],
+        head: [Math.sin(t * 1.1) * 0.015, Math.sin(t * 0.55) * 0.045, 0],
+      },
+      root: [Math.sin(t * 0.45) * 0.008, Math.sin(t * 1.9) * 0.005],
     };
+  }
+
+  function faceAt(face, { timeSec, talking, still }) {
+    if (still) {
+      return { ...face, blink: 0, aa: 0, oh: 0 };
+    }
+    const speech = face.oh > 0 ? 0 : computeTalkingWeight(timeSec, talking);
+    return { ...face, blink: Math.max(face.blink, computeBlinkWeight(timeSec)), aa: Math.max(face.aa, speech) };
   }
 
   const api = {
     REST,
     FOLDED,
-    WAVE,
-    WAVE_DURATION_SEC,
-    blendPose,
-    computeRestWeight,
-    computeIdlePose,
-    computeWavePose,
+    ARMS,
+    OPEN_CURL,
+    arm,
+    handCurl,
+    quatMultiply,
+    quatFromEuler,
+    slerp,
+    smoothStep,
     computeBlinkWeight,
     computeTalkingWeight,
-    composeBody,
-    composeFace,
+    lifeAt,
+    faceAt,
   };
   root.QWCompanionPose = api;
   if (typeof module === 'object' && module.exports) {

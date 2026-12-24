@@ -31,11 +31,17 @@ type Companion struct {
 	Variant   int
 	Watching  int
 	Agent     WorkspaceAgent
+	Work      string
+	FailedAt  time.Time
 }
 
 func buildCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	companion := pickCompanion(running, all, now)
 	companion.Watching = len(running)
+	companion.FailedAt = recentFailure(companion.FailedAt, now)
+	if companion.Situation == SituationWorking {
+		companion.Work = companion.Agent.Activity.Kind
+	}
 	return companion
 }
 
@@ -59,10 +65,18 @@ func pickCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	return companionFor(CompanionResting, SituationIdle, agentsapp.Summary{})
 }
 
+func recentFailure(at, now time.Time) time.Time {
+	if at.IsZero() || now.Sub(at) > companionFailureSpan {
+		return time.Time{}
+	}
+	return at
+}
+
 func companionFor(state CompanionState, situation CompanionSituation, agent agentsapp.Summary) Companion {
 	return Companion{
 		State:     state,
 		Situation: situation,
+		FailedAt:  agent.LastFailureAt,
 		Variant:   companionVariant(agent.ID, situation),
 		Agent: WorkspaceAgent{
 			ID:       agent.ID,

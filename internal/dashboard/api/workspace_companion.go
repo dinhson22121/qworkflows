@@ -7,6 +7,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -16,6 +17,8 @@ type companionView struct {
 	Title        string
 	StateLabel   string
 	Situation    string
+	Work         string
+	FailedAt     string
 	Bubble       string
 	BubbleHref   string
 	BubbleLink   string
@@ -42,6 +45,8 @@ func newCompanionCard(page web.Page, companion application.Companion, chat ChatP
 		Title:        page.T(wsKeyCompanionTitle),
 		StateLabel:   page.T(wsKeyCompanionState + string(companion.State)),
 		Situation:    string(companion.Situation),
+		Work:         companion.Work,
+		FailedAt:     failureStamp(companion.FailedAt),
 		Name:         page.T(wsKeyCompanionName),
 		Watching:     page.Count(companion.Watching, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other"),
 		Labels:       companionLabelsJSON(page),
@@ -58,6 +63,7 @@ func newCompanionCard(page web.Page, companion application.Companion, chat ChatP
 	if leadID, ok := waitingLead(chat); ok {
 		view.StateLabel = page.T(wsKeyCompanionState + string(application.CompanionNeeds))
 		view.Situation = string(application.SituationWaiting)
+		view.Work = ""
 		view.Bubble = page.T(wsKeyCompanionAsk)
 		view.BubbleHref = leadHref(leadID)
 		view.BubbleLink = page.T(wsKeyCompanionOpen)
@@ -69,6 +75,13 @@ func newCompanionCard(page web.Page, companion application.Companion, chat ChatP
 		view.BubbleLink = page.T(wsKeyCompanionOpen)
 	}
 	return view
+}
+
+func failureStamp(at time.Time) string {
+	if at.IsZero() {
+		return ""
+	}
+	return strconv.FormatInt(at.UnixMilli(), 10)
 }
 
 var companionLabelKeys = map[string]string{

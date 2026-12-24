@@ -116,7 +116,9 @@
       card.setAttribute(COMPANION_CARD_ATTR, '');
       root.QWCompanion?.mountCard({
         document: doc,
-        localStorage: win.localStorage,
+        get localStorage() {
+          return win.localStorage;
+        },
         matchMedia: win.matchMedia.bind(win),
         addEventListener: win.addEventListener.bind(win),
         QWCompanion3D: win.QWCompanion3D,

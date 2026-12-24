@@ -24,6 +24,9 @@
   frameHeadTopRatio: 0.36,
   cameraFov: 26,
   lookReach: 1,
+  compactStagePx: 260,
+  clickSlopPx: 6,
+  clickReach: 0.25,
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
   });
 
@@ -65,11 +68,11 @@
   };
   }
 
-  function frameRateFor(interactive, talking, lookFps = DEFAULTS.idleFps) {
+  function frameRateFor(interactive, talking, motionFps = DEFAULTS.idleFps) {
   if (interactive) {
     return DEFAULTS.activeFps;
   }
-  return Math.max(talking ? DEFAULTS.maxFps : DEFAULTS.idleFps, lookFps);
+  return Math.max(talking ? DEFAULTS.maxFps : DEFAULTS.idleFps, motionFps);
   }
 
   function sizeChanged(prev, next, minDeltaPx = DEFAULTS.resizeMinDeltaPx) {
@@ -82,6 +85,7 @@
     pause() {},
     wave() {},
     setTalking() {},
+    setState() {},
     resetView() {},
     dispose() {},
   };
@@ -224,31 +228,35 @@
   return { headTopY: box.max.y, hipsY, centerX: center.x, centerZ: center.z };
   }
 
-  function setBoneRot(vrm, name, x, y, z) {
-  const bone = vrm.humanoid?.getNormalizedBoneNode(name);
-  if (!bone) {
-    return;
+  function applyFrame(vrm, frame, { timeSec, talking, still, look }) {
+  const pose = root.QWCompanionPose;
+  const life = pose.lifeAt(timeSec, still ? 0 : frame.breathRate);
+  const head = life.bones.head ?? [0, 0, 0];
+  const added = { ...life.bones, head: [head[0] + look.pitch, head[1] + look.yaw, head[2]] };
+  for (const [name, rotation] of Object.entries(frame.bones)) {
+    const bone = vrm.humanoid?.getNormalizedBoneNode(name);
+    const quat = added[name] ? pose.quatMultiply(rotation, pose.quatFromEuler(added[name])) : rotation;
+    bone?.quaternion.set(...quat);
   }
-  bone.rotation.set(x, y, z);
-  }
-
-  function applyFace(vrm, weights) {
-  for (const [name, weight] of Object.entries(weights)) {
+  vrm.scene.position.x = frame.root[0] + life.root[0];
+  vrm.scene.position.y = frame.root[1] + life.root[1];
+  for (const [name, weight] of Object.entries(pose.faceAt(frame.face, { timeSec, talking, still }))) {
     vrm.expressionManager?.setValue(name, weight);
   }
   }
 
-  function applyPose(vrm, { timeSec, waveStartSec, talking, still = false, head = NO_GESTURE }) {
-  const pose = root.QWCompanionPose;
-  const waveElapsedSec = waveStartSec === null ? null : timeSec - waveStartSec;
-  const body = pose.composeBody({ timeSec, waveElapsedSec, head });
-  for (const [name, [x, y, z]] of Object.entries(body.bones)) {
-    setBoneRot(vrm, name, x, y, z);
+  function isClickOnCharacter(down, up, box) {
+  const moved = Math.hypot(up.x - down.x, up.y - down.y);
+  const offCentre = Math.abs(up.x - (box.left + box.width / 2));
+  return moved <= DEFAULTS.clickSlopPx && offCentre <= box.width * DEFAULTS.clickReach;
   }
-  vrm.scene.position.x = body.offset.x;
-  vrm.scene.position.y = body.offset.y;
-  applyFace(vrm, pose.composeFace({ timeSec, talking, still }));
-  return body.waving;
+
+  function watchContext(canvas, { onLost, onRestored }) {
+  canvas.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    onLost();
+  });
+  canvas.addEventListener('webglcontextrestored', () => onRestored());
   }
 
   function disposeObject(root) {
@@ -275,8 +283,6 @@
     }
   });
   }
-
-  const NO_GESTURE = Object.freeze({ pitch: 0, yaw: 0, roll: 0 });
 
   function hasCommandModifier(ev) {
   return Boolean(ev.ctrlKey || ev.metaKey || ev.altKey);
@@ -317,8 +323,11 @@
     yaw: 0,
     pitch: 0,
     elapsedSec: 0,
-    waveStartSec: null,
-    gesture: motion.initialGesture(),
+    director: null,
+    clock: typeof options.clock === 'function' ? options.clock : () => win.performance.now() / 1000,
+    motionFps: DEFAULTS.idleFps,
+    contextLost: false,
+    pressedAt: null,
     look: motion.initialLook(),
     pendingPoint: null,
     random: typeof options.random === 'function' ? options.random : Math.random,
@@ -357,6 +366,7 @@
 
   function createLoop(s) {
   const motion = () => root.QWCompanionMotion;
+  const NO_LOOK = Object.freeze({ pitch: 0, yaw: 0 });
 
   function motionStill() {
     return s.paused || s.reducedMotion;
@@ -366,11 +376,7 @@
     return motion().lookMoving(s.look) ? DEFAULTS.maxFps : DEFAULTS.idleFps;
   }
 
-  function currentHeadPose() {
-    return motion().headOffset(motion().gesturePoseAt(s.gesture, s.elapsedSec), s.look);
-  }
-
-  function aimEyes() {
+  function aimEyes(gaze = [0, 0]) {
     const head = s.vrm?.humanoid?.getNormalizedBoneNode('head');
     if (!head || !s.vrm.lookAt || !s.engine) {
       return;
@@ -378,21 +384,28 @@
     const at = new s.engine.Vector3();
     head.getWorldPosition(at);
     const reach = DEFAULTS.lookReach;
+    const yaw = s.look.yaw + gaze[0];
+    const pitch = s.look.pitch + gaze[1];
     s.vrm.lookAt.lookAt(new s.engine.Vector3(
-      at.x + Math.sin(s.look.yaw) * reach,
-      at.y + Math.sin(s.look.pitch) * reach,
-      at.z + Math.cos(s.look.yaw) * reach,
+      at.x + Math.sin(yaw) * reach,
+      at.y + Math.sin(pitch) * reach,
+      at.z + Math.cos(yaw) * reach,
     ));
   }
 
-  function poseNow(still) {
-    return applyPose(s.vrm, {
-      timeSec: s.elapsedSec,
-      waveStartSec: s.waveStartSec,
-      talking: s.talking,
-      still,
-      head: currentHeadPose(),
-    });
+  function poseNow() {
+    const frame = s.director.frame(s.clock());
+    const look = frame.name.startsWith('doze') ? NO_LOOK : motion().headOffset(s.look);
+    s.motionFps = frame.fps;
+    applyFrame(s.vrm, frame, { timeSec: s.elapsedSec, talking: s.talking, still: false, look });
+    aimEyes(frame.gaze);
+  }
+
+  function poseStill() {
+    const frame = s.director.still();
+    applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: NO_LOOK });
+    aimEyes();
+    s.vrm.update(0);
   }
 
   function renderOnce() {
@@ -400,10 +413,6 @@
       return;
     }
     s.renderer.render(s.scene, s.camera);
-  }
-
-  function isInteractive() {
-    return s.waveStartSec !== null || s.dragging;
   }
 
   function shouldAnimate() {
@@ -418,8 +427,7 @@
     s.lastTickMs = null;
   }
 
-  function advanceMotion(dt) {
-    s.gesture = motion().stepGesture(s.gesture, { nowSec: s.elapsedSec, random: s.random, talking: s.talking, allowed: !s.reducedMotion });
+  function advanceLook(dt) {
     s.look = motion().stepLook(s.look, {
       nowSec: s.elapsedSec,
       dtSec: dt,
@@ -436,18 +444,14 @@
       return;
     }
     s.rafId = s.win.requestAnimationFrame(tick);
-    if (!s.limiter.shouldRender(nowMs, frameRateFor(isInteractive(), s.talking, lookFps()))) {
+    if (!s.limiter.shouldRender(nowMs, frameRateFor(s.dragging, s.talking, Math.max(s.motionFps, lookFps())))) {
       return;
     }
     const dt = s.lastTickMs === null ? 0 : Math.min((nowMs - s.lastTickMs) / 1000, 0.1);
     s.lastTickMs = nowMs;
     s.elapsedSec += dt;
-    advanceMotion(dt);
-    aimEyes();
-    const stillWaving = poseNow(false);
-    if (!stillWaving && s.waveStartSec !== null) {
-      s.waveStartSec = null;
-    }
+    advanceLook(dt);
+    poseNow();
     s.vrm.update(dt);
     s.renderer.render(s.scene, s.camera);
   }
@@ -466,8 +470,7 @@
 
   return {
     motionStill,
-    poseNow,
-    aimEyes,
+    poseStill,
     renderOnce,
     stopLoop,
     updateLoopState,
@@ -570,6 +573,7 @@
     if (ev.target?.closest?.('.c3d-controls')) {
       return;
     }
+    s.pressedAt = { x: ev.clientX, y: ev.clientY };
     s.dragging = true;
     s.dragX = ev.clientX;
     s.dragY = ev.clientY;
@@ -599,6 +603,17 @@
     s.dragging = false;
     s.stage.classList.remove('is-dragging');
     s.stage.releasePointerCapture?.(ev.pointerId);
+    reactToClick(ev);
+  }
+
+  function reactToClick(ev) {
+    if (ev.type !== 'pointerup' || loop.motionStill()) {
+      return;
+    }
+    const up = { x: ev.clientX, y: ev.clientY };
+    if (isClickOnCharacter(s.pressedAt, up, s.stage.getBoundingClientRect())) {
+      s.director.poke(s.clock());
+    }
   }
 
   function zoomBy(direction) {
@@ -676,12 +691,16 @@
       loop.stopLoop();
       s.look = motion().initialLook();
       s.pendingPoint = null;
-      if (s.vrm) {
-        loop.poseNow(true);
-        loop.aimEyes();
-        s.vrm.update(0);
-      }
+      if (s.vrm) loop.poseStill();
       loop.renderOnce();
+    },
+    setState(state) {
+      if (s.disposed) return;
+      s.director.observe(state, s.clock());
+      if (s.paused && s.vrm) {
+        loop.poseStill();
+        loop.renderOnce();
+      }
     },
   };
   }
@@ -690,28 +709,11 @@
   return {
     ...createPlayback(s, loop),
     wave() {
-      if (s.disposed || !s.vrm) return;
-      s.waveStartSec = s.elapsedSec;
-      if (s.paused) {
-        applyPose(s.vrm, {
-          timeSec: s.elapsedSec + root.QWCompanionPose.WAVE_DURATION_SEC * 0.45,
-          waveStartSec: s.waveStartSec,
-          talking: s.talking,
-          still: true,
-        });
-        for (let i = 0; i < 10; i++) {
-          s.vrm.update(0.016);
-        }
-        loop.renderOnce();
-      }
+      if (s.disposed || loop.motionStill()) return;
+      s.director.wave(s.clock());
     },
     setTalking(active) {
       s.talking = Boolean(active);
-      if (s.vrm && s.paused) {
-        loop.poseNow(true);
-        s.vrm.update(0);
-        loop.renderOnce();
-      }
     },
     resetView() {
       s.zoom = DEFAULTS.defaultZoom;
@@ -755,7 +757,7 @@
   }
   if (s.renderer) {
     s.renderer.dispose();
-    s.renderer.forceContextLoss?.();
+    if (!s.contextLost) s.renderer.forceContextLoss?.();
     s.renderer = null;
   }
   s.scene = null;
@@ -795,6 +797,14 @@
   s.stage.appendChild(s.controls.topWrap);
   s.stage.appendChild(s.controls.bottomWrap);
   s.element.appendChild(s.stage);
+  watchContext(s.renderer.domElement, {
+    onLost() {
+      s.contextLost = true;
+      s.controller.dispose();
+      s.options.onContextLost?.();
+    },
+    onRestored: () => s.options.onContextRestored?.(),
+  });
   s.doc.addEventListener('visibilitychange', input.onVisibilityChange);
   s.doc.addEventListener('pointermove', input.onDocPointerMove, root.QWCompanionMotion.LOOK_LISTENER_OPTIONS);
   s.stage.addEventListener('pointerdown', input.onPointerDown);
@@ -855,6 +865,11 @@
   s.loop = loop;
   s.cameraRig = camera;
   s.controller = createController(s, camera, loop);
+  s.director = root.QWCompanionDirector.createDirector({
+    random: s.random,
+    isCompact: () => s.stage.clientHeight < DEFAULTS.compactStagePx,
+  });
+  if (options.state) s.director.observe(options.state, s.clock());
   s.controls = buildControls(doc, labels, createControlHandlers(s, camera, loop));
   syncPlayButton(s);
   loadScene(s, camera, loop, input, { onReady, onError });
@@ -886,6 +901,11 @@
   };
   }
 
+  function poseForMeasure(s) {
+  const frame = root.QWCompanionDirector.createDirector().still();
+  applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: { pitch: 0, yaw: 0 } });
+  }
+
   function loadScene(s, camera, loop, input, { onReady, onError }) {
   const engineUrl = s.options.engineUrl ?? DEFAULTS.engineUrl;
   import(engineUrl)
@@ -903,7 +923,7 @@
       s.pivot.add(s.vrm.scene);
       attachDom(s, input);
       observeStage(s, camera, loop);
-      applyPose(s.vrm, { timeSec: 0, waveStartSec: null, talking: false, still: true });
+      poseForMeasure(s);
       for (let i = 0; i < 12; i++) {
         s.vrm.update(0.016);
       }
@@ -911,6 +931,10 @@
       camera.applyOrbit();
       camera.applyCamera();
       camera.applyResize();
+      if (s.paused) {
+        loop.poseStill();
+        loop.renderOnce();
+      }
       onReady(s.controller);
       loop.updateLoopState();
     })
@@ -934,6 +958,9 @@
     frameRateFor,
     sizeChanged,
     frameForBody,
+    isClickOnCharacter,
+    watchContext,
+    applyFrame,
     mountCompanion,
   };
 
