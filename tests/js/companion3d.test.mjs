@@ -133,3 +133,16 @@ describe('companion3d required labels and graceful fallback', () => {
     });
   });
 });
+
+describe('companion3d keyboard modifiers', () => {
+  test('ignores zoom keys pressed with Ctrl, Cmd or Alt so the browser keeps its own zoom', () => {
+    assert.equal(companion3d.hasCommandModifier({ ctrlKey: true }), true);
+    assert.equal(companion3d.hasCommandModifier({ metaKey: true }), true);
+    assert.equal(companion3d.hasCommandModifier({ altKey: true }), true);
+  });
+
+  test('handles plain zoom keys without modifiers', () => {
+    assert.equal(companion3d.hasCommandModifier({ key: '+' }), false);
+    assert.equal(companion3d.hasCommandModifier({ key: '0', shiftKey: true }), false);
+  });
+});

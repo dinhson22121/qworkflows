@@ -366,6 +366,10 @@ function disposeObject(root) {
   });
 }
 
+function hasCommandModifier(ev) {
+  return Boolean(ev.ctrlKey || ev.metaKey || ev.altKey);
+}
+
 function validateLabels(labels) {
   if (!labels || typeof labels !== 'object') {
     throw new TypeError('companion3d: options.labels is required');
@@ -588,6 +592,7 @@ function mountCompanion(element, options = {}) {
   }
 
   function onKeyDown(ev) {
+    if (hasCommandModifier(ev)) return;
     switch (ev.key) {
       case '+':
       case '=':
@@ -805,6 +810,7 @@ function mountCompanion(element, options = {}) {
     computeWavePose,
     computeTalkingWeight,
     validateLabels,
+    hasCommandModifier,
     mountCompanion,
   };
 
