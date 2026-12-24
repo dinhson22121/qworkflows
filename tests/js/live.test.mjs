@@ -1,6 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
+import { createDocument, el } from './fake_dom.mjs';
 
 const require = createRequire(import.meta.url);
 const live = require('../../internal/platform/web/assets/static/live.js');
@@ -58,20 +59,27 @@ describe('refreshRequest', () => {
   test('requests the current page as same-origin HTML', () => {
     const [url, init] = live.refreshRequest('/?range=today');
 
+    const { signal, ...rest } = init;
+
     assert.equal(url, '/?range=today');
-    assert.deepEqual(init, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    assert.deepEqual(rest, { credentials: 'same-origin', headers: { Accept: 'text/html' } });
+    assert.equal(signal instanceof AbortSignal, true);
   });
 });
 
 describe('replaceLive', () => {
-  test('swaps the live children of the current document with the parsed ones', () => {
-    const child = { name: 'kpi' };
-    const current = fakeElement('live');
-    const next = fakeElement('live', { children: [child] });
-    const replaced = live.replaceLive(fakeDocument({ live: current }), fakeDocument({ live: next }));
+  test('patches the current live region into the parsed one and reports the change', () => {
+    const current = docWithRegions({ live: ['old'] });
+    const next = docWithRegions({ live: ['new'] });
 
-    assert.equal(replaced, true);
-    assert.deepEqual(current.replaced, [child]);
+    assert.equal(live.replaceLive(current, next), true);
+    assert.equal(current.getElementById('live').textContent, 'new');
+  });
+
+  test('reports no change when the live region already matches', () => {
+    const current = docWithRegions({ live: ['same'] });
+
+    assert.equal(live.replaceLive(current, docWithRegions({ live: ['same'] })), false);
   });
 
   test('leaves the page untouched when either side lacks the live region', () => {
@@ -108,32 +116,28 @@ describe('leads_changed', () => {
 });
 
 describe('syncRegions', () => {
-  test('replaces the children of the synced regions only', () => {
-    const current = fakeElement('ws-companion-bubble', { children: [{ textContent: 'old' }] });
-    const next = fakeElement('ws-companion-bubble', { children: [{ textContent: 'new' }] });
-    const other = fakeElement('unrelated', { children: [{ textContent: 'kept' }] });
+  test('patches the children of the synced regions only', () => {
+    const current = docWithRegions({ 'ws-companion-bubble': ['old'], unrelated: ['kept'] });
+    const next = docWithRegions({ 'ws-companion-bubble': ['new'], unrelated: ['other'] });
 
-    live.syncRegions(fakeDocument({ 'ws-companion-bubble': current, unrelated: other }), fakeDocument({ 'ws-companion-bubble': next, unrelated: fakeElement('unrelated') }));
-
-    assert.equal(current.replaced.length, 1);
-    assert.equal(other.replaced, null);
+    assert.equal(live.syncRegions(current, next), true);
+    assert.equal(current.getElementById('ws-companion-bubble').textContent, 'new');
+    assert.equal(current.getElementById('unrelated').textContent, 'kept');
   });
 
-  test('keeps a region whose content is unchanged so focus stays in it', () => {
-    const current = fakeElement('ws-companion-bubble', { markup: '<a>Mở hội thoại</a>' });
-    const next = fakeElement('ws-companion-bubble', { markup: '<a>Mở hội thoại</a>' });
+  test('keeps a region whose content is unchanged so nothing is touched', () => {
+    const current = docWithRegions({ 'ws-companion-bubble': ['Mở hội thoại'] });
+    const before = current.stats.mutations;
 
-    live.syncRegions(fakeDocument({ 'ws-companion-bubble': current }), fakeDocument({ 'ws-companion-bubble': next }));
-
-    assert.equal(current.replaced, null);
+    assert.equal(live.syncRegions(current, docWithRegions({ 'ws-companion-bubble': ['Mở hội thoại'] })), false);
+    assert.equal(current.stats.mutations, before);
   });
 
   test('ignores a region missing on either side', () => {
-    const current = fakeElement('ws-head-live');
+    const current = docWithRegions({ 'ws-head-live': ['kept'] });
 
-    live.syncRegions(fakeDocument({ 'ws-head-live': current }), fakeDocument({}));
-
-    assert.equal(current.replaced, null);
+    assert.equal(live.syncRegions(current, createDocument()), false);
+    assert.equal(current.getElementById('ws-head-live').textContent, 'kept');
   });
 });
 
@@ -173,34 +177,41 @@ describe('setOffline', () => {
   });
 });
 
-function fakeEnv({ html = '<main id="live"></main>', ok = true, status = 200, fetchError } = {}) {
-  const liveNode = fakeElement('live');
-  const indicator = fakeElement('live-indicator', { text: 'live' });
+function docWithRegions(regions) {
+  const doc = createDocument();
+  Object.entries(regions).forEach(([id, children]) => doc.body.appendChild(el(doc, 'DIV', { id }, children)));
+  return doc;
+}
+
+function fakeEnv({ ok = true, status = 200, fetchError } = {}) {
+  const document = createDocument();
+  const liveNode = el(document, 'MAIN', { id: 'live' }, ['live content']);
+  const indicator = el(document, 'SPAN', { id: 'live-indicator' }, ['live']);
+  document.body.appendChild(liveNode);
+  document.body.appendChild(indicator);
   const calls = [];
-  const env = {
+  return {
     location: { href: '/?range=week' },
-    document: fakeDocument({ live: liveNode, 'live-indicator': indicator }),
+    document,
     fetch: async (url, init) => {
       calls.push([url, init]);
       if (fetchError) {
         throw fetchError;
       }
-      return { ok, status, text: async () => html };
+      return { ok, status, text: async () => '<main id="live"></main>' };
     },
     DOMParser: class {
-      parseFromString(text, type) {
-        this.parsed = { text, type };
-        return fakeDocument({
-          live: fakeElement('live', { children: ['node'] }),
-          'live-indicator': fakeElement('live-indicator', { text: 'parsed' }),
-        });
+      parseFromString() {
+        const parsed = createDocument();
+        parsed.body.appendChild(el(parsed, 'MAIN', { id: 'live' }, ['node']));
+        parsed.body.appendChild(el(parsed, 'SPAN', { id: 'live-indicator' }, ['parsed']));
+        return parsed;
       }
     },
     liveNode,
     indicator,
     calls,
   };
-  return env;
 }
 
 describe('refreshLive', () => {
@@ -210,27 +221,38 @@ describe('refreshLive', () => {
     await live.refreshLive(env);
 
     assert.deepEqual(env.calls[0][0], '/?range=week');
-    assert.deepEqual(env.liveNode.replaced, ['node']);
+    assert.equal(env.liveNode.textContent, 'node');
     assert.equal(env.indicator.textContent, 'parsed');
+  });
+
+  test('announces qw:refreshed once for a refresh that changed the page and not for an unchanged one', async () => {
+    const env = fakeEnv();
+    const seen = [];
+    env.document.addEventListener('qw:refreshed', () => seen.push(env.liveNode.textContent));
+
+    await live.refreshLive(env);
+    await live.refreshLive(env);
+
+    assert.deepEqual(seen, ['node']);
   });
 
   test('rejects when the response is not ok', async () => {
     const env = fakeEnv({ ok: false, status: 500 });
 
     await assert.rejects(live.refreshLive(env), /refresh failed: 500/);
-    assert.equal(env.liveNode.replaced, null);
+    assert.equal(env.liveNode.textContent, 'live content');
   });
 
   test('rejects and keeps the page when the response has no live region', async () => {
     const env = fakeEnv();
     env.DOMParser = class {
       parseFromString() {
-        return fakeDocument({});
+        return createDocument();
       }
     };
 
     await assert.rejects(live.refreshLive(env), /no live region/);
-    assert.equal(env.liveNode.replaced, null);
+    assert.equal(env.liveNode.textContent, 'live content');
     assert.equal(env.indicator.textContent, 'live');
   });
 
@@ -242,7 +264,7 @@ describe('refreshLive', () => {
 
     await assert.rejects(live.refreshLive(env), /redirected to login/);
     assert.deepEqual(navigated, ['/login']);
-    assert.equal(env.liveNode.replaced, null);
+    assert.equal(env.liveNode.textContent, 'live content');
   });
 
   test('does not navigate when a redirect lands on another page', async () => {
@@ -293,7 +315,7 @@ describe('start', () => {
     assert.equal(opened, false);
   });
 
-  test('refreshes immediately on first event, throttles following events to 300ms, and marks offline on errors', async () => {
+  test('refreshes immediately on first event, throttles following events to 1000ms, and marks offline on errors', async () => {
     const stream = fakeStream();
     const timers = fakeTimers();
     const env = fakeEnv();
@@ -324,18 +346,18 @@ describe('start', () => {
     stream.emit('message');
     stream.emit('tokens');
     assert.equal(timers.pending().length, 1);
-    assert.equal(timers.pending()[0].ms, 200);
+    assert.equal(timers.pending()[0].ms, 900);
 
-    clock = 1300;
+    clock = 2000;
     timers.pending()[0].task();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(fetches, 2);
 
     stream.emit('error');
-    assert.equal(env.indicator.classes.has('is-offline'), true);
+    assert.equal(env.indicator.classList.contains('is-offline'), true);
 
     stream.emit('open');
-    assert.equal(env.indicator.classes.has('is-offline'), false);
+    assert.equal(env.indicator.classList.contains('is-offline'), false);
   });
 
   test('refreshes immediately on a reconnect but not on the first open', async () => {
@@ -381,7 +403,7 @@ describe('start', () => {
     stream.emit('message');
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.equal(env.indicator.classes.has('is-offline'), true);
+    assert.equal(env.indicator.classList.contains('is-offline'), true);
   });
 
   test('never runs two refreshes in flight and runs exactly one more for events during a fetch', async () => {
@@ -408,7 +430,7 @@ describe('start', () => {
     stream.emit('agent_changed');
     assert.equal(resolvers.length, 1);
 
-    clock = 1500;
+    clock = 2100;
     resolvers[0]();
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
@@ -450,46 +472,58 @@ describe('start', () => {
 });
 
 describe('replaceLive focus and scroll preservation', () => {
-  test('restores scroll position and keyboard focus inside #live across refreshes', () => {
-    let focused = false;
-    const oldBtn = { id: 'filter-btn', tagName: 'BUTTON', getAttribute: () => null };
-    const newBtn = {
-      id: 'filter-btn',
-      tagName: 'BUTTON',
-      getAttribute: () => null,
-      focus(opts) { focused = opts?.preventScroll === true; },
-    };
-    const currentLive = {
-      ...fakeElement('live'),
-      scrollTop: 240,
-      scrollLeft: 12,
-      contains: (el) => el === oldBtn || el === newBtn,
-      querySelectorAll: () => [],
-    };
-    const nextLive = {
-      ...fakeElement('live', { children: [newBtn] }),
-      querySelectorAll: () => [],
-    };
-    let swapped = false;
-    currentLive.replaceChildren = (...nodes) => {
-      currentLive.replaced = nodes;
-      swapped = true;
-    };
-    const currentDoc = {
-      activeElement: oldBtn,
-      getElementById: (id) => {
-        if (id === 'live') return currentLive;
-        if (id === 'filter-btn') return swapped ? newBtn : oldBtn;
-        return null;
-      },
-    };
+  test('keeps focus and the text selection on an input that moves inside #live', () => {
+    const currentDoc = docWithRegions({});
+    const link = el(currentDoc, 'A', { href: '/a' }, ['a']);
+    const input = el(currentDoc, 'INPUT', { name: 'q' });
+    input.setSelectionRange = (start, end) => Object.assign(input, { selectionStart: start, selectionEnd: end });
+    input.selectionStart = 2;
+    input.selectionEnd = 3;
+    const region = el(currentDoc, 'DIV', { id: 'live' }, [link, input]);
+    currentDoc.body.appendChild(region);
+    currentDoc.activeElement = input;
+    const nextDoc = docWithRegions({});
+    const nextInput = el(nextDoc, 'INPUT', { name: 'q' });
+    nextDoc.body.appendChild(el(nextDoc, 'DIV', { id: 'live' }, [nextInput, el(nextDoc, 'A', { href: '/a' }, ['a'])]));
 
-    const ok = live.replaceLive(currentDoc, fakeDocument({ live: nextLive }));
+    live.replaceLive(currentDoc, nextDoc);
 
-    assert.equal(ok, true);
-    assert.equal(currentLive.scrollTop, 240);
-    assert.equal(currentLive.scrollLeft, 12);
-    assert.equal(focused, true);
+    assert.equal(region.childNodes[0], input);
+    assert.equal(currentDoc.activeElement, input);
+    assert.equal(input.selectionStart, 2);
+    assert.equal(input.selectionEnd, 3);
+  });
+
+  test('keeps focus on the same link when a sibling is inserted before it', () => {
+    const currentDoc = docWithRegions({});
+    const link = el(currentDoc, 'A', { href: '/a' }, ['a']);
+    currentDoc.body.appendChild(el(currentDoc, 'DIV', { id: 'live' }, [link]));
+    currentDoc.activeElement = link;
+    const nextDoc = docWithRegions({});
+    nextDoc.body.appendChild(el(nextDoc, 'DIV', { id: 'live' }, [el(nextDoc, 'P', {}, ['new']), el(nextDoc, 'A', { href: '/a' }, ['a'])]));
+
+    live.replaceLive(currentDoc, nextDoc);
+
+    assert.equal(currentDoc.activeElement, link);
+    assert.equal(currentDoc.getElementById('live').childNodes[1], link);
+  });
+
+  test('keeps the scroll positions of #live and of a scroll container inside it', () => {
+    const currentDoc = docWithRegions({});
+    const scroller = el(currentDoc, 'DIV', { id: 'scroller' }, ['old']);
+    scroller.scrollTop = 90;
+    const region = el(currentDoc, 'DIV', { id: 'live' }, [scroller]);
+    region.scrollTop = 240;
+    currentDoc.body.appendChild(region);
+    const nextDoc = docWithRegions({ live: [] });
+    nextDoc.getElementById('live').appendChild(el(nextDoc, 'DIV', { id: 'scroller' }, ['new']));
+
+    live.replaceLive(currentDoc, nextDoc);
+
+    assert.equal(region.scrollTop, 240);
+    assert.equal(region.childNodes[0], scroller);
+    assert.equal(scroller.scrollTop, 90);
+    assert.equal(scroller.textContent, 'new');
   });
 });
 
@@ -521,24 +555,15 @@ describe('duration ticker format', () => {
 });
 
 describe('replaceLive details preservation', () => {
-  test('keeps open details elements open by data-details-key across refreshes', () => {
-    const curOpen = { open: true, getAttribute: () => 'card-1' };
-    const curClosed = { open: false, getAttribute: () => 'card-2' };
-    const next1 = { open: false, getAttribute: () => 'card-1' };
-    const next2 = { open: false, getAttribute: () => 'card-2' };
-    const currentLive = {
-      ...fakeElement('live'),
-      querySelectorAll: () => [curOpen, curClosed],
-    };
-    const nextLive = {
-      ...fakeElement('live', { children: [next1, next2] }),
-      querySelectorAll: () => [next1, next2],
-    };
+  test('keeps a details element the user opened open across refreshes', () => {
+    const currentDoc = docWithRegions({});
+    const details = el(currentDoc, 'DETAILS', { 'data-details-key': 'card-1', open: '' }, ['old']);
+    currentDoc.body.appendChild(el(currentDoc, 'DIV', { id: 'live' }, [details]));
+    const nextDoc = docWithRegions({});
+    nextDoc.body.appendChild(el(nextDoc, 'DIV', { id: 'live' }, [el(nextDoc, 'DETAILS', { 'data-details-key': 'card-1' }, ['new'])]));
 
-    const ok = live.replaceLive(fakeDocument({ live: currentLive }), fakeDocument({ live: nextLive }));
-
-    assert.equal(ok, true);
-    assert.equal(next1.open, true);
-    assert.equal(next2.open, false);
+    assert.equal(live.replaceLive(currentDoc, nextDoc), true);
+    assert.equal(details.hasAttribute('open'), true);
+    assert.equal(details.textContent, 'new');
   });
 });

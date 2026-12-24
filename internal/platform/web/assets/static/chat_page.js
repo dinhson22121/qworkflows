@@ -1,5 +1,5 @@
 (function (root) {
-  const THREADS_ID = 'chat-threads-scroll';
+  const REFRESHED_EVENT = 'qw:refreshed';
   const SEARCH_ID = 'chat-search';
   const EMPTY_ID = 'chat-search-empty';
   const THREAD_SELECTOR = '.chat-thread[data-search]';
@@ -56,8 +56,9 @@
 
   function replaceRecent(doc, nextDoc) {
     const focused = focusHrefOf(doc);
-    root.QWChat.replaceKeepingDetails(doc.getElementById(GROUP_RECENT_ID), nextDoc.getElementById(GROUP_RECENT_ID));
+    const changed = root.QWChat.replaceKeepingDetails(doc.getElementById(GROUP_RECENT_ID), nextDoc.getElementById(GROUP_RECENT_ID));
     refocus(doc, focused);
+    return changed;
   }
 
   function isAgentView(doc) {
@@ -65,11 +66,14 @@
   }
 
   function replaceContextIfAgent(doc, nextDoc) {
-    if (!isAgentView(doc)) return;
+    if (!isAgentView(doc)) return false;
     const current = doc.getElementById(CONTEXT_ID);
     const next = nextDoc.getElementById(CONTEXT_ID);
-    root.QWChat.replaceKeepingDetails(current, next);
-    root.QWChat.replaceKeepingDetails(doc.getElementById(AUDIT_ID), nextDoc.getElementById(AUDIT_ID));
+    const changes = [
+      root.QWChat.replaceKeepingDetails(current, next),
+      root.QWChat.replaceKeepingDetails(doc.getElementById(AUDIT_ID), nextDoc.getElementById(AUDIT_ID)),
+    ];
+    return changes.includes(true);
   }
 
   function createThrottle(task, win) {
@@ -92,9 +96,14 @@
     });
     if (!response.ok) return;
     const nextDoc = new win.DOMParser().parseFromString(await response.text(), HTML_ACCEPT);
-    replaceRecent(doc, nextDoc);
-    replaceContextIfAgent(doc, nextDoc);
-    COMPANION_SYNC_IDS.forEach((id) => root.QWChat.replaceKeepingDetails(doc.getElementById(id), nextDoc.getElementById(id)));
+    const changes = [
+      replaceRecent(doc, nextDoc),
+      replaceContextIfAgent(doc, nextDoc),
+      ...COMPANION_SYNC_IDS.map((id) => root.QWChat.replaceKeepingDetails(doc.getElementById(id), nextDoc.getElementById(id))),
+    ];
+    if (changes.includes(true)) {
+      root.QWPatch.announceRefresh(doc, win.CustomEvent);
+    }
   }
 
   function gateCompanion(doc, win) {
@@ -110,7 +119,6 @@
         localStorage: win.localStorage,
         matchMedia: win.matchMedia.bind(win),
         addEventListener: win.addEventListener.bind(win),
-        MutationObserver: win.MutationObserver,
         QWCompanion3D: win.QWCompanion3D,
       }, card);
     });
@@ -143,13 +151,10 @@
 
   function bindSearch(doc) {
     const input = doc.getElementById(SEARCH_ID);
-    const scroll = doc.getElementById(THREADS_ID);
     if (!input) return;
     const apply = () => applySearch(doc, input.value);
     input.addEventListener('input', apply);
-    if (scroll && typeof root.MutationObserver === 'function') {
-      new root.MutationObserver(apply).observe(scroll, { childList: true, subtree: true });
-    }
+    doc.addEventListener(REFRESHED_EVENT, apply);
     apply();
   }
 

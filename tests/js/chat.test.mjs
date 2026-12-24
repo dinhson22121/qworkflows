@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+import { createDocument, el } from './fake_dom.mjs';
 const chat = require('../../internal/platform/web/assets/static/chat.js');
 
 const { INITIAL_STATE, applyEvent, reduceEvents, validateDraft, trimDraft, runeLength, errorLabel, eventLabel, decisionLabel, previewOf, needsExpansion, canAllow, canSend } = chat;
@@ -435,24 +436,20 @@ describe('B11 live sidebar state and context refresh', () => {
   });
 
   test('replaceContext swaps only chat-context children and preserves details open state', () => {
-    const current = {
-      childNodes: [],
-      details: [keyed('audit', true)],
-      isEqualNode: () => false,
-      querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
-      replaceChildren(...nodes) {
-        current.childNodes = nodes;
-        current.details = nodes.flatMap((node) => node.details ?? []);
-      },
-    };
-    const next = { childNodes: [{ details: [keyed('audit', false)] }, 'sub-1'] };
-    const ok = chat.replaceContext(
-      { getElementById: (id) => (id === 'chat-context' ? current : null) },
-      { getElementById: (id) => (id === 'chat-context' ? next : null) },
-    );
+    const currentDoc = createDocument();
+    const details = el(currentDoc, 'DETAILS', { 'data-details-key': 'audit', open: '' }, ['old']);
+    const region = el(currentDoc, 'DIV', { id: 'chat-context' }, [details]);
+    currentDoc.body.appendChild(region);
+    const nextDoc = createDocument();
+    nextDoc.body.appendChild(el(nextDoc, 'DIV', { id: 'chat-context' }, [el(nextDoc, 'DETAILS', { 'data-details-key': 'audit' }, ['new']), 'sub-1']));
+
+    const ok = chat.replaceContext(currentDoc, nextDoc);
+
     assert.equal(ok, true);
-    assert.deepEqual(current.details.map((details) => details.open), [true]);
-    assert.equal(current.childNodes.length, 2);
+    assert.equal(region.childNodes[0], details);
+    assert.equal(details.hasAttribute('open'), true);
+    assert.equal(details.textContent, 'new');
+    assert.equal(region.childNodes.length, 2);
   });
 
   test('eventLabel translates ready, turn_complete, legacy turn complete, and preserves unknown text', () => {
@@ -600,21 +597,22 @@ describe('live lead chips', () => {
   });
 
   test('replaceKeepingDetails keeps the details the user opened open after the refresh', () => {
-    const current = {
-      childNodes: [],
-      details: [keyed('audit', true), keyed('more-leads', false)],
-      isEqualNode: () => false,
-      querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
-      replaceChildren(...nodes) {
-        current.childNodes = nodes;
-        current.details = nodes.flatMap((node) => node.details);
-      },
-    };
-    const next = { childNodes: [{ details: [keyed('more-leads', false), keyed('audit', false)] }] };
+    const currentDoc = createDocument();
+    const audit = el(currentDoc, 'DETAILS', { 'data-details-key': 'audit', open: '' }, ['a']);
+    const more = el(currentDoc, 'DETAILS', { 'data-details-key': 'more-leads' }, ['m']);
+    const current = el(currentDoc, 'DIV', {}, [audit, more]);
+    const nextDoc = createDocument();
+    const next = el(nextDoc, 'DIV', {}, [
+      el(nextDoc, 'DETAILS', { 'data-details-key': 'more-leads' }, ['m']),
+      el(nextDoc, 'DETAILS', { 'data-details-key': 'audit' }, ['a']),
+    ]);
 
     chat.replaceKeepingDetails(current, next);
 
-    assert.deepEqual(current.details.map((details) => [details.getAttribute('data-details-key'), details.open]), [['more-leads', false], ['audit', true]]);
+    assert.deepEqual(current.childNodes.map((node) => node.getAttribute('data-details-key')), ['more-leads', 'audit']);
+    assert.equal(current.childNodes[1], audit);
+    assert.equal(audit.hasAttribute('open'), true);
+    assert.equal(more.hasAttribute('open'), false);
   });
 
   test('keeps two waiting leads in order over repeated events without moving them again', () => {
