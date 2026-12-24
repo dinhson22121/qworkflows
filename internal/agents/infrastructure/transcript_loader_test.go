@@ -36,7 +36,7 @@ func TestFileTranscriptLoaderStreamsLongLinesAndIgnoresPartialTail(t *testing.T)
 	longText := strings.Repeat("a", readBufferBytes*2)
 	content := `{"type":"user","timestamp":"2026-04-01T10:00:00Z","message":{"role":"user","content":"` + longText + `"}}` + "\n" +
 		`{"type":"assistant","timestamp":"2026-04-01T10:00:05Z","message":{"id":"m1","role":"assistant","model":"claude-opus-4-6","content":[{"type":"text","text":"done"}]}}` + "\n" +
-		`{"type":"user","timestamp":"2026-04-01T10:00:10Z","message":{"role":"user","content":"incomplete"}}`
+		`{"type":"user","timestamp":"2026-04-01T10:00:10Z","message":{"role":"user","content":"incompl`
 	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
 		t.Fatalf("write transcript: %v", err)
 	}
@@ -47,6 +47,21 @@ func TestFileTranscriptLoaderStreamsLongLinesAndIgnoresPartialTail(t *testing.T)
 	}
 	if len(msgs) != 2 || !strings.HasPrefix(msgs[0].Text, "aaaa") || msgs[1].Text != "done" {
 		t.Fatalf("got %d messages, first prefix=%q second=%q", len(msgs), msgs[0].Text[:min(8, len(msgs[0].Text))], msgs[len(msgs)-1].Text)
+	}
+}
+
+func TestFileTranscriptLoaderReadsAFinalLineWithoutALineBreakOnce(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "session.jsonl")
+	line := `{"type":"assistant","timestamp":"2026-04-01T10:00:05Z","message":{"id":"m1","role":"assistant","content":[{"type":"text","text":"hi"}]}}`
+
+	for name, content := range map[string]string{"without a line break": line, "after the line break": line + "\n"} {
+		if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		msgs, err := FileTranscriptLoader{}.LoadMessages("", path)
+		if err != nil || len(msgs) != 1 || msgs[0].Unterminated == strings.HasSuffix(content, "\n") {
+			t.Fatalf("%s: messages = %+v, err = %v", name, msgs, err)
+		}
 	}
 }
 

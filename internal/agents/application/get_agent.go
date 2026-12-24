@@ -66,13 +66,22 @@ func alignSeq(messages []domain.Message, lastSeq int64) []domain.Message {
 	if len(messages) == 0 {
 		return messages
 	}
-	shift := max(lastSeq-messages[len(messages)-1].Seq, 0)
+	shift := max(lastSeq-lastTerminatedSeq(messages), 0)
 	aligned := make([]domain.Message, len(messages))
 	for i, msg := range messages {
 		msg.Seq += shift
 		aligned[i] = msg
 	}
 	return aligned
+}
+
+func lastTerminatedSeq(messages []domain.Message) int64 {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if !messages[i].Unterminated {
+			return messages[i].Seq
+		}
+	}
+	return 0
 }
 
 func pageMessages(messages []domain.Message, query MessageQuery) messagePage {
