@@ -51,7 +51,7 @@
                 </div>
                 <div class="ov-agent-card">
                   <span class="ov-agent-who">{{.Who}}</span>
-                  <span class="ov-agent-task">{{.Task}}</span>
+                  {{if .Task}}<span class="ov-agent-task">{{.Task}}</span>{{end}}
                   {{with .Activity}}<span class="ov-activity {{.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span><strong>{{.Label}}</strong>{{if .Since}}<span class="ov-activity-age" data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>
                   {{if .Detail}}<span class="ov-activity-detail" title="{{.Detail}}">{{.Detail}}</span>{{end}}{{end}}
                   <span class="ov-agent-meta" title="{{.TokensTitle}}"><span{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Age}}</span> · {{.Tokens}}</span>

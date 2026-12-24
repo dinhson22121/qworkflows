@@ -35,7 +35,7 @@ func roomViews(page web.Page, rooms []application.Room, now time.Time) []roomVie
 			Name:   room.Name,
 			Detail: joinNonEmpty(dotSeparator, unlessEqual(room.Project, room.Name), unlessEqual(room.Branch, room.Name), sourceLabel(page, room.Source)),
 			Count:  page.Count(len(room.Agents), keyCountAgentOne, keyCountAgentOther),
-			Agents: agentCardViews(page, room.Agents, now),
+			Agents: agentCardViews(page, room, now),
 		})
 	}
 	return views
@@ -48,9 +48,12 @@ func unlessEqual(value, shown string) string {
 	return value
 }
 
-func agentCardViews(page web.Page, cards []application.AgentCard, now time.Time) []agentCardView {
-	views := make([]agentCardView, 0, len(cards))
-	for _, card := range cards {
+func agentCardViews(page web.Page, room application.Room, now time.Time) []agentCardView {
+	views := make([]agentCardView, 0, len(room.Agents))
+	for _, card := range room.Agents {
+		if card.Task == room.Branch || card.Task == room.Project {
+			card.Task = ""
+		}
 		views = append(views, agentCardOf(page, card, now))
 	}
 	return views

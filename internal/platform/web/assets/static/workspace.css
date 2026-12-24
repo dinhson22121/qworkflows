@@ -89,7 +89,7 @@
 .ws-kpis {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(210px, 340px));
   gap: 12px;
 }
 

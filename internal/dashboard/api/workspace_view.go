@@ -11,7 +11,6 @@ type workspaceView struct {
 	web.Page
 	Languages        []languageOption
 	KPIs             []workspaceKPIView
-	Running          int
 	RunningNote      string
 	Agents           []workspaceAgentView
 	Graph            workspaceGraphView
@@ -41,7 +40,6 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time) wo
 		Page:             page,
 		Languages:        languageOptions(page),
 		KPIs:             workspaceKPIViews(page, ws),
-		Running:          ws.KPIs.RunningAgents,
 		RunningNote:      page.T(wsKeyKPIRunningNote, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
 		Agents:           workspaceAgentViews(page, ws.Agents, now),
 		Graph:            workspaceGraphViews(page, ws.Graph),

@@ -139,7 +139,7 @@ func TestKPIWaitingNoteCountsAgentsWaitingForTheUser(t *testing.T) {
 
 func TestRoomViewShowsWorkAndLiveActivity(t *testing.T) {
 	started := testNow.Add(-3 * time.Minute)
-	card := application.AgentCard{ID: "x", Type: "lead", Started: started, Activity: application.Activity{Kind: "testing", Detail: "go test ./...", Since: testNow.Add(-40 * time.Second)}}
+	card := application.AgentCard{ID: "x", Type: "lead", Task: "feat/TM-17", Started: started, Activity: application.Activity{Kind: "testing", Detail: "go test ./...", Since: testNow.Add(-40 * time.Second)}}
 
 	rooms := roomViews(testPage(t, i18n.EN), []application.Room{{Name: "TM-17", Branch: "feat/TM-17", Project: "thiepmoi", Agents: []application.AgentCard{card}}}, testNow)
 
@@ -148,7 +148,7 @@ func TestRoomViewShowsWorkAndLiveActivity(t *testing.T) {
 	}
 	got := rooms[0].Agents[0]
 	want := activityView{Label: "Running tests", Detail: "go test ./...", Class: "act-testing", Since: sinceMillis(testNow.Add(-40 * time.Second)), Age: "40s"}
-	if got.Activity != want || got.Since != sinceMillis(started) {
+	if got.Activity != want || got.Since != sinceMillis(started) || got.Task != "" {
 		t.Errorf("card = %+v, want activity %+v", got, want)
 	}
 }
