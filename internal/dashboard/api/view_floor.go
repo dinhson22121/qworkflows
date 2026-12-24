@@ -18,6 +18,7 @@ type agentCardView struct {
 	Initial     string
 	FamilyClass string
 	Who         string
+	WhoID       string
 	Task        string
 	Activity    activityView
 	Since       string
@@ -67,7 +68,8 @@ func agentCardOf(page web.Page, card application.AgentCard, now time.Time) agent
 	return agentCardView{
 		Initial:     initialOf(card.Family),
 		FamilyClass: familyClass(card.Family),
-		Who:         joinNonEmpty(dotSeparator, modelFamilyLabel(page, card.Model, card.Family), typeLabel(page, card.Type)),
+		Who:         joinNonEmpty(dotSeparator, agentModelLabel(page, card.Model, card.Family), typeLabel(page, card.Type)),
+		WhoID:       card.Model,
 		Task:        card.Task,
 		Activity:    activityOf(page, card.Activity, now),
 		Since:       sinceMillis(card.Started),

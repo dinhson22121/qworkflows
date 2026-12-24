@@ -13,6 +13,7 @@ type workspaceAgentView struct {
 	Activity    activityView
 	Type        string
 	Family      string
+	ModelID     string
 	Task        string
 	Tokens      string
 	TokensTitle string
@@ -25,7 +26,7 @@ func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now
 	views := make([]workspaceAgentView, 0, len(agents))
 	for _, agent := range agents {
 		activity := activityOf(page, agent.Activity, now)
-		family := modelFamilyLabel(page, agent.Model, agent.Family)
+		family := agentModelLabel(page, agent.Model, agent.Family)
 		href := agentSelectHref(agent.ID)
 		selected := selectedLeadID == "" && agent.Selected
 		if leadID, ok := leadByCLI[agent.ID]; ok {
@@ -37,6 +38,7 @@ func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now
 			Activity:    activity,
 			Type:        typeLabel(page, agent.Type),
 			Family:      family,
+			ModelID:     agent.Model,
 			Task:        agent.Task,
 			Tokens:      page.Compact(agent.Tokens),
 			TokensTitle: page.Num(agent.Tokens),

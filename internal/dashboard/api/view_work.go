@@ -74,6 +74,7 @@ type roleView struct {
 	Dot         string
 	Role        string
 	Detail      string
+	DetailID    string
 	Tokens      string
 	TokensTitle string
 	Cost        string
@@ -169,6 +170,7 @@ func roleViews(page web.Page, roles []application.Role) []roleView {
 			Dot:         dotBaseClass + " " + familyClass(r.Family),
 			Role:        roleLabel(page, r),
 			Detail:      roleFamilyLabel(page, r),
+			DetailID:    r.Model,
 			Tokens:      tokensOrNotAvailable(page, r.Tokens),
 			TokensTitle: tokensTitle(page, r.Tokens),
 			Cost:        costOrEmpty(page, r),
@@ -189,7 +191,7 @@ func roleFamilyLabel(page web.Page, r application.Role) string {
 	if r.Family == "" && r.Model == "" {
 		return ""
 	}
-	return modelFamilyLabel(page, r.Model, r.Family)
+	return agentModelLabel(page, r.Model, r.Family)
 }
 
 func tokensOrNotAvailable(page web.Page, tokens int64) string {

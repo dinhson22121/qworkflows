@@ -59,9 +59,12 @@ func familyLabel(family string) string {
 	return string(runes)
 }
 
-func modelFamilyLabel(page web.Page, model, family string) string {
+func agentModelLabel(page web.Page, model, family string) string {
 	if strings.TrimSpace(model) == "" && isUnsetFamily(family) {
 		return page.T(keyModelStarting)
+	}
+	if name := agentsapp.ModelDisplayName(model); name != model {
+		return name
 	}
 	return firstNonEmpty(familyLabel(family), model)
 }

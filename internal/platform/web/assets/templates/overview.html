@@ -50,7 +50,7 @@
                   <span class="ov-desk" aria-hidden="true"></span>
                 </div>
                 <div class="ov-agent-card">
-                  <span class="ov-agent-who">{{.Who}}</span>
+                  <span class="ov-agent-who" title="{{.WhoID}}">{{.Who}}</span>
                   {{if .Task}}<span class="ov-agent-task">{{.Task}}</span>{{end}}
                   {{with .Activity}}<span class="ov-activity {{.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span><strong>{{.Label}}</strong>{{if .Since}}<span class="ov-activity-age" data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>
                   {{if .Detail}}<span class="ov-activity-detail" title="{{.Detail}}">{{.Detail}}</span>{{end}}{{end}}
@@ -131,13 +131,13 @@
               {{range .Segments}}<span class="ov-legend-item"><span class="{{.Dot}}"></span>{{.Name}} <strong title="{{.TokensTitle}}">{{.Tokens}}</strong> {{.Share}} {{.Cost}}</span>{{end}}
             </div>
             <div class="ov-roles">
-              {{range .Roles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
+              {{range .Roles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail" title="{{.DetailID}}">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
             </div>
             {{if .ExtraRoles}}
             <details class="ov-roles-more" data-details-key="{{.DetailsKey}}">
               <summary class="ov-roles-summary">{{.ExtraRolesLabel}}</summary>
               <div class="ov-roles">
-                {{range .ExtraRoles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
+                {{range .ExtraRoles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail" title="{{.DetailID}}">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}
               </div>
             </details>
             {{end}}
@@ -168,7 +168,7 @@
             <tr>
               <td class="ov-strong">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
               <td><span class="ov-activity {{.Activity.Class}}"><span class="ov-activity-dot" aria-hidden="true"></span>{{.Activity.Label}}</span></td>
-              <td>{{.Model}}</td>
+              <td title="{{.ModelID}}">{{.Model}}</td>
               <td>{{.Task}}</td>
               <td>{{.Project}}</td>
               <td>{{.Source}}</td>
