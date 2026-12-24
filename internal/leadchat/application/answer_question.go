@@ -6,7 +6,7 @@ type AnswerQuestion struct {
 	Sessions *Sessions
 }
 
-func (c AnswerQuestion) Execute(user, id, requestID string, answers []string) error {
+func (c AnswerQuestion) Execute(user, id, requestID string, answers []domain.QuestionAnswer) error {
 	user = normaliseUser(user)
 	sess, err := c.Sessions.lookupOwned(user, id)
 	if err != nil {

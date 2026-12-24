@@ -8,12 +8,14 @@ import (
 )
 
 const (
-	reasonApprovalTimeout = "approval timed out"
-	reasonDeniedByUser    = "denied by user"
-	reasonDuplicateID     = "duplicate permission request id"
-	reasonQuestionSkipped = "The user did not answer the question."
-	reasonInputTooLarge   = "input too large to review"
-	deliveryFailedEvent   = "failed to deliver permission decision"
+	reasonApprovalTimeout                      = "approval timed out"
+	reasonDeniedByUser                         = "denied by user"
+	reasonDuplicateID                          = "duplicate permission request id"
+	reasonQuestionSkipped                      = "The user did not answer the question."
+	reasonQuestionTimeout                      = "The time to answer the question ran out."
+	DisplayQuestionTimeout domain.AuditOutcome = "question_timeout"
+	reasonInputTooLarge                        = "input too large to review"
+	deliveryFailedEvent                        = "failed to deliver permission decision"
 )
 
 type permissionRequest struct {
@@ -25,6 +27,7 @@ type permissionRequest struct {
 	detailTruncated bool
 	input           map[string]any
 	questions       []domain.Question
+	shown           []domain.Question
 	seq             int64
 	resolved        chan struct{}
 }
@@ -39,7 +42,7 @@ func (req *permissionRequest) permissionEvent(state domain.SessionState) domain.
 		Summary:         req.summary,
 		Detail:          req.detail,
 		DetailTruncated: req.detailTruncated,
-		Questions:       req.questions,
+		Questions:       req.shown,
 		State:           state,
 	}
 }
@@ -51,6 +54,7 @@ type decision struct {
 	user    string
 	by      string
 	result  string
+	display domain.AuditOutcome
 }
 
 func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
@@ -59,13 +63,15 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 		return
 	}
 	req := toolRequest(ev)
+	questions := s.questionsOf(ev)
 	pending := permissionRequest{
 		id:        ev.RequestID,
 		toolName:  ev.ToolName,
 		toolUseID: ev.ToolUseID,
 		summary:   s.redacted(domain.Summarize(req)),
 		input:     ev.Input,
-		questions: s.questionsOf(ev),
+		questions: questions,
+		shown:     s.displayQuestions(questions),
 		resolved:  make(chan struct{}),
 	}
 	verdict := domain.Classify(req, sess.dir)
@@ -87,10 +93,19 @@ func (s *Sessions) questionsOf(ev ProcessEvent) []domain.Question {
 	if !ok {
 		return nil
 	}
-	for i := range questions {
-		questions[i].Text = s.redacted(questions[i].Text)
-	}
 	return questions
+}
+
+func (s *Sessions) displayQuestions(questions []domain.Question) []domain.Question {
+	shown := domain.EscapedQuestions(questions)
+	for i, question := range shown {
+		shown[i].Text = s.redacted(question.Text)
+		shown[i].Header = s.redacted(question.Header)
+		for j, option := range question.Options {
+			shown[i].Options[j] = domain.QuestionOption{Label: s.redacted(option.Label), Description: s.redacted(option.Description)}
+		}
+	}
+	return shown
 }
 
 func (s *Sessions) reviewOrAsk(sess *session, req domain.ToolRequest, pending *permissionRequest) {
@@ -142,7 +157,7 @@ func (s *Sessions) awaitDecision(sess *session, req *permissionRequest) {
 	case <-sess.ctx.Done():
 	case <-timer.C:
 		if _, claimed := sess.claimPending(req.id); claimed {
-			_ = s.settlePending(sess, req, decision{message: reasonApprovalTimeout, outcome: domain.AuditTimeout, user: sess.owner, by: bySystem})
+			_ = s.settlePending(sess, req, timeoutDecision(req, sess.owner))
 		}
 	}
 }
@@ -150,16 +165,19 @@ func (s *Sessions) awaitDecision(sess *session, req *permissionRequest) {
 func (s *Sessions) decidePending(sess *session, req *permissionRequest, allow bool, user string) error {
 	d := decision{allow: allow, outcome: domain.AuditAllow, user: user, by: byUser}
 	if !allow {
-		d = decision{message: deniedMessage(req), outcome: domain.AuditDeny, user: user, by: byUser}
+		d = decision{message: reasonDeniedByUser, outcome: domain.AuditDeny, user: user, by: byUser}
+		if len(req.questions) > 0 {
+			d = decision{message: reasonQuestionSkipped, outcome: domain.AuditSkipped, user: user, by: byUser}
+		}
 	}
 	return s.settlePending(sess, req, d)
 }
 
-func deniedMessage(req *permissionRequest) string {
+func timeoutDecision(req *permissionRequest, owner string) decision {
 	if len(req.questions) > 0 {
-		return reasonQuestionSkipped
+		return decision{message: reasonQuestionTimeout, outcome: domain.AuditTimeout, display: DisplayQuestionTimeout, user: owner, by: bySystem}
 	}
-	return reasonDeniedByUser
+	return decision{message: reasonApprovalTimeout, outcome: domain.AuditTimeout, user: owner, by: bySystem}
 }
 
 func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decision) error {
@@ -173,8 +191,11 @@ func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decisi
 }
 
 func settledOutcome(d decision, err error) domain.AuditOutcome {
-	if err != nil {
+	switch {
+	case err != nil:
 		return domain.AuditDeliveryFailed
+	case d.display != "":
+		return d.display
 	}
 	return d.outcome
 }

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
+	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 )
 
@@ -185,21 +186,21 @@ func TestDecideMapsUnknownRequestToConflict(t *testing.T) {
 }
 
 func TestDecideAnswerForwardsAnswers(t *testing.T) {
-	answers := []string{}
+	answers := []domain.QuestionAnswer{}
 	env := newEnv(t, func(d *Deps) {
 		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &answers}
 	})
 
-	assertStatus(t, env.postJSON(t, pathPermission, `{"decision":"answer","answers":["Yes","staging"]}`), http.StatusNoContent, "")
+	assertStatus(t, env.postJSON(t, pathPermission, `{"decision":"answer","answers":[{"selected":[1,2],"text":"staging"}]}`), http.StatusNoContent, "")
 
-	if len(answers) != 2 || answers[0] != "Yes" || answers[1] != "staging" {
-		t.Fatalf("answers forwarded = %v", answers)
+	if len(answers) != 1 || len(answers[0].Selected) != 2 || answers[0].Selected[1] != 2 || answers[0].Text != "staging" {
+		t.Fatalf("answers forwarded = %+v", answers)
 	}
 }
 
 func TestDecideAnswerMapsInvalidAnswersToBadRequest(t *testing.T) {
 	env := newEnv(t, func(d *Deps) {
-		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &[]string{}, err: application.ErrInvalidAnswers}
+		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &[]domain.QuestionAnswer{}, err: application.ErrInvalidAnswers}
 	})
 
 	rec := env.postJSON(t, pathPermission, `{"decision":"answer","answers":[]}`)

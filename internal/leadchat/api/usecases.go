@@ -21,7 +21,7 @@ type DecideUseCase interface {
 }
 
 type AnswerUseCase interface {
-	Execute(user, id, requestID string, answers []string) error
+	Execute(user, id, requestID string, answers []domain.QuestionAnswer) error
 }
 
 type StopUseCase interface {

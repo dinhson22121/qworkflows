@@ -677,36 +677,42 @@ describe('live lead chips', () => {
 });
 
 describe('AskUserQuestion answers', () => {
+  test('toggleOption replaces the choice for single select and adds or removes it for multi select', () => {
+    assert.deepEqual(chat.toggleOption([0], 1, false), [1]);
+    assert.deepEqual(chat.toggleOption([1], 1, false), []);
+    assert.deepEqual(chat.toggleOption([0], 2, true), [0, 2]);
+    assert.deepEqual(chat.toggleOption([0, 2], 0, true), [2]);
+  });
+
   test('updateAnswers changes only the question that was touched', () => {
     const states = [{ selected: [], text: '' }, { selected: [], text: '' }];
 
-    const next = chat.updateAnswers(states, 1, { pick: 'E2E', multi: true });
+    const next = chat.updateAnswers(states, 1, { pick: 1, multi: true });
 
     assert.deepEqual(next[0], { selected: [], text: '' });
-    assert.deepEqual(next[1], { selected: ['E2E'], text: '' });
+    assert.deepEqual(next[1], { selected: [1], text: '' });
     assert.deepEqual(states[1], { selected: [], text: '' });
   });
 
-  test('toggleOption replaces the choice for single select and adds or removes it for multi select', () => {
-    assert.deepEqual(chat.toggleOption(['Yes'], 'No', false), ['No']);
-    assert.deepEqual(chat.toggleOption(['No'], 'No', false), []);
-    assert.deepEqual(chat.toggleOption(['Yes'], 'No', true), ['Yes', 'No']);
-    assert.deepEqual(chat.toggleOption(['Yes', 'No'], 'Yes', true), ['No']);
+  test('answersReady needs a choice or text for every question', () => {
+    assert.equal(chat.answersReady([{ selected: [0], text: '' }, { selected: [], text: '  ' }]), false);
+    assert.equal(chat.answersReady([{ selected: [0], text: '' }, { selected: [], text: 'later' }]), true);
   });
 
-  test('composeAnswer joins the chosen labels with the trimmed free text', () => {
-    assert.equal(chat.composeAnswer(['Yes'], ' staging first '), 'Yes, staging first');
-    assert.equal(chat.composeAnswer([], 'free answer'), 'free answer');
-    assert.equal(chat.composeAnswer([], '   '), '');
+  test('questionDecisionBody sends option indexes and trimmed text, never labels', () => {
+    const states = [{ selected: [2, 0], text: ' staging ' }, { selected: [], text: 'free' }];
+
+    assert.deepEqual(chat.questionDecisionBody(states), {
+      decision: 'answer',
+      answers: [{ selected: [0, 2], text: 'staging' }, { selected: [], text: 'free' }],
+    });
   });
 
-  test('answersReady needs a non-empty answer for every question', () => {
-    assert.equal(chat.answersReady(['Yes', '']), false);
-    assert.equal(chat.answersReady(['Yes', 'No']), true);
-  });
-
-  test('questionDecisionBody sends the answers with the answer decision', () => {
-    assert.deepEqual(chat.questionDecisionBody(['Yes']), { decision: 'answer', answers: ['Yes'] });
+  test('radioTarget moves with arrows and wraps around', () => {
+    assert.equal(chat.radioTarget('ArrowDown', 0, 3), 1);
+    assert.equal(chat.radioTarget('ArrowRight', 2, 3), 0);
+    assert.equal(chat.radioTarget('ArrowUp', 0, 3), 2);
+    assert.equal(chat.radioTarget('Enter', 0, 3), null);
   });
 
   test('a permission event carries its questions into the row', () => {

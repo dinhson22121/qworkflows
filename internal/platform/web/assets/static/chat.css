@@ -1040,7 +1040,7 @@
   cursor: pointer;
 }
 
-.chat-question-option[aria-pressed="true"] {
+.chat-question-option[aria-checked="true"] {
   border-color: var(--accent);
   color: var(--accent);
 }
@@ -1062,9 +1062,14 @@
   font-size: 13px;
 }
 
+.chat-question-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .chat-question-answer,
 .chat-question-skip {
-  align-self: flex-start;
   height: 32px;
   padding: 0 14px;
   border-radius: 7px;

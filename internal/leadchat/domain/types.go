@@ -64,6 +64,7 @@ const (
 	AuditCancelled      AuditOutcome = "cancelled"
 	AuditDeliveryFailed AuditOutcome = "delivery_failed"
 	AuditAnswered       AuditOutcome = "answered"
+	AuditSkipped        AuditOutcome = "skipped"
 )
 
 type AuditEntry struct {

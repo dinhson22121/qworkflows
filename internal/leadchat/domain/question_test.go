@@ -91,40 +91,86 @@ func TestParseQuestionsRejectsUnknownForm(t *testing.T) {
 	}
 }
 
-func TestParseQuestionsEscapesHiddenCharacters(t *testing.T) {
+func multiQuestion() map[string]any {
+	question := validQuestion()
+	question["question"] = "Which checks should run?"
+	question["multiSelect"] = true
+	question["options"] = []any{
+		map[string]any{"label": "Unit"},
+		map[string]any{"label": "E2E"},
+		map[string]any{"label": "Lint"},
+	}
+	return question
+}
+
+func TestParseQuestionsKeepsOriginalText(t *testing.T) {
 	question := validQuestion()
 	question["question"] = "Deploy\u202Eto prod?"
 
 	questions, ok := ParseQuestions(questionInput(question))
 
-	if !ok || strings.ContainsRune(questions[0].Text, '\u202E') || !strings.Contains(questions[0].Text, `\u202E`) {
-		t.Fatalf("question text not escaped: %+v ok=%v", questions, ok)
+	if !ok || questions[0].Text != "Deploy\u202Eto prod?" {
+		t.Fatalf("parsed text = %+v ok=%v, want the original text", questions, ok)
 	}
 }
 
-func TestValidateAnswersNeedsOneNonEmptyAnswerPerQuestion(t *testing.T) {
-	questions, _ := ParseQuestions(questionInput(validQuestion(), validQuestion()))
+func TestEscapedQuestionsEscapesEveryDisplayedText(t *testing.T) {
+	question := validQuestion()
+	question["question"] = "Deploy\u202Eto prod?"
+	question["header"] = "Dep\u200Bloy"
+	question["options"] = []any{
+		map[string]any{"label": "Y\u202Ees", "description": "ship\u202Eit"},
+		map[string]any{"label": "No"},
+	}
+	questions, _ := ParseQuestions(questionInput(question))
 
-	if !ValidateAnswers(questions, []string{"Yes", "No"}) {
-		t.Fatal("two answers for two questions must be valid")
-	}
-	if ValidateAnswers(questions, []string{"Yes"}) {
-		t.Fatal("missing answer must be invalid")
-	}
-	if ValidateAnswers(questions, []string{"Yes", "   "}) {
-		t.Fatal("blank answer must be invalid")
-	}
-	if ValidateAnswers(questions, []string{"Yes", strings.Repeat("é", maxAnswerRunes+1)}) {
-		t.Fatal("too long answer must be invalid")
+	shown := EscapedQuestions(questions)
+
+	text := shown[0].Text + shown[0].Header + shown[0].Options[0].Label + shown[0].Options[0].Description
+	if strings.ContainsAny(text, "\u202E\u200B") || !strings.Contains(text, `\u202E`) {
+		t.Fatalf("displayed text not escaped: %+v", shown[0])
 	}
 }
 
-func TestAnsweredMessagePairsEachQuestionWithItsAnswer(t *testing.T) {
-	questions, _ := ParseQuestions(questionInput(validQuestion(), validQuestion()))
+func TestValidateAnswersAcceptsOneSelectionOrTextPerQuestion(t *testing.T) {
+	questions, _ := ParseQuestions(questionInput(validQuestion(), multiQuestion()))
 
-	got := AnsweredMessage(questions, []string{"Yes", "staging first"})
+	valid := []QuestionAnswer{{Selected: []int{0}}, {Selected: []int{0, 2}, Text: "staging first"}}
+	if !ValidateAnswers(questions, valid) {
+		t.Fatal("selection plus text must be valid")
+	}
+	if !ValidateAnswers(questions, []QuestionAnswer{{Text: "maybe later"}, {Selected: []int{1}}}) {
+		t.Fatal("free text alone must be valid")
+	}
+}
 
-	want := "The user answered: Deploy to prod?: Yes; Deploy to prod?: staging first"
+func TestValidateAnswersRejectsInventedOrBrokenAnswers(t *testing.T) {
+	questions, _ := ParseQuestions(questionInput(validQuestion(), multiQuestion()))
+	tests := map[string][]QuestionAnswer{
+		"wrong count":         {{Selected: []int{0}}},
+		"option out of range": {{Selected: []int{2}}, {Selected: []int{0}}},
+		"negative option":     {{Selected: []int{-1}}, {Selected: []int{0}}},
+		"duplicate option":    {{Selected: []int{0}}, {Selected: []int{1, 1}}},
+		"two picks single":    {{Selected: []int{0, 1}}, {Selected: []int{0}}},
+		"nothing chosen":      {{}, {Selected: []int{0}}},
+		"blank text only":     {{Text: "   "}, {Selected: []int{0}}},
+		"text too long":       {{Text: strings.Repeat("é", maxAnswerRunes+1)}, {Selected: []int{0}}},
+	}
+	for name, answers := range tests {
+		t.Run(name, func(t *testing.T) {
+			if ValidateAnswers(questions, answers) {
+				t.Fatalf("ValidateAnswers accepted %+v", answers)
+			}
+		})
+	}
+}
+
+func TestAnsweredMessageUsesOriginalLabelsAndText(t *testing.T) {
+	questions, _ := ParseQuestions(questionInput(validQuestion(), multiQuestion()))
+
+	got := AnsweredMessage(questions, []QuestionAnswer{{Selected: []int{0}}, {Selected: []int{2, 0}, Text: " staging first "}})
+
+	want := "The user answered: Deploy to prod?: Yes; Which checks should run?: Unit, Lint, staging first"
 	if got != want {
 		t.Fatalf("AnsweredMessage() = %q, want %q", got, want)
 	}

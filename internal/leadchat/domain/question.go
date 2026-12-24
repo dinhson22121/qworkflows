@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -21,6 +22,7 @@ const (
 	maxAnswerRunes    = 8000
 	answeredPrefix    = "The user answered: "
 	answerSeparator   = "; "
+	answerJoiner      = ", "
 )
 
 var (
@@ -80,12 +82,7 @@ func parseQuestion(raw any) (Question, bool) {
 	if !ok {
 		return Question{}, false
 	}
-	return Question{
-		Text:        escapeHiddenChars(text),
-		Header:      escapeHiddenChars(header),
-		Options:     options,
-		MultiSelect: multi,
-	}, true
+	return Question{Text: text, Header: header, Options: options, MultiSelect: multi}, true
 }
 
 func parseOptions(raw any) ([]QuestionOption, bool) {
@@ -107,7 +104,7 @@ func parseOptions(raw any) ([]QuestionOption, bool) {
 		if !ok {
 			return nil, false
 		}
-		options = append(options, QuestionOption{Label: escapeHiddenChars(label), Description: escapeHiddenChars(description)})
+		options = append(options, QuestionOption{Label: label, Description: description})
 	}
 	return options, true
 }
@@ -144,22 +141,77 @@ func optionalBool(obj map[string]any, key string) (bool, bool) {
 	return flag, ok
 }
 
-func ValidateAnswers(questions []Question, answers []string) bool {
+type QuestionAnswer struct {
+	Selected []int
+	Text     string
+}
+
+func EscapedQuestions(questions []Question) []Question {
+	out := make([]Question, 0, len(questions))
+	for _, q := range questions {
+		options := make([]QuestionOption, 0, len(q.Options))
+		for _, o := range q.Options {
+			options = append(options, QuestionOption{Label: escapeHiddenChars(o.Label), Description: escapeHiddenChars(o.Description)})
+		}
+		out = append(out, Question{
+			Text:        escapeHiddenChars(q.Text),
+			Header:      escapeHiddenChars(q.Header),
+			Options:     options,
+			MultiSelect: q.MultiSelect,
+		})
+	}
+	return out
+}
+
+func ValidateAnswers(questions []Question, answers []QuestionAnswer) bool {
 	if len(answers) != len(questions) {
 		return false
 	}
-	for _, answer := range answers {
-		if strings.TrimSpace(answer) == "" || utf8.RuneCountInString(answer) > maxAnswerRunes {
+	for i, answer := range answers {
+		if !validAnswer(questions[i], answer) {
 			return false
 		}
 	}
 	return true
 }
 
-func AnsweredMessage(questions []Question, answers []string) string {
+func validAnswer(question Question, answer QuestionAnswer) bool {
+	if !validSelection(question, answer.Selected) {
+		return false
+	}
+	text := strings.TrimSpace(answer.Text)
+	return utf8.RuneCountInString(text) <= maxAnswerRunes && (len(answer.Selected) > 0 || text != "")
+}
+
+func validSelection(question Question, selected []int) bool {
+	if len(selected) > 1 && !question.MultiSelect {
+		return false
+	}
+	seen := map[int]bool{}
+	for _, index := range selected {
+		if index < 0 || index >= len(question.Options) || seen[index] {
+			return false
+		}
+		seen[index] = true
+	}
+	return true
+}
+
+func answerText(question Question, answer QuestionAnswer) string {
+	labels := make([]string, 0, len(answer.Selected)+1)
+	for _, index := range slices.Sorted(slices.Values(answer.Selected)) {
+		labels = append(labels, question.Options[index].Label)
+	}
+	if text := strings.TrimSpace(answer.Text); text != "" {
+		labels = append(labels, text)
+	}
+	return strings.Join(labels, answerJoiner)
+}
+
+func AnsweredMessage(questions []Question, answers []QuestionAnswer) string {
 	pairs := make([]string, 0, len(questions))
 	for i, question := range questions {
-		pairs = append(pairs, question.Text+": "+answers[i])
+		pairs = append(pairs, question.Text+": "+answerText(question, answers[i]))
 	}
 	return answeredPrefix + strings.Join(pairs, answerSeparator)
 }

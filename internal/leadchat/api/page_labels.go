@@ -42,7 +42,7 @@ var (
 	decisionNames = []string{
 		string(domain.AuditAllow), string(domain.AuditDeny), string(domain.AuditAutoAllow),
 		string(domain.AuditAutoDeny), string(domain.AuditTimeout), string(domain.AuditCancelled), string(domain.AuditDeliveryFailed),
-		string(domain.AuditAnswered),
+		string(domain.AuditAnswered), string(domain.AuditSkipped), string(application.DisplayQuestionTimeout),
 	}
 	eventCodes = []string{application.CodeLineTooLarge, application.CodeLineTooLargeSkipped, application.StatusReady, application.StatusTurnComplete}
 	leadStates = []string{

@@ -515,7 +515,7 @@
     syncLeadChips,
     replaceKeepingDetails,
     toggleOption,
-    composeAnswer,
+    radioTarget,
     answersReady,
     questionDecisionBody,
     updateAnswers,
@@ -598,26 +598,39 @@
     return tool;
   }
 
-  function toggleOption(selected, label, multi) {
-    if (selected.includes(label)) {
-      return selected.filter((item) => item !== label);
+  function toggleOption(selected, index, multi) {
+    if (selected.includes(index)) {
+      return selected.filter((item) => item !== index);
     }
-    return multi ? [...selected, label] : [label];
+    return multi ? [...selected, index].sort((x, y) => x - y) : [index];
   }
 
-  function composeAnswer(selected, text) {
-    return [...selected, text.trim()].filter((part) => part !== '').join(', ');
+  function radioTarget(key, index, count) {
+    if (key === 'ArrowDown' || key === 'ArrowRight') {
+      return (index + 1) % count;
+    }
+    if (key === 'ArrowUp' || key === 'ArrowLeft') {
+      return (index - 1 + count) % count;
+    }
+    return null;
   }
 
-  function answersReady(answers) {
-    return answers.every((answer) => answer !== '');
+  function answersReady(states) {
+    return states.every((state) => state.selected.length > 0 || state.text.trim() !== '');
   }
 
-  function questionDecisionBody(answers) {
+  function questionDecisionBody(states) {
+    const answers = states.map((state) => ({
+      selected: [...state.selected].sort((x, y) => x - y),
+      text: state.text.trim(),
+    }));
     return { decision: DECISION_ANSWER, answers };
   }
 
   function applyAnswerChange(state, change) {
+    if (change.select !== undefined) {
+      return { ...state, selected: [change.select] };
+    }
     if (change.pick !== undefined) {
       return { ...state, selected: toggleOption(state.selected, change.pick, change.multi) };
     }
@@ -628,47 +641,68 @@
     return states.map((state, position) => (position === index ? applyAnswerChange(state, change) : state));
   }
 
-  function composedAnswers(states) {
-    return states.map((state) => composeAnswer(state.selected, state.text));
+  function applyOptionState(button, choice, state, multi) {
+    button.setAttribute('aria-checked', String(state.selected.includes(choice)));
+    if (!multi) {
+      const stop = state.selected.length > 0 ? state.selected[0] : 0;
+      button.setAttribute('tabindex', choice === stop ? '0' : '-1');
+    }
   }
 
-  function buildOptionButton(option, onPick) {
+  function buildOptionButton(option, multi, onPick) {
     const button = el('button', 'chat-question-option');
     button.type = 'button';
-    button.setAttribute('aria-pressed', 'false');
+    button.setAttribute('role', multi ? 'checkbox' : 'radio');
     button.append(el('span', 'chat-question-option-label', option.label));
     if (option.description) {
       button.append(el('span', 'chat-question-option-desc', option.description));
     }
-    button.addEventListener('click', () => onPick(option.label));
+    button.addEventListener('click', onPick);
     return button;
   }
 
+  function bindArrowKeys(optionsNode, buttons, onSelect) {
+    optionsNode.addEventListener('keydown', (event) => {
+      const from = buttons.indexOf(event.target);
+      const to = from < 0 ? null : radioTarget(event.key, from, buttons.length);
+      if (to === null) {
+        return;
+      }
+      event.preventDefault();
+      buttons[to].focus();
+      onSelect(to);
+    });
+  }
+
   function buildQuestionBlock(question, index, ctx, onChange) {
+    const multi = question.multiSelect === true;
+    const choices = question.options ?? [];
     const block = el('div', 'chat-question-block');
     if (question.header) {
       block.append(el('span', 'chat-question-header', question.header));
     }
     block.append(el('span', 'chat-question-text', question.question));
-    if (question.multiSelect) {
+    if (multi) {
       block.append(el('span', 'chat-question-multi', labelOf(ctx.labels, KEY_QUESTION_MULTI)));
     }
-    const choices = question.options ?? [];
-    const buttons = choices.map((option) => buildOptionButton(option, (label) => {
-      onChange(index, { pick: label, multi: question.multiSelect === true });
+    const optionsNode = el('div', 'chat-question-options');
+    optionsNode.setAttribute('role', multi ? 'group' : 'radiogroup');
+    optionsNode.setAttribute('aria-label', question.question);
+    const buttons = choices.map((option, choice) => buildOptionButton(option, multi, () => {
+      onChange(index, { pick: choice, multi });
     }));
+    optionsNode.append(...buttons);
+    if (!multi) {
+      bindArrowKeys(optionsNode, buttons, (choice) => onChange(index, { select: choice }));
+    }
     const input = el('input', 'chat-question-other');
     input.type = 'text';
     input.placeholder = labelOf(ctx.labels, KEY_QUESTION_HINT);
     input.setAttribute('aria-label', labelOf(ctx.labels, KEY_QUESTION_OTHER));
     input.addEventListener('input', () => onChange(index, { text: input.value }));
-    const optionsNode = el('div', 'chat-question-options', '');
-    optionsNode.append(...buttons);
     block.append(optionsNode, input);
     const refresh = (state) => {
-      buttons.forEach((button, j) => {
-        button.setAttribute('aria-pressed', String(state.selected.includes(choices[j].label)));
-      });
+      buttons.forEach((button, choice) => applyOptionState(button, choice, state, multi));
     };
     return { node: block, refresh };
   }
@@ -687,16 +721,18 @@
     const blocks = row.questions.map((question, index) => buildQuestionBlock(question, index, ctx, (position, change) => {
       states = updateAnswers(states, position, change);
       blocks[position].refresh(states[position]);
-      answer.disabled = !answersReady(composedAnswers(states));
+      answer.disabled = !answersReady(states);
     }));
-    answer.addEventListener('click', () => ctx.answer(row.requestId, composedAnswers(states), controls));
+    blocks.forEach((block, index) => block.refresh(states[index]));
+    answer.addEventListener('click', () => ctx.answer(row.requestId, states, controls));
     skip.addEventListener('click', () => ctx.decide(row.requestId, DECISION_DENY, controls));
+    const actions = el('div', 'chat-question-actions');
+    actions.append(answer, skip);
     card.append(
       el('span', 'chat-perm-title', labelOf(ctx.labels, KEY_QUESTION_ARIA)),
       ...blocks.map((block) => block.node),
       el('span', 'chat-perm-notice', labelOf(ctx.labels, KEY_QUESTION_NOTICE)),
-      answer,
-      skip
+      actions
     );
     return card;
   }

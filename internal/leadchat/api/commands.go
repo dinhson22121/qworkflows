@@ -2,6 +2,8 @@ package api
 
 import (
 	"net/http"
+
+	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 )
 
 const (
@@ -15,8 +17,13 @@ type messageRequest struct {
 }
 
 type decisionRequest struct {
-	Decision string   `json:"decision"`
-	Answers  []string `json:"answers"`
+	Decision string       `json:"decision"`
+	Answers  []answerJSON `json:"answers"`
+}
+
+type answerJSON struct {
+	Selected []int  `json:"selected"`
+	Text     string `json:"text"`
 }
 
 func (h handler) sendMessage(w http.ResponseWriter, r *http.Request, user string) {
@@ -52,7 +59,7 @@ func (h handler) decide(w http.ResponseWriter, r *http.Request, user string) {
 		return
 	}
 	if req.Decision == decisionAnswer {
-		h.answer(w, user, id, requestID, req.Answers)
+		h.answer(w, user, id, requestID, answersFrom(req.Answers))
 		return
 	}
 	allow, ok := parseDecision(req.Decision)
@@ -67,7 +74,15 @@ func (h handler) decide(w http.ResponseWriter, r *http.Request, user string) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
-func (h handler) answer(w http.ResponseWriter, user, id, requestID string, answers []string) {
+func answersFrom(raw []answerJSON) []domain.QuestionAnswer {
+	out := make([]domain.QuestionAnswer, 0, len(raw))
+	for _, a := range raw {
+		out = append(out, domain.QuestionAnswer{Selected: a.Selected, Text: a.Text})
+	}
+	return out
+}
+
+func (h handler) answer(w http.ResponseWriter, user, id, requestID string, answers []domain.QuestionAnswer) {
 	if err := h.deps.Answer.Execute(user, id, requestID, answers); err != nil {
 		writeUseCaseError(w, err)
 		return

@@ -70,11 +70,11 @@ func (f fakeDecide) Execute(user, id, requestID string, allow bool) error {
 
 type fakeAnswer struct {
 	calls   *fakeCalls
-	answers *[]string
+	answers *[]domain.QuestionAnswer
 	err     error
 }
 
-func (f fakeAnswer) Execute(user, id, requestID string, answers []string) error {
+func (f fakeAnswer) Execute(user, id, requestID string, answers []domain.QuestionAnswer) error {
 	f.calls.user, f.calls.id, f.calls.requestID = user, id, requestID
 	*f.answers = answers
 	return f.err
@@ -177,7 +177,7 @@ func newEnv(t *testing.T, mutate func(*Deps)) testEnv {
 		Start:     fakeStart{calls: calls, info: baseSession()},
 		Send:      fakeSend{calls: calls},
 		Decide:    fakeDecide{calls: calls},
-		Answer:    fakeAnswer{calls: calls, answers: &[]string{}},
+		Answer:    fakeAnswer{calls: calls, answers: &[]domain.QuestionAnswer{}},
 		Stop:      fakeStop{calls: calls},
 		List:      fakeList{calls: calls, sessions: []application.SessionInfo{baseSession()}},
 		Subscribe: fakeSubscribe{calls: calls, sub: application.Subscription{Info: baseSession()}},
