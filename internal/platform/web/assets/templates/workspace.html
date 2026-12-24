@@ -44,7 +44,7 @@
         <a class="ws-agent-row{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{if .Selected}} aria-current="true"{{end}}>
           <span class="ws-chip {{.ChipClass}}">{{.Activity.Label}}</span>
           <span class="ws-agent-body">
-            <span class="ws-agent-line"><span class="ws-strong">{{.Type}}</span><span class="ws-muted ws-small" title="{{.ModelID}}">{{.Family}}</span></span>
+            <span class="ws-agent-line"><span class="ws-strong">{{.Type}}</span><span class="ws-muted ws-small ws-agent-model" title="{{.ModelID}}">{{.Family}}</span></span>
             <span class="ws-muted ws-small ws-ellipsis">{{.Task}}</span>
             {{if .Activity.Detail}}<span class="ws-soft ws-small ws-ellipsis" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>{{end}}
           </span>

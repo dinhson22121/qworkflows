@@ -51,6 +51,8 @@ func TestModelDisplayNameReadsExactModelIDs(t *testing.T) {
 		{name: "unknown claude suffix stays unchanged", model: "claude-opus-4-6-thinking", want: "claude-opus-4-6-thinking"},
 		{name: "unknown model stays unchanged", model: "gpt-4o", want: "gpt-4o"},
 		{name: "gemini with odd characters stays unchanged", model: "gemini-4_neon", want: "gemini-4_neon"},
+		{name: "gemini with non-ASCII letters stays unchanged", model: "gemini-4-néon", want: "gemini-4-néon"},
+		{name: "claude with non-ASCII digits stays unchanged", model: "claude-opus-٥-٦", want: "claude-opus-٥-٦"},
 		{name: "empty stays empty", model: "", want: ""},
 	}
 	for _, tt := range tests {

@@ -75,7 +75,7 @@ func isDate(word string) bool {
 }
 
 func allDigits(word string) bool {
-	return word != "" && !strings.ContainsFunc(word, func(r rune) bool { return !unicode.IsDigit(r) })
+	return word != "" && !strings.ContainsFunc(word, func(r rune) bool { return r < '0' || r > '9' })
 }
 
 func claudeName(words []string) (string, bool) {
@@ -109,7 +109,7 @@ func geminiName(words []string) (string, bool) {
 
 func isNamePart(word string) bool {
 	return word != "" && !strings.ContainsFunc(word, func(r rune) bool {
-		return !unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '.'
+		return r > unicode.MaxASCII || (!unicode.IsLetter(r) && !unicode.IsDigit(r) && r != '.')
 	})
 }
 

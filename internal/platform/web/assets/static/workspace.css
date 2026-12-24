@@ -230,22 +230,23 @@
 
 .ws-agent-line {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px;
+  gap: 2px 6px;
   min-width: 0;
 }
 
 .ws-agent-line .ws-strong {
-  flex: none;
-  white-space: nowrap;
-}
-
-.ws-agent-line > span:last-child {
-  flex: 1 1 0;
   min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.ws-agent-model {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .ws-chip {
