@@ -26,7 +26,6 @@ func (h workspaceHandler) workspace(w http.ResponseWriter, r *http.Request) {
 	h.deps.Renderer.Render(w, http.StatusOK, workspaceTemplate, newWorkspaceView(page, ws, now, leads, selected != ""))
 }
 
-// chatRedirect sends the old /workspace?panel=chat links and lead links to the Chat page.
 func chatRedirect(query url.Values) (string, bool) {
 	if lead := query.Get(queryLead); lead != "" {
 		return chatPath + "?" + queryLead + "=" + url.QueryEscape(lead), true

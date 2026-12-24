@@ -435,16 +435,24 @@ describe('B11 live sidebar state and context refresh', () => {
   });
 
   test('replaceContext swaps only chat-context children and preserves details open state', () => {
-    let replaced = null;
-    const current = { open: true, replaceChildren: (...nodes) => { replaced = nodes; } };
-    const next = { childNodes: ['audit-1', 'sub-1'] };
+    const current = {
+      childNodes: [],
+      details: [{ open: true }],
+      isEqualNode: () => false,
+      querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
+      replaceChildren(...nodes) {
+        current.childNodes = nodes;
+        current.details = nodes.flatMap((node) => node.details ?? []);
+      },
+    };
+    const next = { childNodes: [{ details: [{ open: false }] }, 'sub-1'] };
     const ok = chat.replaceContext(
       { getElementById: (id) => (id === 'chat-context' ? current : null) },
       { getElementById: (id) => (id === 'chat-context' ? next : null) },
     );
     assert.equal(ok, true);
-    assert.equal(current.open, true);
-    assert.deepEqual(replaced, ['audit-1', 'sub-1']);
+    assert.deepEqual(current.details.map((details) => details.open), [true]);
+    assert.equal(current.childNodes.length, 2);
   });
 
   test('eventLabel translates ready, turn_complete, legacy turn complete, and preserves unknown text', () => {
@@ -556,6 +564,24 @@ describe('live lead chips', () => {
     assert.equal(chip.title.textContent, 'Review QES-142');
     assert.equal(chip.title.attrs.title, 'Review QES-142');
     assert.equal(chip.attrs['data-search'], 'review qes-142 projects');
+  });
+
+  test('replaceKeepingDetails keeps the details the user opened open after the refresh', () => {
+    const current = {
+      childNodes: [],
+      details: [{ open: true }, { open: false }],
+      isEqualNode: () => false,
+      querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
+      replaceChildren(...nodes) {
+        current.childNodes = nodes;
+        current.details = nodes.flatMap((node) => node.details);
+      },
+    };
+    const next = { childNodes: [{ details: [{ open: false }, { open: false }] }] };
+
+    chat.replaceKeepingDetails(current, next);
+
+    assert.deepEqual(current.details.map((details) => details.open), [true, false]);
   });
 
   test('keeps two waiting leads in order over repeated events without moving them again', () => {

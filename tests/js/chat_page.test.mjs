@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
+require('../../internal/platform/web/assets/static/chat.js');
 const page = require('../../internal/platform/web/assets/static/chat_page.js');
 
 function fakeItem(search) {

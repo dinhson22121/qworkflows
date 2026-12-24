@@ -106,10 +106,10 @@ func leadConversation(page web.Page, data pageData) conversationView {
 		StopURL:      base + "/stop",
 		DecisionBase: base,
 	}
-	view.Chips = []chipView{
-		{Text: info.Project},
-		{Text: page.T(sourceKeyPrefix + application.SourceClaudeCode)},
-	}
+	view.Chips = chipsOf(
+		chipView{Text: info.Project},
+		chipView{Text: sourceText(page, application.SourceClaudeCode)},
+	)
 	if agent := recordedFor(data.recorded, info.CLISessionID); agent != nil {
 		view.WorkspaceHref = workspaceAgentHref(agent.ID)
 	}
@@ -119,17 +119,17 @@ func leadConversation(page web.Page, data pageData) conversationView {
 func agentConversation(page web.Page, agent application.RecordedAgent) conversationView {
 	return conversationView{
 		Mode:          modeAgent,
-		Title:         agentTitle(agent),
+		Title:         agentTitle(page, agent),
 		ID:            agent.ID,
 		MessagesURL:   "/api/agents/" + url.PathEscape(agent.ID) + "/messages",
 		StreamURL:     "/api/events?agent=" + url.QueryEscape(agent.ID),
 		ViewOnlyNote:  page.T("chat.page.view_only"),
 		WorkspaceHref: workspaceAgentHref(agent.ID),
-		Chips: []chipView{
-			{Text: agent.Project},
-			{Text: page.T(sourceKeyPrefix + agent.Source)},
-			{Text: labelOr(page.T, prefixAgentStatus, agent.Status)},
-		},
+		Chips: chipsOf(
+			chipView{Text: agent.Project},
+			chipView{Text: sourceText(page, agent.Source)},
+			chipView{Text: labelOr(page.T, prefixAgentStatus, agent.Status)},
+		),
 	}
 }
 
@@ -145,12 +145,25 @@ func recordedFor(agents []application.RecordedAgent, id string) *application.Rec
 	return nil
 }
 
-// agentTitle is the description, or "Lead · <project>" for a recorded agent without one.
-func agentTitle(agent application.RecordedAgent) string {
+func agentTitle(page web.Page, agent application.RecordedAgent) string {
 	if strings.TrimSpace(agent.Description) != "" {
 		return agent.Description
 	}
-	return "Lead · " + agent.Project
+	return page.T(keyLeadTitle, agent.Project)
+}
+
+func sourceText(page web.Page, source string) string {
+	return strings.ReplaceAll(labelOr(page.T, sourceKeyPrefix, source), "_", " ")
+}
+
+func chipsOf(chips ...chipView) []chipView {
+	out := make([]chipView, 0, len(chips))
+	for _, c := range chips {
+		if c.Text != "" {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func workspaceAgentHref(id string) string {

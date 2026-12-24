@@ -111,7 +111,6 @@ func leadHref(leadID string) string {
 
 const companionCardFragment = "companion-card"
 
-// RenderCompanionCard renders the shared companion card for pages outside the dashboard context.
 func RenderCompanionCard(renderer *web.Renderer, page web.Page, companion application.Companion, chat ChatPanelResult, sectionClass string) (template.HTML, error) {
 	return renderer.RenderFragment(companionCardFragment, newCompanionCard(page, companion, chat, sectionClass, true))
 }

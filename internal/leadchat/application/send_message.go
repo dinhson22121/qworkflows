@@ -85,13 +85,18 @@ func failTurn(sess *session) {
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventError, Text: "failed to send message to lead process"})
 }
 
-const maxTitleRunes = 80
+const (
+	maxTitleRunes       = 80
+	redactedPlaceholder = "[REDACTED]"
+)
 
-// threadTitle is the first user message as one redacted line, cut to a short title.
 func threadTitle(text string, redact Redactor) string {
-	line := strings.Join(strings.Fields(text), " ")
 	if redact != nil {
-		line = redact(line)
+		text = redact(text)
+	}
+	line := strings.Join(strings.Fields(text), " ")
+	if strings.Trim(strings.ReplaceAll(line, redactedPlaceholder, ""), " ·-") == "" {
+		return ""
 	}
 	if utf8.RuneCountInString(line) > maxTitleRunes {
 		line = string([]rune(line)[:maxTitleRunes]) + "…"

@@ -25,7 +25,6 @@ type RecordedAgent struct {
 	Duration     time.Duration
 }
 
-// RecordedAgents is the port through which leadchat reads the agents recorded by the agents context.
 type RecordedAgents interface {
 	Recent(now time.Time) []RecordedAgent
 	Find(id string, now time.Time) (RecordedAgent, bool)

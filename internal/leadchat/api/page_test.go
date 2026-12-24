@@ -4,11 +4,13 @@ import (
 	"fmt"
 	"go/parser"
 	"go/token"
+	"html"
 	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -187,9 +189,10 @@ func TestChatPageEscapesXSSAndHasNoInlineStyleOrScript(t *testing.T) {
 	if !strings.Contains(body, xssEscaped) {
 		t.Fatal("escaped payload missing")
 	}
-	if strings.Contains(body, " style=") || strings.Contains(body, "<script>") {
-		t.Fatal("inline style or script rendered")
+	if strings.Contains(body, " style=") {
+		t.Fatal("inline style rendered")
 	}
+	assertOnlyPageScripts(t, body)
 }
 
 func TestChatPageNewLeadShowsStartFormOrProjectConfigHint(t *testing.T) {
@@ -373,5 +376,77 @@ func TestLeadThreadsKeepFiveNewestStoppedAndNameLeadsByFirstMessage(t *testing.T
 	}
 	if !strings.Contains(body, `data-lead-id="stopped0"`) {
 		t.Fatal("older stopped lead must still be in the list behind the control")
+	}
+}
+
+var scriptTagPattern = regexp.MustCompile(`<script[^>]*>`)
+
+var ownScriptTag = regexp.MustCompile(`^<script src="/static/[A-Za-z0-9_.-]+\.js" defer>$`)
+
+func assertOnlyPageScripts(t *testing.T, body string) {
+	t.Helper()
+	tags := scriptTagPattern.FindAllString(body, -1)
+	if len(tags) == 0 {
+		t.Fatal("page has no scripts")
+	}
+	for _, tag := range tags {
+		if !ownScriptTag.MatchString(tag) {
+			t.Fatalf("script tag is not one of the page's own external scripts: %s", tag)
+		}
+	}
+}
+
+func TestChatPageLinksEscapeAgentAndLeadIDs(t *testing.T) {
+	odd := "a&b#c d"
+	env := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: &fakeCalls{}, sessions: []application.SessionInfo{{ID: odd, Project: "p", State: domain.StateIdle, StartedAt: testNow}}}
+		d.Agents = fakeRecorded{agents: []application.RecordedAgent{{ID: odd, Project: "p", LastActivity: testNow}}}
+	})
+	body := chatBody(t, env, "/chat?threads=1")
+
+	for _, want := range []string{"/chat?lead=a%26b%23c+d", "/chat?agent=a%26b%23c+d"} {
+		if !strings.Contains(hrefValues(body), want) {
+			t.Fatalf("link %q missing; hrefs: %s", want, hrefValues(body))
+		}
+	}
+}
+
+func hrefValues(body string) string {
+	var out []string
+	for _, raw := range regexp.MustCompile(`href="(/chat\?[^"]*)"`).FindAllStringSubmatch(body, -1) {
+		out = append(out, html.UnescapeString(raw[1]))
+	}
+	return strings.Join(out, "\n")
+}
+
+func TestSourceChipIsSkippedWhenUnknownAndReadableWhenNamed(t *testing.T) {
+	page := web.Page{T: func(key string, _ ...any) string {
+		if key == "chat.source.custom_tool" {
+			return "chat.source.custom_tool"
+		}
+		return key
+	}}
+
+	if got := sourceText(page, ""); got != "" {
+		t.Fatalf("empty source produced %q", got)
+	}
+	if got := sourceText(page, "custom_tool"); got != "custom tool" {
+		t.Fatalf("fallback = %q, want readable custom tool", got)
+	}
+	if got := chipsOf(chipView{Text: "p"}, chipView{Text: ""}); len(got) != 1 {
+		t.Fatalf("empty chip kept: %+v", got)
+	}
+}
+
+func TestLeadIndexKeysLeadsWithoutCLISessionByLeadID(t *testing.T) {
+	leadByKey, waitingByKey := indexByKey([]application.SessionInfo{
+		{ID: "lead-fresh", State: domain.StateWaitingApproval},
+		{ID: "lead-known", CLISessionID: "cli-9", State: domain.StateBusy},
+	})
+	if leadByKey["lead-fresh"] != "lead-fresh" || !waitingByKey["lead-fresh"] {
+		t.Fatalf("lead without CLI session not indexed by its lead id: %v %v", leadByKey, waitingByKey)
+	}
+	if leadByKey["cli-9"] != "lead-known" || waitingByKey["cli-9"] {
+		t.Fatalf("known CLI session indexed wrongly: %v %v", leadByKey, waitingByKey)
 	}
 }

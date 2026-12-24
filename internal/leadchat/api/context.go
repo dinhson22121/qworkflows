@@ -95,7 +95,7 @@ func agentFacts(agent application.RecordedAgent) contextFacts {
 func (f contextFacts) rows(page web.Page) []contextRow {
 	candidates := []contextRow{
 		{Label: page.T("chat.context.project"), Value: f.project},
-		{Label: page.T("chat.context.source"), Value: sourceLabel(page, f.source)},
+		{Label: page.T("chat.context.source"), Value: sourceText(page, f.source)},
 		{Label: page.T("chat.context.branch"), Value: f.branch},
 		{Label: page.T("chat.context.ticket"), Value: f.ticket},
 		{Label: page.T("chat.context.model"), Value: f.model},
@@ -109,13 +109,6 @@ func (f contextFacts) rows(page web.Page) []contextRow {
 		}
 	}
 	return rows
-}
-
-func sourceLabel(page web.Page, source string) string {
-	if source == "" {
-		return ""
-	}
-	return page.T(sourceKeyPrefix + source)
 }
 
 func startedValue(page web.Page, t time.Time) string {

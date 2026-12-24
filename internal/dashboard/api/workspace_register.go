@@ -24,7 +24,6 @@ const (
 
 var workspaceScripts = []string{"typing.js", "terminal.js", "live.js", "companion3d.js", "companion.js", "workspace.js"}
 
-// ChatPanelResult carries the lead links the Workspace needs; the Chat page renders the conversations.
 type ChatPanelResult struct {
 	LeadByCLISession map[string]string
 	WaitingCLI       map[string]bool

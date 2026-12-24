@@ -79,18 +79,20 @@ type companionCardAdapter struct {
 	workspace dashboardapp.BuildWorkspace
 	leads     dashboardapi.ChatPanel
 	renderer  *web.Renderer
+	now       func() time.Time
 }
 
 func (a companionCardAdapter) Render(r *http.Request, page web.Page) (template.HTML, error) {
-	ws := a.workspace.Execute("", time.Now())
+	ws := a.workspace.Execute("", a.now())
 	return dashboardapi.RenderCompanionCard(a.renderer, page, ws.Companion, a.leads.Index(r), "")
 }
 
-func newCompanionCard(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, leads dashboardapi.ChatPanel) companionCardAdapter {
+func newCompanionCard(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, leads dashboardapi.ChatPanel, now func() time.Time) companionCardAdapter {
 	return companionCardAdapter{
 		workspace: dashboardapp.BuildWorkspace{Agents: agents, Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile}, Prices: pricesFrom(cfg)},
 		leads:     leads,
 		renderer:  renderer,
+		now:       now,
 	}
 }
 

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 
@@ -65,7 +66,6 @@ func threadGroups(page web.Page, data pageData) []threadGroupView {
 	}
 }
 
-// leadThreads lists every active lead, then the newest stopped ones; older stopped leads go behind "show more".
 func leadThreads(page web.Page, data pageData) (visible, hidden []threadView) {
 	sessions := slices.Clone(data.sessions)
 	slices.SortStableFunc(sessions, compareLeads)
@@ -95,7 +95,7 @@ func leadThread(page web.Page, s application.SessionInfo, selectedID string) thr
 	meta := joinDot(s.Project, state, page.DateTime(s.StartedAt))
 	return threadView{
 		LeadID:     s.ID,
-		Href:       leadsHref + s.ID,
+		Href:       leadsHref + url.QueryEscape(s.ID),
 		Title:      title,
 		Meta:       meta,
 		Search:     searchText(title, s.Project),
@@ -131,10 +131,10 @@ func recentThreads(page web.Page, data pageData, managed map[string]string) []th
 	agents = agents[:min(len(agents), recentLimit)]
 	out := make([]threadView, 0, len(agents))
 	for _, a := range agents {
-		title := agentTitle(a)
+		title := agentTitle(page, a)
 		meta := joinDot(a.Model, page.DateTime(a.FirstSeen))
 		out = append(out, threadView{
-			Href:     agentHref + a.ID,
+			Href:     agentHref + url.QueryEscape(a.ID),
 			Title:    title,
 			Meta:     meta,
 			Search:   searchText(title, a.Project, a.Ticket, a.Branch),

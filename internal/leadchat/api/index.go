@@ -1,8 +1,12 @@
 package api
 
-import "net/http"
+import (
+	"cmp"
+	"net/http"
 
-// LeadIndex lets the Workspace link recorded agents to their leads and mark approvals. It renders nothing.
+	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
+)
+
 type LeadIndex struct {
 	h handler
 }
@@ -16,6 +20,18 @@ func (x LeadIndex) Index(r *http.Request) (leadByCLI map[string]string, waitingC
 	if user == "" {
 		return nil, nil
 	}
-	sessions := x.h.deps.List.Execute(user)
-	return cliSessionMap(sessions), cliWaitingMap(sessions)
+	return indexByKey(x.h.deps.List.Execute(user))
+}
+
+func indexByKey(sessions []application.SessionInfo) (map[string]string, map[string]bool) {
+	leadByKey := make(map[string]string, len(sessions))
+	waitingByKey := make(map[string]bool)
+	for _, s := range sessions {
+		key := cmp.Or(s.CLISessionID, s.ID)
+		leadByKey[key] = s.ID
+		if isWaiting(s) {
+			waitingByKey[key] = true
+		}
+	}
+	return leadByKey, waitingByKey
 }

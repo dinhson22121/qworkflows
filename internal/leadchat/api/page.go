@@ -24,7 +24,6 @@ const (
 )
 
 var (
-	// chat_page.js runs before companion.js so it can hold the card back while the context column is hidden.
 	chatScripts  = []string{"typing.js", "terminal.js", "chat.js", "companion3d.js", "chat_page.js", "companion.js"}
 	agentIDRegex = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 )
@@ -58,7 +57,6 @@ func (h handler) chatPage(w http.ResponseWriter, r *http.Request, user string) {
 	h.deps.Renderer.Render(w, http.StatusOK, chatTemplate, view)
 }
 
-// selection picks what the conversation column shows; listOnly (the phone "Threads" view) shows none.
 func (h handler) selection(user, leadParam, agentParam string, showNew, listOnly bool, now time.Time) pageData {
 	sessions := h.deps.List.Execute(user)
 	data := pageData{now: now, sessions: sessions, showNew: showNew, recorded: h.deps.Agents.Recent(now)}

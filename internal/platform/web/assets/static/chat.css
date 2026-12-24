@@ -1,4 +1,3 @@
-/* Chat page: threads | conversation | context. Tokens come from app.css. */
 .chat-page {
   box-sizing: border-box;
   height: 100vh;
@@ -778,7 +777,6 @@
   flex-shrink: 0;
 }
 
-/* Review fixes: readable conversation, approval card, buttons, companion stage, audit log. */
 .chat-log {
   flex: 1 1 auto;
   min-height: 0;
@@ -965,7 +963,6 @@
   background: none;
 }
 
-/* Rows span the 760px column: assistant and tool rows start at its left edge, user bubbles end at its right edge. */
 .chat-log > * {
   width: 100%;
   box-sizing: border-box;

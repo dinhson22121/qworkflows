@@ -40,11 +40,6 @@
     }
   }
 
-  function replaceChildrenFrom(current, next) {
-    if (!current || !next || current.isEqualNode(next)) return;
-    current.replaceChildren(...Array.from(next.childNodes));
-  }
-
   function focusHrefOf(doc) {
     const active = doc.activeElement;
     const list = doc.getElementById(GROUP_RECENT_ID);
@@ -61,7 +56,7 @@
 
   function replaceRecent(doc, nextDoc) {
     const focused = focusHrefOf(doc);
-    replaceChildrenFrom(doc.getElementById(GROUP_RECENT_ID), nextDoc.getElementById(GROUP_RECENT_ID));
+    root.QWChat.replaceKeepingDetails(doc.getElementById(GROUP_RECENT_ID), nextDoc.getElementById(GROUP_RECENT_ID));
     refocus(doc, focused);
   }
 
@@ -73,10 +68,8 @@
     if (!isAgentView(doc)) return;
     const current = doc.getElementById(CONTEXT_ID);
     const next = nextDoc.getElementById(CONTEXT_ID);
-    if (current && next) {
-      current.replaceChildren(...Array.from(next.childNodes));
-    }
-    replaceChildrenFrom(doc.getElementById(AUDIT_ID), nextDoc.getElementById(AUDIT_ID));
+    root.QWChat.replaceKeepingDetails(current, next);
+    root.QWChat.replaceKeepingDetails(doc.getElementById(AUDIT_ID), nextDoc.getElementById(AUDIT_ID));
   }
 
   function createThrottle(task, win) {
@@ -97,11 +90,9 @@
     const nextDoc = new win.DOMParser().parseFromString(await response.text(), HTML_ACCEPT);
     replaceRecent(doc, nextDoc);
     replaceContextIfAgent(doc, nextDoc);
-    COMPANION_SYNC_IDS.forEach((id) => replaceChildrenFrom(doc.getElementById(id), nextDoc.getElementById(id)));
+    COMPANION_SYNC_IDS.forEach((id) => root.QWChat.replaceKeepingDetails(doc.getElementById(id), nextDoc.getElementById(id)));
   }
 
-  // The context column is hidden below 1100px; the companion card must not mount while hidden.
-  // This script runs before companion.js, so the card is detached here and mounted once the column is shown.
   function gateCompanion(doc, win) {
     const card = doc.querySelector(`[${COMPANION_CARD_ATTR}]`);
     const media = typeof win.matchMedia === 'function' ? win.matchMedia(WIDE_QUERY) : null;

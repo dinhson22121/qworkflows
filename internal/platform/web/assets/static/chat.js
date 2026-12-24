@@ -298,23 +298,22 @@
     if (!current || !next) {
       return false;
     }
-    const wasOpen = current.open === true;
-    current.replaceChildren(...Array.from(next.childNodes));
-    if (wasOpen) {
-      current.open = true;
-    }
+    replaceKeepingDetails(current, next);
     replaceAuditRegion(currentDoc, nextDoc);
     return true;
   }
 
   function replaceAuditRegion(currentDoc, nextDoc) {
-    const current = currentDoc.getElementById(AUDIT_REGION_ID);
-    const next = nextDoc.getElementById(AUDIT_REGION_ID);
-    if (!current || !next) return;
-    const wasOpen = current.querySelector('details')?.open === true;
+    replaceKeepingDetails(currentDoc.getElementById(AUDIT_REGION_ID), nextDoc.getElementById(AUDIT_REGION_ID));
+  }
+
+  function replaceKeepingDetails(current, next) {
+    if (!current || !next || current.isEqualNode(next)) return;
+    const openFlags = Array.from(current.querySelectorAll('details'), (details) => details.open === true);
     current.replaceChildren(...Array.from(next.childNodes));
-    const details = current.querySelector('details');
-    if (wasOpen && details) details.open = true;
+    Array.from(current.querySelectorAll('details'), (details, index) => {
+      if (openFlags[index]) details.open = true;
+    });
   }
 
   function syncSidebarLead(doc, leadId, stateName, stateLabel) {
@@ -478,6 +477,7 @@
     replaceContext,
     syncSidebarLead,
     syncLeadChips,
+    replaceKeepingDetails,
     buildLeadChip,
     refreshExistingChip,
     formatStarted,

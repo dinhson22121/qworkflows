@@ -50,7 +50,6 @@ type Deps struct {
 	WriteDeadline time.Duration
 }
 
-// CompanionCard supplies the shared companion card for the context column.
 type CompanionCard interface {
 	Render(r *http.Request, page web.Page) (template.HTML, error)
 }

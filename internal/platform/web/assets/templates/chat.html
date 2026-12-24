@@ -118,7 +118,6 @@
         {{if .HistoryHref}}<a class="chat-link" href="{{.HistoryHref}}">{{call $.T "chat.context.history"}}</a>{{end}}
         {{end}}
       </section>
-      {{/* Outside #chat-context: live refreshes never remount the companion. */}}
       <div id="chat-companion-slot" class="chat-companion-slot">{{.CompanionHTML}}</div>
       <section id="chat-audit" class="chat-context chat-audit-region" aria-labelledby="chat-h-audit">
         {{with .Context}}{{if .ShowAudit}}
