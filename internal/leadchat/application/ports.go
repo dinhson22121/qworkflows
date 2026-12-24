@@ -108,10 +108,11 @@ type SessionInfo struct {
 }
 
 type Subscription struct {
-	Info   SessionInfo
-	Replay []domain.ChatEvent
-	Live   <-chan domain.ChatEvent
-	Cancel func()
+	Info     SessionInfo
+	Replay   []domain.ChatEvent
+	Live     <-chan domain.ChatEvent
+	Finished bool
+	Cancel   func()
 }
 
 var AllowedModels = []string{"opus", "sonnet", "haiku"}

@@ -213,7 +213,22 @@
     }
   }
 
+  let latestRefresh = 0;
+
   async function refreshLive(env) {
+    const seq = ++latestRefresh;
+    const isCurrent = () => seq === latestRefresh;
+    try {
+      return await applyRefresh(env, isCurrent);
+    } catch (error) {
+      if (!isCurrent()) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async function applyRefresh(env, isCurrent) {
     const [url, init] = refreshRequest(env.location.href);
     const response = await env.fetch(url, init);
     if (!response.ok) {
@@ -227,6 +242,9 @@
     if (!nextDoc.getElementById(LIVE_ID)) {
       throw new Error('refresh response has no live region');
     }
+    if (!isCurrent()) {
+      return false;
+    }
     const changed = [
       replaceLive(env.document, nextDoc),
       syncIndicator(env.document, nextDoc),
@@ -236,6 +254,7 @@
       patch.announceRefresh(env.document, env.CustomEvent);
     }
     tickDurations(env.document, (env.nowFn ?? Date.now)());
+    return true;
   }
 
   function isLoginRedirect(response) {
@@ -267,7 +286,11 @@
     const nowFn = env.nowFn ?? Date.now;
     const indicator = () => doc.getElementById(INDICATOR_ID);
     const refresh = () => refreshLive(env).then(
-      () => setOffline(indicator(), false),
+      (applied) => {
+        if (applied) {
+          setOffline(indicator(), false);
+        }
+      },
       () => setOffline(indicator(), true),
     );
     const scheduler = createRefreshScheduler(refresh, {
