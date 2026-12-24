@@ -156,7 +156,7 @@
   "chat.question.other": "Something else",
   "chat.question.placeholder": "Type your own answer",
   "chat.question.multi": "You can pick more than one",
-  "chat.question.notice": "The assistant is waiting for your answer.",
+  "chat.question.notice": "The lead is waiting for your answer.",
   "chat.decision.answered": "Answered",
   "chat.error.invalid_answers": "Answer every question before you send.",
   "chat.detail.show_full": "Show full",
