@@ -1,0 +1,20 @@
+Model: companion.vrm
+Derived from: VRM1_Constraint_Twist_Sample.vrm
+Source repository: https://github.com/vrm-c/vrm-specification
+Source path: samples/VRM1_Constraint_Twist_Sample/vrm/VRM1_Constraint_Twist_Sample.vrm
+Upstream commit: bc5963677d82c2b809629190c08e9e3f29abb4ba (2023-03-01)
+Upstream SHA-256: 12c2b97e95e700783a6a550dc0eee2d7880aeedccef9ae67bc4c5a2f0f2631a2
+Author: pixiv Inc. ((c) 2022 pixiv Inc.)
+Licence: VRM Public License 1.0 (https://vrm.dev/licenses/1.0/)
+Permissions (source and embedded VRMC_vrm.meta):
+  - avatarPermission: everyone
+  - commercialUsage: corporation
+  - allowRedistribution: true
+  - modification: allowModificationRedistribution
+  - creditNotation: unnecessary
+
+Modifications made for qworkflows:
+  1. Pruned 43 face morph targets not referenced by VRMC_vrm.expressions (kept all 14 active expression targets).
+  2. Downscaled textures to sizes appropriate for a 300 px tall stage at 2x DPR (max 512 px; opaque diffuse textures encoded as JPEG, normal/detail textures kept as PNG).
+  3. Tinted Tops_01_CLOTH material baseColorFactor to warm cream (#ecd9bd, linear [0.8388, 0.6939, 0.5089]) and shadeColorFactor to warm cream shadow ([0.6654, 0.5029, 0.3278]).
+  4. Preserved embedded VRMC_vrm.meta licence and author metadata unchanged.
