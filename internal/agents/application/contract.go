@@ -9,6 +9,8 @@ type (
 
 func ModelFamily(model string) string { return domain.ModelFamily(model) }
 
+func ModelDisplayName(model string) string { return domain.ModelDisplayName(model) }
+
 func Redact(text string) string { return domain.Redact(text) }
 
 const (

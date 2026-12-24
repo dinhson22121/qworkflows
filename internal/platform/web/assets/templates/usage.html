@@ -119,7 +119,7 @@
           {{range .TopAgents}}
           <tr>
             <td class="ov-strong">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-            <td class="usage-wide">{{.Model}}</td>
+            <td class="usage-wide" title="{{.ModelID}}">{{.Model}}</td>
             <td>{{.Project}}</td>
             <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>
             <td class="ov-num">{{.Cost}}</td>

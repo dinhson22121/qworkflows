@@ -68,6 +68,7 @@ type historyRowView struct {
 	Href         string
 	Type         string
 	Model        string
+	ModelID      string
 	Task         string
 	Project      string
 	Source       string
@@ -172,7 +173,8 @@ func historyRowViewOf(page web.Page, r application.HistoryRow) historyRowView {
 	return historyRowView{
 		Href:         href,
 		Type:         typeLabel(page, r.Type),
-		Model:        modelFamilyLabel(page, r.Model, r.Family),
+		Model:        agentModelLabel(page, r.Model, r.Family),
+		ModelID:      r.Model,
 		Task:         r.Task,
 		Project:      r.Project,
 		Source:       sourceLabel(page, r.Source),

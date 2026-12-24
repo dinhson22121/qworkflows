@@ -78,6 +78,7 @@ type usageAgentView struct {
 	Href        string
 	Type        string
 	Model       string
+	ModelID     string
 	Project     string
 	Tokens      string
 	TokensTitle string
@@ -184,7 +185,8 @@ func usageAgentViews(page web.Page, agents []application.UsageAgent) []usageAgen
 		out = append(out, usageAgentView{
 			Href:        href,
 			Type:        typeLabel(page, a.Type),
-			Model:       modelFamilyLabel(page, a.Model, a.Family),
+			Model:       agentModelLabel(page, a.Model, a.Family),
+			ModelID:     a.Model,
 			Project:     a.Project,
 			Tokens:      page.Compact(a.Tokens),
 			TokensTitle: page.Num(a.Tokens),

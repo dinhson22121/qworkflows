@@ -41,6 +41,7 @@ type workspaceTerminalView struct {
 	ID               string
 	Title            string
 	Family           string
+	ModelID          string
 	MessagesURL      string
 	StreamURL        string
 	LabelLines       string
@@ -107,7 +108,8 @@ func workspaceTerminalFor(page web.Page, ws application.Workspace) workspaceTerm
 	}
 	if agent, ok := findWorkspaceAgent(ws.Agents, ws.SelectedID); ok {
 		terminal.Title = page.T(wsKeyChatTitle, typeLabel(page, agent.Type))
-		terminal.Family = modelFamilyLabel(page, agent.Model, agent.Family)
+		terminal.Family = agentModelLabel(page, agent.Model, agent.Family)
+		terminal.ModelID = agent.Model
 	}
 	return terminal
 }

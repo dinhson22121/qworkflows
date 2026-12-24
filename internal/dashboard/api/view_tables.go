@@ -21,6 +21,7 @@ type agentRowView struct {
 	Activity    activityView
 	Since       string
 	Model       string
+	ModelID     string
 	Task        string
 	Project     string
 	Source      string
@@ -55,7 +56,8 @@ func agentRowViews(page web.Page, agents []application.AgentRow, now time.Time) 
 			Type:        typeLabel(page, a.Type),
 			Activity:    activityOf(page, a.Activity, now),
 			Since:       sinceMillis(a.Started),
-			Model:       modelFamilyLabel(page, a.Model, a.Family),
+			Model:       agentModelLabel(page, a.Model, a.Family),
+			ModelID:     a.Model,
 			Task:        a.Task,
 			Project:     a.Project,
 			Source:      sourceLabel(page, a.Source),
