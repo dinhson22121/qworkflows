@@ -96,6 +96,7 @@ func (s *Sessions) askUser(sess *session, req *permissionRequest) {
 		DetailTruncated: req.detailTruncated,
 	})
 	sess.mu.Unlock()
+	s.notifyListChanged()
 	go s.awaitDecision(sess, req)
 }
 
