@@ -191,3 +191,24 @@ describe('companion3d head clearance', () => {
     assert.ok(Math.abs((framing.targetY + visibleH / 2 - 1.6) / visibleH - 60 / 300) < 0.005);
   });
 });
+
+describe('companion3d context and click', () => {
+  test('keeps a lost context restorable and reports both events', () => {
+    const listeners = {};
+    const canvas = { addEventListener: (type, fn) => { listeners[type] = fn; } };
+    const seen = [];
+    companion3d.watchContext(canvas, { onLost: () => seen.push('lost'), onRestored: () => seen.push('restored') });
+    let prevented = false;
+    listeners.webglcontextlost({ preventDefault: () => { prevented = true; } });
+    listeners.webglcontextrestored({});
+    assert.equal(prevented, true);
+    assert.deepEqual(seen, ['lost', 'restored']);
+  });
+
+  test('takes a press on her as a click, not a drag or a press beside her', () => {
+    const box = { left: 100, width: 300 };
+    assert.equal(companion3d.isClickOnCharacter({ x: 250, y: 90 }, { x: 252, y: 91 }, box), true);
+    assert.equal(companion3d.isClickOnCharacter({ x: 250, y: 90 }, { x: 290, y: 90 }, box), false);
+    assert.equal(companion3d.isClickOnCharacter({ x: 120, y: 90 }, { x: 120, y: 90 }, box), false);
+  });
+});

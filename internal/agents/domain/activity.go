@@ -117,6 +117,13 @@ func (a *Agent) startTool(entry Entry, block Block) {
 	})
 }
 
+func (a *Agent) observeOutcome(entry Entry, block Block) {
+	a.LastFailureAt = time.Time{}
+	if block.IsError {
+		a.LastFailureAt = entry.Timestamp
+	}
+}
+
 func (a *Agent) finishTool(id string) {
 	a.pending = slices.DeleteFunc(slices.Clone(a.pending), func(tool pendingTool) bool { return tool.id == id })
 }

@@ -38,6 +38,7 @@ func (a *Agent) applyBlock(entry Entry, block Block) (Message, bool) {
 		}), true
 	case BlockToolResult:
 		a.finishTool(block.ToolUseID)
+		a.observeOutcome(entry, block)
 		return a.attachResult(block)
 	default:
 		return Message{}, false
