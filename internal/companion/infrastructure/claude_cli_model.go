@@ -18,9 +18,9 @@ import (
 )
 
 const (
-	DefaultCLITimeout      = 30 * time.Second
-	DefaultMaxOutputBytes  = 64 * 1024
-	emptyMCPConfigContent  = `{"mcpServers":{}}`
+	DefaultCLITimeout     = 30 * time.Second
+	DefaultMaxOutputBytes = 64 * 1024
+	emptyMCPConfigContent = `{"mcpServers":{}}`
 )
 
 type ClaudeCLIModelConfig struct {

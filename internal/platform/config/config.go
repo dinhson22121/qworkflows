@@ -12,31 +12,31 @@ import (
 )
 
 const (
-	defaultAddr            = "127.0.0.1:8090"
-	defaultRevocationsFile = "data/session-revocations.jsonl"
+	defaultAddr                 = "127.0.0.1:8090"
+	defaultRevocationsFile      = "data/session-revocations.jsonl"
 	DefaultHistoryDays          = 30
 	DefaultCompanionDailyTokens = 200000
 	minHistoryDays              = 1
-	maxHistoryDays         = 365
-	priceRateCount         = 3
-	minSessionSecretBytes  = 32
+	maxHistoryDays              = 365
+	priceRateCount              = 3
+	minSessionSecretBytes       = 32
 )
 
 type Config struct {
-	Addr               string
-	BaseURL            string
-	TranscriptsDir     string
-	SandboxesDir       string
-	AgyDir             string
-	PriceOverrides     map[string]TokenPrice
-	AllowedEmails      []string
-	GoogleClientID     string
-	GoogleClientSecret string
-	SessionSecret      string
-	RevocationsFile    string
-	LeadProjects       []string
-	ClaudeBin          string
-	AuditLogPath       string
+	Addr                 string
+	BaseURL              string
+	TranscriptsDir       string
+	SandboxesDir         string
+	AgyDir               string
+	PriceOverrides       map[string]TokenPrice
+	AllowedEmails        []string
+	GoogleClientID       string
+	GoogleClientSecret   string
+	SessionSecret        string
+	RevocationsFile      string
+	LeadProjects         []string
+	ClaudeBin            string
+	AuditLogPath         string
 	LimitsFile           string
 	HistoryDays          int
 	CompanionAgent       bool

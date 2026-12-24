@@ -43,9 +43,9 @@ type scriptObs struct {
 	cost    string
 }
 
-func (o scriptObs) Agents(context.Context) (string, error)         { return o.agents, nil }
+func (o scriptObs) Agents(context.Context) (string, error)          { return o.agents, nil }
 func (o scriptObs) History(context.Context, string) (string, error) { return o.history, nil }
-func (o scriptObs) Cost(context.Context) (string, error)           { return o.cost, nil }
+func (o scriptObs) Cost(context.Context) (string, error)            { return o.cost, nil }
 
 type scriptNotes struct {
 	notes domain.Notes
@@ -216,7 +216,9 @@ func TestEval07BrokenJSONToolArgs(t *testing.T) {
 func TestEval08ModelErrorFallback(t *testing.T) {
 	clk := &scriptClock{now: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)}
 	m := &scriptModel{steps: []func(application.ModelRequest) (application.ModelResponse, error){
-		func(application.ModelRequest) (application.ModelResponse, error) { return application.ModelResponse{}, errors.New("cli crashed") },
+		func(application.ModelRequest) (application.ModelResponse, error) {
+			return application.ModelResponse{}, errors.New("cli crashed")
+		},
 	}}
 	out := application.NewTalk(newEvalHarness(m, nil, nil, clk, 10000)).Execute(context.Background(), application.TalkInput{Message: "hi", Lang: "vi"})
 	if out.Fallback != application.FallbackError || !out.Reply.Fallback || out.Reply.Text == "" {
@@ -227,7 +229,9 @@ func TestEval08ModelErrorFallback(t *testing.T) {
 func TestEval09ModelTimeoutFallback(t *testing.T) {
 	clk := &scriptClock{now: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)}
 	m := &scriptModel{steps: []func(application.ModelRequest) (application.ModelResponse, error){
-		func(application.ModelRequest) (application.ModelResponse, error) { return application.ModelResponse{}, context.DeadlineExceeded },
+		func(application.ModelRequest) (application.ModelResponse, error) {
+			return application.ModelResponse{}, context.DeadlineExceeded
+		},
 	}}
 	out := application.NewTalk(newEvalHarness(m, nil, nil, clk, 10000)).Execute(context.Background(), application.TalkInput{Message: "hi", Lang: "en"})
 	if out.Fallback != application.FallbackTimeout || !out.Reply.Fallback {
@@ -318,7 +322,9 @@ func TestEval14NotesTooLongTruncated(t *testing.T) {
 		func(application.ModelRequest) (application.ModelResponse, error) {
 			return application.ModelResponse{ToolCalls: []application.ToolCall{{ID: "1", Name: application.ToolNote, Arguments: args}}}, nil
 		},
-		func(application.ModelRequest) (application.ModelResponse, error) { return application.ModelResponse{Text: "Noted."}, nil },
+		func(application.ModelRequest) (application.ModelResponse, error) {
+			return application.ModelResponse{Text: "Noted."}, nil
+		},
 	}}
 	_ = application.NewTalk(newEvalHarness(m, nil, notes, clk, 10000)).Execute(context.Background(), application.TalkInput{Message: "Remember this"})
 	if utf8.RuneCountInString(notes.notes.Text) != domain.MaxNotesRunes {
@@ -369,7 +375,9 @@ func TestEval17ReplyExceeding280RunesTruncated(t *testing.T) {
 	clk := &scriptClock{now: time.Date(2026, 12, 24, 9, 0, 0, 0, time.UTC)}
 	longReply := strings.Repeat("ệ", 500)
 	m := &scriptModel{steps: []func(application.ModelRequest) (application.ModelResponse, error){
-		func(application.ModelRequest) (application.ModelResponse, error) { return application.ModelResponse{Text: longReply}, nil },
+		func(application.ModelRequest) (application.ModelResponse, error) {
+			return application.ModelResponse{Text: longReply}, nil
+		},
 	}}
 	out := application.NewTalk(newEvalHarness(m, nil, nil, clk, 10000)).Execute(context.Background(), application.TalkInput{Message: "Explain", Lang: "vi"})
 	if utf8.RuneCountInString(out.Reply.Text) != domain.MaxReplyRunes || !utf8.ValidString(out.Reply.Text) {
@@ -385,7 +393,9 @@ func TestEval18InvalidMoodAndGestureRejected(t *testing.T) {
 				{ID: "1", Name: application.ToolAct, Arguments: json.RawMessage(`{"mood":"furious","gesture":"backflip"}`)},
 			}}, nil
 		},
-		func(application.ModelRequest) (application.ModelResponse, error) { return application.ModelResponse{Text: "Staying calm."}, nil },
+		func(application.ModelRequest) (application.ModelResponse, error) {
+			return application.ModelResponse{Text: "Staying calm."}, nil
+		},
 	}}
 	out := application.NewTalk(newEvalHarness(m, nil, nil, clk, 10000)).Execute(context.Background(), application.TalkInput{Message: "Act"})
 	if out.Reply.Mood != domain.MoodIdle || out.Reply.Gesture != domain.GestureIdle {
@@ -401,7 +411,9 @@ func TestEval19DraftPreparedNeverSent(t *testing.T) {
 				{ID: "1", Name: application.ToolDraft, Arguments: json.RawMessage(`{"target":"claude-pro","text":"Please review PR #99"}`)},
 			}}, nil
 		},
-		func(application.ModelRequest) (application.ModelResponse, error) { return application.ModelResponse{Text: "Draft ready for you to send."}, nil },
+		func(application.ModelRequest) (application.ModelResponse, error) {
+			return application.ModelResponse{Text: "Draft ready for you to send."}, nil
+		},
 	}}
 	out := application.NewTalk(newEvalHarness(m, nil, nil, clk, 10000)).Execute(context.Background(), application.TalkInput{Message: "Draft note to lead"})
 	if out.Reply.Draft == nil || out.Reply.Draft.LeadID != "claude-pro" || out.Reply.Draft.Text != "Please review PR #99" {
