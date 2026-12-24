@@ -118,7 +118,9 @@ function harness(initialHistory) {
     }),
     'agent-connection': Object.assign(createNode('span'), { hidden: true }),
     'agent-history-note': Object.assign(createNode('p'), { hidden: true }),
+    'terminal-jump-latest': Object.assign(createNode('button'), { hidden: true }),
   };
+  classListOf(elements['agent-status']);
   const state = { history: initialHistory ?? { agent: { epoch: 1 }, messages: [] }, respond: null };
   const document = {
     getElementById: (id) => elements[id] ?? null,
@@ -475,5 +477,145 @@ describe('terminal shared stream slim message and re-fetch', () => {
     resolvers[1]();
     await flush();
     assert.equal(ui.elements.terminal.children.length, 4);
+  });
+});
+
+function classListOf(node, initial = '') {
+  const names = new Set(initial.split(' ').filter(Boolean));
+  node.classList = {
+    toggle(name, force) {
+      const on = force ?? !names.has(name);
+      if (on) {
+        names.add(name);
+      } else {
+        names.delete(name);
+      }
+      return on;
+    },
+    contains: (name) => names.has(name),
+  };
+  return node.classList;
+}
+
+describe('terminal agent change on a page without a status chip', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('resets and reloads the tail on an epoch change', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1, 'old epoch row')] });
+    delete ui.elements['agent-status'];
+    ui.state.history = { agent: { epoch: 2 }, messages: [rawMessage(1, 'new epoch row')] };
+
+    source.dispatch('agent_changed', { agentId: AGENT_ID, epoch: 2, status: 'running' });
+    await flush();
+
+    const rows = ui.elements.terminal.children;
+    assert.equal(rows.length, 1);
+    assert.equal(textOf(rows[0]).includes('new epoch row'), true);
+    assert.equal(ui.requests.at(-1), TAIL_URL);
+  });
+});
+
+describe('terminal agent status chip', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('clears is-running when the agent finishes', async () => {
+    const { ui, source } = await openTerminal();
+    const status = ui.elements['agent-status'];
+    const classes = classListOf(status, 'agent-chip is-running');
+
+    source.dispatch('agent_changed', { agentId: AGENT_ID, epoch: 1, status: 'finished' });
+
+    assert.equal(classes.contains('is-running'), false);
+    assert.equal(status.textContent, 'Finished');
+  });
+
+  test('sets is-running when the agent runs again', async () => {
+    const { ui, source } = await openTerminal();
+    const status = ui.elements['agent-status'];
+    const classes = classListOf(status, 'agent-chip');
+
+    source.dispatch('agent_changed', { agentId: AGENT_ID, epoch: 1, status: 'running' });
+
+    assert.equal(classes.contains('is-running'), true);
+    assert.equal(status.textContent, 'Running');
+  });
+});
+
+describe('terminal reader position', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  function setScroll(terminal, scrollTop) {
+    terminal.scrollHeight = 1000;
+    terminal.clientHeight = 200;
+    terminal.scrollTop = scrollTop;
+  }
+
+  function respondWithNewRow(ui) {
+    ui.state.respond = (url) => (url.includes('after=')
+      ? { agent: { epoch: 1 }, messages: [rawMessage(2, 'new row')], hasMore: false }
+      : ui.state.history);
+  }
+
+  test('keeps the position and offers a jump button when new rows arrive above the end', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    setScroll(terminal, 0);
+    respondWithNewRow(ui);
+
+    source.dispatch('open');
+    await flush();
+
+    assert.equal(terminal.children.length, 2);
+    assert.equal(terminal.scrollTop, 0);
+    assert.equal(ui.elements['terminal-jump-latest'].hidden, false);
+  });
+
+  test('follows the end when new rows arrive while the reader is at the end', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    setScroll(terminal, 800);
+    respondWithNewRow(ui);
+
+    source.dispatch('open');
+    await flush();
+
+    assert.equal(terminal.scrollTop, 1000);
+    assert.equal(ui.elements['terminal-jump-latest'].hidden, true);
+  });
+
+  test('the jump button scrolls to the end and hides', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    const jump = ui.elements['terminal-jump-latest'];
+    setScroll(terminal, 0);
+    respondWithNewRow(ui);
+    source.dispatch('open');
+    await flush();
+
+    jump.listeners.click.forEach((listener) => listener({}));
+
+    assert.equal(terminal.scrollTop, 1000);
+    assert.equal(jump.hidden, true);
+  });
+
+  test('the jump button hides once the reader scrolls back to the end', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    const jump = ui.elements['terminal-jump-latest'];
+    setScroll(terminal, 0);
+    respondWithNewRow(ui);
+    source.dispatch('open');
+    await flush();
+
+    setScroll(terminal, 800);
+    terminal.listeners.scroll.forEach((listener) => listener({}));
+
+    assert.equal(jump.hidden, true);
   });
 });

@@ -18,7 +18,7 @@ func RenderNotFound(renderer *Renderer, bundle *i18n.Bundle, w http.ResponseWrit
 		http.NotFound(w, r)
 		return
 	}
-	page := NewPage(bundle, r, notFoundTitleKey, notFoundBodyClass)
+	page := NewPage(bundle, r, notFoundTitleKey, notFoundBodyClass).WithNav("")
 	renderer.Render(w, http.StatusNotFound, notFoundTemplate, page)
 }
 

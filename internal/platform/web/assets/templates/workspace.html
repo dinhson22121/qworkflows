@@ -169,6 +169,7 @@
             <span class="ws-mono ws-muted ws-small ws-push-end" title="{{.Terminal.ID}}">{{.Terminal.ShortID}}</span>
           </div>
           <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
+          <button id="terminal-jump-latest" class="terminal-jump" type="button" hidden>{{call .T "terminal.jump_latest"}}</button>
         </div>
       </div>
     </section>
