@@ -1,6 +1,8 @@
 package application
 
 import (
+	"context"
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -184,5 +186,190 @@ func TestSessionsWorkWithoutNotifier(t *testing.T) {
 	}
 	if err := (StopLead{Sessions: h.sessions}).Execute(testUser, info.ID); err != nil {
 		t.Fatalf("StopLead: %v", err)
+	}
+}
+
+func TestPumpSkipsSignatureComputationForNonStateEvents(t *testing.T) {
+	h, n := newNotifyHarness(t)
+	_, sub := startIdle(t, h, n)
+
+	h.sessions.notifyMu.Lock()
+	h.sessions.listSignature = "stale"
+	h.sessions.notifyMu.Unlock()
+	before := n.count()
+
+	for range 5 {
+		h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "chunk "})
+	}
+	h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "reply"})
+	h.proc.emit(ProcessEvent{Kind: ProcToolUse, ToolName: "Read", ToolUseID: "tu-1", Input: map[string]any{"file_path": "main.go"}})
+	h.proc.emit(ProcessEvent{Kind: ProcToolResult, ToolUseID: "tu-1", Text: "ok"})
+	h.proc.emit(ProcessEvent{Kind: ProcWarning, Text: CodeLineTooLargeSkipped})
+	h.proc.emit(ProcessEvent{Kind: ProcError, Text: CodeLineTooLarge})
+	h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "sentinel"})
+
+	for {
+		ev := nextKind(t, sub.Live, domain.EventAssistant)
+		if ev.Text == "sentinel" {
+			break
+		}
+	}
+
+	if got := n.count(); got != before {
+		t.Fatalf("notifications after non-state events = %d, want %d", got, before)
+	}
+	h.sessions.notifyMu.Lock()
+	sig := h.sessions.listSignature
+	h.sessions.notifyMu.Unlock()
+	if sig != "stale" {
+		t.Fatalf("listSignature recomputed to %q on non-state events, want untouched sentinel", sig)
+	}
+}
+
+func TestNotifyFiresOncePerTurnTransition(t *testing.T) {
+	h, n := newNotifyHarness(t)
+	info, sub := startIdle(t, h, n)
+	before := n.count()
+
+	if err := (SendMessage{Sessions: h.sessions}).Execute(testUser, info.ID, "hello"); err != nil {
+		t.Fatalf("SendMessage: %v", err)
+	}
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after send = %d, want %d", got, before+1)
+	}
+
+	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "hi"})
+	h.proc.emit(ProcessEvent{Kind: ProcResult})
+	nextKind(t, sub.Live, domain.EventStatus)
+
+	waitFor(t, "turn end notification", func() bool { return n.count() == before+2 })
+}
+
+func newTimedNotifyHarness(t *testing.T) (*harness, *manualClock, *recordingNotifier) {
+	t.Helper()
+	clock := newManualClock()
+	h := newHarnessWith(t, nil, clock.Now)
+	n := &recordingNotifier{}
+	h.sessions.SetNotifier(n)
+	return h, clock, n
+}
+
+func TestNotifyFiresOnEvictionInLookup(t *testing.T) {
+	h, clock, n := newTimedNotifyHarness(t)
+	id := startThenStop(t, h)
+	clock.Advance(StoppedTTL)
+	before := n.count()
+
+	if _, err := (SubscribeLead{Sessions: h.sessions}).Execute(testUser, id, 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("SubscribeLead err = %v, want ErrNotFound", err)
+	}
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after lookup eviction = %d, want %d", got, before+1)
+	}
+	if _, err := (SubscribeLead{Sessions: h.sessions}).Execute(testUser, id, 0); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second SubscribeLead err = %v, want ErrNotFound", err)
+	}
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after repeated lookup = %d, want %d", got, before+1)
+	}
+}
+
+func TestNotifyFiresOnEvictionInSnapshot(t *testing.T) {
+	h, clock, n := newTimedNotifyHarness(t)
+	startThenStop(t, h)
+	clock.Advance(StoppedTTL)
+	before := n.count()
+
+	h.sessions.ManagedCLISessionIDs()
+
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after snapshot eviction = %d, want %d", got, before+1)
+	}
+	h.sessions.ManagedCLISessionIDs()
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after repeated snapshot = %d, want %d", got, before+1)
+	}
+}
+
+func TestNotifyFiresOnEvictionInReserveWhenAtCapacity(t *testing.T) {
+	h, clock, n := newTimedNotifyHarness(t)
+	startThenStop(t, h)
+	for range MaxSessions {
+		h.startWith(newFakeProcess())
+	}
+	clock.Advance(StoppedTTL)
+	before := n.count()
+
+	_, err := (StartLead{Sessions: h.sessions}).Execute(context.Background(), testUser, testProject, testModel)
+	if !errors.Is(err, ErrTooManySessions) {
+		t.Fatalf("StartLead err = %v, want ErrTooManySessions", err)
+	}
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after reserve eviction at capacity = %d, want %d", got, before+1)
+	}
+}
+
+func TestNotifyFiresOnceWhenReserveEvictsAndStarts(t *testing.T) {
+	h, clock, n := newTimedNotifyHarness(t)
+	startThenStop(t, h)
+	clock.Advance(StoppedTTL)
+	before := n.count()
+
+	h.startWith(newFakeProcess())
+
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after reserve eviction + start = %d, want %d", got, before+1)
+	}
+}
+
+type reentrantNotifier struct {
+	sessions *Sessions
+	mu       sync.Mutex
+	calls    int
+}
+
+func (n *reentrantNotifier) LeadsChanged() {
+	n.mu.Lock()
+	n.calls++
+	n.mu.Unlock()
+	(ListLeads{Sessions: n.sessions}).Execute(testUser)
+	n.sessions.notifyListChanged()
+}
+
+func (n *reentrantNotifier) count() int {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	return n.calls
+}
+
+func TestNotifierIsNotCalledUnderLock(t *testing.T) {
+	clock := newManualClock()
+	h := newHarnessWith(t, nil, clock.Now)
+	n := &reentrantNotifier{sessions: h.sessions}
+	h.sessions.SetNotifier(n)
+
+	info, sub := h.startAndInit()
+	waitFor(t, "start and init notifications", func() bool { return n.count() == 2 })
+
+	if err := (SendMessage{Sessions: h.sessions}).Execute(testUser, info.ID, "hello"); err != nil {
+		t.Fatalf("SendMessage: %v", err)
+	}
+	askBash(h, "r1")
+	waitFor(t, "pending notification", func() bool { return n.count() == 4 })
+	if err := decide(h, info.ID, "r1", true); err != nil {
+		t.Fatalf("DecidePermission: %v", err)
+	}
+	h.proc.emit(ProcessEvent{Kind: ProcResult})
+	nextKind(t, sub.Live, domain.EventStatus)
+	waitFor(t, "turn end notification", func() bool { return n.count() == 6 })
+
+	if err := (StopLead{Sessions: h.sessions}).Execute(testUser, info.ID); err != nil {
+		t.Fatalf("StopLead: %v", err)
+	}
+	clock.Advance(StoppedTTL)
+	_, _ = (SubscribeLead{Sessions: h.sessions}).Execute(testUser, info.ID, 0)
+
+	if got := n.count(); got != 8 {
+		t.Fatalf("total reentrant notifications = %d, want 8", got)
 	}
 }

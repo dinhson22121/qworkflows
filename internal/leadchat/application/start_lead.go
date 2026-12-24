@@ -13,7 +13,6 @@ type StartLead struct {
 
 func (c StartLead) Execute(ctx context.Context, user, project, model string) (SessionInfo, error) {
 	s := c.Sessions
-	defer s.notifyListChanged()
 	if err := ctx.Err(); err != nil {
 		return SessionInfo{}, err
 	}
@@ -36,8 +35,10 @@ func (c StartLead) Execute(ctx context.Context, user, project, model string) (Se
 	if err := s.launch(sess); err != nil {
 		s.release(sess)
 		sess.cancel()
+		s.notifyListChanged()
 		return SessionInfo{}, err
 	}
+	s.notifyListChanged()
 	return sess.info(), nil
 }
 
