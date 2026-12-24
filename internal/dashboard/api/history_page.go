@@ -35,6 +35,7 @@ type HistoryDeps struct {
 	History  HistoryUseCase
 	Renderer *web.Renderer
 	Bundle   *i18n.Bundle
+	HomeDir  string
 	Now      func() time.Time
 }
 
@@ -52,10 +53,11 @@ func RegisterHistory(mux *http.ServeMux, deps HistoryDeps) {
 }
 
 func (h historyHandler) history(w http.ResponseWriter, r *http.Request) {
+	now := h.deps.Now()
 	filter := parseHistoryFilter(r.URL.Query())
-	result := h.deps.History.Execute(filter, h.deps.Now())
+	result := h.deps.History.Execute(filter, now)
 	page := web.NewPage(h.deps.Bundle, r, historyTitleKey, historyBodyClass, sessionScript, patchScript, liveScript, historyScript).WithNav("history")
-	h.deps.Renderer.Render(w, http.StatusOK, historyTemplate, newHistoryView(page, result))
+	h.deps.Renderer.Render(w, http.StatusOK, historyTemplate, newHistoryView(page, result, h.deps.HomeDir, now))
 }
 
 func (h historyHandler) exportCSV(w http.ResponseWriter, r *http.Request) {

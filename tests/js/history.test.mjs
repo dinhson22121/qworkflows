@@ -166,3 +166,21 @@ test('an open group stays open when a refresh re-renders its rows', () => {
   assert.equal(btn.getAttribute('aria-expanded'), 'true');
   assert.equal(child.hidden, false);
 });
+
+test('onClick navigates agent select links in place', () => {
+  const pushed = [];
+  const link = {
+    getAttribute(k) { return k === 'href' ? '/history?selected=ag-2' : null; },
+    closest(sel) { return sel.includes('a.hist-agent-select') ? link : null; },
+  };
+  const ctrl = createHistoryController({
+    document: { getElementById() { return null; }, addEventListener() {} },
+    history: { pushState(_s, _t, url) { pushed.push(url); } },
+    QWLive: { refreshLive() { return Promise.resolve(); } },
+  });
+
+  let prevented = false;
+  ctrl.onClick({ target: link, button: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.deepEqual(pushed, ['/history?selected=ag-2']);
+});

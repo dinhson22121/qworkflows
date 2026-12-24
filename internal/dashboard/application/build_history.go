@@ -47,51 +47,58 @@ func (t HistoryTokens) Cache() int64 {
 }
 
 type HistoryAgent struct {
-	ID           string
-	Type         string
-	Family       string
-	Model        string
-	Task         string
-	Project      string
-	Branch       string
-	Ticket       string
-	Source       string
-	Status       string
-	FirstSeen    time.Time
-	LastActivity time.Time
-	Duration     time.Duration
-	Tokens       HistoryTokens
-	Cost         float64
-	Unpriced     bool
-	Matched      bool
-	IsLead       bool
+	ID             string
+	Type           string
+	Family         string
+	Model          string
+	Task           string
+	Description    string
+	Project        string
+	Cwd            string
+	Branch         string
+	Ticket         string
+	Source         string
+	Status         string
+	FirstSeen      time.Time
+	LastActivity   time.Time
+	Duration       time.Duration
+	Tokens         HistoryTokens
+	Cost           float64
+	Unpriced       bool
+	Matched        bool
+	IsLead         bool
+	ModelBreakdown []HistoryModelShare
 }
 
 type HistoryGroup struct {
-	ID           string
-	Key          string
-	Task         string
-	Project      string
-	Projects     []string
-	Branch       string
-	Ticket       string
-	Sources      []string
-	Status       string
-	FirstSeen    time.Time
-	LastActivity time.Time
-	Duration     time.Duration
-	Tokens       HistoryTokens
-	Cost         float64
-	Unpriced     bool
-	AgentCount   int
-	LeadID       string
-	PrimaryType  string
-	PrimaryModel string
-	PrimaryFam   string
-	Models       []string
-	Agents       []HistoryAgent
-	AutoOpen     bool
-	HasMatches   bool
+	ID              string
+	Key             string
+	Task            string
+	Description     string
+	Project         string
+	Projects        []string
+	Cwd             string
+	Branch          string
+	Ticket          string
+	Sources         []string
+	Status          string
+	FirstSeen       time.Time
+	LastActivity    time.Time
+	Duration        time.Duration
+	WorkingDuration time.Duration
+	Tokens          HistoryTokens
+	Cost            float64
+	Unpriced        bool
+	AgentCount      int
+	LeadID          string
+	PrimaryType     string
+	PrimaryModel    string
+	PrimaryFam      string
+	Models          []string
+	ModelBreakdown  []HistoryModelShare
+	Agents          []HistoryAgent
+	AutoOpen        bool
+	HasMatches      bool
 }
 
 type HistorySelection struct {
@@ -373,54 +380,61 @@ func (b BuildHistory) buildHistoryGroup(
 	autoOpen := len(agents) > 1 && (partialMatch || slices.Contains(filter.Open, id))
 
 	return HistoryGroup{
-		ID:           id,
-		Key:          bucket.key,
-		Task:         groupTaskTitle(bucket.ticket, primary, bucket.branch, projectLabel),
-		Project:      projectLabel,
-		Projects:     projects,
-		Branch:       firstNonEmpty(bucket.branch, primary.Branch),
-		Ticket:       bucket.ticket,
-		Sources:      sourcesOf(ordered),
-		Status:       status,
-		FirstSeen:    firstSeen,
-		LastActivity: lastAct,
-		Duration:     dur,
-		Tokens:       tokens,
-		Cost:         cost,
-		Unpriced:     unpriced,
-		AgentCount:   len(agents),
-		LeadID:       primary.ID,
-		PrimaryType:  primary.Type,
-		PrimaryModel: primary.Model,
-		PrimaryFam:   primary.Family,
-		Models:       distinctSorted(ordered, func(a agentsapp.Summary) string { return a.Model }),
-		Agents:       agents,
-		AutoOpen:     autoOpen,
-		HasMatches:   matchCount > 0,
+		ID:              id,
+		Key:             bucket.key,
+		Task:            groupTaskTitle(bucket.ticket, primary, bucket.branch, projectLabel),
+		Description:     firstNonEmpty(primary.Description, primary.Task),
+		Project:         projectLabel,
+		Projects:        projects,
+		Cwd:             historyRepresentativeCwd(ordered),
+		Branch:          firstNonEmpty(bucket.branch, primary.Branch),
+		Ticket:          bucket.ticket,
+		Sources:         sourcesOf(ordered),
+		Status:          status,
+		FirstSeen:       firstSeen,
+		LastActivity:    lastAct,
+		Duration:        dur,
+		WorkingDuration: sumWorkingDuration(ordered),
+		Tokens:          tokens,
+		Cost:            cost,
+		Unpriced:        unpriced,
+		AgentCount:      len(agents),
+		LeadID:          primary.ID,
+		PrimaryType:     primary.Type,
+		PrimaryModel:    primary.Model,
+		PrimaryFam:      primary.Family,
+		Models:          distinctSorted(ordered, func(a agentsapp.Summary) string { return a.Model }),
+		ModelBreakdown:  buildHistoryModelBreakdown(ordered, b.Prices),
+		Agents:          agents,
+		AutoOpen:        autoOpen,
+		HasMatches:      matchCount > 0,
 	}
 }
 
 func buildHistoryAgent(a agentsapp.Summary, groupTicket string, prices domain.PriceList, matched bool) HistoryAgent {
 	ticket := firstNonEmpty(historyAgentTicket(a), groupTicket)
 	return HistoryAgent{
-		ID:           a.ID,
-		Type:         agentType(a),
-		Family:       a.ModelFamily,
-		Model:        a.Model,
-		Task:         agentTask(a),
-		Project:      a.Project,
-		Branch:       a.Branch,
-		Ticket:       ticket,
-		Source:       sourceOf(a),
-		Status:       a.Status,
-		FirstSeen:    a.FirstSeen,
-		LastActivity: a.LastActivity,
-		Duration:     a.Duration,
-		Tokens:       tokensOf(a),
-		Cost:         agentCost(a, prices),
-		Unpriced:     agentHasUnpriced(a, prices),
-		Matched:      matched,
-		IsLead:       a.Kind == agentsapp.KindLead,
+		ID:             a.ID,
+		Type:           agentType(a),
+		Family:         a.ModelFamily,
+		Model:          a.Model,
+		Task:           agentTask(a),
+		Description:    a.Description,
+		Project:        a.Project,
+		Cwd:            a.Cwd,
+		Branch:         a.Branch,
+		Ticket:         ticket,
+		Source:         sourceOf(a),
+		Status:         a.Status,
+		FirstSeen:      a.FirstSeen,
+		LastActivity:   a.LastActivity,
+		Duration:       a.Duration,
+		Tokens:         tokensOf(a),
+		Cost:           agentCost(a, prices),
+		Unpriced:       agentHasUnpriced(a, prices),
+		Matched:        matched,
+		IsLead:         a.Kind == agentsapp.KindLead,
+		ModelBreakdown: buildHistoryModelBreakdown([]agentsapp.Summary{a}, prices),
 	}
 }
 

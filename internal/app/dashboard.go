@@ -110,7 +110,7 @@ func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *we
 		Agents: agents,
 		Prices: pricesFrom(cfg),
 	}
-	return dashboardapi.HistoryDeps{History: history, Renderer: renderer, Bundle: bundle, Now: time.Now}
+	return dashboardapi.HistoryDeps{History: history, Renderer: renderer, Bundle: bundle, HomeDir: cfg.HomeDir, Now: time.Now}
 }
 
 func newUsageDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.UsageDeps {

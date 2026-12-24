@@ -26,6 +26,7 @@ const (
 type Config struct {
 	Addr               string
 	BaseURL            string
+	HomeDir            string
 	TranscriptsDir     string
 	SandboxesDir       string
 	AgyDir             string
@@ -51,6 +52,7 @@ type TokenPrice struct {
 func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 	cfg := Config{
 		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
+		HomeDir:            homeDir,
 		TranscriptsDir:     valueOr(getenv("QW_TRANSCRIPTS_DIR"), filepath.Join(homeDir, ".claude", "projects")),
 		SandboxesDir:       valueOr(getenv("QW_SANDBOXES_DIR"), filepath.Join(homeDir, ".qworkflows", "sandboxes")),
 		AgyDir:             valueOr(getenv("QW_AGY_DIR"), filepath.Join(homeDir, ".gemini", "antigravity-cli")),

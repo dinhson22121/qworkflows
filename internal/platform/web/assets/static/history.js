@@ -128,7 +128,7 @@
         return;
       }
 
-      const inPlaceLink = target.closest('a.hist-row-link, a.hist-agent-item, a.hist-inspector-close');
+      const inPlaceLink = target.closest('a.hist-row-link, a.hist-agent-select, a.hist-inspector-close');
       if (inPlaceLink) {
         if (isModifiedClick(event)) return;
         const href = inPlaceLink.getAttribute('href');
