@@ -220,6 +220,18 @@ func (sess *session) takeApproval(toolUseID string) (domain.AuditEntry, bool) {
 	return entry, ok
 }
 
+func (sess *session) takeApprovals() []domain.AuditEntry {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	ids := slices.Sorted(maps.Keys(sess.approvals))
+	entries := make([]domain.AuditEntry, 0, len(ids))
+	for _, id := range ids {
+		entries = append(entries, sess.approvals[id])
+	}
+	clear(sess.approvals)
+	return entries
+}
+
 func (sess *session) settleStateLocked() {
 	switch {
 	case sess.turnActive:
