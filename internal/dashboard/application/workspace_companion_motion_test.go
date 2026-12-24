@@ -58,10 +58,11 @@ func TestCompanionTreatsARepliedLeadAsFinishedThenResting(t *testing.T) {
 		running   []agentsapp.Summary
 		state     CompanionState
 		situation CompanionSituation
+		watching  int
 	}{
-		{"just replied", []agentsapp.Summary{replied(testNow)}, CompanionWatching, SituationFinished},
-		{"replied long ago", []agentsapp.Summary{replied(stale)}, CompanionResting, SituationIdle},
-		{"another still works", []agentsapp.Summary{replied(testNow), thinking}, CompanionWatching, SituationWorking},
+		{"just replied", []agentsapp.Summary{replied(testNow)}, CompanionWatching, SituationFinished, 0},
+		{"replied long ago", []agentsapp.Summary{replied(stale)}, CompanionResting, SituationIdle, 0},
+		{"another still works", []agentsapp.Summary{replied(testNow), thinking}, CompanionWatching, SituationWorking, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -69,6 +70,9 @@ func TestCompanionTreatsARepliedLeadAsFinishedThenResting(t *testing.T) {
 
 			if got.State != tt.state || got.Situation != tt.situation {
 				t.Fatalf("companion = %q/%q, want %q/%q", got.State, got.Situation, tt.state, tt.situation)
+			}
+			if got.Watching != tt.watching {
+				t.Errorf("Watching = %d, want %d", got.Watching, tt.watching)
 			}
 			if got.Situation != SituationWorking && got.Work != "" {
 				t.Errorf("Work = %q, want empty", got.Work)

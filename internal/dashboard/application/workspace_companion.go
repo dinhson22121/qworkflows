@@ -37,7 +37,7 @@ type Companion struct {
 
 func buildCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	companion := pickCompanion(running, all, now)
-	companion.Watching = len(running)
+	companion.Watching = len(filterAgents(running, isAtWork))
 	companion.FailedAt = recentFailure(companion.FailedAt, now)
 	if companion.Situation == SituationWorking {
 		companion.Work = companion.Agent.Activity.Kind
@@ -59,7 +59,7 @@ func pickCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	if agent, ok := latestAgent(running, isExecutingAgent); ok {
 		return companionFor(CompanionBusy, SituationWorking, agent)
 	}
-	if agent, ok := latestAgent(running, func(agent agentsapp.Summary) bool { return !hasReplied(agent) }); ok {
+	if agent, ok := latestAgent(running, isAtWork); ok {
 		return companionFor(CompanionWatching, SituationWorking, agent)
 	}
 	if agent, ok := latestAgent(finished, func(agentsapp.Summary) bool { return true }); ok {
@@ -118,6 +118,10 @@ func isWaitingAgent(agent agentsapp.Summary) bool {
 
 func hasReplied(agent agentsapp.Summary) bool {
 	return agent.Activity.Kind == agentsapp.ActivityReplied
+}
+
+func isAtWork(agent agentsapp.Summary) bool {
+	return !hasReplied(agent)
 }
 
 func isExecutingAgent(agent agentsapp.Summary) bool {
