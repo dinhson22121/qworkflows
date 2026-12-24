@@ -338,5 +338,20 @@
   "ws.companion.lines.idle.0": "Hiện chưa có agent nào đang chạy.",
   "ws.companion.lines.idle.1": "Yên tĩnh, chưa có agent nào chạy.",
   "ws.companion.lines.idle.2": "Lúc này không có agent nào hoạt động.",
-  "ws.panel.close": "Đóng bảng"
+  "ws.panel.close": "Đóng bảng",
+  "ws.kpi.section": "Chỉ số",
+  "ws.kpi.tokens": "Token hôm nay",
+  "ws.kpi.tokens.note": "%s chiếm %d%%",
+  "ws.kpi.reset5": "reset sau %s",
+  "ws.kpi.reset7": "reset %s",
+  "ws.graph.lead": "lead",
+  "ws.tokens.title": "Token theo model",
+  "ws.tokens.sub": "hôm nay",
+  "ws.tokens.total": "Tổng · quy đổi ≈%s",
+  "companion.stage": "Nhân vật 3D",
+  "companion.zoom_in": "Phóng to",
+  "companion.zoom_out": "Thu nhỏ",
+  "companion.reset": "Đặt lại góc nhìn",
+  "companion.play": "Chạy chuyển động",
+  "companion.pause": "Tạm dừng chuyển động"
 }

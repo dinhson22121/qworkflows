@@ -338,5 +338,20 @@
   "ws.companion.lines.idle.0": "Nobody is running right now.",
   "ws.companion.lines.idle.1": "All quiet. No agents are running.",
   "ws.companion.lines.idle.2": "No agents are running at the moment.",
-  "ws.panel.close": "Close panel"
+  "ws.panel.close": "Close panel",
+  "ws.kpi.section": "Metrics",
+  "ws.kpi.tokens": "Tokens today",
+  "ws.kpi.tokens.note": "%s share %d%%",
+  "ws.kpi.reset5": "resets in %s",
+  "ws.kpi.reset7": "resets %s",
+  "ws.graph.lead": "lead",
+  "ws.tokens.title": "Tokens by model",
+  "ws.tokens.sub": "today",
+  "ws.tokens.total": "Total · ≈%s equivalent",
+  "companion.stage": "3D companion",
+  "companion.zoom_in": "Zoom in",
+  "companion.zoom_out": "Zoom out",
+  "companion.reset": "Reset view",
+  "companion.play": "Play animation",
+  "companion.pause": "Pause animation"
 }

@@ -1,4 +1,9 @@
-export const DEFAULTS = Object.freeze({
+(function (root) {
+  'use strict';
+
+  const REQUIRED_LABELS = Object.freeze(['zoomIn', 'zoomOut', 'reset', 'play', 'pause', 'stage']);
+
+  const DEFAULTS = Object.freeze({
   maxFps: 30,
   maxDpr: 2,
   minZoom: 0.75,
@@ -20,19 +25,19 @@ export const DEFAULTS = Object.freeze({
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
 });
 
-export function clampZoom(zoom, limits = DEFAULTS) {
+function clampZoom(zoom, limits = DEFAULTS) {
   if (!Number.isFinite(zoom)) {
     return limits.defaultZoom;
   }
   return Math.min(limits.maxZoom, Math.max(limits.minZoom, zoom));
 }
 
-export function stepZoom(zoom, direction, limits = DEFAULTS) {
+function stepZoom(zoom, direction, limits = DEFAULTS) {
   const step = limits.zoomStep ?? DEFAULTS.zoomStep;
   return clampZoom(zoom + direction * step, limits);
 }
 
-export function clampOrbit(yaw, pitch, limits = DEFAULTS) {
+function clampOrbit(yaw, pitch, limits = DEFAULTS) {
   const safeYaw = Number.isFinite(yaw) ? yaw : 0;
   const safePitch = Number.isFinite(pitch) ? pitch : 0;
   return {
@@ -41,7 +46,7 @@ export function clampOrbit(yaw, pitch, limits = DEFAULTS) {
   };
 }
 
-export function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
+function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
   const fps = maxFps > 0 ? maxFps : DEFAULTS.maxFps;
   const minIntervalMs = 1000 / fps;
   let lastMs = -Infinity;
@@ -60,7 +65,7 @@ export function createFrameLimiter(maxFps = DEFAULTS.maxFps) {
   };
 }
 
-export function computeIdlePose(timeSec) {
+function computeIdlePose(timeSec) {
   const t = Number.isFinite(timeSec) ? timeSec : 0;
   return {
     breathY: Math.sin(t * 1.9) * 0.005,
@@ -75,7 +80,7 @@ export function computeIdlePose(timeSec) {
   };
 }
 
-export function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durationSec = DEFAULTS.blinkDurationSec) {
+function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec, durationSec = DEFAULTS.blinkDurationSec) {
   if (!Number.isFinite(timeSec) || periodSec <= 0 || durationSec <= 0) {
     return 0;
   }
@@ -88,7 +93,7 @@ export function computeBlinkWeight(timeSec, periodSec = DEFAULTS.blinkPeriodSec,
   return Math.sin(u * Math.PI);
 }
 
-export function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
+function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationSec) {
   if (!Number.isFinite(elapsedSec) || elapsedSec < 0 || elapsedSec >= durationSec || durationSec <= 0) {
     return {
       active: false,
@@ -126,7 +131,7 @@ export function computeWavePose(elapsedSec, durationSec = DEFAULTS.waveDurationS
   };
 }
 
-export function computeTalkingWeight(timeSec, talking) {
+function computeTalkingWeight(timeSec, talking) {
   if (!talking || !Number.isFinite(timeSec)) {
     return 0;
   }
@@ -246,10 +251,10 @@ function buildControls(doc, labels, handlers) {
     return btn;
   };
 
-  makeBtn(topWrap, 'plus', labels.zoomIn ?? 'Zoom in', handlers.onZoomIn);
-  makeBtn(topWrap, 'minus', labels.zoomOut ?? 'Zoom out', handlers.onZoomOut);
-  makeBtn(topWrap, 'reset', labels.reset ?? 'Reset view', handlers.onReset);
-  const toggleBtn = makeBtn(bottomWrap, 'pause', labels.pause ?? 'Pause animation', handlers.onTogglePlay);
+  makeBtn(topWrap, 'plus', labels.zoomIn, handlers.onZoomIn);
+  makeBtn(topWrap, 'minus', labels.zoomOut, handlers.onZoomOut);
+  makeBtn(topWrap, 'reset', labels.reset, handlers.onReset);
+  const toggleBtn = makeBtn(bottomWrap, 'pause', labels.pause, handlers.onTogglePlay);
   return { topWrap, bottomWrap, toggleBtn };
 }
 
@@ -361,12 +366,27 @@ function disposeObject(root) {
   });
 }
 
-export function mountCompanion(element, options = {}) {
+function validateLabels(labels) {
+  if (!labels || typeof labels !== 'object') {
+    throw new TypeError('companion3d: options.labels is required');
+  }
+  const out = {};
+  for (const key of REQUIRED_LABELS) {
+    const value = labels[key];
+    if (typeof value !== 'string' || value.trim() === '') {
+      throw new TypeError(`companion3d: missing required label "${key}"`);
+    }
+    out[key] = value;
+  }
+  return out;
+}
+
+function mountCompanion(element, options = {}) {
+  const labels = validateLabels(options.labels);
   const doc = element?.ownerDocument ?? globalThis.document;
   const win = doc?.defaultView ?? globalThis.window;
   const onReady = typeof options.onReady === 'function' ? options.onReady : () => {};
   const onError = typeof options.onError === 'function' ? options.onError : () => {};
-  const labels = options.labels ?? {};
 
   if (!element || !options.modelUrl || !doc || !win || !hasWebGL(doc)) {
     Promise.resolve().then(() => onError(new Error('3D companion unavailable')));
@@ -381,7 +401,7 @@ export function mountCompanion(element, options = {}) {
   stage.className = 'c3d-stage';
   stage.tabIndex = 0;
   stage.setAttribute('role', 'region');
-  stage.setAttribute('aria-label', labels.stage ?? '3D companion');
+  stage.setAttribute('aria-label', labels.stage);
 
   let disposed = false;
   let paused = reducedMotion;
@@ -434,7 +454,7 @@ export function mountCompanion(element, options = {}) {
 
   function syncPlayButton() {
     controls.toggleBtn.replaceChildren(makeIcon(doc, paused ? 'play' : 'pause'));
-    controls.toggleBtn.setAttribute('aria-label', paused ? (labels.play ?? 'Play animation') : (labels.pause ?? 'Pause animation'));
+    controls.toggleBtn.setAttribute('aria-label', paused ? labels.play : labels.pause);
   }
   syncPlayButton();
 
@@ -770,3 +790,24 @@ export function mountCompanion(element, options = {}) {
 
   return controller;
 }
+
+  const api = {
+    DEFAULTS,
+    REQUIRED_LABELS,
+    clampZoom,
+    stepZoom,
+    clampOrbit,
+    createFrameLimiter,
+    computeIdlePose,
+    computeBlinkWeight,
+    computeWavePose,
+    computeTalkingWeight,
+    validateLabels,
+    mountCompanion,
+  };
+
+  root.QWCompanion3D = api;
+  if (typeof module === 'object' && module.exports) {
+    module.exports = api;
+  }
+}(typeof globalThis !== 'undefined' ? globalThis : this));
