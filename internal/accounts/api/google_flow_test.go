@@ -96,10 +96,8 @@ func TestGoogleCallbackFailureCasesRenderFailedMessage(t *testing.T) {
 		name       string
 		query      string
 		mutate     func(fx *fixture)
-		dropLogin  bool
 		wantStatus int
 	}{
-		{name: "missing login cookie", query: "?state=state-1&code=code-1", dropLogin: true, wantStatus: http.StatusBadRequest},
 		{name: "provider error", query: "?error=access_denied", wantStatus: http.StatusBadRequest},
 		{name: "state mismatch", query: "?state=forged&code=code-1", wantStatus: http.StatusUnauthorized},
 		{name: "nonce mismatch", query: "?state=state-1&code=code-1", mutate: func(fx *fixture) { fx.identity.claims.Nonce = "other" }, wantStatus: http.StatusUnauthorized},
@@ -113,12 +111,7 @@ func TestGoogleCallbackFailureCasesRenderFailedMessage(t *testing.T) {
 			if tt.mutate != nil {
 				tt.mutate(fx)
 			}
-			var cookies []*http.Cookie
-			if !tt.dropLogin {
-				cookies = append(cookies, login)
-			}
-
-			cookies = append(cookies, &http.Cookie{Name: i18n.CookieName, Value: "en"})
+			cookies := []*http.Cookie{login, {Name: i18n.CookieName, Value: "en"}}
 
 			rec := fx.serve(fx.root, newRequest(http.MethodGet, "/auth/google/callback"+tt.query, cookies...))
 

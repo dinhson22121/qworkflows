@@ -24,6 +24,7 @@
   </section>
   {{else}}
   {{if eq .Notice "failed"}}<p class="alert" role="alert">{{call .T "login.failed"}}</p>{{end}}
+  {{if eq .Notice "expired"}}<p class="alert" role="alert">{{call .T "login.expired"}}</p>{{end}}
   <a class="btn btn-google" href="/auth/google">
     <span class="google-mark" aria-hidden="true">G</span>
     {{call .T "login.google"}}

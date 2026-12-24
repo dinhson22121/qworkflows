@@ -16,6 +16,7 @@ const (
 	queryErrorDenied = "denied"
 	noticeDenied     = "denied"
 	noticeFailed     = "failed"
+	noticeExpired    = "expired"
 )
 
 var supportedLanguages = []i18n.Lang{i18n.VI, i18n.EN}
