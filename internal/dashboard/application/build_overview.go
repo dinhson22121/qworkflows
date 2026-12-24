@@ -60,11 +60,9 @@ func countRunningKinds(running []agentsapp.Summary) (leads, subs int, waitingIDs
 func findUnpricedModels(all []agentsapp.Summary, prices domain.PriceList) []string {
 	seen := make(map[string]struct{})
 	for _, agent := range all {
-		model := strings.TrimSpace(agent.Model)
-		if model == "" || prices.Has(model) {
-			continue
+		for _, model := range agentUnpricedModels(agent, prices) {
+			seen[model] = struct{}{}
 		}
-		seen[model] = struct{}{}
 	}
 	out := make([]string, 0, len(seen))
 	for model := range seen {
