@@ -1350,3 +1350,17 @@
   width: 100%;
 }
 
+@media (min-width: 601px) {
+  .hist-table th,
+  .hist-table td {
+    white-space: nowrap;
+  }
+
+  .hist-table .hist-cell-task {
+    width: 100%;
+    min-width: 160px;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
