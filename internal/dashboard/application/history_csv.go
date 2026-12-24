@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -37,9 +38,15 @@ func SanitizeCSVCell(value string) string {
 	switch value[0] {
 	case '=', '+', '-', '@', '\t', '\r':
 		return "'" + value
-	default:
-		return value
 	}
+	trimmed := strings.TrimLeft(value, " \t\r\n")
+	if trimmed != "" {
+		switch trimmed[0] {
+		case '=', '+', '-', '@':
+			return "'" + value
+		}
+	}
+	return value
 }
 
 const utf8BOM = "\xEF\xBB\xBF"

@@ -93,6 +93,9 @@
                     <span class="hist-task-title" title="{{.Task}}">{{.Task}}{{if .Matched}} <span class="hist-match-badge">{{call $.T "history.group.matched"}}</span>{{end}}</span>
                     {{if .Project}}<span class="hist-task-sub">{{.Project}}</span>{{end}}
                   </a>
+                  <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                  </a>
                 </div>
               </td>
               <td class="hist-cell-agent" title="{{.ModelTitle}}" data-label="{{call $.T "history.col.agent_model"}}">{{.AgentModel}}</td>
@@ -197,7 +200,7 @@
           </div>
           <div class="hist-token-stat">
             <span class="hist-token-label">{{call $.T "history.inspector.tokens_output"}}</span>
-            <span class="hist-token-val" title="{{.TokensOutputTitl}}">{{.TokensOutput}}</span>
+            <span class="hist-token-val" title="{{.TokensOutputTitle}}">{{.TokensOutput}}</span>
           </div>
           <div class="hist-token-stat">
             <span class="hist-token-label">{{call $.T "history.inspector.tokens_cache"}}</span>
@@ -210,7 +213,7 @@
           <h4 class="hist-inspector-subhead">{{call $.T "history.inspector.agents"}}</h4>
           <ul class="hist-agent-list">
             {{range .Agents}}
-            <li>
+            <li class="hist-agent-row">
               <a class="hist-agent-item" href="{{.SelectHref}}">
                 <div class="hist-agent-item-top">
                   <span class="hist-agent-item-name">{{.Type}} · {{.Model}}</span>
@@ -220,6 +223,9 @@
                   <span>{{.Tokens}}</span>
                   <span>{{if .Unpriced}}<span class="hist-unpriced">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</span>
                 </div>
+              </a>
+              <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
               </a>
             </li>
             {{end}}

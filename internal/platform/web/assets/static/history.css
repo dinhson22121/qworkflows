@@ -804,3 +804,30 @@
     width: auto;
   }
 }
+
+.hist-agent-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.hist-agent-row .hist-agent-item {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hist-chat-link {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  color: var(--ink-muted);
+}
+
+.hist-chat-link:hover {
+  color: var(--accent-ink);
+}
+
+.hist-chat-link svg {
+  width: 14px;
+  height: 14px;
+}

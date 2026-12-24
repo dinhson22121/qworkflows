@@ -36,7 +36,6 @@ test('toggleGroup expands and collapses child rows and preserves state across li
   assert.equal(btn.getAttribute('aria-expanded'), 'true');
   assert.equal(child.hidden, false);
 
-  // Simulate live.js replacing DOM with server-default collapsed row.
   btn.setAttribute('aria-expanded', 'false');
   child.hidden = true;
   ctrl.applyGroupState(live);

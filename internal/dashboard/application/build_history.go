@@ -11,6 +11,7 @@ import (
 
 const (
 	HistoryDefaultLimit     = 50
+	HistoryMaxLimit         = 500
 	MaxHistoryQueryRunes    = 100
 	HistorySelectedNone     = "none"
 	historyGroupPrefix      = "group:"
@@ -144,8 +145,8 @@ func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 
 	limit := min(filter.Limit, totalGroups)
 	shown := groups[:limit]
-	hasMore := totalGroups > limit
-	nextLimit := limit + HistoryDefaultLimit
+	hasMore := totalGroups > limit && limit < HistoryMaxLimit
+	nextLimit := min(limit+HistoryDefaultLimit, HistoryMaxLimit)
 
 	return HistoryPage{
 		Filter:        filter,
@@ -180,6 +181,9 @@ func normalizeHistoryFilter(raw HistoryFilter, opts historyOptions) HistoryFilte
 	limit := raw.Limit
 	if limit < 1 {
 		limit = HistoryDefaultLimit
+	}
+	if limit > HistoryMaxLimit {
+		limit = HistoryMaxLimit
 	}
 	return HistoryFilter{
 		Query:    truncateRunes(strings.TrimSpace(raw.Query), MaxHistoryQueryRunes),

@@ -20,6 +20,7 @@ type historyAgentView struct {
 	ID            string
 	ParentGroupID string
 	SelectHref    string
+	ChatHref      string
 	Selected      bool
 	Matched       bool
 	IsLead        bool
@@ -66,6 +67,7 @@ type historyGroupView struct {
 type historyInspectorAgentView struct {
 	ID          string
 	SelectHref  string
+	ChatHref    string
 	Type        string
 	Model       string
 	Status      string
@@ -76,37 +78,37 @@ type historyInspectorAgentView struct {
 }
 
 type historyInspectorView struct {
-	IsGroup          bool
-	Explicit         bool
-	CloseHref        string
-	Heading          string
-	Task             string
-	Project          string
-	Status           string
-	StatusClass      string
-	Agent            string
-	Model            string
-	ModelTitle       string
-	Source           string
-	Branch           string
-	Ticket           string
-	LastActivity     string
-	Duration         string
-	TokensTotal      string
-	TokensTotalTitle string
-	TokensInput      string
-	TokensInputTitle string
-	TokensOutput     string
-	TokensOutputTitl string
-	TokensCache      string
-	TokensCacheTitle string
-	Cost             string
-	Unpriced         bool
-	CostTitle        string
-	PricedPartNote   string
-	ChatHref         string
-	SessionID        string
-	Agents           []historyInspectorAgentView
+	IsGroup           bool
+	Explicit          bool
+	CloseHref         string
+	Heading           string
+	Task              string
+	Project           string
+	Status            string
+	StatusClass       string
+	Agent             string
+	Model             string
+	ModelTitle        string
+	Source            string
+	Branch            string
+	Ticket            string
+	LastActivity      string
+	Duration          string
+	TokensTotal       string
+	TokensTotalTitle  string
+	TokensInput       string
+	TokensInputTitle  string
+	TokensOutput      string
+	TokensOutputTitle string
+	TokensCache       string
+	TokensCacheTitle  string
+	Cost              string
+	Unpriced          bool
+	CostTitle         string
+	PricedPartNote    string
+	ChatHref          string
+	SessionID         string
+	Agents            []historyInspectorAgentView
 }
 
 type historyView struct {
@@ -276,6 +278,7 @@ func historyAgentViewOf(page web.Page, groupID string, a application.HistoryAgen
 		ID:            a.ID,
 		ParentGroupID: groupID,
 		SelectHref:    historyHref(f, a.ID, f.Limit, f.Open),
+		ChatHref:      chatAgentHref(a.ID),
 		Selected:      a.ID == selectedID,
 		Matched:       a.Matched,
 		IsLead:        a.IsLead,
@@ -318,36 +321,36 @@ func agentInspectorView(page web.Page, a application.HistoryAgent, explicit bool
 		pricedNote = page.T("history.cost.priced_part", page.Money(a.Cost))
 	}
 	return &historyInspectorView{
-		IsGroup:          false,
-		Explicit:         explicit,
-		CloseHref:        closeHref,
-		Heading:          page.T("history.inspector.title"),
-		Task:             a.Task,
-		Project:          a.Project,
-		Status:           statusLabel,
-		StatusClass:      statusClass,
-		Agent:            typeLabel(page, a.Type),
-		Model:            agentModelLabel(page, a.Model, a.Family),
-		ModelTitle:       a.Model,
-		Source:           sourceLabel(page, a.Source),
-		Branch:           a.Branch,
-		Ticket:           a.Ticket,
-		LastActivity:     lastAct,
-		Duration:         page.Dur(a.Duration),
-		TokensTotal:      page.Compact(a.Tokens.Total),
-		TokensTotalTitle: page.Num(a.Tokens.Total),
-		TokensInput:      page.Compact(a.Tokens.Input),
-		TokensInputTitle: page.Num(a.Tokens.Input),
-		TokensOutput:     page.Compact(a.Tokens.Output),
-		TokensOutputTitl: page.Num(a.Tokens.Output),
-		TokensCache:      page.Compact(a.Tokens.Cache()),
-		TokensCacheTitle: page.Num(a.Tokens.Cache()),
-		Cost:             cost,
-		Unpriced:         a.Unpriced,
-		CostTitle:        costTitle,
-		PricedPartNote:   pricedNote,
-		ChatHref:         chatAgentHref(a.ID),
-		SessionID:        a.ID,
+		IsGroup:           false,
+		Explicit:          explicit,
+		CloseHref:         closeHref,
+		Heading:           page.T("history.inspector.title"),
+		Task:              a.Task,
+		Project:           a.Project,
+		Status:            statusLabel,
+		StatusClass:       statusClass,
+		Agent:             typeLabel(page, a.Type),
+		Model:             agentModelLabel(page, a.Model, a.Family),
+		ModelTitle:        a.Model,
+		Source:            sourceLabel(page, a.Source),
+		Branch:            a.Branch,
+		Ticket:            a.Ticket,
+		LastActivity:      lastAct,
+		Duration:          page.Dur(a.Duration),
+		TokensTotal:       page.Compact(a.Tokens.Total),
+		TokensTotalTitle:  page.Num(a.Tokens.Total),
+		TokensInput:       page.Compact(a.Tokens.Input),
+		TokensInputTitle:  page.Num(a.Tokens.Input),
+		TokensOutput:      page.Compact(a.Tokens.Output),
+		TokensOutputTitle: page.Num(a.Tokens.Output),
+		TokensCache:       page.Compact(a.Tokens.Cache()),
+		TokensCacheTitle:  page.Num(a.Tokens.Cache()),
+		Cost:              cost,
+		Unpriced:          a.Unpriced,
+		CostTitle:         costTitle,
+		PricedPartNote:    pricedNote,
+		ChatHref:          chatAgentHref(a.ID),
+		SessionID:         a.ID,
 	}
 }
 
@@ -369,6 +372,7 @@ func groupInspectorView(page web.Page, g application.HistoryGroup, explicit bool
 		agents = append(agents, historyInspectorAgentView{
 			ID:          a.ID,
 			SelectHref:  historyHref(f, a.ID, f.Limit, f.Open),
+			ChatHref:    chatAgentHref(a.ID),
 			Type:        typeLabel(page, a.Type),
 			Model:       agentModelLabel(page, a.Model, a.Family),
 			Status:      aStatus,
@@ -379,37 +383,37 @@ func groupInspectorView(page web.Page, g application.HistoryGroup, explicit bool
 		})
 	}
 	return &historyInspectorView{
-		IsGroup:          true,
-		Explicit:         explicit,
-		CloseHref:        closeHref,
-		Heading:          page.T("history.inspector.group_title"),
-		Task:             g.Task,
-		Project:          g.Project,
-		Status:           statusLabel,
-		StatusClass:      statusClass,
-		Agent:            page.Count(g.AgentCount, keyCountAgentOne, keyCountAgentOther),
-		Model:            groupModelsLabel(page, g.Models, g.PrimaryModel, g.PrimaryFam),
-		ModelTitle:       strings.Join(g.Models, ", "),
-		Source:           historySourceLabels(page, g.Sources),
-		Branch:           g.Branch,
-		Ticket:           g.Ticket,
-		LastActivity:     lastAct,
-		Duration:         page.Dur(g.Duration),
-		TokensTotal:      page.Compact(g.Tokens.Total),
-		TokensTotalTitle: page.Num(g.Tokens.Total),
-		TokensInput:      page.Compact(g.Tokens.Input),
-		TokensInputTitle: page.Num(g.Tokens.Input),
-		TokensOutput:     page.Compact(g.Tokens.Output),
-		TokensOutputTitl: page.Num(g.Tokens.Output),
-		TokensCache:      page.Compact(g.Tokens.Cache()),
-		TokensCacheTitle: page.Num(g.Tokens.Cache()),
-		Cost:             cost,
-		Unpriced:         g.Unpriced,
-		CostTitle:        costTitle,
-		PricedPartNote:   pricedNote,
-		ChatHref:         chatAgentHref(g.LeadID),
-		SessionID:        g.LeadID,
-		Agents:           agents,
+		IsGroup:           true,
+		Explicit:          explicit,
+		CloseHref:         closeHref,
+		Heading:           page.T("history.inspector.group_title"),
+		Task:              g.Task,
+		Project:           g.Project,
+		Status:            statusLabel,
+		StatusClass:       statusClass,
+		Agent:             page.Count(g.AgentCount, keyCountAgentOne, keyCountAgentOther),
+		Model:             groupModelsLabel(page, g.Models, g.PrimaryModel, g.PrimaryFam),
+		ModelTitle:        strings.Join(g.Models, ", "),
+		Source:            historySourceLabels(page, g.Sources),
+		Branch:            g.Branch,
+		Ticket:            g.Ticket,
+		LastActivity:      lastAct,
+		Duration:          page.Dur(g.Duration),
+		TokensTotal:       page.Compact(g.Tokens.Total),
+		TokensTotalTitle:  page.Num(g.Tokens.Total),
+		TokensInput:       page.Compact(g.Tokens.Input),
+		TokensInputTitle:  page.Num(g.Tokens.Input),
+		TokensOutput:      page.Compact(g.Tokens.Output),
+		TokensOutputTitle: page.Num(g.Tokens.Output),
+		TokensCache:       page.Compact(g.Tokens.Cache()),
+		TokensCacheTitle:  page.Num(g.Tokens.Cache()),
+		Cost:              cost,
+		Unpriced:          g.Unpriced,
+		CostTitle:         costTitle,
+		PricedPartNote:    pricedNote,
+		ChatHref:          chatAgentHref(g.LeadID),
+		SessionID:         g.LeadID,
+		Agents:            agents,
 	}
 }
 

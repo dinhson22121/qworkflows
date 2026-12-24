@@ -64,9 +64,10 @@
       if (!id) return;
       const original = btn.dataset.originalLabel || btn.textContent;
       btn.dataset.originalLabel = original;
-      const copiedLabel = btn.getAttribute('data-copied-label') || 'Copied!';
+      const copiedLabel = btn.getAttribute('data-copied-label');
       const clipboard = env.navigator?.clipboard;
       const finish = () => {
+        if (!copiedLabel) return;
         btn.textContent = copiedLabel;
         (env.setTimeout ?? setTimeout)(() => {
           btn.textContent = original;

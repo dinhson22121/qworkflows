@@ -314,7 +314,6 @@ func TestBuildHistoryGroupsSubagentTicketsAcrossProjectsAndToolsAndConservesTota
 		t.Fatalf("leadGroup should contain lead + non-ticket subagent, got %+v", leadGroup)
 	}
 
-	// Conservation: every agent counted in exactly one group.
 	var groupAgents int
 	var groupTokens int64
 	var groupCost float64
@@ -334,7 +333,6 @@ func TestBuildHistoryGroupsSubagentTicketsAcrossProjectsAndToolsAndConservesTota
 			groupAgents, groupTokens, groupCost, len(all), wantTokens, wantCost)
 	}
 
-	// Auto-open: all-member match stays closed; partial match opens.
 	allMatch := uc.Execute(HistoryFilter{Project: "linhtinh"}, testNow)
 	for _, g := range allMatch.Groups {
 		if g.Ticket == "" && g.AutoOpen {
@@ -345,7 +343,6 @@ func TestBuildHistoryGroupsSubagentTicketsAcrossProjectsAndToolsAndConservesTota
 		}
 	}
 
-	// CSV ticket column uses new ticket rule.
 	var csvBuf bytes.Buffer
 	if err := uc.ExportCSV(&csvBuf, HistoryFilter{Query: "QES-143"}, testNow); err != nil {
 		t.Fatalf("ExportCSV: %v", err)
@@ -356,5 +353,25 @@ func TestBuildHistoryGroupsSubagentTicketsAcrossProjectsAndToolsAndConservesTota
 	}
 	if len(recs) != 3 || recs[1][4] != "QES-143" || recs[2][4] != "QES-143" {
 		t.Fatalf("unexpected CSV ticket rows: %v", recs)
+	}
+}
+
+func TestHistoryLimitCapsAtMaxLimit(t *testing.T) {
+	uc := BuildHistory{Agents: fakeAgents{}, Prices: domain.APIListPrices()}
+	page := uc.Execute(HistoryFilter{Limit: HistoryMaxLimit + 250}, testNow)
+	if page.Filter.Limit != HistoryMaxLimit {
+		t.Fatalf("Filter.Limit = %d, want %d", page.Filter.Limit, HistoryMaxLimit)
+	}
+}
+
+func TestSanitizeCSVCellGuardsLeadingWhitespaceBeforeFormula(t *testing.T) {
+	for _, input := range []string{"\n=1+1", " =1+1", " \t+cmd", "\r\n-2", " @SUM(A1)"} {
+		got := SanitizeCSVCell(input)
+		if got != "'"+input {
+			t.Errorf("SanitizeCSVCell(%q) = %q, want %q", input, got, "'"+input)
+		}
+	}
+	if got := SanitizeCSVCell(" normal text"); got != " normal text" {
+		t.Errorf("SanitizeCSVCell(normal) = %q", got)
 	}
 }

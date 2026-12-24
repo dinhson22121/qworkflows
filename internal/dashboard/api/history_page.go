@@ -3,6 +3,7 @@ package api
 import (
 	"bytes"
 	"io"
+	"log"
 	"net/http"
 	"net/url"
 	"slices"
@@ -62,6 +63,7 @@ func (h historyHandler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	filter := parseHistoryFilter(r.URL.Query())
 	var buf bytes.Buffer
 	if err := h.deps.History.ExportCSV(&buf, filter, h.deps.Now()); err != nil {
+		log.Printf("history export csv: %v", err)
 		http.Error(w, "export failed", http.StatusInternalServerError)
 		return
 	}
