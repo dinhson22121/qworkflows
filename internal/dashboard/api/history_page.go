@@ -182,7 +182,7 @@ func historyRowViewOf(page web.Page, r application.HistoryRow) historyRowView {
 		Duration:     page.Dur(r.Duration),
 		Tokens:       page.Compact(r.Tokens),
 		TokensTitle:  page.Num(r.Tokens),
-		Cost:         page.Money(r.Cost),
+		Cost:         costLabel(page, r.Tokens, r.Cost),
 	}
 }
 

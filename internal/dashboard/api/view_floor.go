@@ -33,7 +33,7 @@ func roomViews(page web.Page, rooms []application.Room, now time.Time) []roomVie
 	for _, room := range rooms {
 		views = append(views, roomView{
 			Name:   room.Name,
-			Detail: joinNonEmpty(dotSeparator, unlessEqual(room.Project, room.Name), unlessEqual(room.Branch, room.Name), sourceLabel(page, room.Source)),
+			Detail: joinNonEmpty(dotSeparator, unlessEqual(room.Project, room.Name), unlessEqual(room.Branch, room.Name), sourceLabels(page, room.Sources)),
 			Count:  page.Count(len(room.Agents), keyCountAgentOne, keyCountAgentOther),
 			Agents: agentCardViews(page, room, now),
 		})

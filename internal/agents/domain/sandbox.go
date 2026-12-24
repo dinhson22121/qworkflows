@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 )
@@ -29,5 +30,6 @@ func NewAgent(source Source) *Agent {
 		agent = NewLead(source.SessionID, source.ProjectDir)
 	}
 	agent.Sandbox = source.Sandbox
+	agent.Tool = cmp.Or(source.Tool, ToolClaudeCode)
 	return agent
 }

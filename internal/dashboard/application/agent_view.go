@@ -1,6 +1,8 @@
 package application
 
 import (
+	"slices"
+
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 )
 
@@ -26,7 +28,18 @@ func agentType(agent agentsapp.Summary) string {
 }
 
 func sourceOf(agent agentsapp.Summary) string {
-	return firstNonEmpty(agent.Sandbox, SourceClaudeCode)
+	return firstNonEmpty(agent.Sandbox, agent.Tool, SourceClaudeCode)
+}
+
+func sourcesOf(agents []agentsapp.Summary) []string {
+	var sources []string
+	for _, agent := range agents {
+		if source := sourceOf(agent); !slices.Contains(sources, source) {
+			sources = append(sources, source)
+		}
+	}
+	slices.Sort(sources)
+	return sources
 }
 
 func agentTask(agent agentsapp.Summary) string {

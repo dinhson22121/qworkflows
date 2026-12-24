@@ -11,6 +11,7 @@ type Summary struct {
 	ParentID     string
 	Kind         string
 	Sandbox      string
+	Tool         string
 	Epoch        int
 	Project      string
 	Branch       string
@@ -51,6 +52,7 @@ func Summarize(a *domain.Agent, now time.Time) Summary {
 		ParentID:     a.ParentID,
 		Kind:         string(a.Kind),
 		Sandbox:      a.Sandbox,
+		Tool:         a.Tool,
 		Epoch:        a.Epoch,
 		Project:      a.Project,
 		Branch:       a.Branch,

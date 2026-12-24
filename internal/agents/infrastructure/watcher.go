@@ -34,6 +34,8 @@ type MetaIngestor interface {
 type Watcher struct {
 	Root        string
 	Sandbox     string
+	Classify    func(root, path string) (domain.Source, bool)
+	WatchDir    func(root, dir string) bool
 	Transcripts TranscriptIngestor
 	Meta        MetaIngestor
 	Tailer      *Tailer
@@ -51,7 +53,7 @@ func (w *Watcher) Run(ctx context.Context) error {
 	}
 	defer fsw.Close()
 
-	if err := watchDirTree(fsw, w.Root); err != nil {
+	if err := w.watchDirTree(fsw, w.Root); err != nil {
 		return err
 	}
 	w.ingestTree(w.Root)
@@ -72,6 +74,21 @@ func (w *Watcher) RunUntilDone(ctx context.Context, restartWait time.Duration) {
 		select {
 		case <-ctx.Done():
 		case <-time.After(restartWait):
+		}
+	}
+}
+
+// RunWhenPresent waits quietly for a folder that not every machine has.
+func (w *Watcher) RunWhenPresent(ctx context.Context, wait time.Duration) {
+	for ctx.Err() == nil {
+		if isDir(w.Root) {
+			if err := w.Run(ctx); err != nil {
+				w.logf("transcript watcher stopped: %v", err)
+			}
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(wait):
 		}
 	}
 }
@@ -142,17 +159,17 @@ func (w *Watcher) onError(fsw *fsnotify.Watcher, err error) {
 }
 
 func (w *Watcher) rescan(fsw *fsnotify.Watcher) {
-	if err := watchDirTree(fsw, w.Root); err != nil {
+	if err := w.watchDirTree(fsw, w.Root); err != nil {
 		w.logf("rescan watch: %v", err)
 	}
 	w.ingestTree(w.Root)
 }
 
 func (w *Watcher) adoptDir(fsw *fsnotify.Watcher, dir string) {
-	if filepath.Base(dir) == toolResultsDir {
+	if w.isSkipped(dir) {
 		return
 	}
-	_ = watchDirTree(fsw, dir)
+	_ = w.watchDirTree(fsw, dir)
 	w.ingestTree(dir)
 }
 

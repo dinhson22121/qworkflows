@@ -2,10 +2,12 @@ package app
 
 import (
 	"context"
+	"path/filepath"
 	"time"
 
 	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	agentsinfra "github.com/dinhson22121/qworkflows/internal/agents/infrastructure"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
@@ -19,12 +21,15 @@ const (
 	compactMessagesAfter = 7 * 24 * time.Hour
 	watcherRestartWait   = 5 * time.Second
 	statusClockInterval  = time.Second
+	agyTranscriptsDir    = "brain"
+	agyHistoryFile       = "history.jsonl"
 )
 
 type agentsModule struct {
 	apiDeps   agentsapi.Deps
 	list      agentsapp.ListAgents
 	watcher   *agentsinfra.Watcher
+	agy       *agentsinfra.Watcher
 	statuses  *agentsapp.PublishStatusChanges
 	sandboxes *agentsinfra.SandboxWatchers
 }
@@ -46,7 +51,15 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 			MaxAge:      maxAge,
 		}
 	}
+	agyWatcher := newWatcher(hostSource, filepath.Join(cfg.AgyDir, agyTranscriptsDir))
+	agyWatcher.Classify = agentsdomain.ClassifyAgySource
+	agyWatcher.WatchDir = agentsdomain.IsAgyDirWatched
+	agyWatcher.Transcripts = agentsapp.IngestTranscript{
+		Repo: repo, Publisher: broker, Now: time.Now, CompactAfter: compactMessagesAfter,
+		Workspaces: &agentsinfra.AgyWorkspaces{HistoryPath: filepath.Join(cfg.AgyDir, agyHistoryFile)},
+	}
 	return agentsModule{
+		agy:       agyWatcher,
 		list:      list,
 		apiDeps:   agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
 		watcher:   newWatcher(hostSource, cfg.TranscriptsDir),
@@ -57,6 +70,10 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 
 func (m agentsModule) run(ctx context.Context) {
 	m.watcher.RunUntilDone(ctx, watcherRestartWait)
+}
+
+func (m agentsModule) runAgy(ctx context.Context) {
+	m.agy.RunWhenPresent(ctx, watcherRestartWait)
 }
 
 func (m agentsModule) runStatusClock(ctx context.Context) {

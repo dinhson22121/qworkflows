@@ -26,6 +26,7 @@ type Config struct {
 	BaseURL            string
 	TranscriptsDir     string
 	SandboxesDir       string
+	AgyDir             string
 	PriceOverrides     map[string]TokenPrice
 	AllowedEmails      []string
 	GoogleClientID     string
@@ -50,6 +51,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		Addr:               valueOr(getenv("QW_ADDR"), defaultAddr),
 		TranscriptsDir:     valueOr(getenv("QW_TRANSCRIPTS_DIR"), filepath.Join(homeDir, ".claude", "projects")),
 		SandboxesDir:       valueOr(getenv("QW_SANDBOXES_DIR"), filepath.Join(homeDir, ".qworkflows", "sandboxes")),
+		AgyDir:             valueOr(getenv("QW_AGY_DIR"), filepath.Join(homeDir, ".gemini", "antigravity-cli")),
 		GoogleClientID:     getenv("GOOGLE_CLIENT_ID"),
 		GoogleClientSecret: getenv("GOOGLE_CLIENT_SECRET"),
 		AllowedEmails:      splitLower(getenv("QW_ALLOWED_EMAILS")),

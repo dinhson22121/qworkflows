@@ -92,6 +92,7 @@
         <section class="ov-panel ov-sources" aria-labelledby="src-h">
           <h2 id="src-h" class="qw-panel-title">{{call .T "source.title"}}</h2>
           <div class="ov-source-row"><span>{{call .T "source.claude"}}</span><span class="is-ok">{{call .T "source.reading"}}</span></div>
+          <div class="ov-source-row"><span>{{call .T "source.agy"}}</span><span class="is-ok">{{call .T "source.reading"}}</span></div>
           <p class="ov-muted ov-small">{{call .T "source.readonly"}}</p>
         </section>
       </aside>
@@ -127,7 +128,7 @@
             </div>
             <div class="ov-seg-track">{{range .Segments}}<span class="{{.Bar}}"></span>{{end}}</div>
             <div class="ov-seg-legend">
-              {{range .Segments}}<span class="ov-legend-item"><span class="{{.Dot}}"></span>{{.Name}} <strong title="{{.TokensTitle}}">{{.Tokens}}</strong> {{.Share}} ≈{{.Cost}}</span>{{end}}
+              {{range .Segments}}<span class="ov-legend-item"><span class="{{.Dot}}"></span>{{.Name}} <strong title="{{.TokensTitle}}">{{.Tokens}}</strong> {{.Share}} {{.Cost}}</span>{{end}}
             </div>
             <div class="ov-roles">
               {{range .Roles}}<span class="ov-role-pill"><span class="{{.Dot}}"></span>{{.Role}}</span><span class="ov-role-detail">{{.Detail}}</span><span class="ov-num"{{if .TokensTitle}} title="{{.TokensTitle}}"{{end}}>{{.Tokens}}</span><span class="ov-num">{{.Cost}}</span><span class="ov-num">{{.Age}}</span>{{end}}

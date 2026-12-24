@@ -12,6 +12,9 @@ func ModelFamily(model string) string { return domain.ModelFamily(model) }
 func Redact(text string) string { return domain.Redact(text) }
 
 const (
+	ToolClaudeCode = domain.ToolClaudeCode
+	ToolAgy        = domain.ToolAgy
+
 	LocalDayLayout = domain.LocalDayLayout
 
 	KindLead     = string(domain.KindLead)
@@ -29,5 +32,6 @@ const (
 	FamilyHaiku  = domain.FamilyHaiku
 	FamilyFable  = domain.FamilyFable
 	FamilyMythos = domain.FamilyMythos
+	FamilyGemini = domain.FamilyGemini
 	FamilyOther  = domain.FamilyOther
 )

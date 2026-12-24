@@ -109,14 +109,14 @@ func workCardOf(page web.Page, card application.WorkCard) workCardView {
 		extraLabel = page.Count(len(extraRoles), keyWorkMoreOne, keyWorkMoreOther)
 	}
 	return workCardView{
-		Heading:         joinNonEmpty(dotSeparator, card.Key, projectPart, sourceLabel(page, card.Source)),
+		Heading:         joinNonEmpty(dotSeparator, card.Key, projectPart, sourceLabels(page, card.Sources)),
 		Title:           card.Title,
 		StatusClass:     statusClass,
 		StatusLabel:     page.T(statusKey),
 		Stages:          stageViews(page, card.Stages),
 		Place:           placeLabel(page, card),
 		Path:            joinNonEmpty(atSeparator, card.Path, card.Branch),
-		Summary:         page.T(keyWorkSummary, page.Compact(card.Tokens), page.Money(card.Cost), page.Count(card.AgentCount, keyCountAgentOne, keyCountAgentOther), page.Dur(card.Duration)),
+		Summary:         page.T(keyWorkSummary, page.Compact(card.Tokens), approxCost(page, card.Tokens, card.Cost), page.Count(card.AgentCount, keyCountAgentOne, keyCountAgentOther), page.Dur(card.Duration)),
 		SummaryTitle:    page.Num(card.Tokens),
 		Partial:         card.Partial,
 		Segments:        segmentViews(page, card.Segments),
@@ -156,7 +156,7 @@ func segmentViews(page web.Page, segments []application.Segment) []segmentView {
 			Tokens:      page.Compact(s.Tokens),
 			TokensTitle: page.Num(s.Tokens),
 			Share:       fmt.Sprintf("%d%%", s.Percent),
-			Cost:        page.Money(s.Cost),
+			Cost:        approxCost(page, s.Tokens, s.Cost),
 		})
 	}
 	return views
@@ -210,7 +210,7 @@ func costOrEmpty(page web.Page, r application.Role) string {
 	if r.Tokens == 0 {
 		return ""
 	}
-	return page.Money(r.Cost)
+	return approxCost(page, r.Tokens, r.Cost)
 }
 
 func placeLabel(page web.Page, card application.WorkCard) string {

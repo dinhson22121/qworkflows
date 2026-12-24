@@ -1,8 +1,8 @@
 # qworkflows
 
-A local dashboard for the Claude Code agents on your machine. It shows which leads and subagents run, what they work on, their live conversation, and how many tokens they use. You can also start a lead from the browser and approve each of its writes.
+A local dashboard for the Claude Code and agy (Antigravity CLI) agents on your machine. It shows which leads and subagents run, what they work on, their live conversation, and how many tokens they use. You can also start a lead from the browser and approve each of its writes.
 
-qworkflows reads the transcripts that Claude Code already writes. It sends them nowhere.
+qworkflows reads the transcripts that Claude Code and agy already write. It sends them nowhere.
 
 ## Pages
 
@@ -48,6 +48,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_LEAD_PROJECTS` | Folders where Chat may start a lead, separated by commas | none |
 | `QW_CLAUDE_BIN` | Path of the `claude` command | `claude` |
 | `QW_TRANSCRIPTS_DIR` | Claude Code transcripts | `~/.claude/projects` |
+| `QW_AGY_DIR` | Data folder of agy. Skipped when it does not exist | `~/.gemini/antigravity-cli` |
 | `QW_HISTORY_DAYS` | Days of transcript history to load (`1`–`365`) | `30` |
 | `QW_SANDBOXES_DIR` | See [Sandboxes](#sandboxes) | `~/.qworkflows/sandboxes` |
 | `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |

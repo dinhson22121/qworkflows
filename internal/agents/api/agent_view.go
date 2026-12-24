@@ -26,6 +26,7 @@ var agentFamilyClasses = map[string]string{
 	domain.FamilyHaiku:  "fam-haiku",
 	domain.FamilyFable:  "fam-fable",
 	domain.FamilyMythos: "fam-mythos",
+	domain.FamilyGemini: "fam-gemini",
 }
 
 func familyClass(family string) string {

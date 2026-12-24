@@ -78,6 +78,11 @@
   color: var(--fam-mythos-ink);
 }
 
+.agent-avatar.fam-gemini {
+  background: var(--fam-gemini);
+  color: var(--fam-gemini-ink);
+}
+
 .agent-avatar.fam-other {
   background: var(--fam-other);
   color: var(--fam-other-ink);

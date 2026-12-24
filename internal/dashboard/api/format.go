@@ -20,12 +20,16 @@ const (
 	famHaiku         = "fam-haiku"
 	famFable         = "fam-fable"
 	famMythos        = "fam-mythos"
+	famGemini        = "fam-gemini"
 	famOther         = "fam-other"
 	unknownGlyph     = "?"
 	minPercent       = 0
 	maxPercent       = 100
 	agentPathPrefix  = "/agents/"
 	dotSeparator     = " · "
+	sourceSeparator  = " + "
+	approxSign       = "≈"
+	keyCostUnknown   = "cost.unknown"
 	atSeparator      = " @ "
 	keyModelStarting = "model.starting"
 )
@@ -36,6 +40,7 @@ var familyClasses = map[string]string{
 	"haiku":  famHaiku,
 	"fable":  famFable,
 	"mythos": famMythos,
+	"gemini": famGemini,
 }
 
 func familyClass(family string) string {
@@ -127,6 +132,28 @@ func sourceLabel(page web.Page, source string) string {
 		return label
 	}
 	return source
+}
+
+func sourceLabels(page web.Page, sources []string) string {
+	labels := make([]string, 0, len(sources))
+	for _, source := range sources {
+		labels = append(labels, sourceLabel(page, source))
+	}
+	return strings.Join(labels, sourceSeparator)
+}
+
+func costLabel(page web.Page, tokens int64, cost float64) string {
+	if tokens > 0 && cost == 0 {
+		return page.T(keyCostUnknown)
+	}
+	return page.Money(cost)
+}
+
+func approxCost(page web.Page, tokens int64, cost float64) string {
+	if tokens > 0 && cost == 0 {
+		return page.T(keyCostUnknown)
+	}
+	return approxSign + page.Money(cost)
 }
 
 func joinNonEmpty(separator string, parts ...string) string {

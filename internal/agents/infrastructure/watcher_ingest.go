@@ -22,7 +22,7 @@ const (
 var errMetaTooLarge = errors.New("meta file exceeds size limit")
 
 func (w *Watcher) ingestTree(dir string) {
-	recent, stale := splitByAge(listFiles(dir), w.cutoff())
+	recent, stale := splitByAge(w.listFiles(dir), w.cutoff())
 	w.skipStale(stale)
 	w.ingest(recent)
 }
@@ -56,7 +56,11 @@ func (w *Watcher) ingestRank(path string) int {
 }
 
 func (w *Watcher) classify(path string) (domain.Source, bool) {
-	source, ok := domain.ClassifySource(w.Root, path)
+	classify := w.Classify
+	if classify == nil {
+		classify = domain.ClassifySource
+	}
+	source, ok := classify(w.Root, path)
 	if ok && w.Sandbox != "" {
 		source = source.InSandbox(w.Sandbox)
 	}

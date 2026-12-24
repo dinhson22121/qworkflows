@@ -50,6 +50,11 @@ var toolActivities = map[string]ActivityKind{
 	"Edit": ActivityEditing, "MultiEdit": ActivityEditing, "Write": ActivityEditing, "NotebookEdit": ActivityEditing,
 	"WebFetch": ActivityWeb, "WebSearch": ActivityWeb,
 	"Agent": ActivityDelegating, "Task": ActivityDelegating, "SendMessage": ActivityDelegating,
+	"read_file": ActivityReading, "view_file": ActivityReading, "list_dir": ActivityReading, "grep_search": ActivityReading,
+	"edit_file": ActivityEditing, "write_file": ActivityEditing, "write_to_file": ActivityEditing,
+	"search_web": ActivityWeb, "read_url_content": ActivityWeb,
+	"invoke_subagent": ActivityDelegating, "send_message": ActivityDelegating,
+	"manage_task": ActivityRunning, "command_status": ActivityRunning,
 	"AskUserQuestion": ActivityWaiting, "ExitPlanMode": ActivityWaiting,
 }
 

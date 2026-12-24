@@ -17,6 +17,7 @@ const (
 )
 
 type rawLine struct {
+	StepIndex *int        `json:"step_index"`
 	Type      string      `json:"type"`
 	IsMeta    bool        `json:"isMeta"`
 	Timestamp string      `json:"timestamp"`
@@ -50,6 +51,9 @@ func ParseEntry(line []byte) (Entry, bool) {
 	var raw rawLine
 	if err := json.Unmarshal(line, &raw); err != nil {
 		return Entry{}, false
+	}
+	if raw.StepIndex != nil {
+		return parseAgyEntry(line)
 	}
 	if raw.Type != RoleUser && raw.Type != RoleAssistant {
 		return Entry{}, false

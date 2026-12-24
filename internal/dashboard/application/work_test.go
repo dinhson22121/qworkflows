@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"reflect"
+	"slices"
 	"testing"
 	"time"
 
@@ -156,8 +157,8 @@ func TestSandboxWorkHasItsOwnCardAndIsNotInspected(t *testing.T) {
 	if len(overview.Work) != 2 || len(inspector.calls) != 1 {
 		t.Fatalf("cards = %d, inspector calls = %v; want 2 cards and only the host inspected", len(overview.Work), inspector.calls)
 	}
-	if overview.Work[0].Source != SourceClaudeCode || overview.Work[1].Source != "box-1" {
-		t.Errorf("sources = %q, %q", overview.Work[0].Source, overview.Work[1].Source)
+	if !slices.Equal(overview.Work[0].Sources, []string{SourceClaudeCode}) || !slices.Equal(overview.Work[1].Sources, []string{"box-1"}) {
+		t.Errorf("sources = %v, %v", overview.Work[0].Sources, overview.Work[1].Sources)
 	}
 	if overview.Agents[0].Source != SourceClaudeCode || overview.Agents[1].Source != "box-1" {
 		t.Errorf("agent sources = %q, %q", overview.Agents[0].Source, overview.Agents[1].Source)

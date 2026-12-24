@@ -11,11 +11,12 @@ var familyOrder = []string{
 	agentsapp.FamilyHaiku,
 	agentsapp.FamilyFable,
 	agentsapp.FamilyMythos,
+	agentsapp.FamilyGemini,
 	agentsapp.FamilyOther,
 }
 
 func isOptionalFamily(family string) bool {
-	return family == agentsapp.FamilyFable || family == agentsapp.FamilyMythos || family == agentsapp.FamilyOther
+	return family == agentsapp.FamilyFable || family == agentsapp.FamilyMythos || family == agentsapp.FamilyGemini || family == agentsapp.FamilyOther
 }
 
 func usageCost(rate agentsapp.UsageRate, usage agentsapp.TokenUsage, prices domain.PriceList) float64 {
