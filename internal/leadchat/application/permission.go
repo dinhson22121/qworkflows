@@ -32,6 +32,13 @@ type permissionRequest struct {
 	resolved        chan struct{}
 }
 
+func (req *permissionRequest) reviewDetail() string {
+	if len(req.questions) > 0 {
+		return ""
+	}
+	return req.detail
+}
+
 func (req *permissionRequest) permissionEvent(state domain.SessionState) domain.ChatEvent {
 	return domain.ChatEvent{
 		Seq:             req.seq,
@@ -40,7 +47,7 @@ func (req *permissionRequest) permissionEvent(state domain.SessionState) domain.
 		ToolName:        req.toolName,
 		ToolUseID:       req.toolUseID,
 		Summary:         req.summary,
-		Detail:          req.detail,
+		Detail:          req.reviewDetail(),
 		DetailTruncated: req.detailTruncated,
 		Questions:       req.shown,
 		State:           state,
@@ -68,7 +75,7 @@ func (s *Sessions) handlePermissionRequest(sess *session, ev ProcessEvent) {
 		id:        ev.RequestID,
 		toolName:  ev.ToolName,
 		toolUseID: ev.ToolUseID,
-		summary:   s.redacted(domain.Summarize(req)),
+		summary:   s.summaryOf(req, questions),
 		input:     ev.Input,
 		questions: questions,
 		shown:     s.displayQuestions(questions),
@@ -94,6 +101,13 @@ func (s *Sessions) questionsOf(ev ProcessEvent) []domain.Question {
 		return nil
 	}
 	return questions
+}
+
+func (s *Sessions) summaryOf(req domain.ToolRequest, questions []domain.Question) string {
+	if len(questions) == 0 {
+		return s.redacted(domain.Summarize(req))
+	}
+	return domain.SummarizeText(s.redacted(questions[0].Text))
 }
 
 func (s *Sessions) displayQuestions(questions []domain.Question) []domain.Question {
