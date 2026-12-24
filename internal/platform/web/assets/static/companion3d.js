@@ -23,6 +23,7 @@
   alignX: 0,
   frameHeadTopRatio: 0.36,
   cameraFov: 26,
+  lookReach: 1,
   pebbleSideRatio: 0.34,
   pebbleLift: 0.5,
   pebbleDepth: 0.1,
@@ -324,12 +325,12 @@
   bone.rotation.set(x, y, z);
   }
 
-  function applyPose(vrm, elapsedSec, waveStartSec, talking, gesturePose = NO_GESTURE) {
+  function applyPose(vrm, elapsedSec, waveStartSec, talking, headPose = NO_GESTURE) {
   const idle = computeIdlePose(elapsedSec);
   const wave = waveStartSec === null ? NO_WAVE : computeWavePose(elapsedSec - waveStartSec);
   setBoneRot(vrm, 'spine', 0, 0, idle.spineSwayZ);
   setBoneRot(vrm, 'chest', idle.chestPitch, 0, 0);
-  setBoneRot(vrm, 'head', idle.headPitch + gesturePose.pitch, idle.headYaw, gesturePose.roll);
+  setBoneRot(vrm, 'head', idle.headPitch + headPose.pitch, idle.headYaw + headPose.yaw, headPose.roll);
   setBoneRot(vrm, 'leftUpperArm', 0, 0, idle.leftArmZ);
   setBoneRot(vrm, 'leftLowerArm', 0, idle.leftLowerArmY, 0);
   if (wave.active) {
@@ -390,7 +391,7 @@
   });
   }
 
-  const NO_GESTURE = Object.freeze({ pitch: 0, roll: 0 });
+  const NO_GESTURE = Object.freeze({ pitch: 0, yaw: 0, roll: 0 });
 
   function hasCommandModifier(ev) {
   return Boolean(ev.ctrlKey || ev.metaKey || ev.altKey);
@@ -444,6 +445,8 @@
   let elapsedSec = 0;
   let waveStartSec = null;
   let gesture = root.QWCompanionMotion.initialGesture();
+  let look = root.QWCompanionMotion.initialLook();
+  let pendingPoint = null;
   let situation = '';
   let situationSinceSec = 0;
   let pebble = null;
@@ -510,13 +513,40 @@
     return Math.min(Math.max(reservePx() / Math.max(stage.clientHeight, 1), 0), 0.4);
   }
 
-  function pebbleStill() {
+  function lookFps() {
+    return root.QWCompanionMotion.lookMoving(look) ? DEFAULTS.maxFps : DEFAULTS.idleFps;
+  }
+
+  function currentHeadPose() {
+    const motion = root.QWCompanionMotion;
+    return motion.headOffset(motion.gesturePoseAt(gesture, elapsedSec), look);
+  }
+
+  function aimEyes() {
+    const head = vrm?.humanoid?.getNormalizedBoneNode('head');
+    if (!head || !vrm.lookAt || !engine) {
+      return;
+    }
+    const at = new engine.Vector3();
+    head.getWorldPosition(at);
+    const reach = DEFAULTS.lookReach;
+    vrm.lookAt.lookAt(new engine.Vector3(at.x + Math.sin(look.yaw) * reach, at.y + Math.sin(look.pitch) * reach, at.z + Math.cos(look.yaw) * reach));
+  }
+
+  function onDocPointerMove(ev) {
+    if (disposed || !visible || !inView || motionStill()) {
+      return;
+    }
+    pendingPoint = { x: ev.clientX, y: ev.clientY };
+  }
+
+  function motionStill() {
     return paused || reducedMotion;
   }
 
   function updatePebble() {
     const motion = root.QWCompanionMotion;
-    const pose = pebbleStill() ? motion.PEBBLE_REST : motion.computePebblePose(situation, elapsedSec, elapsedSec - situationSinceSec);
+    const pose = motionStill() ? motion.PEBBLE_REST : motion.computePebblePose(situation, elapsedSec, elapsedSec - situationSinceSec);
     pebbleFps = pose.fps;
     pebble?.apply(pose);
   }
@@ -625,7 +655,7 @@
       return;
     }
     rafId = win.requestAnimationFrame(tick);
-    if (!limiter.shouldRender(nowMs, frameRateFor(isInteractive(), talking, pebbleFps))) {
+    if (!limiter.shouldRender(nowMs, frameRateFor(isInteractive(), talking, Math.max(pebbleFps, lookFps())))) {
       return;
     }
     const dt = lastTickMs === null ? 0 : Math.min((nowMs - lastTickMs) / 1000, 0.1);
@@ -633,7 +663,16 @@
     elapsedSec += dt;
     const motion = root.QWCompanionMotion;
     gesture = motion.stepGesture(gesture, { nowSec: elapsedSec, random, talking, allowed: !reducedMotion });
-    const stillWaving = applyPose(vrm, elapsedSec, waveStartSec, talking, motion.gesturePoseAt(gesture, elapsedSec));
+    look = motion.stepLook(look, {
+      nowSec: elapsedSec,
+      dtSec: dt,
+      point: pendingPoint,
+      rect: pendingPoint ? stage.getBoundingClientRect() : null,
+      allowed: !reducedMotion,
+    });
+    pendingPoint = null;
+    aimEyes();
+    const stillWaving = applyPose(vrm, elapsedSec, waveStartSec, talking, currentHeadPose());
     if (!stillWaving && waveStartSec !== null) {
       waveStartSec = null;
     }
@@ -755,6 +794,13 @@
       syncPlayButton();
       options.onPausedChange?.(paused);
       stopLoop();
+      look = root.QWCompanionMotion.initialLook();
+      pendingPoint = null;
+      if (vrm) {
+        applyPose(vrm, elapsedSec, waveStartSec, talking, currentHeadPose());
+        aimEyes();
+        vrm.update(0);
+      }
       updatePebble();
       renderOnce();
     },
@@ -799,6 +845,7 @@
       disposed = true;
       stopLoop();
       doc.removeEventListener('visibilitychange', onVisibilityChange);
+      doc.removeEventListener('pointermove', onDocPointerMove);
       stage.removeEventListener('pointerdown', onPointerDown);
       stage.removeEventListener('pointermove', onPointerMove);
       stage.removeEventListener('pointerup', onPointerUp);
@@ -892,6 +939,7 @@
       element.appendChild(stage);
 
       doc.addEventListener('visibilitychange', onVisibilityChange);
+      doc.addEventListener('pointermove', onDocPointerMove, root.QWCompanionMotion.LOOK_LISTENER_OPTIONS);
       stage.addEventListener('pointerdown', onPointerDown);
       stage.addEventListener('pointermove', onPointerMove);
       stage.addEventListener('pointerup', onPointerUp);
