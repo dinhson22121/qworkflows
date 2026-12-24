@@ -40,7 +40,7 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher
 		logf("lead project skipped: %s", dir)
 	}
 	root, cancel := context.WithCancel(context.Background())
-	sessions := leadchatapp.NewSessions(root, &leadchatinfra.CLILauncher{Bin: cfg.ClaudeBin}, catalog, audit, agentsdomain.Redact, newLeadID, time.Now)
+	sessions := leadchatapp.NewSessions(root, &leadchatinfra.CLILauncher{Bin: cfg.ClaudeBin}, catalog, audit, agentsdomain.Redact, agentsdomain.OpenCommand, newLeadID, time.Now)
 	sessions.SetNotifier(leadsNotifier{publisher: publisher})
 	deps := leadchatapi.Deps{
 		Start:     leadchatapp.StartLead{Sessions: sessions},
