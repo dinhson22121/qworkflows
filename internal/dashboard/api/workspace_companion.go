@@ -12,23 +12,47 @@ import (
 )
 
 type companionView struct {
-	StateLabel string
-	Situation  string
-	Bubble     string
-	BubbleHref string
-	BubbleLink string
-	Name       string
-	Watching   string
-	Labels     string
+	Title        string
+	StateLabel   string
+	Situation    string
+	Bubble       string
+	BubbleHref   string
+	BubbleLink   string
+	Name         string
+	Watching     string
+	Labels       string
+	PlayLabel    string
+	PauseLabel   string
+	SectionClass string
+	HeadingID    string
+	SubtitleID   string
+	BubbleID     string
+	WatchingID   string
+	ToggleID     string
+	Compact      bool
 }
 
 func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
+	return newCompanionCard(page, companion, chat, "ws-card ws-companion", false)
+}
+
+func newCompanionCard(page web.Page, companion application.Companion, chat ChatPanelResult, sectionClass string, compact bool) companionView {
 	view := companionView{
-		StateLabel: page.T(wsKeyCompanionState + string(companion.State)),
-		Situation:  string(companion.Situation),
-		Name:       page.T(wsKeyCompanionName),
-		Watching:   page.Count(companion.Watching, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other"),
-		Labels:     companionLabelsJSON(page),
+		Title:        page.T(wsKeyCompanionTitle),
+		StateLabel:   page.T(wsKeyCompanionState + string(companion.State)),
+		Situation:    string(companion.Situation),
+		Name:         page.T(wsKeyCompanionName),
+		Watching:     page.Count(companion.Watching, wsKeyCompanionWatch+"one", wsKeyCompanionWatch+"other"),
+		Labels:       companionLabelsJSON(page),
+		PlayLabel:    page.T("ws.companion.play"),
+		PauseLabel:   page.T("ws.companion.pause"),
+		SectionClass: sectionClass,
+		HeadingID:    "h-companion",
+		SubtitleID:   "ws-companion-subtitle",
+		BubbleID:     "ws-companion-bubble",
+		WatchingID:   "ws-companion-watching",
+		ToggleID:     "ws-companion-toggle",
+		Compact:      compact,
 	}
 	if leadID, ok := waitingLead(chat); ok {
 		view.StateLabel = page.T(wsKeyCompanionState + string(application.CompanionNeeds))

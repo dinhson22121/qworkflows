@@ -1,7 +1,6 @@
 package api
 
 import (
-	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,84 +17,41 @@ var testNow = time.Date(2026, 12, 6, 10, 0, 0, 0, time.UTC)
 
 type fakeOverview struct {
 	overview  application.Overview
-	gotRange  application.Range
 	gotNow    time.Time
 	callCount int
 }
 
-func (f *fakeOverview) Execute(_ context.Context, rng application.Range, now time.Time) application.Overview {
+func (f *fakeOverview) Execute(now time.Time) application.Overview {
 	f.callCount++
-	f.gotRange = rng
 	f.gotNow = now
 	return f.overview
 }
 
 func richOverview() application.Overview {
 	return application.Overview{
-		Range: application.RangeLive,
-		KPIs: application.KPIs{
-			RunningAgents:    8,
-			Leads:            1,
-			Subagents:        5,
-			WorkInProgress:   3,
-			WaitingForUser:   1,
-			Tokens:           73200,
-			TopFamily:        "opus",
-			TopFamilyPercent: 68,
-			Sessions:         1,
-			Projects:         3,
+		RunningCount:    7,
+		LeadCount:       2,
+		SubagentCount:   5,
+		WaitingAgentIDs: []string{"agent-1"},
+		UnpricedModels:  []string{"gemini-4-neon", "custom-model"},
+		Desks: []application.FloorDesk{
+			{Slot: 0, Zone: "studio", ID: "agent-1", Type: "lead", IsLead: true, Family: "opus", Model: "claude-opus-4-6", Activity: application.Activity{Kind: "waiting", Since: testNow}},
+			{Slot: 2, Zone: "bay", ID: "agent-2", Type: "general-purpose", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing", Since: testNow.Add(-20 * time.Second)}},
 		},
-		Rooms: []application.Room{
-			{Name: "TM-17", Project: "thiepmoi", Agents: []application.AgentCard{
-				{ID: "agent-1", Type: "lead", Family: "opus", Task: xssPayload, Project: "thiepmoi", Source: "claude_code", Duration: 2*time.Hour + 14*time.Minute, Tokens: 31200},
-			}},
-			{Name: "TM-18", Project: "thiepmoi", Agents: []application.AgentCard{
-				{ID: "agent-2", Type: "general-purpose", Family: "haiku", Task: "Sinh code", Duration: 18 * time.Minute, Tokens: 4200},
-			}},
-			{Name: "demo", Project: "demo", Agents: []application.AgentCard{
-				{ID: "", Type: "test agent", Family: "sonnet", Task: "Chạy test", Source: "claude_code", Duration: 4 * time.Minute, Tokens: 5400},
-			}},
+		OverflowAgents: 1,
+		Sources: []application.DataSource{
+			{Name: "Claude Code", Kind: application.SourceKindClaude, Path: "~/.claude/projects", Available: true, LastActivity: testNow.Add(-5 * time.Second)},
+			{Name: "agy", Kind: application.SourceKindAgy, Path: "~/.gemini/antigravity-cli", Available: false},
+			{Name: "box-1", Kind: application.SourceKindSandbox, Path: "~/.qworkflows/sandboxes/box-1", Available: true, LastActivity: testNow.Add(-2 * time.Minute)},
 		},
-		Models: []application.ModelUsage{
-			{Family: "opus", Tokens: 50000, Agents: 2, Percent: 68, Cost: 1.9},
-			{Family: "sonnet", Tokens: 15000, Agents: 1, Percent: 21, Cost: 0.21},
-			{Family: "haiku", Tokens: 8200, Agents: 1, Percent: 11, Cost: 0.06},
+		Companion: application.Companion{
+			State:     application.CompanionWatching,
+			Situation: application.SituationWorking,
+			Watching:  2,
 		},
-		TotalTokens: 73200,
-		Work: []application.WorkCard{
-			{
-				Key: "TM-17", Project: "thiepmoi", Sources: []string{"claude_code"}, Title: xssPayload,
-				Branch: xssPayload, Running: true,
-				Stages: []application.Stage{
-					{Key: "code", State: application.StageDone},
-					{Key: "ci", State: application.StageDone},
-					{Key: "merge", State: application.StageNow},
-				},
-				Place: "git-worktree · đang dùng · PR #9", Path: "~/wt/TM-17",
-				Tokens: 50900, Cost: 1.72, AgentCount: 4, Duration: 2*time.Hour + 14*time.Minute, Partial: true,
-				Segments: []application.Segment{
-					{Family: "opus", Tokens: 43600, Percent: 86, Cost: 1.66},
-					{Family: "haiku", Tokens: 7300, Percent: 14, Cost: 0.06},
-				},
-				Roles: []application.Role{
-					{IsLead: true, Family: "opus", AgentType: "lead", Tokens: 31200, Cost: 1.19, Duration: 2 * time.Hour},
-					{AgentType: "GitHub Actions", Duration: time.Minute},
-				},
-			},
-			{
-				Key: "TM-18", Project: "thiepmoi", Sources: []string{"claude_code"}, Title: "TM-18-x",
-				Stages: []application.Stage{
-					{Key: "code", State: application.StageDone},
-					{Key: "ci", State: application.StageFailed},
-					{Key: "merge", State: application.StageSkipped},
-				},
-				Place: "directory", Path: "~/thiepmoi", Branch: "TM-18-x",
-				Tokens: 11800, Cost: 0.32, AgentCount: 2, Duration: 4 * time.Minute,
-				Segments: []application.Segment{{Family: "sonnet", Tokens: 11800, Percent: 100, Cost: 0.32}},
-			},
-		},
-		Agents: []application.AgentRow{
-			{ID: "agent-1", Type: "lead", Activity: application.Activity{Kind: "waiting", Since: testNow}, Family: "opus", Task: "Điều phối", Project: "thiepmoi", Source: "claude_code", Duration: time.Minute, Tokens: 31200},
+		Projects: []application.RecentProject{
+			{Name: "linhtinh", LastActivity: testNow.Add(-5 * time.Minute), LatestLeadID: "agent-1"},
+			{Name: xssPayload, LastActivity: testNow.Add(-15 * time.Minute), LatestLeadID: "agent-2"},
 		},
 	}
 }
@@ -118,11 +74,23 @@ func mustRenderer(t *testing.T) *web.Renderer {
 	return renderer
 }
 
+type fakeWaitingLeads []WaitingLead
+
+func (f fakeWaitingLeads) WaitingLeads(_ *http.Request) []WaitingLead {
+	return f
+}
+
 func newTestHandler(t *testing.T, usecase OverviewUseCase) http.Handler {
+	t.Helper()
+	return newTestHandlerWithLeads(t, usecase, nil)
+}
+
+func newTestHandlerWithLeads(t *testing.T, usecase OverviewUseCase, leads WaitingLeadLister) http.Handler {
 	t.Helper()
 	mux := http.NewServeMux()
 	Register(mux, Deps{
 		Overview: usecase,
+		Leads:    leads,
 		Renderer: mustRenderer(t),
 		Bundle:   mustBundle(t),
 		Now:      func() time.Time { return testNow },

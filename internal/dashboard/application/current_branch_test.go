@@ -26,7 +26,8 @@ func subagentOf(lead agentsapp.Summary, id string) agentsapp.Summary {
 }
 
 func workOf(agents []agentsapp.Summary, inspector BranchInspector) []WorkCard {
-	return builderWith(agents, inspector).Execute(context.Background(), RangeLive, testNow).Work
+	ctx := context.Background()
+	return claudeWorkCards(ctx, inspector, testPrices, withCurrentBranches(ctx, inspector, agents))
 }
 
 func TestSessionsWithoutABranchGetTheirOwnCardsNamedAfterTheProject(t *testing.T) {

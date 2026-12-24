@@ -2,7 +2,6 @@ package app
 
 import (
 	"net/http"
-	"os/exec"
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
@@ -11,21 +10,51 @@ import (
 	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 	dashboardinfra "github.com/dinhson22121/qworkflows/internal/dashboard/infrastructure"
 	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
+	leadchatdomain "github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-const ghBinary = "gh"
-
-func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.Deps {
-	inspector := dashboardinfra.NewGitInspector(dashboardinfra.ExecRunner{}, ghAvailable, 0, nil)
+func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, leads leadchatapi.ListUseCase) dashboardapi.Deps {
 	overview := dashboardapp.BuildOverview{
-		Agents:   agents,
-		Branches: inspector,
-		Prices:   pricesFrom(cfg),
+		Agents: agents,
+		Prices: pricesFrom(cfg),
+		Sources: dashboardinfra.SourceInspector{
+			TranscriptsDir: cfg.TranscriptsDir,
+			AgyDir:         cfg.AgyDir,
+			SandboxesDir:   cfg.SandboxesDir,
+		},
 	}
-	return dashboardapi.Deps{Overview: overview, Renderer: renderer, Bundle: bundle, Now: time.Now}
+	return dashboardapi.Deps{
+		Overview: overview,
+		Leads:    waitingLeadAdapter{list: leads},
+		Renderer: renderer,
+		Bundle:   bundle,
+		Now:      time.Now,
+	}
+}
+
+type waitingLeadAdapter struct {
+	list leadchatapi.ListUseCase
+}
+
+func (a waitingLeadAdapter) WaitingLeads(r *http.Request) []dashboardapi.WaitingLead {
+	user := sessionEmail(r)
+	if user == "" {
+		return nil
+	}
+	sessions := a.list.Execute(user)
+	out := make([]dashboardapi.WaitingLead, 0, len(sessions))
+	for _, sess := range sessions {
+		if sess.State == leadchatdomain.StateWaitingApproval {
+			out = append(out, dashboardapi.WaitingLead{
+				LeadID:       sess.ID,
+				CLISessionID: sess.CLISessionID,
+			})
+		}
+	}
+	return out
 }
 
 func pricesFrom(cfg config.Config) dashboarddomain.PriceList {
@@ -34,11 +63,6 @@ func pricesFrom(cfg config.Config) dashboarddomain.PriceList {
 		overrides[model] = dashboarddomain.Price(price)
 	}
 	return dashboarddomain.APIListPrices().With(overrides)
-}
-
-func ghAvailable() bool {
-	_, err := exec.LookPath(ghBinary)
-	return err == nil
 }
 
 type chatPanelAdapter struct {

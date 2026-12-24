@@ -1,0 +1,29 @@
+{{define "companion-card"}}
+<section class="{{if .SectionClass}}{{.SectionClass}} {{end}}qw-companion{{if .Compact}} is-compact{{end}}" data-companion-card aria-labelledby="{{.HeadingID}}">
+  <header class="qw-companion-head">
+    <h2 id="{{.HeadingID}}" class="qw-companion-title">{{.Title}}</h2>
+    <p{{if .SubtitleID}} id="{{.SubtitleID}}"{{end}} class="qw-companion-sub" data-companion-subtitle><span data-situation="{{.Situation}}">{{.StateLabel}}</span></p>
+  </header>
+  <div class="qw-companion-stage" data-companion-stage>
+    <div class="qw-companion-floor" aria-hidden="true"></div>
+    <div{{if .BubbleID}} id="{{.BubbleID}}"{{end}} class="qw-companion-bubble" data-companion-bubble>
+      <p>{{.Bubble}}</p>
+      {{if .BubbleHref}}<a class="qw-companion-link" href="{{.BubbleHref}}">{{.BubbleLink}}</a>{{end}}
+    </div>
+    <div class="qw-companion-figure" data-companion-figure data-labels="{{.Labels}}" data-model-url="/static/models/companion.vrm">
+      <img class="qw-companion-art qw-companion-art-light" src="/static/art/companion-light.png" width="150" height="216" alt="">
+      <img class="qw-companion-art qw-companion-art-dark" src="/static/art/companion-dark.png" width="150" height="216" alt="">
+    </div>
+    <button{{if .ToggleID}} id="{{.ToggleID}}"{{end}} type="button" class="qw-companion-toggle" data-companion-toggle aria-pressed="false" aria-label="{{.PauseLabel}}" data-label-play="{{.PlayLabel}}" data-label-pause="{{.PauseLabel}}">
+      <svg class="qw-icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+      <svg class="qw-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
+    </button>
+  </div>
+  {{if or .Name .Watching}}
+  <footer class="qw-companion-footer">
+    <span class="qw-companion-name">{{.Name}}</span>
+    <span{{if .WatchingID}} id="{{.WatchingID}}"{{end}} class="qw-companion-watching">{{.Watching}}</span>
+  </footer>
+  {{end}}
+</section>
+{{end}}

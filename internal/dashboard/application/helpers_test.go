@@ -60,11 +60,3 @@ func usageOf(family string, input int64) map[agentsdomain.UsageRate]agentsdomain
 func rateOf(family string) agentsdomain.UsageRate {
 	return agentsdomain.UsageRate{Model: "claude-" + family}
 }
-
-func builderWith(agents []agentsapp.Summary, inspector BranchInspector) BuildOverview {
-	return BuildOverview{
-		Agents:   fakeAgents{agents: agents},
-		Branches: inspector,
-		Prices:   testPrices,
-	}
-}

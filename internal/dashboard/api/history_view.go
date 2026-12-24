@@ -256,7 +256,7 @@ func historyGroupViewOf(page web.Page, g application.HistoryGroup, f application
 		AgentCountLabel: countLabel,
 		AgentModel:      agentModel,
 		ModelTitle:      strings.Join(g.Models, ", "),
-		Source:          sourceLabels(page, g.Sources),
+		Source:          historySourceLabels(page, g.Sources),
 		Status:          statusLabel,
 		StatusClass:     statusClass,
 		Duration:        page.Dur(g.Duration),
@@ -390,7 +390,7 @@ func groupInspectorView(page web.Page, g application.HistoryGroup, explicit bool
 		Agent:            page.Count(g.AgentCount, keyCountAgentOne, keyCountAgentOther),
 		Model:            groupModelsLabel(page, g.Models, g.PrimaryModel, g.PrimaryFam),
 		ModelTitle:       strings.Join(g.Models, ", "),
-		Source:           sourceLabels(page, g.Sources),
+		Source:           historySourceLabels(page, g.Sources),
 		Branch:           g.Branch,
 		Ticket:           g.Ticket,
 		LastActivity:     lastAct,
@@ -487,4 +487,12 @@ func chatAgentHref(id string) string {
 		return "/chat"
 	}
 	return "/chat?agent=" + url.QueryEscape(id)
+}
+
+func historySourceLabels(page web.Page, sources []string) string {
+	labels := make([]string, 0, len(sources))
+	for _, source := range sources {
+		labels = append(labels, sourceLabel(page, source))
+	}
+	return strings.Join(labels, " + ")
 }

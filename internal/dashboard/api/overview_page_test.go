@@ -2,167 +2,57 @@ package api
 
 import (
 	"net/http"
-	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 )
 
-var (
-	inlineScriptTag = regexp.MustCompile(`(?i)<script(\s[^>]*)?>`)
-	externalScript  = regexp.MustCompile(`(?i)<script\b[^>]*\ssrc=`)
-)
+func TestOverviewRendersV2SectionsAndEscapesXSS(t *testing.T) {
+	fake := &fakeOverview{overview: richOverview()}
+	leads := fakeWaitingLeads{{LeadID: "lead-9", CLISessionID: "agent-1"}}
+	rec := get(t, newTestHandlerWithLeads(t, fake, leads), "/", map[string]string{"Accept-Language": "en"})
 
-func renderOverview(t *testing.T, ov application.Overview, target string, headers map[string]string) (*fakeOverview, string) {
-	t.Helper()
-	usecase := &fakeOverview{overview: ov}
-	rec := get(t, newTestHandler(t, usecase), target, headers)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, body: %s", rec.Code, rec.Body.String())
+		t.Fatalf("status = %d, want 200", rec.Code)
 	}
-	return usecase, rec.Body.String()
-}
-
-func TestOverviewRendersVietnameseByDefault(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", map[string]string{"Accept-Language": "vi-VN,vi;q=0.9"})
-
-	assertContains(t, body, "Chờ bạn")
-	assertContains(t, body, "thiếu số liệu")
-	assertContains(t, body, "Xem hội thoại →")
-	assertContains(t, body, "73.200")
-	assertContains(t, body, "● Trực tiếp (stream)")
-	assertContains(t, body, "Việc đang làm")
-	assertContains(t, body, `<html lang="vi" data-theme="system">`)
-}
-
-func TestOverviewRendersEnglishFromCookie(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", map[string]string{
-		"Cookie":          "qw_lang=en",
-		"Accept-Language": "vi-VN",
-	})
-
-	assertContains(t, body, "73,200")
-	assertContains(t, body, "View conversation →")
-	assertContains(t, body, "Agents running")
-	assertContains(t, body, "All running agents")
-	assertContains(t, body, `<html lang="en" data-theme="system">`)
-}
-
-func TestOverviewEscapesUntrustedTextInTaskAndBranch(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", nil)
-
-	escaped := "&lt;script&gt;alert(1)&lt;/script&gt;"
-	if count := strings.Count(body, escaped); count < 3 {
-		t.Fatalf("escaped payload appears %d times, want at least 3", count)
-	}
+	body := rec.Body.String()
 	if strings.Contains(body, xssPayload) {
-		t.Fatal("raw script payload leaked into the page")
+		t.Error("unescaped XSS payload found in overview HTML")
+	}
+	for _, want := range []string{
+		`href="/static/overview_v2.css"`,
+		`href="/static/companion3d.css"`,
+		`src="/static/companion3d.js"`,
+		`src="/static/companion.js"`,
+		`src="/static/art/floor-dark.png"`,
+		`href="/workspace"`,
+		`href="/chat?lead=lead-9"`,
+		`href="/usage"`,
+		`href="/chat?agent=agent-1"`,
+		`href="/history?project=linhtinh"`,
+		"2/6 desks",
+		"&#43;1 more",
+		"~/.claude/projects",
+		"Not found",
+		"box-1",
+		"data-companion-card",
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("overview body missing %q", want)
+		}
 	}
 }
 
-func TestOverviewOutputIsCSPCompatible(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", nil)
+func TestOverviewAllPricedOmitsWarningDot(t *testing.T) {
+	ov := application.Overview{}
+	rec := get(t, newTestHandler(t, &fakeOverview{overview: ov}), "/", map[string]string{"Accept-Language": "en"})
+	body := rec.Body.String()
 
-	if strings.Contains(body, " style=") {
-		t.Error("page contains a style attribute")
+	if strings.Contains(body, "ov-warn-dot") {
+		t.Error("warning dot must not render when all models have a price")
 	}
-	if strings.Contains(strings.ToLower(body), "<style") {
-		t.Error("page contains a style element")
-	}
-	if inlineScriptTag.MatchString(body) && !externalScript.MatchString(body) {
-		t.Error("page contains an inline script")
-	}
-	if !externalScript.MatchString(body) {
-		t.Error("expected the external live.js script tag")
-	}
-}
-
-func TestOverviewPassesRangeThroughAndDefaultsToLive(t *testing.T) {
-	cases := []struct {
-		name   string
-		target string
-		want   application.Range
-	}{
-		{"today", "/?range=today", application.RangeToday},
-		{"week", "/?range=week", application.RangeWeek},
-		{"live", "/?range=live", application.RangeLive},
-		{"invalid falls back to live", "/?range=bogus", application.RangeLive},
-		{"missing falls back to live", "/", application.RangeLive},
-	}
-	for _, c := range cases {
-		t.Run(c.name, func(t *testing.T) {
-			usecase, _ := renderOverview(t, richOverview(), c.target, nil)
-
-			if usecase.gotRange != c.want {
-				t.Fatalf("range = %q, want %q", usecase.gotRange, c.want)
-			}
-			if !usecase.gotNow.Equal(testNow) {
-				t.Fatalf("now = %v, want %v", usecase.gotNow, testNow)
-			}
-		})
-	}
-}
-
-func TestOverviewMarksActiveRangeAndLanguage(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/?range=week", nil)
-
-	assertContains(t, body, `href="/?range=week" aria-current="true"`)
-	assertContains(t, body, `href="/?range=today">`)
-	assertContains(t, body, `href="/auth/lang/vi" aria-current="true"`)
-	assertContains(t, body, `href="/auth/lang/en">EN</a>`)
-}
-
-func TestOverviewLinksOnlyAgentsWithIDs(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", nil)
-
-	assertContains(t, body, `href="/agents/agent-1"`)
-	assertContains(t, body, `href="/agents/agent-2"`)
-	if got := strings.Count(body, `href="/agents/`); got != 3 {
-		t.Fatalf("agent links = %d, want 3 (2 cards + 1 table row with ID)", got)
-	}
-}
-
-func TestOverviewRendersTableScrollWrapper(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", nil)
-
-	assertContains(t, body, `class="table-scroll"`)
-	assertContains(t, body, `class="ov-table"`)
-}
-
-func TestOverviewLogoutIsPostForm(t *testing.T) {
-	_, body := renderOverview(t, richOverview(), "/", nil)
-
-	assertContains(t, body, `method="post" action="/auth/logout"`)
-}
-
-func TestOverviewRendersEmptyOverview(t *testing.T) {
-	_, body := renderOverview(t, application.Overview{}, "/", nil)
-
-	assertContains(t, body, "Không agent nào chờ bạn")
-	assertContains(t, body, `class="ov-page"`)
-}
-
-func assertContains(t *testing.T, body, want string) {
-	t.Helper()
-	if !strings.Contains(body, want) {
-		t.Fatalf("body missing %q", want)
-	}
-}
-
-func TestRegisterDefaultsClockWhenNowIsNil(t *testing.T) {
-	usecase := &fakeOverview{overview: richOverview()}
-	bundle := mustBundle(t)
-	renderer := mustRenderer(t)
-	mux := http.NewServeMux()
-	Register(mux, Deps{Overview: usecase, Renderer: renderer, Bundle: bundle})
-
-	rec := get(t, mux, "/", nil)
-
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d", rec.Code)
-	}
-	if usecase.gotNow.IsZero() {
-		t.Fatal("expected a default clock value")
+	if !strings.Contains(body, "All priced") || !strings.Contains(body, "Standby · 0/6 desks") {
+		t.Error("empty overview missing expected standby / all-priced text")
 	}
 }

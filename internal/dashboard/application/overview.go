@@ -36,50 +36,33 @@ const (
 )
 
 type Overview struct {
-	Range       Range
-	KPIs        KPIs
-	Rooms       []Room
-	Models      []ModelUsage
-	TotalTokens int64
-	TotalCost   float64
-	Work        []WorkCard
-	Agents      []AgentRow
+	RunningCount    int
+	LeadCount       int
+	SubagentCount   int
+	WaitingAgentIDs []string
+	UnpricedModels  []string
+	Desks           []FloorDesk
+	OverflowAgents  int
+	Sources         []DataSource
+	Companion       Companion
+	Projects        []RecentProject
 }
 
-type KPIs struct {
-	RunningAgents    int
-	Leads            int
-	Subagents        int
-	WorkInProgress   int
-	WaitingForUser   int
-	Tokens           int64
-	TopFamily        string
-	TopFamilyPercent int
-	Sessions         int
-	Projects         int
-}
-
-type Room struct {
-	Name    string
-	Branch  string
-	Project string
-	Sources []string
-	Agents  []AgentCard
-}
-
-type AgentCard struct {
+type FloorDesk struct {
+	Slot     int
+	Zone     string
 	ID       string
 	Type     string
+	IsLead   bool
 	Family   string
 	Model    string
-	Task     string
-	Project  string
-	Source   string
-	Duration time.Duration
-	Tokens   int64
-	Partial  bool
-	Started  time.Time
 	Activity Activity
+}
+
+type RecentProject struct {
+	Name         string
+	LastActivity time.Time
+	LatestLeadID string
 }
 
 type ModelUsage struct {
@@ -131,20 +114,6 @@ type WorkCard struct {
 	Partial    bool
 	Segments   []Segment
 	Roles      []Role
-}
-
-type AgentRow struct {
-	ID       string
-	Type     string
-	Activity Activity
-	Started  time.Time
-	Family   string
-	Model    string
-	Task     string
-	Project  string
-	Source   string
-	Duration time.Duration
-	Tokens   int64
 }
 
 type Activity = agentsapp.Activity
