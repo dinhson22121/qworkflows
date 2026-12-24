@@ -58,9 +58,7 @@ var (
 	colonKeyPattern        = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*([` + quoteChars + `]?)`)
 	blockScalarPattern     = regexp.MustCompile(`(?m)^([ \t]*(?:-[ \t]+)?)` + keyPattern + `([ \t]*:[ \t]*)[|>][-+0-9]*[ \t\r]*$`)
 	urlPasswordPattern     = regexp.MustCompile(urlPasswordStart + `[^/?#\s"'\x60,;<>]+(@)`)
-	cliSecretPattern       = regexp.MustCompile(`(\b(?:curl\b[^\n]{0,300}?[ \t](?:-u|--user)[ \t]+[^\s:'"\x60]*:|(?:docker|podman)[ \t]+login\b[^\n]{0,300}?[ \t]-p[ \t]+|redis-cli\b[^\n]{0,300}?[ \t]-a[ \t]+|sshpass\b[^\n]{0,300}?[ \t]-p[ \t]+))[^\s'"\x60-][^\s'"\x60]*`)
 	optionPattern          = regexp.MustCompile(`--` + keyPattern + `[ \t]+([` + quoteChars + `]?)`)
-	mysqlPasswordPattern   = regexp.MustCompile(`(\b(?:mysql|mysqldump|mysqladmin)\b[^\n]{0,200}?[ \t]-p)[^\s` + quoteChars + `-][^\s]*`)
 )
 
 type keyedPass struct {
@@ -69,12 +67,12 @@ type keyedPass struct {
 	needs    string
 }
 
-func optionValueEnd(text string, start int, quote byte) int {
-	if start < len(text) && text[start] == '-' {
-		return start
-	}
+func argValueEnd(text string, start int, quote byte) int {
 	if quote != 0 {
 		return quotedValueEnd(text, start, quote)
+	}
+	if start < len(text) && text[start] == '-' {
+		return start
 	}
 	end := start
 	for end < len(text) && !strings.ContainsRune(" \t\r\n", rune(text[end])) {
@@ -88,9 +86,17 @@ var keyedPasses = []keyedPass{
 	{jsonRawKeyPattern, jsonRawValueEnd, ""},
 	{escapedJSONKeyPattern, escapedValueEnd, `\"`},
 	{singleQuotedKeyPattern, colonValueEnd, "'"},
-	{optionPattern, optionValueEnd, "--"},
+	{optionPattern, argValueEnd, "--"},
 	{equalsKeyPattern, equalsValueEnd, ""},
 	{colonKeyPattern, colonValueEnd, ""},
+}
+
+var cliPasses = []keyedPass{
+	{regexp.MustCompile(`\bcurl\b[^\n]{0,300}?[ \t](?:-u|--user)(?:[ \t]+|=)([` + quoteChars + `]?)[^\s:` + quoteChars + `]*:`), argValueEnd, "curl"},
+	{regexp.MustCompile(`\b(?:docker|podman)[ \t]+login\b[^\n]{0,300}?[ \t]-p[ \t]*([` + quoteChars + `]?)`), argValueEnd, "login"},
+	{regexp.MustCompile(`\bredis-cli\b[^\n]{0,300}?[ \t]-a[ \t]*([` + quoteChars + `]?)`), argValueEnd, "redis-cli"},
+	{regexp.MustCompile(`\bsshpass\b[^\n]{0,300}?[ \t]-p[ \t]*([` + quoteChars + `]?)`), argValueEnd, "sshpass"},
+	{regexp.MustCompile(`\b(?:mysql|mysqldump|mysqladmin)\b[^\n]{0,200}?[ \t]-p([` + quoteChars + `]?)`), argValueEnd, "mysql"},
 }
 
 var (
@@ -120,7 +126,6 @@ func containsAny(text string, needles []string) bool {
 func Redact(text string) string {
 	text = applyTokenRules(text)
 	text = redactURLPasswords(text)
-	text = redactMysqlPasswords(text)
 	text = redactCLISecrets(text)
 	text = redactBlockScalars(text)
 	for _, pass := range keyedPasses {
@@ -140,17 +145,32 @@ func redactURLPasswords(text string) string {
 }
 
 func redactCLISecrets(text string) string {
-	if !containsAny(text, []string{"curl", "login", "redis-cli", "sshpass"}) {
-		return text
+	for _, pass := range cliPasses {
+		if strings.Contains(text, pass.needs) {
+			text = redactArgValues(text, pass.pattern, pass.valueEnd)
+		}
 	}
-	return cliSecretPattern.ReplaceAllString(text, "${1}"+RedactedMarker)
+	return text
 }
 
-func redactMysqlPasswords(text string) string {
-	if !strings.Contains(text, "mysql") {
-		return text
+func redactArgValues(text string, pattern *regexp.Regexp, valueEnd valueEndFunc) string {
+	var b strings.Builder
+	last := 0
+	for _, m := range pattern.FindAllStringSubmatchIndex(text, -1) {
+		if m[0] < last {
+			continue
+		}
+		start := m[1]
+		end := valueEnd(text, start, quoteOf(text, m[2:4]))
+		if end == start {
+			continue
+		}
+		b.WriteString(text[last:start])
+		b.WriteString(RedactedMarker)
+		last = end
 	}
-	return mysqlPasswordPattern.ReplaceAllString(text, "${1}"+RedactedMarker)
+	b.WriteString(text[last:])
+	return b.String()
 }
 
 func redactBlockScalars(text string) string {
@@ -210,7 +230,7 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 		if sensitive.IsAuthorizationKey(key) {
 			start = skipAuthorizationScheme(text, start)
 		}
-		quote := quoteOf(text, m)
+		quote := quoteOf(text, m[4:6])
 		end := valueEnd(text, start, quote)
 		if quote == 0 && m[0] > 0 && isQuoteByte(text[m[0]-1]) {
 			end = closingQuoteFrom(text, start, end, text[m[0]-1])
@@ -277,11 +297,11 @@ func firstWord(value string) string {
 	return value
 }
 
-func quoteOf(text string, m []int) byte {
-	if m[4] == m[5] {
+func quoteOf(text string, group []int) byte {
+	if group[0] == group[1] {
 		return 0
 	}
-	return text[m[4]]
+	return text[group[0]]
 }
 
 func quotedValueEnd(text string, start int, quote byte) int {
