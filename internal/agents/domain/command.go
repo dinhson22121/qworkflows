@@ -12,6 +12,7 @@ const toolBash = "Bash"
 var (
 	heredocStart = regexp.MustCompile(`<<-?\s*['"]?(\w+)['"]?`)
 	assignment   = regexp.MustCompile(`^\w+=`)
+	redirection  = regexp.MustCompile(`\d*>&\d|&>>?`)
 )
 
 type commandRule struct {
@@ -35,7 +36,7 @@ var readingCommands = []string{
 var neutralCommands = []string{"cd", "echo", "printf", "pwd", "true", "sleep", "export", "set", "date"}
 
 func classifyCommand(line string) ActivityKind {
-	parts := splitCommands(dropHeredocs(line))
+	parts := splitCommands(redirection.ReplaceAllString(dropHeredocs(line), " "))
 	for _, rule := range commandRules {
 		if slices.ContainsFunc(parts, func(words []string) bool { return matchesAny(words, rule.words) }) {
 			return rule.kind
