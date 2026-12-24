@@ -162,30 +162,14 @@
     <section class="ws-card ws-conversation" aria-labelledby="h-chat">
       <a class="ws-panel-close" href="/workspace" aria-label="{{call .T "ws.panel.close"}}" title="{{call .T "ws.panel.close"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
       <div class="ws-conv-body">
-      {{if .Chat.Active}}
-      {{.Chat.HTML}}
-      {{else}}
-      <div{{if .Chat.Enabled}} id="chat-root" class="chat-panel" data-lead-id="" data-labels="{{.Chat.Labels}}"{{else}} class="chat-panel"{{end}}>
-        {{if .Chat.HasLeads}}{{.Chat.HeadHTML}}{{end}}
-        {{if .Terminal.Active}}
-        <div class="ws-panel-head ws-chat-head">
-          <h2 id="h-chat" class="ws-card-title">{{.Terminal.Title}}</h2>
-          <span class="ws-mono ws-muted ws-small" title="{{.Terminal.ModelID}}">{{.Terminal.Family}}</span>
-          <span class="ws-mono ws-muted ws-small ws-push-end" title="{{.Terminal.ID}}">{{.Terminal.ShortID}}</span>
-          {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.NewButtonHTML}}{{end}}
+        <div class="chat-panel">
+          <div class="ws-panel-head ws-chat-head">
+            <h2 id="h-chat" class="ws-card-title">{{.Terminal.Title}}</h2>
+            <span class="ws-mono ws-muted ws-small" title="{{.Terminal.ModelID}}">{{.Terminal.Family}}</span>
+            <span class="ws-mono ws-muted ws-small ws-push-end" title="{{.Terminal.ID}}">{{.Terminal.ShortID}}</span>
+          </div>
+          <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
         </div>
-        {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.StartFormHTML}}{{end}}
-        <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
-        {{else}}
-        <div class="ws-panel-head">
-          <h2 id="h-chat" class="ws-card-title">{{call .T "ws.chat.label"}}</h2>
-          {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.NewButtonHTML}}{{end}}
-        </div>
-        {{if and .Chat.Enabled (not .Chat.HasLeads)}}{{.Chat.StartFormHTML}}{{end}}
-        <p class="ws-empty">{{call .T "ws.chat.empty"}}</p>
-        {{end}}
-      </div>
-      {{end}}
       </div>
     </section>
     {{end}}

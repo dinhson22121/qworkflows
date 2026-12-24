@@ -9,6 +9,7 @@ import (
 
 type sessionJSON struct {
 	ID         string    `json:"id"`
+	Title      string    `json:"title"`
 	Project    string    `json:"project"`
 	Model      string    `json:"model"`
 	State      string    `json:"state"`
@@ -75,6 +76,7 @@ type chatEventJSON struct {
 
 func newSessionJSON(info application.SessionInfo) sessionJSON {
 	return sessionJSON{
+		Title:      info.Title,
 		ID:         info.ID,
 		Project:    info.Project,
 		Model:      info.Model,

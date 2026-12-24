@@ -32,7 +32,7 @@ type workspaceAgentView struct {
 	Selected    bool
 }
 
-func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, chat ChatPanelResult, panel chatChoice) []workspaceAgentView {
+func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now time.Time, chat ChatPanelResult, terminalOpen bool) []workspaceAgentView {
 	views := make([]workspaceAgentView, 0, len(agents))
 	for _, agent := range agents {
 		activity := activityOf(page, agent.Activity, now)
@@ -54,30 +54,15 @@ func workspaceAgentViews(page web.Page, agents []application.WorkspaceAgent, now
 			TokensTitle: page.Num(agent.Tokens),
 			Tone:        tone,
 			Search:      joinNonEmpty(" ", activity.Label, activity.Detail, agent.Type, agent.Task, agent.Family, agent.Model, family, agent.ID),
-			Selected:    panel.marks(agent, chat.LeadByCLISession),
+			Selected:    terminalOpen && agent.Selected,
 		})
 	}
 	return views
 }
 
-type chatChoice struct {
-	open           bool
-	selectedLeadID string
-}
-
-func (c chatChoice) marks(agent application.WorkspaceAgent, leadByCLI map[string]string) bool {
-	if !c.open {
-		return false
-	}
-	if leadID, ok := leadByCLI[agent.ID]; ok {
-		return c.selectedLeadID != "" && c.selectedLeadID == leadID
-	}
-	return c.selectedLeadID == "" && agent.Selected
-}
-
 func workspaceHref(id string, leadByCLI map[string]string) string {
 	if leadID, ok := leadByCLI[id]; ok {
-		return workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+		return chatPath + "?" + queryLead + "=" + url.QueryEscape(leadID)
 	}
 	return agentSelectHref(id)
 }

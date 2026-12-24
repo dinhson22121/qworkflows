@@ -97,6 +97,7 @@ const (
 
 type SessionInfo struct {
 	ID           string
+	Title        string
 	Project      string
 	Model        string
 	Dir          string

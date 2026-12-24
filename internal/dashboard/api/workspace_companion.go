@@ -2,6 +2,7 @@ package api
 
 import (
 	"encoding/json"
+	"html/template"
 	"net/url"
 	"sort"
 	"strconv"
@@ -105,7 +106,13 @@ func waitingLead(chat ChatPanelResult) (string, bool) {
 }
 
 func leadHref(leadID string) string {
-	return workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+	return chatPath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+}
+
+const companionCardFragment = "companion-card"
+
+func RenderCompanionCard(renderer *web.Renderer, page web.Page, companion application.Companion, chat ChatPanelResult, sectionClass string) (template.HTML, error) {
+	return renderer.RenderFragment(companionCardFragment, newCompanionCard(page, companion, chat, sectionClass, true))
 }
 
 func companionMessage(page web.Page, companion application.Companion) string {

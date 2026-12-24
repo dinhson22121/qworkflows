@@ -1,6 +1,8 @@
 package api
 
 import (
+	"html/template"
+	"net/url"
 	"strings"
 	"unicode"
 
@@ -10,47 +12,25 @@ import (
 )
 
 const (
-	recentAuditRows  = 10
-	recentAuditFetch = recentAuditRows * 3
-	dotIdle          = "is-idle"
-	dotBusy          = "is-busy"
-	dotWaiting       = "is-waiting"
-	dotStopped       = "is-stopped"
-	dotStarting      = "is-starting"
-	dotUnknown       = "is-unknown"
+	recentAuditRows   = 10
+	recentAuditFetch  = recentAuditRows * 3
+	dotIdle           = "is-idle"
+	dotBusy           = "is-busy"
+	dotWaiting        = "is-waiting"
+	dotStopped        = "is-stopped"
+	dotStarting       = "is-starting"
+	dotUnknown        = "is-unknown"
+	modeLead          = "lead"
+	modeAgent         = "agent"
+	modeNew           = "new"
+	modeEmpty         = "empty"
+	sourceKeyPrefix   = "chat.source."
+	prefixAgentStatus = "chat.agent_status."
 )
 
-type pageData struct {
-	sessions   []application.SessionInfo
-	projects   []domain.Project
-	models     []string
-	audit      application.AuditPage
-	selectedID string
-}
-
-type leadLinkView struct {
-	ID         string
-	Project    string
-	Model      string
-	StateClass string
-	StateLabel string
-	Selected   bool
-}
-
-type selectedLeadView struct {
-	ID         string
-	Project    string
-	Model      string
-	Dir        string
-	State      string
-	StateLabel string
-}
-
-type auditRowView struct {
-	Time    string
-	Outcome string
-	Tool    string
-	Summary string
+type chipView struct {
+	Text  string
+	Class string
 }
 
 type modelOption struct {
@@ -58,80 +38,136 @@ type modelOption struct {
 	Label string
 }
 
+type conversationView struct {
+	Mode          string
+	Title         string
+	ModelLabel    string
+	Chips         []chipView
+	WorkspaceHref string
+	ViewOnlyNote  string
+	ID            string
+	State         string
+	StateLabel    string
+	MessagesURL   string
+	StreamURL     string
+	StopURL       string
+	DecisionBase  string
+	Projects      []string
+	Models        []modelOption
+}
+
 type chatPageView struct {
 	web.Page
-	Leads        []leadLinkView
-	Projects     []string
-	Models       []modelOption
-	Selected     *selectedLeadView
-	Audit        []auditRowView
-	AuditPartial bool
-	Labels       string
-	MaxLength    int
-	MessagesURL  string
-	StreamURL    string
-	StopURL      string
-	DecisionBase string
+	CompanionHTML template.HTML
+	Groups        []threadGroupView
+	Conversation  conversationView
+	Context       contextView
+	Labels        string
+	MaxLength     int
 }
 
 func newChatPageView(page web.Page, redact func(string) string, data pageData) chatPageView {
 	view := chatPageView{
-		Page:         page,
-		Leads:        leadLinks(page, data.sessions, data.selectedID),
-		Projects:     projectNames(data.projects),
-		Models:       modelOptions(data.models),
-		Audit:        auditRows(page, redact, recentAuditEntries(dedupeAuditByRequest(data.audit.Entries), recentAuditRows)),
-		AuditPartial: data.audit.Partial,
-		MaxLength:    application.MaxMessageRunes,
-		Labels:       chatLabelsJSON(page),
+		Page:      page,
+		Groups:    threadGroups(page, data),
+		MaxLength: application.MaxMessageRunes,
+		Labels:    chatLabelsJSON(page),
 	}
-	if info, ok := findSession(data.sessions, data.selectedID); ok {
-		view.selectLead(page, info)
+	view.Conversation = conversationFor(page, data)
+	view.Context = contextFor(page, redact, data)
+	return view
+}
+
+func conversationFor(page web.Page, data pageData) conversationView {
+	switch {
+	case data.selectedID != "":
+		return leadConversation(page, data)
+	case data.agent != nil:
+		return agentConversation(page, *data.agent)
+	case data.showNew:
+		return conversationView{Mode: modeNew, Title: page.T("chat.new.heading"), Projects: projectNames(data.projects), Models: modelOptions(data.models)}
+	}
+	return conversationView{Mode: modeEmpty, Title: page.T("chat.page.title")}
+}
+
+func leadConversation(page web.Page, data pageData) conversationView {
+	info, _ := findSession(data.sessions, data.selectedID)
+	model := modelOrStarting(page, info.Model)
+	base := "/api/leads/" + info.ID
+	view := conversationView{
+		Mode:         modeLead,
+		Title:        page.T("chat.page.lead_title", model),
+		ModelLabel:   model,
+		ID:           info.ID,
+		State:        string(info.State),
+		StateLabel:   labelOr(page.T, prefixState, string(info.State)),
+		MessagesURL:  base + "/messages",
+		StreamURL:    base + "/events",
+		StopURL:      base + "/stop",
+		DecisionBase: base,
+	}
+	view.Chips = chipsOf(
+		chipView{Text: info.Project},
+		chipView{Text: sourceText(page, application.SourceClaudeCode)},
+	)
+	if agent := recordedFor(data.recorded, info.CLISessionID); agent != nil {
+		view.WorkspaceHref = workspaceAgentHref(agent.ID)
 	}
 	return view
 }
 
-func (v *chatPageView) selectLead(page web.Page, info application.SessionInfo) {
-	base := "/api/leads/" + info.ID
-	v.Selected = &selectedLeadView{
-		ID:         info.ID,
-		Project:    info.Project,
-		Model:      modelOrStarting(page, info.Model),
-		Dir:        info.Dir,
-		State:      string(info.State),
-		StateLabel: labelOr(page.T, prefixState, string(info.State)),
+func agentConversation(page web.Page, agent application.RecordedAgent) conversationView {
+	return conversationView{
+		Mode:          modeAgent,
+		Title:         agentTitle(page, agent),
+		ID:            agent.ID,
+		MessagesURL:   "/api/agents/" + url.PathEscape(agent.ID) + "/messages",
+		StreamURL:     "/api/events?agent=" + url.QueryEscape(agent.ID),
+		ViewOnlyNote:  page.T("chat.page.view_only"),
+		WorkspaceHref: workspaceAgentHref(agent.ID),
+		Chips: chipsOf(
+			chipView{Text: agent.Project},
+			chipView{Text: sourceText(page, agent.Source)},
+			chipView{Text: labelOr(page.T, prefixAgentStatus, agent.Status)},
+		),
 	}
-	v.MessagesURL = base + "/messages"
-	v.StreamURL = base + "/events"
-	v.StopURL = base + "/stop"
-	v.DecisionBase = base
 }
 
-func findSession(sessions []application.SessionInfo, id string) (application.SessionInfo, bool) {
+func recordedFor(agents []application.RecordedAgent, id string) *application.RecordedAgent {
 	if id == "" {
-		return application.SessionInfo{}, false
+		return nil
 	}
-	for _, s := range sessions {
-		if s.ID == id {
-			return s, true
+	for i := range agents {
+		if agents[i].ID == id {
+			return &agents[i]
 		}
 	}
-	return application.SessionInfo{}, false
+	return nil
 }
 
-func leadLinks(page web.Page, sessions []application.SessionInfo, selectedID string) []leadLinkView {
-	out := make([]leadLinkView, 0, len(sessions))
-	for _, s := range sessions {
-		out = append(out, leadLinkView{
-			ID:         s.ID,
-			Project:    s.Project,
-			Model:      modelOrStarting(page, s.Model),
-			StateClass: stateDotClass(string(s.State)),
-			StateLabel: labelOr(page.T, prefixState, string(s.State)),
-			Selected:   s.ID == selectedID,
-		})
+func agentTitle(page web.Page, agent application.RecordedAgent) string {
+	if strings.TrimSpace(agent.Description) != "" {
+		return agent.Description
+	}
+	return page.T(keyLeadProjectTitle, agent.Project)
+}
+
+func sourceText(page web.Page, source string) string {
+	return strings.ReplaceAll(labelOr(page.T, sourceKeyPrefix, source), "_", " ")
+}
+
+func chipsOf(chips ...chipView) []chipView {
+	out := make([]chipView, 0, len(chips))
+	for _, c := range chips {
+		if c.Text != "" {
+			out = append(out, c)
+		}
 	}
 	return out
+}
+
+func workspaceAgentHref(id string) string {
+	return "/workspace?agent=" + url.QueryEscape(id)
 }
 
 func modelOrStarting(page web.Page, model string) string {
@@ -183,19 +219,6 @@ func dedupeAuditByRequest(entries []domain.AuditEntry) []domain.AuditEntry {
 			seen[key] = struct{}{}
 		}
 		out = append(out, e)
-	}
-	return out
-}
-
-func auditRows(page web.Page, redact func(string) string, entries []domain.AuditEntry) []auditRowView {
-	out := make([]auditRowView, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, auditRowView{
-			Time:    page.Clock(e.At),
-			Outcome: labelOr(page.T, prefixAuditOutcome, string(e.Outcome)),
-			Tool:    e.Tool,
-			Summary: redact(e.Summary),
-		})
 	}
 	return out
 }

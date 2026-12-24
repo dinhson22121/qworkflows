@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"net/http"
 	"time"
 
@@ -17,27 +16,21 @@ const (
 	workspaceBodyClass = "workspace-body"
 	queryAgent         = "agent"
 	queryLead          = "lead"
+	queryNew           = "new"
 	queryPanel         = "panel"
 	panelChat          = "chat"
+	navWorkspace       = "workspace"
 )
 
-var workspaceScripts = []string{"typing.js", "terminal.js", "chat.js", "live.js", "companion3d.js", "companion.js", "workspace.js"}
+var workspaceScripts = []string{"typing.js", "terminal.js", "live.js", "companion3d.js", "companion.js", "workspace.js"}
 
 type ChatPanelResult struct {
-	HTML             template.HTML
-	HeadHTML         template.HTML
-	NewButtonHTML    template.HTML
-	StartFormHTML    template.HTML
-	Labels           string
-	HasLeads         bool
-	HasSelectedLead  bool
-	SelectedLeadID   string
 	LeadByCLISession map[string]string
 	WaitingCLI       map[string]bool
 }
 
 type ChatPanel interface {
-	RenderPanel(r *http.Request, page web.Page, leadID string, forceAgent bool) (ChatPanelResult, error)
+	Index(r *http.Request) ChatPanelResult
 }
 
 type WorkspaceUseCase interface {

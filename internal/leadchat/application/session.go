@@ -48,6 +48,7 @@ type session struct {
 	openPem          string
 	forcedAttemptLen int
 	events           []domain.ChatEvent
+	title            string
 	pending          map[string]*permissionRequest
 	seenRequests     map[string]struct{}
 	approvals        map[string]domain.AuditEntry
@@ -89,6 +90,7 @@ func (sess *session) infoLocked() SessionInfo {
 		CLISessionID: sess.cliSessionID,
 		State:        sess.state,
 		StartedAt:    sess.startedAt,
+		Title:        sess.title,
 		PendingIDs:   slices.Sorted(maps.Keys(sess.pending)),
 	}
 }
@@ -96,7 +98,7 @@ func (sess *session) infoLocked() SessionInfo {
 func (sess *session) signature() string {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	return sess.id + "\x01" + string(sess.state) + "\x01" + strings.Join(slices.Sorted(maps.Keys(sess.pending)), "\x02")
+	return sess.id + "\x01" + string(sess.state) + "\x01" + sess.title + "\x01" + strings.Join(slices.Sorted(maps.Keys(sess.pending)), "\x02")
 }
 
 func (sess *session) isOwnedBy(user string) bool {

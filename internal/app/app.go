@@ -76,11 +76,11 @@ func New(cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	chat.deps.Companion = newCompanionCard(cfg, agents.list, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
-	chatPanel := chatPanelAdapter{panel: leadchatapi.NewPanel(chat.deps)}
 	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle, chat.deps.List))
-	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle, chatPanel))
+	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}))
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)

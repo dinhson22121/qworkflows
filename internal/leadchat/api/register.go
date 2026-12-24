@@ -1,11 +1,13 @@
 package api
 
 import (
+	"html/template"
 	"log"
 	"net/http"
 	"strings"
 	"time"
 
+	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
@@ -36,6 +38,8 @@ type Deps struct {
 	Subscribe     SubscribeUseCase
 	Audit         AuditUseCase
 	Projects      ProjectsUseCase
+	Agents        application.RecordedAgents
+	Companion     CompanionCard
 	Terminal      TerminalLister
 	Redact        func(string) string
 	UserOf        func(*http.Request) string
@@ -46,6 +50,10 @@ type Deps struct {
 	WriteDeadline time.Duration
 }
 
+type CompanionCard interface {
+	Render(r *http.Request, page web.Page) (template.HTML, error)
+}
+
 type handler struct {
 	deps Deps
 }
@@ -54,7 +62,7 @@ type userHandler func(w http.ResponseWriter, r *http.Request, user string)
 
 func Register(mux *http.ServeMux, deps Deps) {
 	h := handler{deps: withDefaults(deps)}
-	mux.HandleFunc(routeChatPage, h.guard(h.redirectToWorkspace))
+	mux.HandleFunc(routeChatPage, h.guard(h.chatPage))
 	mux.HandleFunc(routeListLeads, h.guard(h.listLeads))
 	mux.HandleFunc(routeStartLead, h.guard(h.startLead))
 	mux.HandleFunc(routeAudit, h.guard(h.auditLog))
@@ -70,6 +78,9 @@ func withDefaults(deps Deps) Deps {
 	}
 	if deps.Redact == nil {
 		deps.Redact = identity
+	}
+	if deps.Agents == nil {
+		deps.Agents = noRecordedAgents{}
 	}
 	if deps.Heartbeat <= 0 {
 		deps.Heartbeat = defaultHeartbeat
@@ -111,4 +122,12 @@ func logFailure(what string, err error) {
 	if err != nil {
 		log.Printf("leadchat %s: %v", what, err)
 	}
+}
+
+type noRecordedAgents struct{}
+
+func (noRecordedAgents) Recent(time.Time) []application.RecordedAgent { return nil }
+
+func (noRecordedAgents) Find(string, time.Time) (application.RecordedAgent, bool) {
+	return application.RecordedAgent{}, false
 }

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
@@ -22,19 +21,7 @@ type workspaceView struct {
 	TerminalHref     string
 	TerminalDisabled bool
 	PanelOpen        bool
-	Chat             workspaceChatView
 	Terminal         workspaceTerminalView
-}
-
-type workspaceChatView struct {
-	Enabled       bool
-	Active        bool
-	HasLeads      bool
-	HTML          template.HTML
-	HeadHTML      template.HTML
-	NewButtonHTML template.HTML
-	StartFormHTML template.HTML
-	Labels        string
 }
 
 const shortIDRunes = 8
@@ -63,38 +50,28 @@ type workspaceFilters struct {
 	Families []filterOption
 }
 
-func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, chat ChatPanelResult, panel panelState) workspaceView {
+func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, leads ChatPanelResult, terminalOpen bool) workspaceView {
 	var terminal workspaceTerminalView
-	if panel.open && !chat.HasSelectedLead {
+	if terminalOpen {
 		terminal = workspaceTerminalFor(page, ws)
 	}
 	view := workspaceView{
 		Page:        page,
 		Head:        workspaceHeadViews(page, ws),
 		RunningNote: page.T(wsKeyKPIRunningNote, ws.KPIs.RunningAgents, page.Count(ws.KPIs.Leads, keyCountLeadOne, keyCountLeadOther), page.Count(ws.KPIs.Subagents, keyCountSubOne, keyCountSubOther)),
-		Agents:      workspaceAgentViews(page, ws.Agents, now, chat, chatChoice{open: panel.open, selectedLeadID: chat.SelectedLeadID}),
-		Graph:       workspaceGraphViews(page, ws.Graph, chat),
-		ShowSide:    !panel.open,
+		Agents:      workspaceAgentViews(page, ws.Agents, now, leads, terminalOpen),
+		Graph:       workspaceGraphViews(page, ws.Graph, leads),
+		ShowSide:    !terminalOpen,
 		Filters:     workspaceFilterOptions(page),
-		PanelOpen:   panel.open,
+		PanelOpen:   terminalOpen,
 		Terminal:    terminal,
-		Chat: workspaceChatView{
-			Enabled:       chat.HasSelectedLead || chat.HeadHTML != "" || chat.NewButtonHTML != "",
-			Active:        chat.HasSelectedLead,
-			HasLeads:      chat.HasLeads,
-			HTML:          chat.HTML,
-			HeadHTML:      chat.HeadHTML,
-			NewButtonHTML: chat.NewButtonHTML,
-			StartFormHTML: chat.StartFormHTML,
-			Labels:        chat.Labels,
-		},
 	}
-	if !panel.open {
-		view.Companion = companionViewFor(page, ws.Companion, chat)
+	if !terminalOpen {
+		view.Companion = companionViewFor(page, ws.Companion, leads)
 		view.Feed = feedViews(page, ws.Feed, now)
 		view.Console = consoleViews(page, ws.Console)
 	}
-	view.TerminalHref, view.TerminalDisabled = terminalButton(ws.TerminalID, panel.open)
+	view.TerminalHref, view.TerminalDisabled = terminalButton(ws.TerminalID, terminalOpen)
 	return view
 }
 

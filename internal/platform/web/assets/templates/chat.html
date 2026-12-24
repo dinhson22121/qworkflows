@@ -1,0 +1,141 @@
+{{define "chat_thread"}}
+<a class="chat-thread{{if .LeadID}} chat-lead{{end}}{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{with .LeadID}} data-lead-id="{{.}}"{{end}} data-project="{{.Project}}" data-time="{{.Time}}" data-state="{{.State}}"{{if .Selected}} aria-current="true"{{end}}>
+  <span class="chat-thread-top"><span class="chat-dot {{.StateClass}}" aria-hidden="true"></span><span class="chat-thread-title" title="{{.Title}}">{{.Title}}</span></span>
+  <span class="chat-thread-meta">{{.Meta}}</span>
+</a>
+{{end}}
+
+{{define "content"}}
+<link rel="stylesheet" href="/static/terminal.css">
+<link rel="stylesheet" href="/static/chat.css">
+<link rel="stylesheet" href="/static/companion3d.css">
+{{template "nav" .}}
+<main class="chat-page">
+  <div class="chat-shell" data-open="{{if eq .Conversation.Mode "empty"}}threads{{else}}conversation{{end}}">
+    <aside class="chat-threads" aria-labelledby="h-threads">
+      <header class="chat-threads-head">
+        <h2 id="h-threads" class="chat-threads-title">{{call .T "chat.threads.title"}}</h2>
+        <a class="chat-btn-primary" href="/chat?new=1">{{call .T "chat.threads.new"}}</a>
+      </header>
+      <label class="chat-search">
+        <span class="chat-sr-only">{{call .T "chat.threads.search_label"}}</span>
+        <input id="chat-search" class="chat-search-input" type="search" placeholder="{{call .T "chat.threads.search"}}" autocomplete="off">
+      </label>
+      <div id="chat-threads-scroll" class="chat-threads-scroll">
+        {{range .Groups}}
+        <section class="chat-group" aria-labelledby="h-group-{{.ID}}">
+          <h3 id="h-group-{{.ID}}" class="chat-group-title">{{.Title}}</h3>
+          <div id="chat-group-{{.ID}}" class="chat-thread-list" data-group="{{.ID}}">
+            {{range .Threads}}{{template "chat_thread" .}}{{else}}
+            <p class="chat-empty">{{.Empty}}</p>
+            {{end}}
+            {{if .More}}
+            <details class="chat-more" data-details-key="more-leads">
+              <summary>{{.MoreLabel}}</summary>
+              {{range .More}}{{template "chat_thread" .}}{{end}}
+            </details>
+            {{end}}
+          </div>
+        </section>
+        {{end}}
+        <p id="chat-search-empty" class="chat-empty" hidden>{{call .T "chat.threads.no_match"}}</p>
+      </div>
+    </aside>
+
+    <section class="chat-convo" aria-labelledby="h-chat">
+      {{with .Conversation}}
+      <header class="chat-convo-head">
+        <div class="chat-convo-title">
+          <a class="chat-back" href="/chat?threads=1">{{call $.T "chat.threads.back"}}</a>
+          <h1 id="h-chat" class="chat-title">{{.Title}}</h1>
+          {{if .Chips}}
+          <ul class="chat-chips">{{range .Chips}}<li class="chat-chip">{{.Text}}</li>{{end}}</ul>
+          {{end}}
+        </div>
+        <div class="chat-convo-tools">
+          {{if eq .Mode "lead"}}
+          <span id="chat-state" class="chat-state" data-state="{{.State}}">{{.StateLabel}}</span>
+          <button id="chat-stop" type="button" class="chat-btn-ghost">{{call $.T "chat.stop"}}</button>
+          {{end}}
+          <button id="chat-context-toggle" type="button" class="chat-btn-ghost chat-context-toggle" aria-expanded="false" aria-controls="chat-context">{{call $.T "chat.context.toggle"}}</button>
+          {{if .WorkspaceHref}}<a class="chat-btn-ghost chat-open-workspace" href="{{.WorkspaceHref}}">{{call $.T "chat.open_workspace"}}</a>{{end}}
+        </div>
+      </header>
+
+      <div id="chat-root" class="chat-root" data-lead-id="{{if eq .Mode "lead"}}{{.ID}}{{end}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-stop-url="{{.StopURL}}" data-decision-base="{{.DecisionBase}}" data-labels="{{$.Labels}}">
+        {{if eq .Mode "new"}}
+        <form id="chat-start" class="chat-start" action="/api/leads" method="post">
+          {{if .Projects}}
+          <label class="chat-field" for="chat-start-project">{{call $.T "chat.new.project"}}
+            <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+          </label>
+          <label class="chat-field" for="chat-start-model">{{call $.T "chat.new.model"}}
+            <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+          </label>
+          <button type="submit" class="chat-btn-primary">{{call $.T "chat.new.submit"}}</button>
+          {{else}}
+          <p class="chat-empty">{{call $.T "chat.new.no_projects"}}</p>
+          {{end}}
+          <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
+        </form>
+        {{else if eq .Mode "lead"}}
+        <p id="chat-error" class="chat-error" role="alert" hidden></p>
+        <section id="chat-log" class="terminal chat-log" role="log" aria-live="polite" aria-label="{{call $.T "chat.log.label"}}"></section>
+        <div class="chat-compose-wrap">
+          <div class="chat-compose">
+            <span class="chat-prompt" aria-hidden="true">&gt;</span>
+            <label class="chat-sr-only" for="chat-input">{{call $.T "chat.compose.label"}}</label>
+            <textarea id="chat-input" class="chat-input" rows="1" maxlength="{{$.MaxLength}}" placeholder="{{call $.T "chat.compose.placeholder" .ModelLabel}}"></textarea>
+            <button id="chat-send" type="button" class="chat-btn-send">{{call $.T "chat.compose.send"}}</button>
+          </div>
+          <div class="chat-hint">
+            <span class="chat-model-text">{{.ModelLabel}}</span>
+            <span>{{call $.T "chat.compose.hint"}}</span>
+            <span>{{call $.T "chat.compose.newline"}}</span>
+          </div>
+        </div>
+        {{else if eq .Mode "agent"}}
+        <p id="agent-history-note" class="agent-history-note" role="status" hidden>{{call $.T "agent.history_unavailable"}}</p>
+        <span id="agent-status" hidden data-label-running="{{call $.T "terminal.running"}}" data-label-finished="{{call $.T "status.finished"}}"></span>
+        <section id="terminal" class="terminal chat-log" role="log" aria-live="polite" data-agent-id="{{.ID}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-label-lines="{{call $.T "terminal.lines"}}" data-label-running="{{call $.T "terminal.running"}}" data-label-result-error="{{call $.T "terminal.error"}}" data-label-reconnecting="{{call $.T "terminal.reconnecting"}}"></section>
+        <footer class="chat-readonly">{{.ViewOnlyNote}}</footer>
+        {{else}}
+        <p class="chat-empty">{{call $.T "chat.page.empty"}}</p>
+        {{end}}
+      </div>
+      {{end}}
+    </section>
+
+    <aside class="chat-side" aria-label="{{call .T "chat.context.title"}}">
+      <section id="chat-context" class="chat-context" aria-labelledby="h-context">
+        <h2 id="h-context" class="chat-context-title">{{call .T "chat.context.title"}}</h2>
+        {{with .Context}}
+        {{if .Rows}}
+        <dl class="chat-dl">
+          {{range .Rows}}<dt>{{.Label}}</dt><dd>{{.Value}}</dd>{{end}}
+        </dl>
+        {{end}}
+        {{if .HistoryHref}}<a class="chat-link" href="{{.HistoryHref}}">{{call $.T "chat.context.history"}}</a>{{end}}
+        {{end}}
+      </section>
+      <div id="chat-companion-slot" class="chat-companion-slot">{{.CompanionHTML}}</div>
+      <section id="chat-audit" class="chat-context chat-audit-region" aria-labelledby="chat-h-audit">
+        {{with .Context}}{{if .ShowAudit}}
+        <details class="chat-audit-details" data-details-key="audit">
+          <summary id="chat-h-audit" class="chat-section">{{call $.T "chat.context.audit"}} ({{.AuditTotal}})</summary>
+          <ol class="chat-audit">
+            {{range .Audit}}
+            <li class="chat-audit-line" title="{{.Text}}">{{.Text}}</li>
+            {{else}}
+            <li class="chat-muted">{{call $.T "chat.context.audit_empty"}}</li>
+            {{end}}
+          </ol>
+          {{if .AuditPartial}}<p class="chat-muted">{{call $.T "chat.audit.partial"}}</p>{{end}}
+          <p class="chat-muted">{{call $.T "chat.context.audit_note"}}</p>
+        </details>
+        {{end}}{{end}}
+      </section>
+    </aside>
+  </div>
+</main>
+{{end}}

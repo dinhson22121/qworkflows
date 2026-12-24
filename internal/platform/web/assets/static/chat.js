@@ -29,9 +29,13 @@
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
   const LEADS_EVENT = 'qw:leads';
-  const CHIP_BAR_SELECTOR = '.chat-chips';
+  const CHIP_BAR_SELECTOR = '.chat-thread-list[data-group="leads"]';
   const CHIP_SELECTOR = '.chat-lead[data-lead-id]';
   const CHIP_SELECTED_CLASS = 'is-selected';
+  const CHAT_HREF = '/chat?lead=';
+  const EMPTY_CLASS = 'chat-empty';
+  const STATE_WAITING = 'waiting_approval';
+  const REFRESH_TIMEOUT_MS = 10000;
 
   const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
 
@@ -246,6 +250,7 @@
   const STATUS_TURN_COMPLETE = 'turn_complete';
   const LEGACY_STATUS_TURN_COMPLETE = 'turn complete';
   const CONTEXT_REGION_ID = 'chat-context';
+  const AUDIT_REGION_ID = 'chat-audit';
 
   function normalizeStatusCode(text) {
     if (text === LEGACY_STATUS_TURN_COMPLETE) {
@@ -294,12 +299,55 @@
     if (!current || !next) {
       return false;
     }
-    const wasOpen = current.open === true;
-    current.replaceChildren(...Array.from(next.childNodes));
-    if (wasOpen) {
-      current.open = true;
-    }
+    replaceKeepingDetails(current, next);
+    replaceAuditRegion(currentDoc, nextDoc);
     return true;
+  }
+
+  function replaceAuditRegion(currentDoc, nextDoc) {
+    replaceKeepingDetails(currentDoc.getElementById(AUDIT_REGION_ID), nextDoc.getElementById(AUDIT_REGION_ID));
+  }
+
+  function detailsKeyOf(details) {
+    return details.getAttribute('data-details-key') || details.id || '';
+  }
+
+  function openDetailsKeys(node) {
+    return new Set(
+      Array.from(node.querySelectorAll('details'))
+        .filter((details) => details.open === true && detailsKeyOf(details) !== '')
+        .map(detailsKeyOf),
+    );
+  }
+
+  function replaceKeepingDetails(current, next) {
+    if (!current || !next || current.isEqualNode(next)) return;
+    const openKeys = openDetailsKeys(current);
+    current.replaceChildren(...Array.from(next.childNodes));
+    Array.from(current.querySelectorAll('details'))
+      .filter((details) => openKeys.has(detailsKeyOf(details)))
+      .forEach((details) => { details.open = true; });
+  }
+
+  function createRequestGate(task) {
+    let running = false;
+    let queued = false;
+    const run = () => {
+      if (running) {
+        queued = true;
+        return;
+      }
+      running = true;
+      queued = false;
+      Promise.resolve()
+        .then(task)
+        .catch(() => {})
+        .finally(() => {
+          running = false;
+          if (queued) run();
+        });
+    };
+    return run;
   }
 
   function syncSidebarLead(doc, leadId, stateName, stateLabel) {
@@ -324,17 +372,54 @@
     return updated;
   }
 
-  function buildLeadChip(doc, lead) {
+  function formatStarted(iso, lang) {
+    if (!iso) return '';
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
+  }
+
+  function stateTextOf(labels, state) {
+    const name = String(state ?? '');
+    return labelOf(labels, STATE_PREFIX + name) || name;
+  }
+
+  function threadMeta(project, state, started) {
+    return [project, state, started].filter(Boolean).join(' · ');
+  }
+
+  function leadTitleOf(lead, started) {
+    return String(lead.title ?? '') || [lead.project, started].filter(Boolean).join(' · ');
+  }
+
+  function buildLeadChip(doc, lead, labels, lang) {
+    const started = formatStarted(lead.startedAt, lang);
+    const title = leadTitleOf(lead, started);
+    const project = String(lead.project ?? '');
     const chip = doc.createElement('a');
-    chip.className = 'chat-lead chat-chip-link';
+    chip.className = 'chat-thread chat-lead';
     chip.setAttribute('data-lead-id', lead.id);
-    chip.setAttribute('href', '/workspace?lead=' + encodeURIComponent(lead.id));
+    chip.setAttribute('data-search', [title, project].join(' ').toLowerCase());
+    chip.setAttribute('data-project', project);
+    chip.setAttribute('data-time', started);
+    chip.setAttribute('data-state', String(lead.state ?? ''));
+    chip.setAttribute('href', CHAT_HREF + encodeURIComponent(lead.id));
+    const top = doc.createElement('span');
+    top.className = 'chat-thread-top';
     const dot = doc.createElement('span');
     dot.className = 'chat-dot ' + stateDotClass(lead.state);
     dot.setAttribute('aria-hidden', 'true');
     const name = doc.createElement('span');
-    name.textContent = String(lead.project ?? '');
-    chip.append(dot, name);
+    name.className = 'chat-thread-title';
+    name.setAttribute('title', title);
+    name.textContent = title;
+    top.append(dot, name);
+    const meta = doc.createElement('span');
+    meta.className = 'chat-thread-meta';
+    meta.textContent = threadMeta(project, stateTextOf(labels, lead.state), started);
+    chip.append(top, meta);
     return chip;
   }
 
@@ -342,11 +427,49 @@
     return chip.classList.contains(CHIP_SELECTED_CLASS) || chip.contains(doc.activeElement);
   }
 
-  function syncLeadChips(doc, leads) {
+  function refreshTitle(chip, lead) {
+    const title = String(lead.title ?? '');
+    const node = chip.querySelector('.chat-thread-title');
+    if (title === '' || !node || node.textContent === title) return;
+    const project = chip.getAttribute('data-project') ?? '';
+    node.textContent = title;
+    node.setAttribute('title', title);
+    chip.setAttribute('data-search', [title, project].join(' ').toLowerCase());
+  }
+
+  function moveWaitingAboveIdle(chip) {
+    const parent = chip.parentNode;
+    if (!parent || typeof parent.querySelectorAll !== 'function') return;
+    const chips = Array.from(parent.querySelectorAll(CHIP_SELECTOR));
+    const firstIdle = chips.find((node) => node !== chip && node.getAttribute('data-state') !== STATE_WAITING);
+    if (!firstIdle || chips.indexOf(firstIdle) > chips.indexOf(chip)) return;
+    parent.insertBefore(chip, firstIdle);
+  }
+
+  function refreshExistingChip(chip, lead, labels) {
+    chip.setAttribute('data-state', String(lead.state ?? ''));
+    const dot = chip.querySelector('.chat-dot');
+    if (dot) {
+      dot.className = 'chat-dot ' + stateDotClass(lead.state);
+    }
+    const meta = chip.querySelector('.chat-thread-meta');
+    if (meta) {
+      const project = chip.getAttribute('data-project') ?? '';
+      const started = chip.getAttribute('data-time') ?? '';
+      meta.textContent = threadMeta(project, stateTextOf(labels, lead.state), started);
+    }
+    refreshTitle(chip, lead);
+    if (lead.state === STATE_WAITING) {
+      moveWaitingAboveIdle(chip);
+    }
+  }
+
+  function syncLeadChips(doc, leads, labels = {}) {
     const bar = doc.querySelector(CHIP_BAR_SELECTOR);
     if (!bar || !Array.isArray(leads)) {
       return false;
     }
+    const lang = doc.documentElement?.lang ?? '';
     const incoming = new Map(leads.filter((lead) => lead && lead.id).map((lead) => [lead.id, lead]));
     bar.querySelectorAll(CHIP_SELECTOR).forEach((chip) => {
       const lead = incoming.get(chip.getAttribute('data-lead-id'));
@@ -355,12 +478,16 @@
         return;
       }
       incoming.delete(lead.id);
-      const dot = chip.querySelector('.chat-dot');
-      if (dot) {
-        dot.className = 'chat-dot ' + stateDotClass(lead.state);
-      }
+      refreshExistingChip(chip, lead, labels);
     });
-    bar.prepend(...Array.from(incoming.values(), (lead) => buildLeadChip(doc, lead)));
+    if (incoming.size > 0) {
+      bar.querySelectorAll(':scope > .' + EMPTY_CLASS).forEach((node) => node.remove());
+    }
+    const fresh = Array.from(incoming.values());
+    const build = (lead) => buildLeadChip(doc, lead, labels, lang);
+    const waiting = fresh.filter((lead) => lead.state === STATE_WAITING).map(build);
+    const others = fresh.filter((lead) => lead.state !== STATE_WAITING).map(build);
+    bar.prepend(...waiting, ...others);
     return true;
   }
 
@@ -385,6 +512,12 @@
     replaceContext,
     syncSidebarLead,
     syncLeadChips,
+    replaceKeepingDetails,
+    createRequestGate,
+    REFRESH_TIMEOUT_MS,
+    buildLeadChip,
+    refreshExistingChip,
+    formatStarted,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -449,9 +582,9 @@
   function buildToolRow(row) {
     const call = el('span', 'tm-call');
     call.append(el('strong', null, row.toolName), '(', el('span', 'tm-args', row.args), ')');
-    const head = el('div', 'tm-tool-head');
+    const head = el('summary', 'tm-tool-head');
     head.append(el('span', 'tm-mark', '⏺'), call);
-    const tool = el('div', 'tm-tool');
+    const tool = el('details', 'tm-tool');
     tool.appendChild(head);
     if (row.result !== null) {
       tool.appendChild(buildToolResult(row));
@@ -568,6 +701,7 @@
         }
         const node = buildRow(row, ctx);
         if (cached) {
+          if (cached.node.open === true) node.open = true;
           cached.node.replaceWith(node);
         } else {
           log.appendChild(node);
@@ -635,25 +769,17 @@
     };
   }
 
-  function bindStart(doc, labels) {
-    const toggle = doc.getElementById('chat-new-toggle');
+  function bindStart(doc, win, labels) {
     const form = doc.getElementById('chat-start');
     const banner = doc.getElementById('chat-start-error');
-    if (!toggle || !form || !banner) {
+    if (!form || !banner) {
       return;
     }
-    toggle.addEventListener('click', () => {
-      form.hidden = !form.hidden;
-      toggle.setAttribute('aria-expanded', String(!form.hidden));
-      if (!form.hidden && typeof form.scrollIntoView === 'function') {
-        form.scrollIntoView({ block: 'nearest' });
-      }
-    });
     form.addEventListener('submit', (event) => {
       event.preventDefault();
       const body = { project: form.elements.project.value, model: form.elements.model.value };
       postJson(form.getAttribute('action'), body)
-        .then((session) => root.location.assign(`/workspace?lead=${encodeURIComponent(session.id)}`))
+        .then((session) => win.location.assign(`${CHAT_HREF}${encodeURIComponent(session.id)}`))
         .catch((error) => showBanner(banner, errorLabel(labels, error.code)));
     });
   }
@@ -759,7 +885,7 @@
         ctx.sending = sending;
         applyControls(ctx);
       },
-      refreshContext: () => refreshContext(doc, win),
+      refreshContext: createRequestGate(() => refreshContext(doc, win)),
       dispatch: null,
     };
     const render = createLogRenderer(log, ctx);
@@ -817,6 +943,7 @@
       const response = await win.fetch(win.location.href, {
         credentials: 'same-origin',
         headers: { Accept: 'text/html' },
+        signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
       });
       if (!response.ok) {
         return;
@@ -843,13 +970,13 @@
   }
 
   function boot(doc, win) {
-    doc.addEventListener(LEADS_EVENT, (event) => syncLeadChips(doc, event.detail));
     const rootNode = doc.getElementById('chat-root');
     if (!rootNode) {
       return;
     }
     const config = readConfig(rootNode);
-    bindStart(doc, config.labels);
+    doc.addEventListener(LEADS_EVENT, (event) => syncLeadChips(doc, event.detail, config.labels));
+    bindStart(doc, win, config.labels);
     if (config.leadId !== '') {
       bindLead(doc, config, win);
     }

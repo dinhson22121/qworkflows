@@ -435,16 +435,24 @@ describe('B11 live sidebar state and context refresh', () => {
   });
 
   test('replaceContext swaps only chat-context children and preserves details open state', () => {
-    let replaced = null;
-    const current = { open: true, replaceChildren: (...nodes) => { replaced = nodes; } };
-    const next = { childNodes: ['audit-1', 'sub-1'] };
+    const current = {
+      childNodes: [],
+      details: [keyed('audit', true)],
+      isEqualNode: () => false,
+      querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
+      replaceChildren(...nodes) {
+        current.childNodes = nodes;
+        current.details = nodes.flatMap((node) => node.details ?? []);
+      },
+    };
+    const next = { childNodes: [{ details: [keyed('audit', false)] }, 'sub-1'] };
     const ok = chat.replaceContext(
       { getElementById: (id) => (id === 'chat-context' ? current : null) },
       { getElementById: (id) => (id === 'chat-context' ? next : null) },
     );
     assert.equal(ok, true);
-    assert.equal(current.open, true);
-    assert.deepEqual(replaced, ['audit-1', 'sub-1']);
+    assert.deepEqual(current.details.map((details) => details.open), [true]);
+    assert.equal(current.childNodes.length, 2);
   });
 
   test('eventLabel translates ready, turn_complete, legacy turn complete, and preserves unknown text', () => {
@@ -456,16 +464,61 @@ describe('B11 live sidebar state and context refresh', () => {
   });
 });
 
+function keyed(key, open) {
+  return { open, getAttribute: (name) => (name === 'data-details-key' ? key : null), id: '' };
+}
+
+describe('request gate and keyed details', () => {
+  test('a refresh never overlaps another and one queued event triggers exactly one more run', async () => {
+    let runs = 0;
+    let finish = null;
+    const run = chat.createRequestGate(() => new Promise((resolve) => { runs += 1; finish = resolve; }));
+
+    const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+    run();
+    run();
+    run();
+    await tick();
+    assert.equal(runs, 1);
+
+    finish();
+    await tick();
+    assert.equal(runs, 2);
+
+    finish();
+    await tick();
+    assert.equal(runs, 2);
+  });
+
+  test('formatStarted returns an empty string for a missing time', () => {
+    assert.equal(chat.formatStarted(null, 'en'), '');
+    assert.equal(chat.formatStarted('', 'vi'), '');
+  });
+});
+
 describe('live lead chips', () => {
-  function fakeChip(id, classes = [], project = 'demo') {
+  function fakeChip(id, classes = [], project = 'demo', state = 'idle') {
     const dot = { className: 'chat-dot is-idle' };
+    const meta = { textContent: `${project} · idle · 24/12/2026 22:54` };
+    const title = { textContent: project, attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } };
     const chip = {
-      attrs: { 'data-lead-id': id },
+      attrs: { 'data-lead-id': id, 'data-project': project, 'data-time': '24/12/2026 22:54', 'data-state': state, 'data-search': project },
+      title,
+      setAttribute(name, value) { this.attrs[name] = value; },
+      meta,
       classes: new Set(classes),
       dot,
+      meta,
+      state,
       classList: { contains: (name) => chip.classes.has(name) },
       getAttribute: (name) => chip.attrs[name] ?? null,
-      querySelector: (sel) => (sel === '.chat-dot' ? dot : null),
+      querySelector: (sel) => {
+        if (sel === '.chat-dot') return dot;
+        if (sel === '.chat-thread-meta') return meta;
+        if (sel === '.chat-thread-title') return title;
+        return null;
+      },
       contains: (node) => node === chip,
       remove: () => {},
       project,
@@ -476,15 +529,24 @@ describe('live lead chips', () => {
   function fakeDoc(chips, activeElement = null) {
     const bar = {
       children: chips,
-      querySelectorAll: () => bar.children.slice(),
-      prepend: (...nodes) => { bar.children.unshift(...nodes); },
+      querySelectorAll: (sel) => (sel.includes('chat-empty') ? [] : bar.children.slice()),
+      prepend: (...nodes) => {
+        bar.children = bar.children.filter((child) => !nodes.includes(child));
+        bar.children.unshift(...nodes);
+      },
+      insertBefore: (node, ref) => {
+        bar.children = bar.children.filter((child) => child !== node);
+        bar.children.splice(bar.children.indexOf(ref), 0, node);
+      },
     };
     chips.forEach((chip) => {
+      chip.parentNode = bar;
       chip.remove = () => { bar.children = bar.children.filter((other) => other !== chip); };
     });
     const doc = {
       activeElement,
-      querySelector: (sel) => (sel === '.chat-chips' ? bar : null),
+      documentElement: { lang: 'en' },
+      querySelector: (sel) => (sel === '.chat-thread-list[data-group="leads"]' ? bar : null),
       createElement: () => {
         const node = { className: '', attrs: {}, children: [], textContent: '' };
         node.setAttribute = (name, value) => { node.attrs[name] = value; };
@@ -502,6 +564,81 @@ describe('live lead chips', () => {
     assert.equal(chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'demo', state: 'waiting_approval' }]), true);
 
     assert.equal(chip.dot.className, 'chat-dot is-waiting');
+  });
+
+  test('refreshes the state text of an existing chip and keeps its project and start time', () => {
+    const chip = fakeChip('lead-1');
+    const { doc } = fakeDoc([chip]);
+
+    chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'demo', state: 'stopped' }], { 'chat.state.stopped': 'Đã dừng' });
+
+    assert.equal(chip.meta.textContent, 'demo · Đã dừng · 24/12/2026 22:54');
+  });
+
+  test('moves a lead that now waits for approval to the top of the list', () => {
+    const idle = fakeChip('lead-idle');
+    const other = fakeChip('lead-other');
+    const { doc, bar } = fakeDoc([idle, other]);
+
+    chat.syncLeadChips(doc, [
+      { id: 'lead-idle', project: 'demo', state: 'idle' },
+      { id: 'lead-other', project: 'demo', state: 'waiting_approval' },
+    ]);
+
+    assert.deepEqual(bar.children.map((chip) => chip.attrs['data-lead-id']), ['lead-other', 'lead-idle']);
+  });
+
+  test('replaces the first-message title and its search text once the lead has one', () => {
+    const chip = fakeChip('lead-1', [], 'projects');
+    const { doc } = fakeDoc([chip]);
+
+    chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'projects', state: 'busy', title: 'Review QES-142' }]);
+
+    assert.equal(chip.title.textContent, 'Review QES-142');
+    assert.equal(chip.title.attrs.title, 'Review QES-142');
+    assert.equal(chip.attrs['data-search'], 'review qes-142 projects');
+  });
+
+  test('replaceKeepingDetails keeps the details the user opened open after the refresh', () => {
+    const current = {
+      childNodes: [],
+      details: [keyed('audit', true), keyed('more-leads', false)],
+      isEqualNode: () => false,
+      querySelectorAll: (sel) => (sel === 'details' ? current.details : []),
+      replaceChildren(...nodes) {
+        current.childNodes = nodes;
+        current.details = nodes.flatMap((node) => node.details);
+      },
+    };
+    const next = { childNodes: [{ details: [keyed('more-leads', false), keyed('audit', false)] }] };
+
+    chat.replaceKeepingDetails(current, next);
+
+    assert.deepEqual(current.details.map((details) => [details.getAttribute('data-details-key'), details.open]), [['more-leads', false], ['audit', true]]);
+  });
+
+  test('keeps two waiting leads in order over repeated events without moving them again', () => {
+    const idle = fakeChip('lead-idle', [], 'demo', 'idle');
+    const first = fakeChip('lead-w1', [], 'demo', 'waiting_approval');
+    const second = fakeChip('lead-w2', [], 'demo', 'waiting_approval');
+    const { doc, bar } = fakeDoc([idle, first, second]);
+    let moves = 0;
+    const insert = bar.insertBefore;
+    bar.insertBefore = (node, ref) => { moves += 1; insert(node, ref); };
+    const leads = [
+      { id: 'lead-idle', project: 'demo', state: 'idle' },
+      { id: 'lead-w1', project: 'demo', state: 'waiting_approval' },
+      { id: 'lead-w2', project: 'demo', state: 'waiting_approval' },
+    ];
+
+    chat.syncLeadChips(doc, leads);
+    const afterFirst = bar.children.map((chip) => chip.attrs['data-lead-id']);
+    const movesAfterFirst = moves;
+    chat.syncLeadChips(doc, leads);
+
+    assert.deepEqual(afterFirst, ['lead-w1', 'lead-w2', 'lead-idle']);
+    assert.deepEqual(bar.children.map((chip) => chip.attrs['data-lead-id']), afterFirst);
+    assert.equal(moves, movesAfterFirst);
   });
 
   test('removes a chip whose lead is gone unless it is selected or focused', () => {
@@ -526,9 +663,9 @@ describe('live lead chips', () => {
     const [added] = bar.children;
     assert.equal(bar.children.length, 2);
     assert.equal(added.attrs['data-lead-id'], 'lead-2');
-    assert.equal(added.attrs.href, '/workspace?lead=lead-2');
-    assert.equal(added.children[0].className, 'chat-dot is-busy');
-    assert.equal(added.children[1].textContent, 'other');
+    assert.equal(added.attrs.href, '/chat?lead=lead-2');
+    assert.equal(added.children[0].children[0].className, 'chat-dot is-busy');
+    assert.equal(added.children[1].textContent, 'other · busy');
   });
 
   test('does nothing on a page without a chip bar', () => {
