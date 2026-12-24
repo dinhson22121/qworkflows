@@ -8,19 +8,10 @@
   const BADGE_ID = 'ws-filter-badge';
   const CLEAR_ID = 'ws-filter-clear';
   const SHORTCUT_ID = 'ws-shortcut';
-  const COMPANION_TOGGLE_ID = 'ws-companion-toggle';
-  const STAGE_SELECTOR = '.ws-stage';
-  const PAUSED_CLASS = 'is-paused';
-  const PAUSED_KEY = 'qw-companion-paused';
   const NEW_PARAM = 'new';
   const NEW_BUTTON_ID = 'chat-new-toggle';
   const ACTIVE_CLASS = 'is-active';
   const EMPTY_FILTER = Object.freeze({ query: '', status: '', family: '' });
-  const FIGURE_SELECTOR = '.ws-companion-figure';
-  const MOUNTED_CLASS = 'is-mounted';
-  const SUBTITLE_ID = 'ws-companion-subtitle';
-  const BUBBLE_ID = 'ws-companion-bubble';
-  const TALK_MS = 2000;
   const WAVE_SITUATIONS = Object.freeze(['waiting', 'finished']);
 
   function normalize(text) {
@@ -143,7 +134,6 @@
     if (kbd) {
       kbd.textContent = shortcutLabel(env.navigator?.platform, { mac: kbd.dataset.labelMac, other: kbd.dataset.labelOther });
     }
-    watchCompanion(env, doc, bindCompanion(env, doc));
     bindNewLeadParam(env, doc);
     const observer = new env.MutationObserver(apply);
     observer.observe(live, { childList: true, subtree: true });
@@ -151,102 +141,8 @@
     return observer;
   }
 
-  function parseLabels(text) {
-    try {
-      return JSON.parse(text ?? '');
-    } catch {
-      return null;
-    }
-  }
-
   function nextWave(previous, current) {
     return current !== previous && WAVE_SITUATIONS.includes(current);
-  }
-
-  function bindCompanion(env, doc) {
-    const toggle = doc.getElementById(COMPANION_TOGGLE_ID);
-    const stage = toggle?.closest(STAGE_SELECTOR);
-    if (!toggle || !stage) return null;
-    const figure = doc.querySelector(FIGURE_SELECTOR);
-    const storage = env.localStorage;
-    const reduced = env.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    let paused = nextPaused(storage?.getItem(PAUSED_KEY) ?? null, reduced);
-    const render = () => {
-      stage.classList.toggle(PAUSED_CLASS, paused);
-      toggle.setAttribute('aria-pressed', String(paused));
-      toggle.setAttribute('aria-label', paused ? toggle.dataset.labelPlay : toggle.dataset.labelPause);
-    };
-    const setPaused = (next) => {
-      paused = next;
-      storage?.setItem(PAUSED_KEY, paused ? '1' : '0');
-      render();
-    };
-    render();
-    toggle.addEventListener('click', () => setPaused(!paused));
-    const labels = parseLabels(figure?.dataset.labels);
-    const mounts = env.QWCompanion3D && figure && labels ? createMount(env, figure, toggle, labels, reduced, () => paused, setPaused) : null;
-    if (mounts) mounts.mount();
-    return mounts;
-  }
-
-  function situationOf(doc) {
-    return doc.querySelector('#ws-companion-subtitle [data-situation]')?.dataset.situation ?? '';
-  }
-
-  function watchCompanion(env, doc, companion) {
-    const subtitle = doc.getElementById(SUBTITLE_ID);
-    const bubble = doc.getElementById(BUBBLE_ID);
-    if (!subtitle || !bubble || !env.MutationObserver) return;
-    let situation = situationOf(doc);
-    let text = bubble.textContent.trim();
-    let talkTimer = null;
-    const react = () => {
-      const nextSituation = situationOf(doc);
-      if (nextWave(situation, nextSituation)) companion?.wave();
-      situation = nextSituation;
-      const nextText = bubble.textContent.trim();
-      if (nextText === text) return;
-      text = nextText;
-      companion?.talk(true);
-      clearTimeout(talkTimer);
-      talkTimer = setTimeout(() => companion?.talk(false), TALK_MS);
-    };
-    const observer = new env.MutationObserver(react);
-    observer.observe(subtitle, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['data-situation'] });
-    observer.observe(bubble, { childList: true, subtree: true, characterData: true });
-  }
-
-  function createMount(env, figure, toggle, labels, reduced, isPaused, setPaused) {
-    let controller = null;
-    const mount = () => {
-      controller = env.QWCompanion3D.mountCompanion(figure, {
-        modelUrl: figure.dataset.modelUrl,
-        labels,
-        reducedMotion: reduced,
-        paused: isPaused(),
-        onPausedChange: setPaused,
-        onReady(ready) {
-          controller = ready;
-          figure.classList.add(MOUNTED_CLASS);
-          toggle.hidden = true;
-        },
-        onError() {
-          controller = null;
-          figure.classList.remove(MOUNTED_CLASS);
-          toggle.hidden = false;
-        },
-      });
-    };
-    const dispose = () => {
-      controller?.dispose();
-      controller = null;
-      figure.classList.remove(MOUNTED_CLASS);
-    };
-    env.addEventListener?.('pagehide', dispose);
-    env.addEventListener?.('pageshow', (event) => {
-      if (event.persisted && controller === null) mount();
-    });
-    return { mount, wave: () => controller?.wave(), talk: (active) => controller?.setTalking(active) };
   }
 
   function bindNewLeadParam(env, doc) {
