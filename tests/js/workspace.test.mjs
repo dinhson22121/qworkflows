@@ -150,10 +150,9 @@ describe('bind', () => {
       querySelectorAll: () => [],
       addEventListener: (type, handler) => { listeners[type] = handler; },
     };
-    class FakeObserver { constructor() {} observe() {} }
     const event = { key: 'k', metaKey: true, prevented: false, preventDefault() { this.prevented = true; } };
 
-    workspace.bind({ document: doc, MutationObserver: FakeObserver, navigator: { platform: 'MacIntel' }, location: { search: '' } });
+    workspace.bind({ document: doc, navigator: { platform: 'MacIntel' }, location: { search: '' } });
     listeners.keydown(event);
 
     assert.equal(event.prevented, true);
@@ -174,12 +173,37 @@ describe('filter toggle click', () => {
       querySelectorAll: () => [],
       addEventListener: (type, handler) => { listeners[type] = handler; },
     };
-    class FakeObserver { observe() {} }
 
-    workspace.bind({ document: doc, MutationObserver: FakeObserver, navigator: { platform: 'MacIntel' }, location: { search: '' } });
+    workspace.bind({ document: doc, navigator: { platform: 'MacIntel' }, location: { search: '' } });
     listeners.click({ target: icon });
 
     assert.equal(menu.hidden, false);
+  });
+});
+
+describe('filter across live refreshes', () => {
+  test('re-applies the active filter when a refresh re-renders the rows', () => {
+    const listeners = {};
+    const rows = [
+      { dataset: { search: 'alpha', tone: '', family: '' }, classList: fakeClassList() },
+      { dataset: { search: 'beta', tone: '', family: '' }, classList: fakeClassList() },
+    ];
+    const input = { value: '', addEventListener(type, handler) { this.onInput = handler; } };
+    const elements = { 'agent-search': input, live: { childList: true } };
+    const doc = {
+      getElementById: (id) => elements[id] ?? null,
+      querySelectorAll: (selector) => (selector === '.ws-agent' ? rows : []),
+      addEventListener: (type, handler) => { listeners[type] = handler; },
+    };
+
+    workspace.bind({ document: doc, navigator: { platform: 'MacIntel' }, location: { search: '' } });
+    input.value = 'alpha';
+    input.onInput();
+    rows.forEach((row) => row.classList.classes.delete('is-hidden'));
+    listeners['qw:refreshed']();
+
+    assert.equal(rows[0].classList.classes.has('is-hidden'), false);
+    assert.equal(rows[1].classList.classes.has('is-hidden'), true);
   });
 });
 

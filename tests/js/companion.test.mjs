@@ -46,7 +46,7 @@ describe('companion mountCard and bindAll', () => {
     let mountedOpts = null;
     let waved = 0;
     const talking = [];
-    const observers = [];
+    const docListeners = [];
     const stage = { classList: fakeClassList() };
     const figure = {
       classList: fakeClassList(),
@@ -75,18 +75,16 @@ describe('companion mountCard and bindAll', () => {
         return null;
       },
     };
-    class FakeObserver {
-      constructor(cb) { this.cb = cb; observers.push(this); }
-      observe() {}
-    }
     const ctrl = {
       wave() { waved += 1; },
       setTalking(v) { talking.push(v); },
       dispose() {},
     };
     const env = {
-      document: { querySelectorAll: () => [card] },
-      MutationObserver: FakeObserver,
+      document: {
+        querySelectorAll: () => [card],
+        addEventListener: (type, fn) => docListeners.push({ type, fn }),
+      },
       QWCompanion3D: {
         mountCompanion(el, opts) {
           assert.equal(el, figure);
@@ -105,7 +103,7 @@ describe('companion mountCard and bindAll', () => {
 
     sitEl.dataset.situation = 'waiting';
     bubble.textContent = 'Need approval';
-    observers[0].cb();
+    docListeners.find((listener) => listener.type === 'qw:refreshed').fn();
     assert.equal(waved, 1);
     assert.equal(talking[0], true);
   });

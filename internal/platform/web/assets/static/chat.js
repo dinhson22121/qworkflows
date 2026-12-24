@@ -10,6 +10,7 @@
   const JSON_MEDIA_TYPE = /^application\/json\s*(;|$)/i;
   const DECISION_PREFIX = 'chat.decision.';
   const STATE_PREFIX = 'chat.state.';
+  const patch = root.QWPatch ?? (typeof require === 'function' ? require('./patch.js') : null);
   const ERROR_PREFIX = 'chat.error.';
   const EVENT_LABEL_PREFIX = 'chat.event.';
   const KEY_ERROR_GENERIC = 'chat.error.generic';
@@ -299,34 +300,20 @@
     if (!current || !next) {
       return false;
     }
-    replaceKeepingDetails(current, next);
-    replaceAuditRegion(currentDoc, nextDoc);
-    return true;
+    const changes = [
+      replaceKeepingDetails(current, next),
+      replaceAuditRegion(currentDoc, nextDoc),
+    ];
+    return changes.includes(true);
   }
 
   function replaceAuditRegion(currentDoc, nextDoc) {
-    replaceKeepingDetails(currentDoc.getElementById(AUDIT_REGION_ID), nextDoc.getElementById(AUDIT_REGION_ID));
-  }
-
-  function detailsKeyOf(details) {
-    return details.getAttribute('data-details-key') || details.id || '';
-  }
-
-  function openDetailsKeys(node) {
-    return new Set(
-      Array.from(node.querySelectorAll('details'))
-        .filter((details) => details.open === true && detailsKeyOf(details) !== '')
-        .map(detailsKeyOf),
-    );
+    return replaceKeepingDetails(currentDoc.getElementById(AUDIT_REGION_ID), nextDoc.getElementById(AUDIT_REGION_ID));
   }
 
   function replaceKeepingDetails(current, next) {
-    if (!current || !next || current.isEqualNode(next)) return;
-    const openKeys = openDetailsKeys(current);
-    current.replaceChildren(...Array.from(next.childNodes));
-    Array.from(current.querySelectorAll('details'))
-      .filter((details) => openKeys.has(detailsKeyOf(details)))
-      .forEach((details) => { details.open = true; });
+    if (!current || !next) return false;
+    return patch.patchChildren(current, next) > 0;
   }
 
   function createRequestGate(task) {
@@ -949,7 +936,9 @@
         return;
       }
       const nextDoc = new win.DOMParser().parseFromString(await response.text(), 'text/html');
-      replaceContext(doc, nextDoc);
+      if (replaceContext(doc, nextDoc)) {
+        patch.announceRefresh(doc, win.CustomEvent);
+      }
     } catch {
       return;
     }

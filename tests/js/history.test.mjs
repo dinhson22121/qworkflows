@@ -139,3 +139,30 @@ test('handleCopy writes session id to clipboard and updates button label', async
   resetFn();
   assert.equal(btn.textContent, 'Copy Session ID');
 });
+
+test('an open group stays open when a refresh re-renders its rows', () => {
+  const listeners = {};
+  const btn = fakeElement({ 'data-group-toggle': 'group:1', 'aria-expanded': 'false' });
+  const child = fakeElement({ 'data-parent-group': 'group:1', hidden: true });
+  const live = {
+    querySelectorAll(sel) {
+      if (sel === '[data-group-toggle]') return [btn];
+      if (sel === '[data-parent-group]') return [child];
+      return [];
+    },
+  };
+  const doc = {
+    getElementById(id) { return id === 'live' ? live : null; },
+    addEventListener(type, handler) { listeners[type] = handler; },
+  };
+  const ctrl = createHistoryController({ document: doc });
+  ctrl.start();
+  ctrl.toggleGroup(btn);
+
+  btn.setAttribute('aria-expanded', 'false');
+  child.hidden = true;
+  listeners['qw:refreshed']();
+
+  assert.equal(btn.getAttribute('aria-expanded'), 'true');
+  assert.equal(child.hidden, false);
+});

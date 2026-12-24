@@ -1,5 +1,6 @@
 (function (root) {
   const LIVE_ID = 'live';
+  const REFRESHED_EVENT = 'qw:refreshed';
   const FORM_ID = 'hist-filter-form';
   const COPIED_RESET_MS = 1800;
 
@@ -80,9 +81,7 @@
 
     function refreshLiveInPlace() {
       if (typeof env.QWLive?.refreshLive === 'function') {
-        return Promise.resolve(env.QWLive.refreshLive(env)).then(() => {
-          applyGroupState(doc.getElementById(LIVE_ID));
-        });
+        return Promise.resolve(env.QWLive.refreshLive(env));
       }
       return Promise.reject(new Error('live refresh unavailable'));
     }
@@ -180,11 +179,7 @@
     }
 
     function observeLive() {
-      const live = doc.getElementById(LIVE_ID);
-      if (!live || typeof env.MutationObserver !== 'function') return null;
-      const observer = new env.MutationObserver(() => applyGroupState(live));
-      observer.observe(live, { childList: true });
-      return observer;
+      doc.addEventListener(REFRESHED_EVENT, () => applyGroupState(doc.getElementById(LIVE_ID)));
     }
 
     function start() {

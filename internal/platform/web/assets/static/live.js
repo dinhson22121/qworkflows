@@ -1,6 +1,7 @@
 (function (root) {
-  const THROTTLE_MS = 300;
+  const THROTTLE_MS = 1000;
   const TICKER_MS = 1000;
+  const REFRESH_TIMEOUT_MS = 10000;
   const STREAM_URL = '/api/events';
   const LIVE_ID = 'live';
   const INDICATOR_ID = 'live-indicator';
@@ -9,6 +10,7 @@
   const HTML_ACCEPT = 'text/html';
   const LOGIN_PATH = '/login';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];
+  const patch = root.QWPatch ?? (typeof require === 'function' ? require('./patch.js') : null);
 
   function createRefreshScheduler(task, opts) {
     const {
@@ -142,94 +144,15 @@
   }
 
   function refreshRequest(href) {
-    return [href, { credentials: 'same-origin', headers: { Accept: HTML_ACCEPT } }];
+    return [href, {
+      credentials: 'same-origin',
+      headers: { Accept: HTML_ACCEPT },
+      signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
+    }];
   }
 
   function parseHtml(parser, html) {
     return parser.parseFromString(html, 'text/html');
-  }
-
-  function openDetailsKeys(container) {
-    const keys = new Set();
-    if (typeof container.querySelectorAll !== 'function') {
-      return keys;
-    }
-    container.querySelectorAll('details[data-details-key]').forEach((el) => {
-      if (el.open) {
-        keys.add(el.getAttribute('data-details-key'));
-      }
-    });
-    return keys;
-  }
-
-  function restoreOpenDetails(container, keys) {
-    if (keys.size === 0 || typeof container.querySelectorAll !== 'function') {
-      return;
-    }
-    container.querySelectorAll('details[data-details-key]').forEach((el) => {
-      if (keys.has(el.getAttribute('data-details-key'))) {
-        el.open = true;
-      }
-    });
-  }
-
-  function captureScroll(container) {
-    const state = {
-      top: container.scrollTop ?? 0,
-      left: container.scrollLeft ?? 0,
-      children: new Map(),
-    };
-    if (typeof container.querySelectorAll === 'function') {
-      container.querySelectorAll('[id], [data-scroll-key]').forEach((el) => {
-        if ((el.scrollTop ?? 0) === 0 && (el.scrollLeft ?? 0) === 0) {
-          return;
-        }
-        const key = el.id ? `#${el.id}` : `s:${el.getAttribute('data-scroll-key')}`;
-        state.children.set(key, { top: el.scrollTop, left: el.scrollLeft });
-      });
-    }
-    return state;
-  }
-
-  function restoreScroll(container, state) {
-    if (state.top !== 0 || container.scrollTop !== undefined) {
-      container.scrollTop = state.top;
-    }
-    if (state.left !== 0 || container.scrollLeft !== undefined) {
-      container.scrollLeft = state.left;
-    }
-    if (state.children.size === 0 || typeof container.querySelectorAll !== 'function') {
-      return;
-    }
-    container.querySelectorAll('[id], [data-scroll-key]').forEach((el) => {
-      const key = el.id ? `#${el.id}` : `s:${el.getAttribute('data-scroll-key')}`;
-      const saved = state.children.get(key);
-      if (saved) {
-        el.scrollTop = saved.top;
-        el.scrollLeft = saved.left;
-      }
-    });
-  }
-
-  function focusKeyOf(el) {
-    if (!el) return null;
-    if (el.id) return { kind: 'id', value: el.id };
-    const getAttr = typeof el.getAttribute === 'function' ? (k) => el.getAttribute(k) : () => null;
-    const focusKey = getAttr('data-focus-key');
-    if (focusKey) return { kind: 'focusKey', value: focusKey };
-    const detailsKey = getAttr('data-details-key');
-    if (detailsKey) return { kind: 'detailsKey', value: detailsKey };
-    if (el.tagName === 'SUMMARY' && el.parentElement) {
-      const parentKey = typeof el.parentElement.getAttribute === 'function'
-        ? el.parentElement.getAttribute('data-details-key')
-        : null;
-      if (parentKey) return { kind: 'summary', value: parentKey };
-    }
-    const href = getAttr('href');
-    if (href) return { kind: 'href', tag: el.tagName, value: href };
-    const name = getAttr('name');
-    if (name) return { kind: 'name', tag: el.tagName, value: name };
-    return null;
   }
 
   function captureFocus(doc, container) {
@@ -237,48 +160,18 @@
     if (!active || typeof container.contains !== 'function' || !container.contains(active)) {
       return null;
     }
-    const key = focusKeyOf(active);
-    if (!key) return null;
     return {
-      key,
+      node: active,
       selectionStart: typeof active.selectionStart === 'number' ? active.selectionStart : null,
       selectionEnd: typeof active.selectionEnd === 'number' ? active.selectionEnd : null,
     };
   }
 
-  function findFocusTarget(doc, container, key) {
-    if (key.kind === 'id') {
-      const el = doc.getElementById(key.value);
-      return el && container.contains(el) ? el : null;
-    }
-    if (typeof container.querySelectorAll !== 'function') {
-      return null;
-    }
-    const list = container.querySelectorAll('[data-focus-key], [data-details-key], summary, [href], [name]');
-    for (const el of list) {
-      const candidate = focusKeyOf(el);
-      if (candidate && candidate.kind === key.kind && candidate.value === key.value && candidate.tag === key.tag) {
-        return el;
-      }
-    }
-    return null;
-  }
-
-  function restoreFocus(doc, container, saved) {
-    if (!saved) return;
-    const target = findFocusTarget(doc, container, saved.key);
-    if (!target || typeof target.focus !== 'function') return;
-    try {
-      target.focus({ preventScroll: true });
-    } catch {
-      target.focus();
-    }
-    if (saved.selectionStart !== null && typeof target.setSelectionRange === 'function') {
-      try {
-        target.setSelectionRange(saved.selectionStart, saved.selectionEnd ?? saved.selectionStart);
-      } catch {
-        return;
-      }
+  function restoreFocus(doc, saved) {
+    if (!saved || doc.activeElement === saved.node || !saved.node.isConnected) return;
+    saved.node.focus({ preventScroll: true });
+    if (saved.selectionStart !== null && typeof saved.node.setSelectionRange === 'function') {
+      saved.node.setSelectionRange(saved.selectionStart, saved.selectionEnd ?? saved.selectionStart);
     }
   }
 
@@ -288,32 +181,30 @@
     if (!current || !next) {
       return false;
     }
-    const opened = openDetailsKeys(current);
-    const scroll = captureScroll(current);
     const focus = captureFocus(currentDoc, current);
-    restoreOpenDetails(next, opened);
-    current.replaceChildren(...Array.from(next.childNodes));
-    restoreScroll(current, scroll);
-    restoreFocus(currentDoc, current, focus);
-    return true;
+    const operations = patch.patchChildren(current, next);
+    restoreFocus(currentDoc, focus);
+    return operations > 0;
   }
 
   function syncIndicator(currentDoc, nextDoc) {
     const current = currentDoc.getElementById(INDICATOR_ID);
     const next = nextDoc.getElementById(INDICATOR_ID);
-    if (current && next) {
-      current.textContent = next.textContent;
+    if (!current || !next || current.textContent === next.textContent) {
+      return false;
     }
+    current.textContent = next.textContent;
+    return true;
+  }
+
+  function syncRegion(currentDoc, nextDoc, id) {
+    const current = currentDoc.getElementById(id);
+    const next = nextDoc.getElementById(id);
+    return Boolean(current && next) && patch.patchChildren(current, next) > 0;
   }
 
   function syncRegions(currentDoc, nextDoc) {
-    SYNCED_REGION_IDS.forEach((id) => {
-      const current = currentDoc.getElementById(id);
-      const next = nextDoc.getElementById(id);
-      if (current && next && !current.isEqualNode(next)) {
-        current.replaceChildren(...Array.from(next.childNodes));
-      }
-    });
+    return SYNCED_REGION_IDS.map((id) => syncRegion(currentDoc, nextDoc, id)).includes(true);
   }
 
   function setOffline(indicator, offline) {
@@ -333,11 +224,17 @@
       throw new Error('refresh redirected to login');
     }
     const nextDoc = parseHtml(new env.DOMParser(), await response.text());
-    if (!replaceLive(env.document, nextDoc)) {
+    if (!nextDoc.getElementById(LIVE_ID)) {
       throw new Error('refresh response has no live region');
     }
-    syncIndicator(env.document, nextDoc);
-    syncRegions(env.document, nextDoc);
+    const changed = [
+      replaceLive(env.document, nextDoc),
+      syncIndicator(env.document, nextDoc),
+      syncRegions(env.document, nextDoc),
+    ].includes(true);
+    if (changed) {
+      patch.announceRefresh(env.document, env.CustomEvent);
+    }
     tickDurations(env.document, (env.nowFn ?? Date.now)());
   }
 
