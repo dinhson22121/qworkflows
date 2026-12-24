@@ -173,7 +173,7 @@
   "chat.decision.auto_allow": "Auto-allowed",
   "chat.decision.auto_deny": "Auto-denied",
   "chat.decision.timeout": "Approval timed out",
-  "chat.decision.cancelled": "Cancelled",
+  "chat.decision.cancelled": "Stopped",
   "chat.audit.outcome.allow": "Allowed",
   "chat.audit.outcome.deny": "Denied",
   "chat.audit.outcome.auto_allow": "Auto-allowed",

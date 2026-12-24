@@ -173,7 +173,7 @@
   "chat.decision.auto_allow": "Tự động cho phép",
   "chat.decision.auto_deny": "Tự động từ chối",
   "chat.decision.timeout": "Hết thời gian duyệt",
-  "chat.decision.cancelled": "Đã huỷ",
+  "chat.decision.cancelled": "Đã dừng",
   "chat.audit.outcome.allow": "Cho phép",
   "chat.audit.outcome.deny": "Từ chối",
   "chat.audit.outcome.auto_allow": "Tự cho phép",

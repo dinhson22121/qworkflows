@@ -1172,6 +1172,7 @@
       stream.addEventListener(EVENT_END, () => {
         state.finished = true;
         halt();
+        ctx.settle?.();
       });
       stream.addEventListener('error', () => fail(stream));
     };
