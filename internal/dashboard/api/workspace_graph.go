@@ -15,6 +15,9 @@ const (
 	graphRadiusX        = 165.0
 	graphRadiusY        = 118.0
 	graphMaxNodes       = 12
+	graphDualRingMin    = 7
+	graphOuterScale     = 1.16
+	graphInnerScale     = 0.70
 	graphStartAngle     = -math.Pi / 2
 	graphBelowThreshold = 0.2
 	graphPillTop        = -11.0
@@ -64,7 +67,7 @@ func workspaceGraphViews(page web.Page, graph application.Graph) workspaceGraphV
 }
 
 func graphNodeFor(page web.Page, index, count int, node application.GraphNode) graphNodeView {
-	x, y, sine := placeOnRing(index, count)
+	x, y, sine := placeNode(index, count)
 	label := typeLabel(page, node.Type)
 	width := pillWidth(label)
 	typeY := graphTypeAbove
@@ -90,6 +93,19 @@ func nodeActivity(page web.Page, node application.GraphNode) string {
 		return page.T(keyStatusFinished)
 	}
 	return page.T(keyActivityPrefix + node.Activity.Kind)
+}
+
+func placeNode(index, count int) (x, y, sine float64) {
+	x, y, sine = placeOnRing(index, count)
+	if count >= graphDualRingMin {
+		scale := graphOuterScale
+		if index%2 == 1 {
+			scale = graphInnerScale
+		}
+		x = graphCenterX + (x-graphCenterX)*scale
+		y = graphCenterY + (y-graphCenterY)*scale
+	}
+	return x, y, sine
 }
 
 func placeOnRing(index, count int) (x, y, sine float64) {

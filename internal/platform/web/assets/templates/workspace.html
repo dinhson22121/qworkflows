@@ -60,7 +60,9 @@
           <h2 id="h-topo" class="qw-panel-title">{{call .T "ws.graph.title"}}</h2>
           <span class="ws-muted ws-small">{{call .T "ws.graph.sub"}}</span>
         </div>
-        <svg class="ws-graph-svg" viewBox="0 0 460 330" role="img" aria-label="{{call .T "ws.graph.label"}}">
+        <svg class="ws-graph-svg" viewBox="-80 -40 620 410" role="img" aria-label="{{call .T "ws.graph.label"}}">
+          <ellipse class="ws-orbit" cx="{{.Graph.CX}}" cy="{{.Graph.CY}}" rx="192" ry="136"></ellipse>
+          <ellipse class="ws-orbit ws-orbit-inner" cx="{{.Graph.CX}}" cy="{{.Graph.CY}}" rx="115" ry="82"></ellipse>
           {{range .Graph.Nodes}}<line class="ws-flow" x1="{{$.Graph.CX}}" y1="{{$.Graph.CY}}" x2="{{.X}}" y2="{{.Y}}"></line>{{end}}
           <circle class="ws-halo" cx="{{.Graph.CX}}" cy="{{.Graph.CY}}" r="34"></circle>
           <circle class="ws-lead {{.Graph.LeadClass}}" cx="{{.Graph.CX}}" cy="{{.Graph.CY}}" r="24"></circle>
