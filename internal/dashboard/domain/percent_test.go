@@ -29,3 +29,31 @@ func TestPercentRoundsToNearestWholeNumber(t *testing.T) {
 		})
 	}
 }
+
+func TestLargestRemainderPercentsSumsToHundred(t *testing.T) {
+	tests := []struct {
+		name  string
+		parts []int64
+		want  []int
+	}{
+		{name: "empty", parts: nil, want: []int{}},
+		{name: "all zeros", parts: []int64{0, 0}, want: []int{0, 0}},
+		{name: "single item", parts: []int64{42}, want: []int{100}},
+		{name: "three equal", parts: []int64{1, 1, 1}, want: []int{34, 33, 33}},
+		{name: "two dominant and tiny", parts: []int64{4400000, 340100, 500}, want: []int{93, 7, 0}},
+		{name: "tie breaks by larger value then index", parts: []int64{1, 1, 2}, want: []int{25, 25, 50}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := domain.LargestRemainderPercents(tt.parts)
+			if len(got) != len(tt.want) {
+				t.Fatalf("len = %d, want %d", len(got), len(tt.want))
+			}
+			for i := range tt.want {
+				if got[i] != tt.want[i] {
+					t.Errorf("idx %d = %d, want %d (full=%v)", i, got[i], tt.want[i], got)
+				}
+			}
+		})
+	}
+}
