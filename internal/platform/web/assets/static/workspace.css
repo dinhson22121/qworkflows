@@ -195,6 +195,7 @@
 }
 
 .ws-companion {
+  --c3d-reserve-bottom: 44px;
   grid-area: companion;
 }
 

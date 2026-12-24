@@ -20,7 +20,8 @@
   maxPitch: 0.35,
   dragSensitivity: 0.008,
   keyRotateStep: 0.12,
-  alignX: 0.21,
+  alignX: 0,
+  frameHeadTopRatio: 0.36,
   cameraFov: 26,
   waveDurationSec: 1.4,
   blinkPeriodSec: 4.2,
@@ -99,10 +100,11 @@
     spineSwayZ: Math.sin(t * 0.85) * 0.02,
     headYaw: Math.sin(t * 0.55) * 0.055,
     headPitch: Math.sin(t * 1.1) * 0.02,
-    leftArmZ: -1.24 - Math.sin(t * 0.9) * 0.025,
-    rightArmZ: 1.24 + Math.sin(t * 0.9) * 0.025,
-    leftLowerArmY: -0.22,
-    rightLowerArmY: 0.22,
+    leftArmZ: -1.1 - Math.sin(t * 0.9) * 0.025,
+    rightArmZ: 1.1 + Math.sin(t * 0.9) * 0.025,
+    leftLowerArmY: -0.5,
+    rightLowerArmY: 0.5,
+    weightX: Math.sin(t * 0.45) * 0.01,
   };
   }
 
@@ -284,26 +286,30 @@
   return { topWrap, bottomWrap, toggleBtn };
   }
 
-  function frameCompanion(engine, vrm, camera) {
+  function frameForBody({ headTopY, hipsY, centerX, centerZ, fov, viewHeightPx = 1, reservePx = 0 }) {
+  const bodyHeight = Math.max(headTopY - hipsY, 0.3);
+  const reserve = Math.min(Math.max(reservePx / Math.max(viewHeightPx, 1), 0), 0.4);
+  const visibleH = bodyHeight / (1 - DEFAULTS.frameHeadTopRatio - reserve);
+  const tanHalf = Math.tan((fov * Math.PI) / 360);
+  return {
+    targetX: centerX,
+    targetY: hipsY - reserve * visibleH + visibleH / 2,
+    targetZ: centerZ,
+    baseDistance: Math.max(visibleH / (2 * tanHalf), 0.85),
+  };
+  }
+
+  function bodyMeasures(engine, vrm) {
   const box = new engine.Box3().setFromObject(vrm.scene);
-  const size = box.getSize(new engine.Vector3());
   const center = box.getCenter(new engine.Vector3());
   const hips = vrm.humanoid?.getNormalizedBoneNode('hips');
   const hipsPos = new engine.Vector3();
-  let hipsY = box.min.y + size.y * 0.5;
+  let hipsY = box.min.y + box.getSize(new engine.Vector3()).y * 0.5;
   if (hips) {
     hips.getWorldPosition(hipsPos);
     hipsY = hipsPos.y;
   }
-  const halfHeight = Math.max(box.max.y - hipsY, size.y * 0.48);
-  const headroom = halfHeight * 0.14;
-  const focusY = hipsY + halfHeight * 0.52 + headroom * 0.35;
-  const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
-  const baseDistance = Math.max(((halfHeight + headroom) * 0.52) / tanHalf, 0.85);
-  camera.near = 0.05;
-  camera.far = 20;
-  camera.updateProjectionMatrix();
-  return { targetX: center.x, targetY: focusY, targetZ: center.z, baseDistance, halfHeight };
+  return { headTopY: box.max.y, hipsY, centerX: center.x, centerZ: center.z };
   }
 
   function setBoneRot(vrm, name, x, y, z) {
@@ -314,12 +320,12 @@
   bone.rotation.set(x, y, z);
   }
 
-  function applyPose(vrm, elapsedSec, waveStartSec, talking) {
+  function applyPose(vrm, elapsedSec, waveStartSec, talking, gesturePose = NO_GESTURE) {
   const idle = computeIdlePose(elapsedSec);
   const wave = waveStartSec === null ? NO_WAVE : computeWavePose(elapsedSec - waveStartSec);
   setBoneRot(vrm, 'spine', 0, 0, idle.spineSwayZ);
   setBoneRot(vrm, 'chest', idle.chestPitch, 0, 0);
-  setBoneRot(vrm, 'head', idle.headPitch, idle.headYaw, 0);
+  setBoneRot(vrm, 'head', idle.headPitch + gesturePose.pitch, idle.headYaw, gesturePose.roll);
   setBoneRot(vrm, 'leftUpperArm', 0, 0, idle.leftArmZ);
   setBoneRot(vrm, 'leftLowerArm', 0, idle.leftLowerArmY, 0);
   if (wave.active) {
@@ -345,6 +351,7 @@
     setBoneRot(vrm, 'rightHand', 0, 0, 0);
   }
   vrm.scene.position.y = idle.breathY;
+  vrm.scene.position.x = idle.weightX;
   const em = vrm.expressionManager;
   if (em) {
     em.setValue('happy', DEFAULTS.smileWeight);
@@ -378,6 +385,8 @@
     }
   });
   }
+
+  const NO_GESTURE = Object.freeze({ pitch: 0, roll: 0 });
 
   function hasCommandModifier(ev) {
   return Boolean(ev.ctrlKey || ev.metaKey || ev.altKey);
@@ -430,6 +439,8 @@
   let pitch = 0;
   let elapsedSec = 0;
   let waveStartSec = null;
+  let gesture = root.QWCompanionMotion.initialGesture();
+  const random = typeof options.random === 'function' ? options.random : Math.random;
   let rafId = null;
   let lastTickMs = null;
   let renderer = null;
@@ -438,7 +449,7 @@
   let pivot = null;
   let vrm = null;
   let engine = null;
-  let framing = null;
+  let body = null;
   let resizeObserver = null;
   let intersectionObserver = null;
   let dragging = false;
@@ -482,16 +493,27 @@
     ? options.alignX
     : DEFAULTS.alignX;
 
+  function reservePx() {
+    const value = win.getComputedStyle?.(stage).getPropertyValue('--c3d-reserve-bottom');
+    return Number.parseFloat(value) || 0;
+  }
+
   function applyCamera() {
-    if (!camera || !framing) {
+    if (!camera || !body) {
       return;
     }
-    const dist = framing.baseDistance / zoom;
+    const frame = frameForBody({
+      ...body,
+      fov: camera.fov,
+      viewHeightPx: stage.clientHeight,
+      reservePx: reservePx(),
+    });
+    const dist = frame.baseDistance / zoom;
     const visH = 2 * dist * Math.tan((camera.fov * Math.PI) / 360);
     const visW = visH * (camera.aspect || 1);
     const shiftX = -visW * alignX;
-    camera.position.set(framing.targetX + shiftX, framing.targetY, framing.targetZ + dist);
-    camera.lookAt(framing.targetX + shiftX, framing.targetY, framing.targetZ);
+    camera.position.set(frame.targetX + shiftX, frame.targetY, frame.targetZ + dist);
+    camera.lookAt(frame.targetX + shiftX, frame.targetY, frame.targetZ);
   }
 
   function applyOrbit() {
@@ -575,7 +597,9 @@
     const dt = lastTickMs === null ? 0 : Math.min((nowMs - lastTickMs) / 1000, 0.1);
     lastTickMs = nowMs;
     elapsedSec += dt;
-    const stillWaving = applyPose(vrm, elapsedSec, waveStartSec, talking);
+    const motion = root.QWCompanionMotion;
+    gesture = motion.stepGesture(gesture, { nowSec: elapsedSec, random, talking, allowed: !reducedMotion });
+    const stillWaving = applyPose(vrm, elapsedSec, waveStartSec, talking, motion.gesturePoseAt(gesture, elapsedSec));
     if (!stillWaving && waveStartSec !== null) {
       waveStartSec = null;
     }
@@ -829,7 +853,7 @@
       for (let i = 0; i < 12; i++) {
         vrm.update(0.016);
       }
-      framing = frameCompanion(engine, vrm, camera);
+      body = bodyMeasures(engine, vrm);
       applyOrbit();
       applyCamera();
       applyResize();
@@ -861,6 +885,7 @@
     hasCommandModifier,
     frameRateFor,
     sizeChanged,
+    frameForBody,
     mountCompanion,
   };
 

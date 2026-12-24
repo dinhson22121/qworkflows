@@ -936,9 +936,8 @@
 }
 
 .chat-side .qw-companion-bubble {
-  top: 12px;
-  left: 12px;
-  max-width: 44%;
+  top: 10px;
+  max-width: 66%;
   font-size: 12px;
 }
 
@@ -947,7 +946,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  left: 42%;
+  left: 0;
   width: auto;
   height: auto;
 }

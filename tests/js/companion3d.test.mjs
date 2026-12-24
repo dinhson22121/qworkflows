@@ -70,6 +70,13 @@ describe('companion3d frame limiter', () => {
 });
 
 describe('companion3d idle, blink, wave, and talking poses', () => {
+  test('computeIdlePose keeps arms slightly away from the body with a clear elbow bend and a slow weight shift', () => {
+    const p0 = computeIdlePose(0);
+    assert.ok(p0.leftArmZ > -1.2 && p0.leftArmZ < -0.9);
+    assert.ok(Math.abs(p0.leftLowerArmY) >= 0.4 && Math.abs(p0.rightLowerArmY) >= 0.4);
+    assert.notEqual(computeIdlePose(0).weightX, computeIdlePose(2).weightX);
+  });
+
   test('computeIdlePose returns bounded breathing, sway, lowered arms, and slight elbow bend', () => {
     const p0 = computeIdlePose(0);
     const p1 = computeIdlePose(0.8);
@@ -176,5 +183,38 @@ describe('companion3d frame rate tiers and resize gate', () => {
 
   test('renders at most 1.5 device pixels per CSS pixel', () => {
     assert.equal(DEFAULTS.maxDpr, 1.5);
+  });
+});
+
+describe('companion3d centred framing', () => {
+  const fov = DEFAULTS.cameraFov;
+  const visibleHeight = (framing) => 2 * framing.baseDistance * Math.tan((fov * Math.PI) / 360);
+
+  test('frames the character on the horizontal centre of the stage by default', () => {
+    assert.equal(DEFAULTS.alignX, 0);
+  });
+
+  test('frames from the hips up: head in the upper part, hips at the bottom edge', () => {
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0.1, centerZ: -0.2, fov, viewHeightPx: 300 });
+    const visibleH = visibleHeight(framing);
+    const topY = framing.targetY + visibleH / 2;
+    const bottomY = framing.targetY - visibleH / 2;
+    assert.ok(Math.abs((topY - 1.6) / visibleH - DEFAULTS.frameHeadTopRatio) < 0.005);
+    assert.ok(Math.abs(bottomY - 0.95) < 0.005);
+    assert.equal(framing.targetX, 0.1);
+    assert.equal(framing.targetZ, -0.2);
+  });
+
+  test('keeps the requested pixel reserve free below the hips, without changing the head position', () => {
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300, reservePx: 44 });
+    const visibleH = visibleHeight(framing);
+    const bottomY = framing.targetY - visibleH / 2;
+    assert.ok(Math.abs((0.95 - bottomY) / visibleH - 44 / 300) < 0.005);
+    assert.ok(Math.abs((framing.targetY + visibleH / 2 - 1.6) / visibleH - DEFAULTS.frameHeadTopRatio) < 0.005);
+  });
+
+  test('makes the character bigger than the old mid-thigh framing', () => {
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300 });
+    assert.ok(visibleHeight(framing) < 1.5);
   });
 });
