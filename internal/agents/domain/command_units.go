@@ -18,6 +18,7 @@ type commandSource struct {
 	enclosing byte
 	inTicks   bool
 	inParens  bool
+	wrapper   byte
 }
 
 func (s commandSource) at(pos int) (commandUnit, bool) {
@@ -66,6 +67,10 @@ func (s commandSource) closesEnclosure(u commandUnit) bool {
 		return false
 	}
 	return u.end >= len(s.text) || containsByte(closerFollowers, s.text[u.end])
+}
+
+func (s commandSource) closesWrapper(u commandUnit) bool {
+	return s.wrapper != 0 && u.c == s.wrapper && (u.end >= len(s.text) || containsByte(closerFollowers, s.text[u.end]) || (u.escaped && s.text[u.end] == '"'))
 }
 
 func (s commandSource) separates(u commandUnit) bool {

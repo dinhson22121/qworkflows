@@ -10,6 +10,7 @@ import (
 const (
 	generatorSeed  = 167
 	generatedCount = 24000
+	longValueCount = 2000
 )
 
 var generatorSecret = "Gen" + "Pass" + "58k"
@@ -43,4 +44,22 @@ func assertGenerated(t *testing.T, generate func(*rand.Rand) string) {
 
 func TestGeneratedHarmlessCommandsStayUnchanged(t *testing.T) {
 	assertGenerated(t, commandgen.Harmless)
+}
+
+func TestGeneratedRemoteCommandsHideOnlyTheSecret(t *testing.T) {
+	assertGenerated(t, commandgen.Remote)
+}
+
+func TestGeneratedProseSpellingsHideOnlyTheSecret(t *testing.T) {
+	assertGenerated(t, commandgen.Prose)
+}
+
+func TestGeneratedLongValueCommandsHideOnlyTheSecret(t *testing.T) {
+	rng := rand.New(rand.NewSource(generatorSeed))
+	for range longValueCount {
+		input, want := commandgen.Fill(commandgen.Long(rng), generatorSecret)
+		if got := Redact(input); got != want {
+			t.Fatalf("len %d; got tail %q\nwant tail %q\nhead %.150q", len(input), got[max(len(got)-200, 0):], want[max(len(want)-200, 0):], input)
+		}
+	}
 }

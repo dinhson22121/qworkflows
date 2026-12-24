@@ -17,6 +17,8 @@ var (
 		"ls -la %p -a", "ls %n -port", "ssh -p 2222 host ls %p -print", "ssh -i ~/.ssh/%n -p 22 host",
 		"rsync -av -P %p host:/srv/%n", "rsync -a %n -port", "kubectl logs %n -p", "kubectl get pod %n -port -parallel",
 		"grep -r %n -print %p", "find %p -user %n -print",
+		"ssh host ls %p -print", "ssh user@host find %p -name %n -print", "docker exec db ls %p -port", "docker exec -it db find . -name %n -print",
+		"docker compose exec app go test %p -parallel 4", "kubectl exec pod -- ls %p -p", "kubectl exec -it pod -- grep %n -port %p", "docker run --rm img find %p -user %n -print",
 	}
 )
 

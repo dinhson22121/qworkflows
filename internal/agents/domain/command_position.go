@@ -31,11 +31,11 @@ const (
 )
 
 func standingOf(text string, hit commandHit) commandStanding {
-	if isRecipeLine(text, hit.start) {
-		return asCommand
-	}
 	start := pathStart(text, hit.start)
 	bare := start == hit.start
+	if isRecipeLine(text, hit.start) || isRecipeLine(text, afterRecipeMarks(text, start)) {
+		return asCommand
+	}
 	if followsLabel(text, start) && followedByArgument(text, hit) {
 		return asCommand
 	}
@@ -52,7 +52,7 @@ func standingOf(text string, hit commandHit) commandStanding {
 	switch {
 	case segment.glued:
 		return notACommand
-	case len(segment.words) == 0 || segment.words[0] == "--" || wrapped(segment.words):
+	case len(segment.words) == 0 || segment.words[0] == "--" || wrapped(segment.words) || startsRemoteCommand(segment.words):
 		return asCommand
 	case !bare || takesValue(segment.words[0]) || runsOrdinary(segment.words):
 		return notACommand
@@ -75,6 +75,13 @@ func isRecipeLine(text string, at int) bool {
 	return start == 0 || text[start-1] == '\n' || encodedBlankBefore(text, start)
 }
 
+func afterRecipeMarks(text string, at int) int {
+	for at < len(text) && containsByte("@+-", text[at]) {
+		at++
+	}
+	return at
+}
+
 func recipeStart(text string, at int) int {
 	for at > 0 && containsByte("@+-", text[at-1]) {
 		at--
@@ -90,7 +97,7 @@ func followsLabel(text string, at int) bool {
 	for start > 0 && at-start <= maxLabelBytes && (isASCIILetter(text[start-1]) || text[start-1] == '_') {
 		start--
 	}
-	return start < at-1 && (start == 0 || containsByte(" \t\r\n\"'`([{,;", text[start-1]))
+	return start < at-1 && (start == 0 || containsByte(" \t\r\n\"'`([{,;", text[start-1]) || (text[start-1] == escapeChar && containsByte("nrt", text[start])))
 }
 
 func pathStart(text string, at int) int {
@@ -116,7 +123,7 @@ func segmentBefore(text string, at int) commandSegment {
 	var segment commandSegment
 	for len(segment.words) < maxSegmentWords {
 		end, lineStart := skipBack(text, at)
-		if lineStart || endsSegment(text, end, end < at) {
+		if lineStart || endsSegment(text, end, end < at) || (len(segment.words) == 0 && end < at && opensFieldValue(text, end)) {
 			return segment
 		}
 		if end == at && len(segment.words) == 0 {
@@ -124,7 +131,7 @@ func segmentBefore(text string, at int) commandSegment {
 			segment.glued = last != '*' && !isQuoteByte(last)
 			return segment
 		}
-		from := wordStart(text, end)
+		from := substitutionStart(text, end, wordStart(text, end))
 		if from == end {
 			return segment
 		}
@@ -132,6 +139,21 @@ func segmentBefore(text string, at int) commandSegment {
 		at = from
 	}
 	return segment
+}
+
+func opensFieldValue(text string, end int) bool {
+	return isQuoteByte(text[end-1]) && strings.HasSuffix(strings.TrimRight(text[max(end-maxQuotedWord, 0):end-1], " "), ":")
+}
+
+func substitutionStart(text string, end, from int) int {
+	if text[end-1] != ')' {
+		return from
+	}
+	base := max(end-maxQuotedWord, 0)
+	if open := strings.LastIndex(text[base:end], "$("); open >= 0 {
+		return base + open
+	}
+	return from
 }
 
 func takesValue(word string) bool {
@@ -195,7 +217,7 @@ func skipBack(text string, at int) (int, bool) {
 func wrapped(words []string) bool {
 	for i, word := range words {
 		switch {
-		case slices.Contains(commandWrappers, word):
+		case slices.Contains(commandWrappers, commandName(word)):
 			return true
 		case isAssignment(word) || isOption(word) || isDuration(word):
 		case isOrdinary(word) || i+1 >= len(words) || !isOption(words[i+1]):
@@ -219,19 +241,36 @@ func isAssignment(word string) bool {
 }
 
 func runsOrdinary(words []string) bool {
-	if slices.Contains(words, "exec") {
-		return false
-	}
 	for i := len(words) - 1; i >= 0; i-- {
+		name := commandName(words[i])
 		switch {
-		case slices.Contains(commandWrappers, words[i]) || isAssignment(words[i]):
-		case words[i] == "ssh":
+		case slices.Contains(commandWrappers, name) || isAssignment(name):
+		case name == "ssh":
 			return slices.ContainsFunc(words[:i], isOrdinary)
 		default:
-			return isOrdinary(words[i])
+			return runsOrdinaryFrom(name, words[:i])
 		}
 	}
 	return false
+}
+
+func runsOrdinaryFrom(name string, nearer []string) bool {
+	verb := slices.IndexFunc(nearer, func(word string) bool { return slices.Contains(containerVerbs, word) })
+	if verb >= 0 && slices.Contains(containerTools, name) {
+		return slices.ContainsFunc(nearer[:verb], isOrdinary)
+	}
+	return isOrdinary(name)
+}
+
+func commandName(word string) string {
+	bare := strings.TrimLeft(word, "@+-")
+	if label := strings.LastIndexAny(bare, ":="); label >= 0 {
+		bare = bare[label+1:]
+	}
+	if bare == "ssh" || slices.Contains(commandWrappers, bare) || slices.Contains(containerTools, bare) {
+		return bare
+	}
+	return word
 }
 
 func isOrdinary(word string) bool {

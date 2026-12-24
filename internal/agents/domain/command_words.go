@@ -1,5 +1,7 @@
 package domain
 
+import "strings"
+
 type commandWord struct {
 	value    []byte
 	from     []int
@@ -67,7 +69,7 @@ func (l *wordLexer) skipBlanks() (commandUnit, bool) {
 func (l *wordLexer) next(word *commandWord) bool {
 	word.reset()
 	u, more := l.skipBlanks()
-	if !more || u.c == '\n' || l.separates(u) || l.closesEnclosure(u) {
+	if !more || u.c == '\n' || l.separates(u) || l.closesEnclosure(u) || l.closesWrapper(u) {
 		return false
 	}
 	for more && !isBlankByte(u.c) && !l.separates(u) {
@@ -79,7 +81,7 @@ func (l *wordLexer) next(word *commandWord) bool {
 		case u.c == escapeChar:
 			l.escapedRune(word, u)
 		case u.c == '"' || u.c == '\'':
-			if l.closesEnclosure(u) && len(word.value) > 0 {
+			if (l.closesEnclosure(u) || l.closesWrapper(u)) && len(word.value) > 0 {
 				word.complete = true
 				return true
 			}
@@ -144,6 +146,9 @@ func (l *wordLexer) quoteUntil(word *commandWord, open commandUnit, escaped bool
 		if u.c == '\n' && l.blankLineAfter(u.end) {
 			return
 		}
+		if open.c == '\'' && l.endsDocumentString(u) {
+			return
+		}
 		if open.c == '"' && l.opensSubstitution(u) {
 			l.substitution(word, u)
 			continue
@@ -163,6 +168,14 @@ func (l *wordLexer) quoteUntil(word *commandWord, open commandUnit, escaped bool
 		}
 		l.escapeInQuote(word, u, next, ok)
 	}
+}
+
+func (l *wordLexer) endsDocumentString(u commandUnit) bool {
+	if l.enclosing != '"' || u.c != '"' || u.escaped {
+		return false
+	}
+	rest := l.text[u.end:]
+	return strings.HasPrefix(rest, "}") || strings.HasPrefix(rest, "]") || strings.HasPrefix(rest, `,"`)
 }
 
 func (l *wordLexer) escapeInQuote(word *commandWord, backslash, next commandUnit, ok bool) {
