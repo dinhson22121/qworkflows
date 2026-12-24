@@ -32,6 +32,7 @@ type agentsModule struct {
 	agy       *agentsinfra.Watcher
 	statuses  *agentsapp.PublishStatusChanges
 	sandboxes *agentsinfra.SandboxWatchers
+	publisher agentsapp.EventPublisher
 }
 
 func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bundle) agentsModule {
@@ -65,6 +66,7 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 		watcher:   newWatcher(hostSource, cfg.TranscriptsDir),
 		statuses:  agentsapp.NewPublishStatusChanges(repo, broker),
 		sandboxes: &agentsinfra.SandboxWatchers{Dir: cfg.SandboxesDir, NewWatcher: newWatcher},
+		publisher: broker,
 	}
 }
 

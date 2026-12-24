@@ -66,6 +66,10 @@ type AuditLog interface {
 
 type Clock func() time.Time
 
+type LeadChangeNotifier interface {
+	LeadsChanged()
+}
+
 var (
 	ErrNotFound            = errors.New("lead session not found")
 	ErrInvalidProject      = errors.New("project is not in the allowlist")

@@ -220,6 +220,29 @@ func (g countingGet) Execute(string, application.MessageQuery, time.Time) (appli
 	return application.AgentDetail{}, false
 }
 
+func TestEventsSendsLeadsChangedOnUnscopedStream(t *testing.T) {
+	events := newFakeEvents()
+	s := openStream(t, streamDeps(events, nil), "/api/events", "")
+	<-events.subscribed
+	events.live <- SequencedEvent{ID: 1, Event: application.Event{Kind: application.EventLeadsChanged}}
+
+	if got, want := readFrame(t, s.reader), "id: 1\nevent: leads_changed\ndata: {}"; got != want {
+		t.Fatalf("leads_changed frame = %q, want %q", got, want)
+	}
+}
+
+func TestEventsDropsLeadsChangedOnScopedStream(t *testing.T) {
+	events := newFakeEvents()
+	s := openStream(t, streamDeps(events, nil), "/api/events?agent=agent-1", "")
+	<-events.subscribed
+	events.live <- SequencedEvent{ID: 1, Event: application.Event{Kind: application.EventLeadsChanged}}
+	events.live <- SequencedEvent{ID: 2, Event: application.Event{Kind: application.EventTokens, AgentID: testAgentID, Summary: testSnapshot()}}
+
+	if got := readFrame(t, s.reader); !strings.HasPrefix(got, "id: 2\n") {
+		t.Fatalf("first scoped frame = %q, want only the tokens event", got)
+	}
+}
+
 func TestEventsRejectsInvalidAgentFilter(t *testing.T) {
 	mux := newTestHandler(t, streamDeps(newFakeEvents(), nil))
 

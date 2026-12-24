@@ -28,7 +28,7 @@ type leadchatModule struct {
 	cancel   context.CancelFunc
 }
 
-func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) (leadchatModule, error) {
+func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher agentsapp.EventPublisher, renderer *web.Renderer, bundle *i18n.Bundle) (leadchatModule, error) {
 	logf("lead chat audit log: %s", cfg.AuditLogPath)
 	audit, err := leadchatinfra.NewFileAuditLog(cfg.AuditLogPath)
 	if err != nil {
@@ -40,6 +40,7 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, renderer 
 	}
 	root, cancel := context.WithCancel(context.Background())
 	sessions := leadchatapp.NewSessions(root, &leadchatinfra.CLILauncher{Bin: cfg.ClaudeBin}, catalog, audit, agentsdomain.Redact, newLeadID, time.Now)
+	sessions.SetNotifier(leadsNotifier{publisher: publisher})
 	deps := leadchatapi.Deps{
 		Start:     leadchatapp.StartLead{Sessions: sessions},
 		Send:      leadchatapp.SendMessage{Sessions: sessions},
@@ -63,6 +64,14 @@ func (m leadchatModule) run(ctx context.Context) {
 	<-ctx.Done()
 	m.sessions.StopAll()
 	m.cancel()
+}
+
+type leadsNotifier struct {
+	publisher agentsapp.EventPublisher
+}
+
+func (n leadsNotifier) LeadsChanged() {
+	n.publisher.Publish(agentsapp.Event{Kind: agentsapp.EventLeadsChanged})
 }
 
 func newLeadID() string {
