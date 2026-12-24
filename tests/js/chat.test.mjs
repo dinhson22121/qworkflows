@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+process.env.TZ = 'UTC';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -801,3 +803,14 @@ describe('bindStream end of stream', () => {
   });
 });
 
+
+describe('date format shared with the server', () => {
+  const fixture = JSON.parse(readFileSync(new URL('../fixtures/date_format.json', import.meta.url), 'utf8'));
+  test('formatStarted matches the server format for vi and en on ten dates', () => {
+    assert.equal(fixture.length, 10);
+    for (const row of fixture) {
+      assert.equal(chat.formatStarted(row.at, 'vi'), row.vi, `vi ${row.at}`);
+      assert.equal(chat.formatStarted(row.at, 'en'), row.en, `en ${row.at}`);
+    }
+  });
+});

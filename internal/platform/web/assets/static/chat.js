@@ -365,9 +365,13 @@
     if (!iso) return '';
     const date = new Date(iso);
     if (Number.isNaN(date.getTime())) return '';
-    return date.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
-      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
-    });
+    const pad = (n) => String(n).padStart(2, '0');
+    const day = pad(date.getDate());
+    const month = pad(date.getMonth() + 1);
+    const year = date.getFullYear();
+    const dayFirst = lang === 'vi';
+    const dateText = dayFirst ? `${day}/${month}/${year}` : `${month}/${day}/${year}`;
+    return `${dateText} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
   }
 
   function stateTextOf(labels, state) {
