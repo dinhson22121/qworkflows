@@ -80,7 +80,7 @@
   "overview.models.sub": "Agent đang chạy · tổng input + output + cache",
   "overview.models.sub.today": "Hôm nay · tổng input + output + cache",
   "overview.models.sub.week": "7 ngày qua · tổng input + output + cache",
-  "overview.models.agents": "%s · %d%% · %s",
+  "overview.models.agents": "%s · %d%%",
   "overview.models.total": "Tổng",
   "overview.work.summary": "%s token · %s · %s · %s",
   "overview.work.more_roles.one": "+%d agent khác",

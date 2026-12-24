@@ -80,7 +80,7 @@
   "overview.models.sub": "Running agents · total input + output + cache",
   "overview.models.sub.today": "Today · total input + output + cache",
   "overview.models.sub.week": "Last 7 days · total input + output + cache",
-  "overview.models.agents": "%s · %d%% · %s",
+  "overview.models.agents": "%s · %d%%",
   "overview.models.total": "Total",
   "overview.work.summary": "%s tokens · %s · %s · %s",
   "overview.work.more_roles.one": "+%d more agent",

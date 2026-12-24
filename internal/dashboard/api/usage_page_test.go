@@ -91,3 +91,27 @@ func TestUsagePageWarnsAboutModelsWithoutAPrice(t *testing.T) {
 		t.Error("the page does not name the model without a price")
 	}
 }
+
+func TestUsagePageHasNoFormatErrorsInEitherLanguage(t *testing.T) {
+	report := application.UsageReport{
+		Days:            30,
+		AvailableRanges: []int{7, 30},
+		TotalTokens:     875700,
+		TotalAgents:     4,
+		Models: []application.ModelUsage{
+			{Family: "opus", Tokens: 875700, Agents: 4, Percent: 100, Cost: 4.5},
+		},
+	}
+	for _, lang := range []string{"vi", "en"} {
+		for _, tc := range []struct {
+			name   string
+			report application.UsageReport
+		}{{name: "with data", report: report}, {name: "empty", report: application.UsageReport{Days: 30, AvailableRanges: []int{7, 30}}}} {
+			uc := &fakeUsage{report: tc.report}
+			rec := get(t, newUsageHandler(t, uc), "/usage?days=30", map[string]string{"Accept-Language": lang})
+			if rec.Code != http.StatusOK || strings.Contains(rec.Body.String(), "%!") {
+				t.Errorf("%s %s: status %d, body contains a format error: %v", lang, tc.name, rec.Code, strings.Contains(rec.Body.String(), "%!"))
+			}
+		}
+	}
+}
