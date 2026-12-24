@@ -20,6 +20,10 @@ type DecideUseCase interface {
 	Execute(user, id, requestID string, allow bool) error
 }
 
+type AnswerUseCase interface {
+	Execute(user, id, requestID string, answers []domain.QuestionAnswer) error
+}
+
 type StopUseCase interface {
 	Execute(user, id string) error
 }

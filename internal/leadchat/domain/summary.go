@@ -37,6 +37,8 @@ func summaryText(req ToolRequest) string {
 		return targetPath(req.ToolName, req.Input)
 	case "WebFetch":
 		return stringInput(req.Input, urlInputKey)
+	case QuestionTool:
+		return firstQuestionText(req)
 	default:
 		return genericSummary(req)
 	}
@@ -65,4 +67,12 @@ func shareableKeys(input map[string]any) []string {
 func stringInput(input map[string]any, key string) string {
 	value, _ := input[key].(string)
 	return value
+}
+
+func firstQuestionText(req ToolRequest) string {
+	questions, ok := ParseQuestions(req.Input)
+	if !ok {
+		return genericSummary(req)
+	}
+	return questions[0].Text
 }

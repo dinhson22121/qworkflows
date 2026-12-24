@@ -18,6 +18,7 @@ func TestSummarize(t *testing.T) {
 		{"multi edit path", ToolRequest{ToolName: "MultiEdit", Input: map[string]any{"file_path": "m.go"}}, "m.go"},
 		{"notebook edit path", ToolRequest{ToolName: "NotebookEdit", Input: map[string]any{"notebook_path": "n.ipynb"}}, "n.ipynb"},
 		{"read path", ToolRequest{ToolName: "Read", Input: map[string]any{"file_path": "r.go"}}, "r.go"},
+		{"question shows its first text", ToolRequest{ToolName: QuestionTool, Input: questionInput(validQuestion())}, "Deploy to prod?"},
 		{"web fetch url", ToolRequest{ToolName: "WebFetch", Input: map[string]any{"url": "https://example.com/x"}}, "https://example.com/x"},
 		{"generic first sorted string", ToolRequest{ToolName: "mcp__x__y", Input: map[string]any{"zeta": "last", "alpha": "first"}}, "mcp__x__y first"},
 		{"generic skips non string", ToolRequest{ToolName: "Custom", Input: map[string]any{"count": 3, "label": "tag"}}, "Custom tag"},

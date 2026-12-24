@@ -20,7 +20,6 @@ const (
 	privateFileMode       = 0o600
 	groupAndOtherBits     = 0o077
 	groupAndOtherReadBits = 0o044
-	refusedEnvFileFormat  = "settings file %s refused: %s. If it is your own file, run `chmod 600 %s`; otherwise start qworkflows from another folder"
 	envFileStructure      = `QW_ADDR=%s
 QW_BASE_URL=http://%s
 QW_ALLOWED_EMAILS=
@@ -40,21 +39,6 @@ func HomeEnvFile(homeDir string) string {
 	return filepath.Join(homeDir, homeFolder, homeEnvFile)
 }
 
-func FindEnvFile(workDir, homeDir string) (string, error) {
-	local := filepath.Join(workDir, localEnvFile)
-	info, err := os.Lstat(local)
-	if errors.Is(err, fs.ErrNotExist) {
-		return HomeEnvFile(homeDir), nil
-	}
-	if err != nil {
-		return "", err
-	}
-	if reason := privateFileProblem(info); reason != "" {
-		return "", fmt.Errorf(refusedEnvFileFormat, local, reason, local)
-	}
-	return local, nil
-}
-
 func privateFileProblem(info fs.FileInfo) string {
 	switch {
 	case info.Mode()&fs.ModeSymlink != 0:
@@ -72,11 +56,6 @@ func privateFileProblem(info fs.FileInfo) string {
 func isOwnedByCurrentUser(info fs.FileInfo) bool {
 	stat, ok := info.Sys().(*syscall.Stat_t)
 	return ok && int(stat.Uid) == os.Getuid()
-}
-
-func ReadableByOthers(path string) bool {
-	info, err := os.Stat(path)
-	return err == nil && info.Mode().Perm()&groupAndOtherReadBits != 0
 }
 
 func WriteEnvFile(homeDir string) (string, error) {

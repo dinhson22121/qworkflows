@@ -52,7 +52,7 @@ func TestClassifyReadOnlyTools(t *testing.T) {
 		{"task needs approval", "Task", map[string]any{"prompt": "x"}, DecisionAsk},
 		{"agent needs approval", "Agent", map[string]any{"prompt": "x"}, DecisionAsk},
 		{"tool search allowed", "ToolSearch", map[string]any{"query": "x"}, DecisionAllow},
-		{"ask user allowed", "AskUserQuestion", map[string]any{}, DecisionAllow},
+		{"ask user needs an answer", "AskUserQuestion", map[string]any{}, DecisionAsk},
 		{"glob absolute pattern", "Glob", map[string]any{"pattern": "/etc/*"}, DecisionAsk},
 		{"glob home pattern", "Glob", map[string]any{"pattern": "~/.ssh/*"}, DecisionAsk},
 		{"grep parent pattern", "Grep", map[string]any{"pattern": "../x", "glob": "*.go"}, DecisionAsk},
