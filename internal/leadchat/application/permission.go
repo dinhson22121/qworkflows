@@ -126,6 +126,7 @@ func (s *Sessions) decidePending(sess *session, req *permissionRequest, allow bo
 }
 
 func (s *Sessions) settlePending(sess *session, req *permissionRequest, d decision) error {
+	defer s.notifyListChanged()
 	err := s.settle(sess, req, d)
 	sess.mu.Lock()
 	defer sess.mu.Unlock()

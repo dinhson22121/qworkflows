@@ -248,6 +248,18 @@ describe('QWStream owner choice, relay, takeover', () => {
     conn.close();
     assert.equal(EventSource.instances[0].closed, true);
   });
+
+  test('relays leads_changed to listeners on the fallback path', () => {
+    const EventSource = createFakeEventSourceClass();
+    const conn = streamMod.connect({ EventSource });
+    const types = [];
+    conn.addEventListener('leads_changed', (ev) => types.push(ev.type));
+
+    EventSource.instances[0].emit('leads_changed', '');
+    assert.deepEqual(types, ['leads_changed']);
+
+    conn.close();
+  });
 });
 
 test('a tab that joins does not make the other tabs refresh', async () => {

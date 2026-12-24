@@ -28,6 +28,10 @@
   const DECISION_DENY = 'deny';
   const STATE_IDLE = 'idle';
   const STREAM_KINDS = new Set(['assistant_delta', 'assistant']);
+  const LEADS_EVENT = 'qw:leads';
+  const CHIP_BAR_SELECTOR = '.chat-chips';
+  const CHIP_SELECTOR = '.chat-lead[data-lead-id]';
+  const CHIP_SELECTED_CLASS = 'is-selected';
 
   const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
 
@@ -320,6 +324,46 @@
     return updated;
   }
 
+  function buildLeadChip(doc, lead) {
+    const chip = doc.createElement('a');
+    chip.className = 'chat-lead chat-chip-link';
+    chip.setAttribute('data-lead-id', lead.id);
+    chip.setAttribute('href', '/workspace?lead=' + encodeURIComponent(lead.id));
+    const dot = doc.createElement('span');
+    dot.className = 'chat-dot ' + stateDotClass(lead.state);
+    dot.setAttribute('aria-hidden', 'true');
+    const name = doc.createElement('span');
+    name.textContent = String(lead.project ?? '');
+    chip.append(dot, name);
+    return chip;
+  }
+
+  function keepsChip(doc, chip) {
+    return chip.classList.contains(CHIP_SELECTED_CLASS) || chip.contains(doc.activeElement);
+  }
+
+  function syncLeadChips(doc, leads) {
+    const bar = doc.querySelector(CHIP_BAR_SELECTOR);
+    if (!bar || !Array.isArray(leads)) {
+      return false;
+    }
+    const incoming = new Map(leads.filter((lead) => lead && lead.id).map((lead) => [lead.id, lead]));
+    bar.querySelectorAll(CHIP_SELECTOR).forEach((chip) => {
+      const lead = incoming.get(chip.getAttribute('data-lead-id'));
+      if (!lead) {
+        if (!keepsChip(doc, chip)) chip.remove();
+        return;
+      }
+      incoming.delete(lead.id);
+      const dot = chip.querySelector('.chat-dot');
+      if (dot) {
+        dot.className = 'chat-dot ' + stateDotClass(lead.state);
+      }
+    });
+    bar.prepend(...Array.from(incoming.values(), (lead) => buildLeadChip(doc, lead)));
+    return true;
+  }
+
   const api = {
     MAX_MESSAGE_RUNES,
     INITIAL_STATE,
@@ -340,6 +384,7 @@
     shouldRefreshContext,
     replaceContext,
     syncSidebarLead,
+    syncLeadChips,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
@@ -798,6 +843,7 @@
   }
 
   function boot(doc, win) {
+    doc.addEventListener(LEADS_EVENT, (event) => syncLeadChips(doc, event.detail));
     const rootNode = doc.getElementById('chat-root');
     if (!rootNode) {
       return;
