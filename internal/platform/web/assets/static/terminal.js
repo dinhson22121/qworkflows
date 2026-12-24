@@ -33,6 +33,9 @@
   let lastSeq = 0;
   let epoch = null;
   let historyLoaded = false;
+  let fetchInFlight = false;
+  let pendingRefresh = false;
+  let pendingReFetchAfter = null;
 
   function el(tag, className, text) {
     const node = document.createElement(tag);
@@ -265,12 +268,7 @@
     }
   }
 
-  function onMessage(event) {
-    const payload = parseJson(event.data);
-    if (payload?.agentId !== config.agentId) {
-      return;
-    }
-    const message = toMessage(payload.message);
+  function applyIncomingMessage(message) {
     if (!message) {
       return;
     }
@@ -284,6 +282,25 @@
     }
     queue.push(register(message));
     drain();
+  }
+
+  function onMessage(event) {
+    const payload = parseJson(event.data);
+    if (payload?.agentId !== config.agentId) {
+      return;
+    }
+    if (payload.message) {
+      applyIncomingMessage(toMessage(payload.message));
+      return;
+    }
+    if (!Number.isInteger(payload.seq)) {
+      return;
+    }
+    if (payload.seq <= lastSeq) {
+      requestFetch(payload.seq - 1);
+      return;
+    }
+    requestFetch(null);
   }
 
   function onAgentChanged(event) {
@@ -350,7 +367,12 @@
     let queued = false;
     for (const raw of messages) {
       const message = toMessage(raw);
-      if (!message || rows.has(message.seq)) {
+      if (!message) {
+        continue;
+      }
+      const existing = rows.get(message.seq);
+      if (existing) {
+        applyUpdate(existing, message);
         continue;
       }
       const record = register(message);
@@ -389,9 +411,10 @@
     });
   }
 
-  async function catchUp() {
+  async function catchUpFrom(startAfter) {
+    let cursor = Math.max(0, startAfter);
     for (let page = 0; page < MAX_SYNC_PAGES; page += 1) {
-      const body = await fetchMessages(`after=${lastSeq}`);
+      const body = await fetchMessages(`after=${cursor}`);
       if (!renderHistory(body)) {
         await loadTail();
         return;
@@ -399,16 +422,53 @@
       if (body.hasMore !== true) {
         return;
       }
+      cursor = typeof body.nextAfter === 'number' && body.nextAfter > cursor ? body.nextAfter : lastSeq;
+    }
+  }
+
+  function requestFetch(olderAfter) {
+    if (olderAfter !== null && olderAfter !== undefined) {
+      const target = Math.max(0, olderAfter);
+      pendingReFetchAfter = pendingReFetchAfter === null ? target : Math.min(pendingReFetchAfter, target);
+    } else {
+      pendingRefresh = true;
+    }
+    if (fetchInFlight) {
+      return Promise.resolve();
+    }
+    return drainFetches();
+  }
+
+  async function drainFetches() {
+    if (fetchInFlight) {
+      return;
+    }
+    fetchInFlight = true;
+    try {
+      while (pendingRefresh || pendingReFetchAfter !== null) {
+        const startAfter = pendingReFetchAfter !== null ? pendingReFetchAfter : lastSeq;
+        pendingRefresh = false;
+        pendingReFetchAfter = null;
+        await catchUpFrom(startAfter);
+      }
+    } catch (error) {
+      console.error('terminal: could not sync history', error);
+    } finally {
+      fetchInFlight = false;
     }
   }
 
   function syncHistory() {
-    const sync = historyLoaded ? catchUp : loadTail;
-    return sync().catch((error) => console.error('terminal: could not sync history', error));
+    if (!historyLoaded) {
+      return loadTail().catch((error) => console.error('terminal: could not sync history', error));
+    }
+    return requestFetch(null);
   }
 
   function openStream() {
-    const stream = new EventSource(config.streamUrl);
+    const stream = globalThis.QWStream && typeof globalThis.QWStream.shared === 'function'
+      ? globalThis.QWStream.shared()
+      : new EventSource(config.streamUrl || '/api/events');
     stream.addEventListener('open', () => {
       setConnectionState(false);
       syncHistory();
