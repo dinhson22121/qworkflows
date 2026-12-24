@@ -63,7 +63,7 @@
             {{range .Groups}}
             {{$groupOpen := .Open}}
             <tr class="hist-row{{if .Selected}} is-selected{{end}}{{if .IsGroup}} is-group{{end}}" data-group-id="{{.ID}}" data-select-href="{{.SelectHref}}">
-              <td class="hist-cell-task" data-label="{{call $.T "history.col.task_project"}}">
+              <td class="hist-cell-task">
                 <div class="hist-task-wrap">
                   {{if .IsGroup}}
                   <a class="hist-expand-btn" href="{{.ToggleHref}}" data-group-toggle="{{.ID}}" data-focus-key="toggle:{{.ID}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}" aria-label="{{if .Open}}{{call $.T "history.group.collapse"}}{{else}}{{call $.T "history.group.expand"}}{{end}}">
@@ -76,17 +76,17 @@
                   </a>
                 </div>
               </td>
-              <td class="hist-cell-agent" title="{{.ModelTitle}}" data-label="{{call $.T "history.col.agent_model"}}">{{.AgentModel}}</td>
-              <td class="hist-cell-source" data-label="{{call $.T "history.col.source"}}">{{.Source}}</td>
-              <td class="hist-cell-status" data-label="{{call $.T "history.col.status"}}"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
-              <td class="hist-num hist-cell-duration" data-label="{{call $.T "history.col.duration"}}">{{.Duration}}</td>
-              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}" data-label="{{call $.T "history.col.tokens"}}">{{.Tokens}}</td>
-              <td class="hist-num hist-cell-cost" data-label="{{call $.T "history.col.cost"}}">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
+              <td class="hist-cell-agent" title="{{.ModelTitle}}">{{.AgentModel}}</td>
+              <td class="hist-cell-source">{{.Source}}</td>
+              <td class="hist-cell-status"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+              <td class="hist-num hist-cell-duration">{{.Duration}}</td>
+              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
+              <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
             </tr>
             {{if .IsGroup}}
             {{range .Agents}}
             <tr class="hist-child-row{{if .Selected}} is-selected{{end}}{{if .Matched}} is-matched{{end}}" data-parent-group="{{.ParentGroupID}}" data-select-href="{{.SelectHref}}"{{if not $groupOpen}} hidden{{end}}>
-              <td class="hist-cell-task hist-child-task" data-label="{{call $.T "history.col.task_project"}}">
+              <td class="hist-cell-task hist-child-task">
                 <div class="hist-task-wrap hist-child-wrap">
                   <span class="hist-tree-branch" aria-hidden="true"></span>
                   <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="agent:{{.ID}}">
@@ -98,12 +98,12 @@
                   </a>
                 </div>
               </td>
-              <td class="hist-cell-agent" title="{{.ModelTitle}}" data-label="{{call $.T "history.col.agent_model"}}">{{.AgentModel}}</td>
-              <td class="hist-cell-source" data-label="{{call $.T "history.col.source"}}">{{.Source}}</td>
-              <td class="hist-cell-status" data-label="{{call $.T "history.col.status"}}"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
-              <td class="hist-num hist-cell-duration" data-label="{{call $.T "history.col.duration"}}">{{.Duration}}</td>
-              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}" data-label="{{call $.T "history.col.tokens"}}">{{.Tokens}}</td>
-              <td class="hist-num hist-cell-cost" data-label="{{call $.T "history.col.cost"}}">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
+              <td class="hist-cell-agent" title="{{.ModelTitle}}">{{.AgentModel}}</td>
+              <td class="hist-cell-source">{{.Source}}</td>
+              <td class="hist-cell-status"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+              <td class="hist-num hist-cell-duration">{{.Duration}}</td>
+              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
+              <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
             </tr>
             {{end}}
             {{end}}

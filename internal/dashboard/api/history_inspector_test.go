@@ -169,3 +169,17 @@ func TestInspectorHeadTextAvoidsDuplicateTicket(t *testing.T) {
 		t.Fatalf("got eyebrow=%q title=%q, want empty eyebrow when title equals ticket", eb2, title2)
 	}
 }
+
+func TestHistoryRowsCarryNoUnusedCellLabels(t *testing.T) {
+	uc := &fakeHistory{page: application.HistoryPage{Groups: []application.HistoryGroup{{
+		ID:         "group:QES-1",
+		AgentCount: 2,
+		Agents:     []application.HistoryAgent{{ID: "a1"}, {ID: "a2"}},
+	}}}}
+
+	rec := get(t, newHistoryHandler(t, uc), "/history", nil)
+
+	if body := rec.Body.String(); !strings.Contains(body, "hist-child-row") || strings.Contains(body, "data-label=") {
+		t.Fatalf("child rows missing or cells still labelled")
+	}
+}
