@@ -3,6 +3,7 @@ package application
 import (
 	"errors"
 	"maps"
+	"strings"
 	"testing"
 	"time"
 
@@ -237,7 +238,64 @@ func TestPermissionDuplicateRequestIDRejected(t *testing.T) {
 	if ev := nextKind(t, sub.Live, domain.EventError); ev.Text != reasonDuplicateID {
 		t.Fatalf("error = %+v", ev)
 	}
-	if got := h.proc.responded(); len(got) != 1 || got[0] != (fakeResponse{"r1", false, reasonDuplicateID}) {
+	want := fakeResponse{"r1", false, reasonDuplicateID}
+	if got := h.proc.responded(); len(got) != 2 || got[0] != want || got[1] != want {
+		t.Fatalf("responses = %+v", got)
+	}
+}
+
+func TestPermissionDuplicateRequestIDSettlesPendingOriginalOnce(t *testing.T) {
+	h := newHarness(t)
+	info, sub := h.startAndInit()
+	sendTurn(t, h, info.ID)
+	askBash(h, "r1")
+	nextKind(t, sub.Live, domain.EventPermission)
+
+	askBash(h, "r1")
+	askBash(h, "r1")
+
+	nextKind(t, sub.Live, domain.EventPermissionDecided)
+	if err := decide(h, info.ID, "r1", true); !errors.Is(err, ErrUnknownRequest) {
+		t.Fatalf("decision after duplicate err = %v, want ErrUnknownRequest", err)
+	}
+	entries := h.audit.snapshot()
+	if len(entries) != 1 || entries[0].Outcome != domain.AuditAutoDeny || entries[0].By != byPolicy || entries[0].Result != reasonDuplicateID {
+		t.Fatalf("audit = %+v", entries)
+	}
+	if got := h.infoOf(info.ID); got.State != domain.StateBusy || len(got.PendingIDs) != 0 {
+		t.Fatalf("info = %+v", got)
+	}
+}
+
+func TestPermissionDuplicateRequestIDAfterSettlementOnlyDenies(t *testing.T) {
+	h := newHarness(t)
+	_, sub := h.startAndInit()
+	autoAllowRead(h, "r1")
+	waitFor(t, "auto-allow audit", func() bool { return len(h.audit.snapshot()) == 1 })
+
+	autoAllowRead(h, "r1")
+
+	nextKind(t, sub.Live, domain.EventError)
+	if len(h.audit.snapshot()) != 1 {
+		t.Fatalf("audit entries = %d, want 1", len(h.audit.snapshot()))
+	}
+}
+
+func TestPermissionOversizedUnknownParameterAutoDenies(t *testing.T) {
+	h := newHarness(t)
+	_, sub := h.startAndInit()
+	h.proc.emit(ProcessEvent{
+		Kind:      ProcPermissionRequest,
+		RequestID: "r1",
+		ToolName:  "Bash",
+		ToolUseID: "tu-r1",
+		Input:     map[string]any{"command": "rm -rf build", "hidden": strings.Repeat("a", domain.MaxDetailRunes)},
+	})
+
+	if status := nextKind(t, sub.Live, domain.EventStatus); status.Text != reasonInputTooLarge {
+		t.Fatalf("status = %q", status.Text)
+	}
+	if got := h.proc.responded(); len(got) != 1 || got[0] != (fakeResponse{"r1", false, reasonInputTooLarge}) {
 		t.Fatalf("responses = %+v", got)
 	}
 }
