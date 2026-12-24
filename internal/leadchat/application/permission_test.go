@@ -250,6 +250,7 @@ func TestPermissionDuplicateRequestIDNeverApprovesOverwrittenInput(t *testing.T)
 	askBash(h, "r1")
 
 	waitFor(t, "auto-allow audit", func() bool { return len(h.audit.snapshot()) == 1 })
+	waitFor(t, "both responses", func() bool { return len(h.proc.responded()) == 2 })
 	resp := h.proc.responded()
 	if len(resp) != 2 || resp[0] != (fakeResponse{"r1", true, ""}) || resp[1] != (fakeResponse{"r1", false, reasonDuplicateID}) {
 		t.Fatalf("responses = %+v", resp)
