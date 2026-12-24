@@ -18,7 +18,6 @@ var principleReadableCases = []redactCase{
 	{name: "session id with identifier value", input: "session_id: qw_lang_theme_v2"},
 	{name: "password hint count", input: "password_hint_count=3"},
 	{name: "cache key call expression", input: "cache_key = build_cache_key(user)"},
-	{name: "short weak value stays visible", input: "DB_PASS=hunter"},
 	{name: "weak key with inline literal and plain value", input: "{ key: abc, n: 1 }"},
 }
 

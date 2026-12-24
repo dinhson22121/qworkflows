@@ -36,7 +36,7 @@ var weakNumberCases = []redactCase{
 	{name: "pass switch is visible", input: "pass=off", want: "pass=off"},
 	{name: "long number under tokens stays readable", input: "tokens: 1234567890", want: "tokens: 1234567890"},
 	{name: "singular token number is hidden", input: "token: 1200", want: "token: " + RedactedMarker},
-	{name: "password switch is hidden", input: "password: none", want: "password: " + RedactedMarker},
+	{name: "password schema word none stays readable", input: "password: none", want: "password: none"},
 	{name: "password number is hidden", input: "password: 12345", want: "password: " + RedactedMarker},
 	{name: "auth word value is hidden when secret-like", input: "auth=Xk9fQ2mZr7Lp4Wd8", want: "auth=" + RedactedMarker},
 }

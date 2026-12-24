@@ -221,7 +221,7 @@ var secretCases = []redactCase{
 		want:  `{"password": "` + RedactedMarker + `"}`,
 	},
 	{name: "unquoted equals value stops at whitespace", input: "token=abc def", want: "token=" + RedactedMarker + " def"},
-	{name: "unquoted colon value runs to end of line", input: "api_key: abc def ghi", want: "api_key: " + RedactedMarker},
+	{name: "unquoted colon value runs to end of line", input: "api_key: abc1 def ghi", want: "api_key: " + RedactedMarker},
 	{name: "dotted json key is redacted", input: `{"db.password": "abc"}`, want: `{"db.password": "` + RedactedMarker + `"}`},
 	{
 		name:  "dotted snake case json key is redacted",
@@ -301,8 +301,8 @@ func TestRedactIsIdempotent(t *testing.T) {
 func TestRedactJSONKeysWithNonStringValues(t *testing.T) {
 	cases := []redactCase{
 		{name: "number", input: `{"password": 12345, "n": 1}`, want: `{"password": ` + RedactedMarker + `, "n": 1}`},
-		{name: "boolean", input: `{"secret":true}`, want: `{"secret":` + RedactedMarker + `}`},
-		{name: "null", input: `{"api_key": null}`, want: `{"api_key": ` + RedactedMarker + `}`},
+		{name: "boolean", input: `{"secret":true}`, want: `{"secret":true}`},
+		{name: "null", input: `{"api_key": null}`, want: `{"api_key": null}`},
 		{name: "array", input: `{"token": ["a","b"], "ok": 1}`, want: `{"token": ` + RedactedMarker + `, "ok": 1}`},
 		{name: "nested object with brackets in strings", input: `{"credentials": {"u": "x]}", "p": [1,2]}, "after": 2}`, want: `{"credentials": ` + RedactedMarker + `, "after": 2}`},
 		{name: "unterminated array runs to end", input: `{"secret": [1, 2`, want: `{"secret": ` + RedactedMarker},

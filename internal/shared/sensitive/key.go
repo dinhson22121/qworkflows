@@ -19,6 +19,13 @@ var strongSegments = []string{"pwd", "pw", "bearer"}
 
 var nonSecretSuffixes = []string{"count", "name", "id", "type", "length", "len", "url"}
 
+var compoundCredentialWords = []string{"pass", "pwd", "pw", "auth"}
+
+var compoundKeyPrefixes = []string{
+	"ssh", "api", "access", "private", "secret", "tls", "ssl", "jwt", "encryption", "signing",
+	"master", "service", "account", "client", "storage", "deploy", "license",
+}
+
 var keySeparators = strings.NewReplacer("_", "", "-", "")
 
 func IsAuthorizationKey(key string) bool {
@@ -51,9 +58,24 @@ func IsStrongKey(key string) bool {
 	}) {
 		return true
 	}
-	return slices.ContainsFunc(segments, func(segment string) bool {
+	if slices.ContainsFunc(segments, func(segment string) bool {
 		return slices.Contains(strongSegments, segment)
-	})
+	}) {
+		return true
+	}
+	return hasCompoundCredential(segments)
+}
+
+func hasCompoundCredential(segments []string) bool {
+	for i := 1; i < len(segments); i++ {
+		if slices.Contains(compoundCredentialWords, segments[i]) {
+			return true
+		}
+		if segments[i] == "key" && slices.Contains(compoundKeyPrefixes, segments[i-1]) {
+			return true
+		}
+	}
+	return false
 }
 
 func IsWeakKey(key string) bool {

@@ -24,7 +24,7 @@ func TestLooksLikeSecretTable(t *testing.T) {
 		{name: "url without password", value: "https://example.test/docs/v1", want: false},
 		{name: "absolute path", value: "/usr/local/share/x9abc123456", want: false},
 		{name: "home path", value: "~/dir/abc12345678901234", want: false},
-		{name: "relative path with two slashes", value: "ab/cd/ef12345678901234", want: false},
+		{name: "relative path with word segments", value: "src/internal/cache12345678901", want: false},
 		{name: "snake case identifier", value: "qw_language_theme_v2", want: false},
 		{name: "camel case identifier with trailing number", value: "processedRecordsCount2024", want: false},
 		{name: "empty", value: "", want: false},

@@ -2,7 +2,9 @@ package domain
 
 import (
 	"regexp"
+	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/dinhson22121/qworkflows/internal/shared/sensitive"
 )
@@ -213,7 +215,7 @@ func redactKeyedValues(text string, keyed *regexp.Regexp, valueEnd valueEndFunc)
 		if quote == 0 && m[0] > 0 && isQuoteByte(text[m[0]-1]) {
 			end = closingQuoteFrom(text, start, end, text[m[0]-1])
 		}
-		if end == start || (sensitive.IsWeakKey(key) && !weakValueIsSecret(text[start:end], quote != 0)) {
+		if end == start || (quote == 0 && isNonSecretLiteral(text[start:end])) || (sensitive.IsWeakKey(key) && !weakValueIsSecret(text[start:end], quote != 0)) {
 			continue
 		}
 		b.WriteString(text[last:start])
@@ -233,6 +235,26 @@ func closingQuoteFrom(text string, start, end int, quote byte) int {
 		return start + i
 	}
 	return end
+}
+
+var schemaWords = []string{"string", "str", "bool", "boolean", "int", "number", "null", "nil", "none", "undefined", "required", "optional", "true", "false"}
+
+func isNonSecretLiteral(value string) bool {
+	return slices.Contains(schemaWords, firstWord(value)) || isPlainProse(value)
+}
+
+func isPlainProse(value string) bool {
+	words := strings.Fields(value)
+	return len(words) >= 2 && isLowercaseWord(words[0]) && isLowercaseWord(words[1])
+}
+
+func isLowercaseWord(word string) bool {
+	for _, r := range word {
+		if !unicode.IsLower(r) {
+			return false
+		}
+	}
+	return word != ""
 }
 
 func weakValueIsSecret(value string, quoted bool) bool {
@@ -282,6 +304,9 @@ func escapedValueEnd(text string, start int, _ byte) int {
 }
 
 func equalsValueEnd(text string, start int, quote byte) int {
+	if quote == 0 && start < len(text) && (text[start] == '=' || text[start] == '~') {
+		return start
+	}
 	if quote != 0 {
 		return quotedValueEnd(text, start, quote)
 	}
