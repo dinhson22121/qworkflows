@@ -1176,7 +1176,7 @@
       if (config.leadId && Array.isArray(event.detail) && !listsLead(event.detail, config.leadId)) link.lose();
     });
     QWSession.pauseWhenHidden({ doc: ctx.doc, pause: link.pause, resume: link.resume });
-    link.open();
+    if (ctx.doc?.hidden !== true) link.open();
   }
 
   function bindLead(doc, config, win) {

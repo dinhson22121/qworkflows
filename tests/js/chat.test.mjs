@@ -1028,11 +1028,12 @@ describe('bindStream marks a cut replay only when events were lost', () => {
 });
 
 describe('bindStream resumes after the tab was hidden', () => {
-  test('a tab opened in the background closes its stream after the delay', (t) => {
+  test('a tab opened in the background opens its stream only when shown', (t) => {
     const h = streamHarness(t, { hidden: true });
-    assert.equal(h.current().closed, 0);
     h.runTimers();
-    assert.equal(h.current().closed, 1);
+    assert.equal(h.created.length, 0);
+    h.setHidden(false);
+    assert.equal(h.created.length, 1);
   });
 
   test('a resume that lost events shows the cut line once, at the resumed point', (t) => {
