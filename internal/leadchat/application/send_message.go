@@ -13,6 +13,7 @@ type SendMessage struct {
 }
 
 func (c SendMessage) Execute(user, id, text string) error {
+	defer c.Sessions.notifyListChanged()
 	trimmed := strings.TrimSpace(text)
 	if err := validateMessage(trimmed); err != nil {
 		return err

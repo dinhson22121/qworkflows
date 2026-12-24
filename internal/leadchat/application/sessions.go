@@ -3,6 +3,7 @@ package application
 import (
 	"context"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,10 +23,13 @@ type Sessions struct {
 	newID           IDGenerator
 	clock           Clock
 	approvalTimeout time.Duration
+	notifier        LeadChangeNotifier
 
-	mu       sync.Mutex
-	byID     map[string]*session
-	creation []*session
+	mu            sync.Mutex
+	byID          map[string]*session
+	creation      []*session
+	notifyMu      sync.Mutex
+	listSignature string
 }
 
 func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, newID IDGenerator, clock Clock) *Sessions {
@@ -43,6 +47,36 @@ func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog
 		approvalTimeout: ApprovalTimeout,
 		byID:            map[string]*session{},
 	}
+}
+
+func (s *Sessions) SetNotifier(n LeadChangeNotifier) {
+	s.notifier = n
+}
+
+func (s *Sessions) notifyListChanged() {
+	if s.notifier == nil {
+		return
+	}
+	s.notifyMu.Lock()
+	sig := s.listSig()
+	changed := sig != s.listSignature
+	s.listSignature = sig
+	s.notifyMu.Unlock()
+	if changed {
+		s.notifier.LeadsChanged()
+	}
+}
+
+func (s *Sessions) listSig() string {
+	s.mu.Lock()
+	list := slices.Clone(s.creation)
+	s.mu.Unlock()
+	var b strings.Builder
+	for _, sess := range list {
+		b.WriteString(sess.signature())
+		b.WriteByte(0)
+	}
+	return b.String()
 }
 
 func (s *Sessions) StopAll() {
@@ -167,6 +201,7 @@ func (s *Sessions) activeCountLocked() int {
 }
 
 func (s *Sessions) stopSession(sess *session, by string) bool {
+	defer s.notifyListChanged()
 	s.flushHeld(sess)
 	proc, claimed, ok := sess.markStopped()
 	if !ok {

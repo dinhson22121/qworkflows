@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import alerts from '../../internal/platform/web/assets/static/alerts.js';
 
 const {
+  POLL_MS,
   countWaitingApprovals,
   formatTabTitle,
   diffAlerts,
@@ -327,6 +328,104 @@ describe('createController', () => {
     timers[0].fn();
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(fetches, 3);
+
+    ctrl.stop();
+  });
+});
+
+describe('leads_changed and stream reconnect polling', () => {
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const okResponse = () => ({ ok: true, json: async () => ({ leads: [], terminal: [] }) });
+
+  function makeStream() {
+    const listeners = {};
+    return {
+      addEventListener(type, fn) {
+        (listeners[type] ??= []).push(fn);
+      },
+      emit(type) {
+        for (const fn of listeners[type] ?? []) fn({ type });
+      },
+      close() {},
+    };
+  }
+
+  function makeController(stream, fetchFn) {
+    const btn = { dataset: {}, textContent: '', setAttribute() {}, addEventListener() {} };
+    return createController({
+      win: { location: { href: '/' }, focus() {}, addEventListener() {}, setInterval() { return 1; }, clearInterval() {} },
+      doc: { title: 'qworkflows', hidden: false, getElementById(id) { return id === 'qw-alerts-btn' ? btn : null; }, addEventListener() {} },
+      storage: makeStorage(),
+      NotificationCtor: undefined,
+      nowFn: () => 1000,
+      stream,
+      fetchFn,
+    });
+  }
+
+  it('keeps the timed poll at 30 seconds', () => {
+    assert.equal(POLL_MS, 30000);
+  });
+
+  it('fetches leads immediately when leads_changed arrives', async () => {
+    const stream = makeStream();
+    let fetches = 0;
+    const ctrl = makeController(stream, async () => {
+      fetches += 1;
+      return okResponse();
+    });
+
+    ctrl.start();
+    await settle();
+    assert.equal(fetches, 1);
+
+    stream.emit('leads_changed');
+    await settle();
+    assert.equal(fetches, 2);
+
+    ctrl.stop();
+  });
+
+  it('polls once more after an in-flight poll when leads_changed arrives during it', async () => {
+    const stream = makeStream();
+    let fetches = 0;
+    let release = null;
+    const ctrl = makeController(stream, () => {
+      fetches += 1;
+      if (fetches === 1) {
+        return new Promise((resolve) => { release = resolve; });
+      }
+      return Promise.resolve(okResponse());
+    });
+
+    ctrl.start();
+    stream.emit('leads_changed');
+    stream.emit('leads_changed');
+    await settle();
+    assert.equal(fetches, 1);
+
+    release(okResponse());
+    await settle();
+    assert.equal(fetches, 2);
+
+    ctrl.stop();
+  });
+
+  it('polls on stream open so a reconnect catches up', async () => {
+    const stream = makeStream();
+    let fetches = 0;
+    const ctrl = makeController(stream, async () => {
+      fetches += 1;
+      return okResponse();
+    });
+
+    ctrl.start();
+    await settle();
+    assert.equal(fetches, 1);
+
+    stream.emit('open');
+    await settle();
+    assert.equal(fetches, 2);
 
     ctrl.stop();
   });

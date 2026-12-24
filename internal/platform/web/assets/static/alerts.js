@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const POLL_MS = 5000;
+  const POLL_MS = 30000;
   const STREAM_THROTTLE_MS = 1000;
   const ENABLED_KEY = 'qw_alerts_enabled';
   const SEEN_KEY = 'qw_alerts_seen';
@@ -200,6 +200,7 @@
     let enabled = readEnabled(storage);
     let snapshot = null;
     let inFlight = false;
+    let queued = false;
     let timer = null;
     let streamTimer = null;
     let lastStreamPollAt = -Infinity;
@@ -252,7 +253,10 @@
     }
 
     async function poll() {
-      if (inFlight) return;
+      if (inFlight) {
+        queued = true;
+        return;
+      }
       if (!shouldPoll(Boolean(doc.hidden), enabled, permission())) return;
       inFlight = true;
       try {
@@ -269,6 +273,10 @@
         return;
       } finally {
         inFlight = false;
+        if (queued) {
+          queued = false;
+          poll();
+        }
       }
     }
 
@@ -328,6 +336,8 @@
       });
       if (stream && typeof stream.addEventListener === 'function') {
         stream.addEventListener('agent_changed', onAgentChanged);
+        stream.addEventListener('leads_changed', () => poll());
+        stream.addEventListener('open', () => poll());
       }
       poll();
       timer = win.setInterval(poll, POLL_MS);
