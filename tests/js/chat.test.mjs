@@ -676,6 +676,61 @@ describe('live lead chips', () => {
   });
 });
 
+describe('AskUserQuestion answers', () => {
+  test('toggleOption replaces the choice for single select and adds or removes it for multi select', () => {
+    assert.deepEqual(chat.toggleOption([0], 1, false), [1]);
+    assert.deepEqual(chat.toggleOption([1], 1, false), []);
+    assert.deepEqual(chat.toggleOption([0], 2, true), [0, 2]);
+    assert.deepEqual(chat.toggleOption([0, 2], 0, true), [2]);
+  });
+
+  test('updateAnswers changes only the question that was touched', () => {
+    const states = [{ selected: [], text: '' }, { selected: [], text: '' }];
+
+    const next = chat.updateAnswers(states, 1, { pick: 1, multi: true });
+
+    assert.deepEqual(next[0], { selected: [], text: '' });
+    assert.deepEqual(next[1], { selected: [1], text: '' });
+    assert.deepEqual(states[1], { selected: [], text: '' });
+  });
+
+  test('answersReady needs a choice or text for every question', () => {
+    assert.equal(chat.answersReady([{ selected: [0], text: '' }, { selected: [], text: '  ' }]), false);
+    assert.equal(chat.answersReady([{ selected: [0], text: '' }, { selected: [], text: 'later' }]), true);
+  });
+
+  test('questionDecisionBody sends option indexes and trimmed text, never labels', () => {
+    const states = [{ selected: [2, 0], text: ' staging ' }, { selected: [], text: 'free' }];
+
+    assert.deepEqual(chat.questionDecisionBody(states), {
+      decision: 'answer',
+      answers: [{ selected: [0, 2], text: 'staging' }, { selected: [], text: 'free' }],
+    });
+  });
+
+  test('radioTarget moves with arrows and wraps around', () => {
+    assert.equal(chat.radioTarget('ArrowDown', 0, 3), 1);
+    assert.equal(chat.radioTarget('ArrowRight', 2, 3), 0);
+    assert.equal(chat.radioTarget('ArrowUp', 0, 3), 2);
+    assert.equal(chat.radioTarget('Enter', 0, 3), null);
+  });
+
+  test('a permission event carries its questions into the row', () => {
+    const questions = [{ question: 'Deploy?', options: [{ label: 'Yes' }, { label: 'No' }], multiSelect: false }];
+    const state = reduceEvents([ev(1, 'permission', { requestId: 'r1', toolName: 'AskUserQuestion', questions })]);
+
+    assert.equal(state.rows[0].questions.length, 1);
+    assert.equal(state.rows[0].questions[0].question, 'Deploy?');
+    assert.equal(state.rows[0].questions[0].options.length, 2);
+  });
+
+  test('a permission event without questions has an empty question list', () => {
+    const state = reduceEvents([ev(1, 'permission', { requestId: 'r1', toolName: 'Bash', summary: 'ls' })]);
+
+    assert.deepEqual(state.rows[0].questions, []);
+  });
+});
+
 describe('bindStart', () => {
   const flush = () => new Promise((resolve) => setImmediate(resolve));
 

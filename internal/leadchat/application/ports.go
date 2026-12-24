@@ -78,6 +78,7 @@ var (
 	ErrTextTooLong         = errors.New("message is too long")
 	ErrSessionStopped      = errors.New("lead session is stopped")
 	ErrUnknownRequest      = errors.New("no pending permission request with that id")
+	ErrInvalidAnswers      = errors.New("answers do not match the questions")
 	ErrTooManySessions     = errors.New("too many active lead sessions")
 	ErrUserRequired        = errors.New("user is required")
 	ErrLeadNotReady        = errors.New("lead process is not ready")

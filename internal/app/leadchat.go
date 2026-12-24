@@ -46,6 +46,7 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher
 		Start:     leadchatapp.StartLead{Sessions: sessions},
 		Send:      leadchatapp.SendMessage{Sessions: sessions},
 		Decide:    leadchatapp.DecidePermission{Sessions: sessions},
+		Answer:    leadchatapp.AnswerQuestion{Sessions: sessions},
 		Stop:      leadchatapp.StopLead{Sessions: sessions},
 		List:      leadchatapp.ListLeads{Sessions: sessions},
 		Subscribe: leadchatapp.SubscribeLead{Sessions: sessions},

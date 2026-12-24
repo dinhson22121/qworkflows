@@ -366,6 +366,33 @@ func TestEventsTextAndSummaryStillRedactedWhenDetailIsNot(t *testing.T) {
 	}
 }
 
+func TestEventsPermissionCarriesQuestionsOfQuestionCard(t *testing.T) {
+	ev := chatEvent(1, domain.EventPermission, "")
+	ev.ToolName = domain.QuestionTool
+	ev.Questions = []domain.Question{{
+		Text:        "Deploy to prod?",
+		Header:      "Deploy",
+		Options:     []domain.QuestionOption{{Label: "Yes", Description: "ship it"}, {Label: "No"}},
+		MultiSelect: true,
+	}}
+	stream := newStreamFake(ev)
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+
+	data := frameData(t, c.frame(t))
+
+	questions, _ := data["questions"].([]any)
+	if len(questions) != 1 {
+		t.Fatalf("questions = %v", data["questions"])
+	}
+	question := questions[0].(map[string]any)
+	options := question["options"].([]any)
+	if question["question"] != "Deploy to prod?" || question["multiSelect"] != true || len(options) != 2 {
+		t.Fatalf("question = %v", question)
+	}
+}
+
 func TestEventsFinishedSubscriptionEndsWithEndFrame(t *testing.T) {
 	stream := newStreamFake(chatEvent(1, domain.EventStatus, "stopped"))
 	stream.finished = true

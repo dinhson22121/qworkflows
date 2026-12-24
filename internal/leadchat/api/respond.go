@@ -9,6 +9,7 @@ const (
 	codeInvalidID           = "invalid_id"
 	codeInvalidJSON         = "invalid_json"
 	codeInvalidDecision     = "invalid_decision"
+	codeInvalidAnswers      = "invalid_answers"
 	codeUnsupportedMedia    = "unsupported_media_type"
 	codeBodyTooLarge        = "body_too_large"
 	codeUnauthorized        = "unauthorized"
@@ -30,7 +31,7 @@ const (
 )
 
 var errorCodes = []string{
-	codeInvalidID, codeInvalidJSON, codeInvalidDecision, codeUnsupportedMedia,
+	codeInvalidID, codeInvalidJSON, codeInvalidDecision, codeInvalidAnswers, codeUnsupportedMedia,
 	codeBodyTooLarge, codeUnauthorized, codeNotFound, codeInvalidProject,
 	codeInvalidModel, codeEmptyText, codeTextTooLong, codeSessionStopped,
 	codeUnknownRequest, codeTooManySessions, codeLeadNotReady, codeLeadBusy, codeUnsupportedPlatform,

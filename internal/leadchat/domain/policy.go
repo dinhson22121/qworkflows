@@ -31,17 +31,16 @@ const (
 
 var (
 	autoAllowParams = map[string]map[string]bool{
-		"Read":            toSet("file_path", "offset", "limit"),
-		"Glob":            toSet("pattern", "path"),
-		"Grep":            toSet("pattern", "path", "glob", "type", "output_mode", "-i", "-n", "-A", "-B", "-C", "multiline", "head_limit"),
-		"LS":              toSet("path"),
-		"NotebookRead":    toSet("notebook_path"),
-		"TodoWrite":       toSet("todos"),
-		"ToolSearch":      toSet("query", "max_results"),
-		"AskUserQuestion": toSet("questions", "answers"),
-		bashTool:          toSet(commandInputKey, "description", "timeout"),
+		"Read":         toSet("file_path", "offset", "limit"),
+		"Glob":         toSet("pattern", "path"),
+		"Grep":         toSet("pattern", "path", "glob", "type", "output_mode", "-i", "-n", "-A", "-B", "-C", "multiline", "head_limit"),
+		"LS":           toSet("path"),
+		"NotebookRead": toSet("notebook_path"),
+		"TodoWrite":    toSet("todos"),
+		"ToolSearch":   toSet("query", "max_results"),
+		bashTool:       toSet(commandInputKey, "description", "timeout"),
 	}
-	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch", "AskUserQuestion")
+	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch")
 	writeTools        = toSet("Write", "Edit", "MultiEdit", "NotebookEdit")
 	externalTools     = toSet("WebFetch", "WebSearch")
 	searchPatternKeys = []string{"pattern", "glob"}
@@ -90,6 +89,8 @@ func classifyByTool(req ToolRequest, projectDir string) Verdict {
 		return classifyReadTool(req.ToolName, req.Input, projectDir)
 	case writeTools[req.ToolName]:
 		return classifyWrite(req.ToolName, req.Input, projectDir)
+	case req.ToolName == QuestionTool:
+		return ask(reasonQuestion)
 	case req.ToolName == bashTool:
 		return classifyBash(req.Input, projectDir)
 	case externalTools[req.ToolName] || strings.HasPrefix(req.ToolName, mcpToolPrefix):
