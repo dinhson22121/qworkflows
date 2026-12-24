@@ -28,8 +28,8 @@ func SummarizeRedacted(req ToolRequest, redact func(string) string) string {
 }
 
 func SummarizeTextRedacted(text string, redact func(string) string) string {
-	normalized := escapeHiddenChars(strings.Join(strings.Fields(text), " "))
-	return Truncate(redact(prefixRunes(normalized, maxSummaryRunes+redactSpanRunes)), maxSummaryRunes)
+	redacted := redact(prefixRunes(text, maxSummaryRunes+redactSpanRunes))
+	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(redacted), " ")), maxSummaryRunes)
 }
 
 func keepText(text string) string {

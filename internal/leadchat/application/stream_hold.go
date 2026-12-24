@@ -1,7 +1,6 @@
 package application
 
 import (
-	"regexp"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -19,14 +18,10 @@ const (
 	maxBackoffSteps = 8
 )
 
-const commandWindowRunes = 300
-
-var commandStartPattern = regexp.MustCompile(`\b(?:curl|redis-cli|sshpass)\b|\bmysql(?:dump|admin)?\b(?:[ \t]+[-\\]|[ \t]*\z)|\b(?:docker|podman|helm|az|skopeo)\b(?:[ \t]+[A-Za-z][A-Za-z0-9-]*){0,2}?(?:[ \t]+login\b|[ \t]*\z)`)
-
 func (s *Sessions) holdDelta(sess *session, text string) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	release, keep, failedAt, openPem := splitHeldFrom(s.reanchorPemLocked(sess, text), s.redacted, sess.forcedAttemptLen)
+	release, keep, failedAt, openPem := splitHeldFrom(s.reanchorPemLocked(sess, text), s.redacted, s.openCommand, sess.forcedAttemptLen)
 	sess.held = keep
 	sess.forcedAttemptLen = failedAt
 	switch {
@@ -68,17 +63,17 @@ func (s *Sessions) emitDeltaLocked(sess *session, text string) {
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventAssistantDelta, Text: s.redacted(text)})
 }
 
-func splitHeld(held string, redact func(string) string) (release, keep string) {
-	release, keep, _, _ = splitHeldFrom(held, redact, 0)
+func splitHeld(held string, redact func(string) string, openCommand CommandProbe) (release, keep string) {
+	release, keep, _, _ = splitHeldFrom(held, redact, openCommand, 0)
 	return release, keep
 }
 
-func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (release, keep string, failedAt int, openPem string) {
+func splitHeldFrom(held string, redact func(string) string, openCommand CommandProbe, lastAttempt int) (release, keep string, failedAt int, openPem string) {
 	if begin := strings.Index(held, pemBegin); begin >= 0 {
 		release, keep, openPem = splitPemHeld(held, begin)
 		return release, keep, 0, openPem
 	}
-	if start, ok := openCommandStart(held); ok {
+	if start, ok := openCommand(held); ok {
 		release, keep = splitAtCommand(held, start, redact)
 		return release, keep, 0, ""
 	}
@@ -93,36 +88,6 @@ func splitHeldFrom(held string, redact func(string) string, lastAttempt int) (re
 		return splitForced(held, limit, runes, lastAttempt, redact)
 	}
 	return "", held, 0, ""
-}
-
-func openCommandStart(held string) (int, bool) {
-	from := logicalLineStart(held)
-	loc := commandStartPattern.FindStringIndex(held[from:])
-	if loc == nil {
-		return 0, false
-	}
-	start := from + loc[0]
-	if utf8.RuneCountInString(held[start:]) > commandWindowRunes+holdBackRunes {
-		return 0, false
-	}
-	return start, true
-}
-
-func logicalLineStart(held string) int {
-	for i := len(held) - 1; i >= 0; i-- {
-		if held[i] == '\n' && !continuesLine(held, i) {
-			return i + 1
-		}
-	}
-	return 0
-}
-
-func continuesLine(held string, newline int) bool {
-	i := newline - 1
-	if i >= 0 && held[i] == '\r' {
-		i--
-	}
-	return i >= 0 && held[i] == '\\'
 }
 
 func splitAtCommand(held string, start int, redact func(string) string) (string, string) {
