@@ -36,7 +36,7 @@ func modelViews(page web.Page, models []application.ModelUsage) []modelView {
 			Name:       familyLabel(m.Family),
 			Total:      page.Compact(m.Tokens),
 			TotalTitle: page.Num(m.Tokens),
-			Agents:     page.T(keyModelsAgents, page.Count(m.Agents, keyCountAgentOne, keyCountAgentOther), m.Percent, page.Money(m.Cost)),
+			Agents:     page.T(keyModelsAgents, page.Count(m.Agents, keyCountAgentOne, keyCountAgentOther), m.Percent, approxCost(page, m.Tokens, m.Cost)),
 			Bar:        "ov-bar-fill " + familyClass(m.Family) + " " + pctClass(m.Percent),
 		})
 	}

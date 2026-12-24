@@ -27,6 +27,7 @@ func (uc IngestMeta) Execute(source domain.Source, data []byte) error {
 			return domain.NewAgent(source)
 		},
 		func(agent *domain.Agent) {
+			agent.AttachTo(source.SessionID)
 			agent.ApplyMeta(meta)
 			summary = snapshotOf(agent, uc.Now)
 		},

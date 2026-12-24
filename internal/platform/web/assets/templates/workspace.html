@@ -38,7 +38,7 @@
       <section class="ws-card ws-agents" aria-labelledby="h-agents">
         <div class="ws-panel-head">
           <h2 id="h-agents" class="qw-panel-title">{{call .T "ws.agents.title"}}</h2>
-          <span class="ws-muted ws-small"><strong>{{.Running}}</strong> · {{.RunningNote}}</span>
+          <span class="ws-muted ws-small">{{.RunningNote}}</span>
         </div>
         {{range .Agents}}
         <a class="ws-agent-row{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{if .Selected}} aria-current="true"{{end}}>

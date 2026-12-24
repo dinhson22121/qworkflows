@@ -24,7 +24,7 @@ func buildRooms(recent []agentsapp.Summary) []Room {
 			Name:    firstNonEmpty(domain.TicketKey(group.Branch), group.Branch, group.Project),
 			Branch:  group.Branch,
 			Project: group.Project,
-			Source:  firstNonEmpty(group.Sandbox, SourceClaudeCode),
+			Sources: sourcesOf(running),
 			Agents:  cards,
 		})
 	}

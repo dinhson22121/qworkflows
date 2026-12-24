@@ -19,7 +19,13 @@ type Source struct {
 	SessionID  string
 	AgentID    string
 	Sandbox    string
+	Tool       string
 }
+
+const (
+	ToolClaudeCode = "claude_code"
+	ToolAgy        = "agy"
+)
 
 const (
 	sessionExt    = ".jsonl"

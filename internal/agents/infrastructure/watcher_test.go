@@ -318,7 +318,7 @@ func TestListFilesSkipsToolResultsDirectories(t *testing.T) {
 	writeFixture(t, kept, "kept\n")
 	writeFixture(t, filepath.Join(root, testProject, testSession, toolResultsDir, "result.jsonl"), "ignored\n")
 
-	files := listFiles(root)
+	files := (&Watcher{Root: root}).listFiles(root)
 
 	if len(files) != 1 || files[0].path != kept {
 		t.Fatalf("listFiles() = %+v, want only %s", files, kept)

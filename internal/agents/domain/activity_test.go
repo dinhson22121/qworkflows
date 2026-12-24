@@ -109,6 +109,7 @@ func TestClassifyTool(t *testing.T) {
 		{"Bash", "cd repo; cargo build --release", ActivityBuilding},
 		{"Bash", "git add . && git commit -m 'run go test; later'", ActivityVersioning},
 		{"Bash", "grep -n 'a|b' file.go | head -3", ActivityReading},
+		{"Bash", "ls -la ~/x 2>&1 | head; cat a.json 2>/dev/null", ActivityReading},
 		{"Bash", "/usr/bin/curl -s http://x", ActivityWeb},
 		{"Bash", "cat > note.md <<'E'\ngo test\nE\nls", ActivityReading},
 		{"Bash", "python3 script.py", ActivityRunning},
