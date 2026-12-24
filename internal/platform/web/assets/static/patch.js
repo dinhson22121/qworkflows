@@ -131,7 +131,7 @@
     doc.dispatchEvent(new EventType(REFRESHED_EVENT));
   }
 
-  const api = { REFRESHED_EVENT, patchChildren, announceRefresh };
+  const api = { REFRESHED_EVENT, patchChildren, syncAttributes, announceRefresh };
   root.QWPatch = api;
   if (typeof module !== 'undefined') {
     module.exports = api;

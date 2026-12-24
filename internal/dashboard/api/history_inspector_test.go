@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 func TestFormatFolderPathAndMiddleEllipsis(t *testing.T) {
@@ -25,6 +26,24 @@ func TestFormatFolderPathAndMiddleEllipsis(t *testing.T) {
 	}
 	if formatFolderPath("/Users/dinhson", home) != "~" {
 		t.Fatalf("home itself did not collapse to ~")
+	}
+}
+
+func TestFormatFolderPathKeepsAbsolutePathsWhenHomeIsRoot(t *testing.T) {
+	for _, home := range []string{"/", "//", ""} {
+		if got := formatFolderPath("/var/log/app", home); got != "/var/log/app" {
+			t.Errorf("home %q: folder = %q", home, got)
+		}
+	}
+}
+
+func TestInspectorSummaryCostWithoutTokensIsNotCalledUnpriced(t *testing.T) {
+	page := web.Page{T: func(key string, _ ...any) string { return key }}
+
+	cost, note := inspectorSummaryCost(page, 0, 0, false)
+
+	if cost != "history.cost.na" || note != "" {
+		t.Fatalf("cost = %q, note = %q", cost, note)
 	}
 }
 
