@@ -43,6 +43,11 @@
     </div>
   </form>
 
+  <svg class="hist-sprite" aria-hidden="true">
+    <symbol id="hist-icon-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></symbol>
+    <symbol id="hist-icon-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  </svg>
+
   <span id="live-indicator" class="hist-load-error" role="status">{{call .T "history.load_failed"}}</span>
 
   <div id="live" class="hist-workspace{{if .Inspector}} has-inspector{{end}}">
@@ -62,53 +67,53 @@
             </tr>
           </thead>
           <tbody>
-            {{range .Groups}}
-            <tr class="hist-row{{if .Selected}} is-selected{{end}}{{if .IsGroup}} is-group{{end}}" data-group-id="{{.ID}}" data-select-href="{{.SelectHref}}">
-              <td class="hist-cell-task">
-                <div class="hist-task-wrap">
-                  {{if .IsGroup}}
-                  <a class="hist-expand-btn" href="{{.ToggleHref}}" data-group-toggle="{{.ID}}" data-focus-key="toggle:{{.ID}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}" aria-label="{{if .Open}}{{call $.T "history.group.collapse"}}{{else}}{{call $.T "history.group.expand"}}{{end}}">
-                    <svg class="hist-chevron" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4l4 4-4 4"/></svg>
-                  </a>
-                  {{end}}
-                  <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="row:{{.ID}}">
-                    <span class="hist-task-title" title="{{.Task}}">{{.Task}}</span>
-                    {{if .Subline}}<span class="hist-task-sub" title="{{.Subline}}">{{.Subline}}</span>{{end}}
-                  </a>
-                </div>
-              </td>
-              <td class="hist-cell-agent" title="{{.ModelTitle}}">{{.AgentModel}}</td>
-              <td class="hist-cell-source">{{.Source}}</td>
-              <td class="hist-cell-status"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
-              <td class="hist-num hist-cell-duration">{{.Duration}}</td>
-              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
-              <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
-            </tr>
-            {{if and .IsGroup .Open}}
-            {{range .Agents}}
-            <tr class="hist-child-row{{if .Selected}} is-selected{{end}}{{if .Matched}} is-matched{{end}}" data-parent-group="{{.ParentGroupID}}" data-agent-id="{{.ID}}" data-select-href="{{.SelectHref}}">
-              <td class="hist-cell-task hist-child-task">
-                <div class="hist-task-wrap hist-child-wrap">
-                  <span class="hist-tree-branch" aria-hidden="true"></span>
-                  <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="agent:{{.ID}}">
-                    <span class="hist-task-title" title="{{.Task}}">{{.Task}}{{if .Matched}} <span class="hist-match-badge">{{call $.T "history.group.matched"}}</span>{{end}}</span>
-                    {{if .Project}}<span class="hist-task-sub">{{.Project}}</span>{{end}}
-                  </a>
-                  <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                  </a>
-                </div>
-              </td>
-              <td class="hist-cell-agent" title="{{.ModelTitle}}">{{.AgentModel}}</td>
-              <td class="hist-cell-source">{{.Source}}</td>
-              <td class="hist-cell-status"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
-              <td class="hist-num hist-cell-duration">{{.Duration}}</td>
-              <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
-              <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
-            </tr>
-            {{end}}
-            {{end}}
-            {{end}}
+{{range .Groups}}
+<tr class="hist-row{{if .Selected}} is-selected{{end}}{{if .IsGroup}} is-group{{end}}" data-group-id="{{.ID}}">
+ <td class="hist-cell-task">
+  <div class="hist-task-wrap">
+   {{if .IsGroup}}
+   <a class="hist-expand-btn" href="{{.ToggleHref}}" data-group-toggle="{{.ID}}" data-focus-key="toggle:{{.ID}}" aria-expanded="{{if .Open}}true{{else}}false{{end}}" aria-label="{{if .Open}}{{call $.T "history.group.collapse"}}{{else}}{{call $.T "history.group.expand"}}{{end}}">
+    <svg class="hist-chevron" aria-hidden="true"><use href="#hist-icon-chevron"/></svg>
+   </a>
+   {{end}}
+   <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="row:{{.ID}}">
+    <span class="hist-task-title" title="{{.Task}}">{{.Task}}</span>
+    {{if .Subline}}<span class="hist-task-sub" title="{{.Subline}}">{{.Subline}}</span>{{end}}
+   </a>
+  </div>
+ </td>
+ <td class="hist-cell-agent" title="{{.ModelTitle}}">{{.AgentModel}}</td>
+ <td class="hist-cell-source">{{.Source}}</td>
+ <td class="hist-cell-status"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+ <td class="hist-num hist-cell-duration">{{.Duration}}</td>
+ <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
+ <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
+</tr>
+{{if and .IsGroup .Open}}
+{{range .Agents}}
+<tr class="hist-child-row{{if .Selected}} is-selected{{end}}{{if .Matched}} is-matched{{end}}" data-parent-group="{{.ParentGroupID}}" data-agent-id="{{.ID}}">
+ <td class="hist-cell-task hist-child-task">
+  <div class="hist-task-wrap hist-child-wrap">
+   <span class="hist-tree-branch" aria-hidden="true"></span>
+   <a class="hist-row-link" href="{{.SelectHref}}" data-focus-key="agent:{{.ID}}">
+    <span class="hist-task-title" title="{{.Task}}">{{.Task}}{{if .Matched}} <span class="hist-match-badge">{{call $.T "history.group.matched"}}</span>{{end}}</span>
+    {{if .Project}}<span class="hist-task-sub">{{.Project}}</span>{{end}}
+   </a>
+   <a class="qw-icon-btn hist-chat-link" href="{{.ChatHref}}" aria-label="{{call $.T "history.inspector.open_chat"}}" title="{{call $.T "history.inspector.open_chat"}}">
+    <svg aria-hidden="true"><use href="#hist-icon-chat"/></svg>
+   </a>
+  </div>
+ </td>
+ <td class="hist-cell-agent" title="{{.ModelTitle}}">{{.AgentModel}}</td>
+ <td class="hist-cell-source">{{.Source}}</td>
+ <td class="hist-cell-status"><span class="{{.StatusClass}}"><span class="hist-status-dot" aria-hidden="true"></span>{{.Status}}</span></td>
+ <td class="hist-num hist-cell-duration">{{.Duration}}</td>
+ <td class="hist-num hist-cell-tokens" title="{{.TokensTitle}}">{{.Tokens}}</td>
+ <td class="hist-num hist-cell-cost">{{if .Unpriced}}<span class="hist-unpriced" title="{{.CostTitle}}">{{.Cost}}</span>{{else}}{{.Cost}}{{end}}</td>
+</tr>
+{{end}}
+{{end}}
+{{end}}
           </tbody>
         </table>
       </div>

@@ -185,11 +185,11 @@ test('onClick navigates agent select links in place', () => {
   assert.deepEqual(pushed, ['/history?selected=ag-2']);
 });
 
-function closeFixture({ rowSurvives = true, rowHidden = false, focusLeft = false } = {}) {
+function closeFixture({ rowSurvives = true, rowHidden = false, focusLeft = false, key = 'row:g1' } = {}) {
   const focused = [];
   const listeners = {};
   const focusable = (name, extra = {}) => ({ name, focus() { focused.push(name); }, closest: () => null, ...extra });
-  const row = focusable('row', { getAttribute: () => 'row:g1', closest: () => ({ hidden: rowHidden }) });
+  const row = focusable('row', { getAttribute: () => key, closest: () => ({ hidden: rowHidden }) });
   const search = focusable('search');
   const inspector = fakeElement({ 'data-close-href': '/history?selected=none' });
   const body = { tagName: 'BODY' };
@@ -198,11 +198,12 @@ function closeFixture({ rowSurvives = true, rowHidden = false, focusLeft = false
     body,
     activeElement: body,
     getElementById: () => null,
+    querySelectorAll: (sel) => (sel === '[data-focus-key]' && rowSurvives ? [row] : []),
     addEventListener: (type, fn) => { listeners[type] = fn; },
     querySelector(sel) {
       if (sel === '.hist-inspector[data-close-href]' || sel === '.hist-inspector') return open ? inspector : null;
       if (sel === 'tr.is-selected a.hist-row-link') return open ? row : null;
-      if (sel === '[data-focus-key="row:g1"]') return rowSurvives ? row : null;
+      if (sel.startsWith('[data-focus-key="')) throw new SyntaxError(`bad selector ${sel}`);
       if (sel === '.hist-search-input') return search;
       return null;
     },
@@ -230,6 +231,7 @@ for (const [name, options, expected] of [
   ['returns focus to the row of the closed selection, once', {}, ['row']],
   ['falls back to the search field when the row is gone', { rowSurvives: false }, ['search']],
   ['falls back to the search field when the row is collapsed away', { rowHidden: true }, ['search']],
+  ['returns focus to a row named with quotes and backslashes', { key: 'row:group:branch:my"proj\\x' }, ['row']],
   ['leaves focus where the user put it', { focusLeft: true }, []],
 ]) {
   test(`closing the inspector ${name}`, () => {

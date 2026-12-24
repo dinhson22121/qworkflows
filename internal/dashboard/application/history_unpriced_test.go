@@ -20,7 +20,7 @@ func TestUsageWithoutAModelNameFallsBackToTheAgentModelEverywhere(t *testing.T) 
 	}.Execute(HistoryFilter{}, testNow)
 
 	group := page.Groups[0]
-	if !group.Unpriced || !group.ModelBreakdown[0].Unpriced {
-		t.Fatalf("group unpriced = %v, breakdown unpriced = %v", group.Unpriced, group.ModelBreakdown[0].Unpriced)
+	if !group.Unpriced || !page.Selected.Agent.ModelBreakdown[0].Unpriced {
+		t.Fatalf("group unpriced = %v, breakdown unpriced = %v", group.Unpriced, page.Selected.Agent.ModelBreakdown[0].Unpriced)
 	}
 }

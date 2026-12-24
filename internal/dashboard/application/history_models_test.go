@@ -53,7 +53,7 @@ func TestBuildHistoryModelBreakdownMultiModelAndUnpriced(t *testing.T) {
 	if len(page.Groups) != 1 {
 		t.Fatalf("groups = %d, want 1", len(page.Groups))
 	}
-	g := page.Groups[0]
+	g := page.Selected.Group
 
 	if g.WorkingDuration != 69*time.Minute {
 		t.Fatalf("WorkingDuration = %v, want 69m", g.WorkingDuration)

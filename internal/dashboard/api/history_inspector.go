@@ -295,7 +295,7 @@ func inspectorAgentRow(page web.Page, a application.HistoryAgent, f application.
 	modelLabel, modelTitle, fam := inspectorAgentModel(page, a)
 	return historyInspectorAgentView{
 		ID:            a.ID,
-		SelectHref:    historyHref(f, a.ID, f.Limit, f.Open),
+		SelectHref:    historyHref(f, a.ID, f.Limit, nil),
 		ChatHref:      chatAgentHref(a.ID),
 		OpenChatLabel: page.T("history.inspector.open_chat"),
 		Role:          role,

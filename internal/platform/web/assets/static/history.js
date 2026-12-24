@@ -67,15 +67,23 @@
       return Boolean(env.location?.href && env.history?.replaceState && env.QWLive?.refreshLive);
     }
 
+    function openGroupsHref(href) {
+      if (!canLoadInPlace()) return href;
+      const url = new URL(href, env.location.href);
+      const current = new URL(env.location.href).searchParams.getAll('open');
+      const kept = new Set([...current, ...url.searchParams.getAll('open')]
+        .filter((id) => !expanded.has(id) && !collapsed.has(id)));
+      url.searchParams.delete('open');
+      [...kept, ...expanded].slice(-MAX_OPEN_GROUPS).forEach((id) => url.searchParams.append('open', id));
+      return url.pathname + url.search;
+    }
+
     function syncOpenParams() {
       if (!canLoadInPlace()) return;
       const url = new URL(env.location.href);
-      const before = url.href;
-      const untouched = url.searchParams.getAll('open').filter((id) => !expanded.has(id) && !collapsed.has(id));
-      url.searchParams.delete('open');
-      [...untouched, ...expanded].slice(-MAX_OPEN_GROUPS).forEach((id) => url.searchParams.append('open', id));
-      if (url.href !== before) {
-        env.history.replaceState(env.history.state, '', url.pathname + url.search);
+      const next = openGroupsHref(url.href);
+      if (next !== url.pathname + url.search) {
+        env.history.replaceState(env.history.state, '', next);
       }
     }
 
@@ -194,8 +202,10 @@
 
     function returnFocus() {
       if (returnKey === null || doc.querySelector('.hist-inspector')) return;
-      const row = doc.querySelector(`[data-focus-key="${returnKey}"]`);
+      const key = returnKey;
       returnKey = null;
+      const row = Array.from(doc.querySelectorAll('[data-focus-key]'))
+        .find((el) => el.getAttribute('data-focus-key') === key);
       if (doc.activeElement && doc.activeElement !== doc.body) return;
       const usable = row && !row.closest('tr')?.hidden;
       (usable ? row : doc.querySelector('.hist-search-input'))?.focus({ preventScroll: true });
@@ -206,11 +216,11 @@
       selectInPlace(href);
     }
 
-    function selectInPlace(href) {
-      if (!href) return;
+    function selectInPlace(target) {
+      if (!target) return;
+      const href = openGroupsHref(target);
       if (env.history && typeof env.history.pushState === 'function' && typeof env.QWLive?.refreshLive === 'function') {
         env.history.pushState(null, '', href);
-        syncOpenParams();
         refreshLiveInPlace().catch(() => {
           if (env.location && typeof env.location.assign === 'function') {
             env.location.assign(href);
@@ -265,10 +275,8 @@
         return;
       }
       if (isModifiedClick(event)) return;
-      const row = target.closest('[data-select-href]');
-      if (row) {
-        selectInPlace(row.getAttribute('data-select-href'));
-      }
+      const row = target.closest('tr[data-group-id], tr[data-parent-group]');
+      selectInPlace(row?.querySelector('a.hist-row-link')?.getAttribute('href'));
     }
 
     function onKeyDown(event) {

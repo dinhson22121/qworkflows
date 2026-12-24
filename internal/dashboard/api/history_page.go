@@ -135,15 +135,16 @@ func historyHref(f application.HistoryFilter, selected string, limit int, open [
 	return historyPath + "?" + encoded
 }
 
-func toggleOpenID(open []string, id string) []string {
+func ownOpen(open []string, id string) []string {
 	if slices.Contains(open, id) {
-		out := make([]string, 0, len(open)-1)
-		for _, item := range open {
-			if item != id {
-				out = append(out, item)
-			}
-		}
-		return out
+		return []string{id}
 	}
-	return append(slices.Clone(open), id)
+	return nil
+}
+
+func toggledOpen(open []string, id string) []string {
+	if slices.Contains(open, id) {
+		return nil
+	}
+	return []string{id}
 }
