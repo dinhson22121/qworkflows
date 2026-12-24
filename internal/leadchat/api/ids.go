@@ -9,7 +9,6 @@ import (
 const (
 	leadIDPattern    = `^[A-Za-z0-9]{1,64}$`
 	requestIDPattern = `^[A-Za-z0-9_-]{1,64}$`
-	agentIDPattern   = `^[A-Za-z0-9._-]{1,128}$`
 
 	pathParamID        = "id"
 	pathParamRequestID = "requestId"
@@ -18,7 +17,6 @@ const (
 var (
 	leadIDRegexp    = regexp.MustCompile(leadIDPattern)
 	requestIDRegexp = regexp.MustCompile(requestIDPattern)
-	agentIDRegexp   = regexp.MustCompile(agentIDPattern)
 )
 
 func validLeadID(id string) bool {
@@ -27,10 +25,6 @@ func validLeadID(id string) bool {
 
 func validRequestID(id string) bool {
 	return requestIDRegexp.MatchString(id)
-}
-
-func validAgentID(id string) bool {
-	return agentIDRegexp.MatchString(id)
 }
 
 func leadIDFrom(r *http.Request) (string, bool) {
