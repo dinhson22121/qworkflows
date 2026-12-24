@@ -135,21 +135,17 @@ func loadConfig() (config.Config, error) {
 	if err != nil {
 		return config.Config{}, err
 	}
-	path, err := config.FindEnvFile(workDir, home)
+	settings, err := config.LoadSettings(workDir, home)
 	if err != nil {
 		return config.Config{}, err
 	}
-	log.Printf("settings file: %s", path)
-	if config.ReadableByOthers(path) {
-		log.Printf("warning: settings file %s is readable by other users; run chmod 600 %s", path, path)
+	log.Printf("settings file: %s", settings.Path)
+	if settings.ReadableByOthers {
+		log.Printf("warning: settings file %s is readable by other users; run chmod 600 %s", settings.Path, settings.Path)
 	}
-	fileValues, err := config.LoadDotEnv(path)
+	cfg, err := config.FromEnv(config.Lookup(settings.Values, os.Getenv), home)
 	if err != nil {
-		return config.Config{}, err
-	}
-	cfg, err := config.FromEnv(config.Lookup(fileValues, os.Getenv), home)
-	if err != nil {
-		return config.Config{}, fmt.Errorf("%w\nsettings file: %s (create it with: qworkflows init)", err, path)
+		return config.Config{}, fmt.Errorf("%w\nsettings file: %s (create it with: qworkflows init)", err, settings.Path)
 	}
 	return cfg, nil
 }

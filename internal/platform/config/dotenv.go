@@ -2,23 +2,13 @@ package config
 
 import (
 	"bufio"
-	"errors"
-	"io/fs"
-	"os"
+	"io"
 	"strings"
 )
 
-func LoadDotEnv(path string) (map[string]string, error) {
-	f, err := os.Open(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return map[string]string{}, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
+func parseDotEnv(r io.Reader) (map[string]string, error) {
 	values := map[string]string{}
-	scanner := bufio.NewScanner(f)
+	scanner := bufio.NewScanner(r)
 	for scanner.Scan() {
 		key, value, ok := parseDotEnvLine(scanner.Text())
 		if ok {
