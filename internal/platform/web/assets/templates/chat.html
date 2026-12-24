@@ -1,5 +1,5 @@
 {{define "chat_thread"}}
-<a class="chat-thread{{if .LeadID}} chat-lead{{end}}{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{with .LeadID}} data-lead-id="{{.}}"{{end}} data-project="{{.Project}}" data-time="{{.Time}}"{{if .Selected}} aria-current="true"{{end}}>
+<a class="chat-thread{{if .LeadID}} chat-lead{{end}}{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{with .LeadID}} data-lead-id="{{.}}"{{end}} data-project="{{.Project}}" data-time="{{.Time}}" data-state="{{.State}}"{{if .Selected}} aria-current="true"{{end}}>
   <span class="chat-thread-top"><span class="chat-dot {{.StateClass}}" aria-hidden="true"></span><span class="chat-thread-title" title="{{.Title}}">{{.Title}}</span></span>
   <span class="chat-thread-meta">{{.Meta}}</span>
 </a>

@@ -98,7 +98,7 @@ func (sess *session) infoLocked() SessionInfo {
 func (sess *session) signature() string {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
-	return sess.id + "\x01" + string(sess.state) + "\x01" + strings.Join(slices.Sorted(maps.Keys(sess.pending)), "\x02")
+	return sess.id + "\x01" + string(sess.state) + "\x01" + sess.title + "\x01" + strings.Join(slices.Sorted(maps.Keys(sess.pending)), "\x02")
 }
 
 func (sess *session) isOwnedBy(user string) bool {

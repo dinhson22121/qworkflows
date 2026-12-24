@@ -25,6 +25,7 @@ type threadView struct {
 	Meta       string
 	Search     string
 	StateClass string
+	State      string
 	Project    string
 	StateLabel string
 	Time       string
@@ -99,6 +100,7 @@ func leadThread(page web.Page, s application.SessionInfo, selectedID string) thr
 		Meta:       meta,
 		Search:     searchText(title, s.Project),
 		StateClass: stateDotClass(string(s.State)),
+		State:      string(s.State),
 		Project:    s.Project,
 		StateLabel: state,
 		Time:       page.DateTime(s.StartedAt),

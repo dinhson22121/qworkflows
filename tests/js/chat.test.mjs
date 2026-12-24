@@ -460,8 +460,12 @@ describe('live lead chips', () => {
   function fakeChip(id, classes = [], project = 'demo', state = 'idle') {
     const dot = { className: 'chat-dot is-idle' };
     const meta = { textContent: `${project} · idle · 24/12/2026 22:54` };
+    const title = { textContent: project, attrs: {}, setAttribute(name, value) { this.attrs[name] = value; } };
     const chip = {
-      attrs: { 'data-lead-id': id, 'data-project': project, 'data-time': '24/12/2026 22:54' },
+      attrs: { 'data-lead-id': id, 'data-project': project, 'data-time': '24/12/2026 22:54', 'data-state': state, 'data-search': project },
+      title,
+      setAttribute(name, value) { this.attrs[name] = value; },
+      meta,
       classes: new Set(classes),
       dot,
       meta,
@@ -471,6 +475,7 @@ describe('live lead chips', () => {
       querySelector: (sel) => {
         if (sel === '.chat-dot') return dot;
         if (sel === '.chat-thread-meta') return meta;
+        if (sel === '.chat-thread-title') return title;
         return null;
       },
       contains: (node) => node === chip,
@@ -487,6 +492,10 @@ describe('live lead chips', () => {
       prepend: (...nodes) => {
         bar.children = bar.children.filter((child) => !nodes.includes(child));
         bar.children.unshift(...nodes);
+      },
+      insertBefore: (node, ref) => {
+        bar.children = bar.children.filter((child) => child !== node);
+        bar.children.splice(bar.children.indexOf(ref), 0, node);
       },
     };
     chips.forEach((chip) => {
@@ -536,6 +545,41 @@ describe('live lead chips', () => {
     ]);
 
     assert.deepEqual(bar.children.map((chip) => chip.attrs['data-lead-id']), ['lead-other', 'lead-idle']);
+  });
+
+  test('replaces the first-message title and its search text once the lead has one', () => {
+    const chip = fakeChip('lead-1', [], 'projects');
+    const { doc } = fakeDoc([chip]);
+
+    chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'projects', state: 'busy', title: 'Review QES-142' }]);
+
+    assert.equal(chip.title.textContent, 'Review QES-142');
+    assert.equal(chip.title.attrs.title, 'Review QES-142');
+    assert.equal(chip.attrs['data-search'], 'review qes-142 projects');
+  });
+
+  test('keeps two waiting leads in order over repeated events without moving them again', () => {
+    const idle = fakeChip('lead-idle', [], 'demo', 'idle');
+    const first = fakeChip('lead-w1', [], 'demo', 'waiting_approval');
+    const second = fakeChip('lead-w2', [], 'demo', 'waiting_approval');
+    const { doc, bar } = fakeDoc([idle, first, second]);
+    let moves = 0;
+    const insert = bar.insertBefore;
+    bar.insertBefore = (node, ref) => { moves += 1; insert(node, ref); };
+    const leads = [
+      { id: 'lead-idle', project: 'demo', state: 'idle' },
+      { id: 'lead-w1', project: 'demo', state: 'waiting_approval' },
+      { id: 'lead-w2', project: 'demo', state: 'waiting_approval' },
+    ];
+
+    chat.syncLeadChips(doc, leads);
+    const afterFirst = bar.children.map((chip) => chip.attrs['data-lead-id']);
+    const movesAfterFirst = moves;
+    chat.syncLeadChips(doc, leads);
+
+    assert.deepEqual(afterFirst, ['lead-w1', 'lead-w2', 'lead-idle']);
+    assert.deepEqual(bar.children.map((chip) => chip.attrs['data-lead-id']), afterFirst);
+    assert.equal(moves, movesAfterFirst);
   });
 
   test('removes a chip whose lead is gone unless it is selected or focused', () => {

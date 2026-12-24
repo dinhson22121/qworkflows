@@ -964,3 +964,28 @@
 .chat-log .tm-row.tm-user {
   background: none;
 }
+
+/* Rows span the 760px column: assistant and tool rows start at its left edge, user bubbles end at its right edge. */
+.chat-log > * {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.chat-log .chat-status {
+  text-align: left;
+  color: var(--ink-muted);
+  font-size: 12px;
+}
+
+.chat-log .chat-error-row {
+  text-align: left;
+}
+
+.chat-log .tm-row.tm-assistant {
+  justify-content: flex-start;
+}
+
+.chat-log > .chat-perm {
+  max-width: 100%;
+  margin-inline: 0;
+}

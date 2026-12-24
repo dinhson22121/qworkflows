@@ -370,6 +370,7 @@
     chip.setAttribute('data-search', [title, project].join(' ').toLowerCase());
     chip.setAttribute('data-project', project);
     chip.setAttribute('data-time', started);
+    chip.setAttribute('data-state', String(lead.state ?? ''));
     chip.setAttribute('href', CHAT_HREF + encodeURIComponent(lead.id));
     const top = doc.createElement('span');
     top.className = 'chat-thread-top';
@@ -392,7 +393,27 @@
     return chip.classList.contains(CHIP_SELECTED_CLASS) || chip.contains(doc.activeElement);
   }
 
+  function refreshTitle(chip, lead) {
+    const title = String(lead.title ?? '');
+    const node = chip.querySelector('.chat-thread-title');
+    if (title === '' || !node || node.textContent === title) return;
+    const project = chip.getAttribute('data-project') ?? '';
+    node.textContent = title;
+    node.setAttribute('title', title);
+    chip.setAttribute('data-search', [title, project].join(' ').toLowerCase());
+  }
+
+  function moveWaitingAboveIdle(chip) {
+    const parent = chip.parentNode;
+    if (!parent || typeof parent.querySelectorAll !== 'function') return;
+    const chips = Array.from(parent.querySelectorAll(CHIP_SELECTOR));
+    const firstIdle = chips.find((node) => node !== chip && node.getAttribute('data-state') !== STATE_WAITING);
+    if (!firstIdle || chips.indexOf(firstIdle) > chips.indexOf(chip)) return;
+    parent.insertBefore(chip, firstIdle);
+  }
+
   function refreshExistingChip(chip, lead, labels) {
+    chip.setAttribute('data-state', String(lead.state ?? ''));
     const dot = chip.querySelector('.chat-dot');
     if (dot) {
       dot.className = 'chat-dot ' + stateDotClass(lead.state);
@@ -403,8 +424,9 @@
       const started = chip.getAttribute('data-time') ?? '';
       meta.textContent = threadMeta(project, stateTextOf(labels, lead.state), started);
     }
+    refreshTitle(chip, lead);
     if (lead.state === STATE_WAITING) {
-      chip.parentNode?.prepend(chip);
+      moveWaitingAboveIdle(chip);
     }
   }
 
@@ -457,6 +479,7 @@
     syncSidebarLead,
     syncLeadChips,
     buildLeadChip,
+    refreshExistingChip,
     formatStarted,
   };
   root.QWChat = api;
