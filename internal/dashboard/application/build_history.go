@@ -372,7 +372,7 @@ func buildHistoryAgent(a agentsapp.Summary, groupTicket string, prices domain.Pr
 		Type:         agentType(a),
 		Family:       a.ModelFamily,
 		Model:        a.Model,
-		Task:         agentsapp.Redact(agentTask(a)),
+		Task:         agentTask(a),
 		Project:      a.Project,
 		Branch:       a.Branch,
 		Ticket:       ticket,
@@ -507,7 +507,7 @@ func matchesHistoryAgent(a agentsapp.Summary, groupTicket, groupBranch string, f
 
 func matchesHistoryQuery(a agentsapp.Summary, groupTicket, groupBranch, query string) bool {
 	haystacks := []string{
-		agentsapp.Redact(agentTask(a)),
+		agentTask(a),
 		a.Project,
 		historyAgentTicket(a),
 		groupTicket,

@@ -13,6 +13,7 @@ const (
 	equalsValueStops = " \t\r\n&"
 	lineBreaks       = "\r\n"
 	escapeChar       = '\\'
+	quoteChars       = "\"'\x60"
 )
 
 var authorizationSchemes = []string{"basic", "digest", "bearer", "negotiate", "ntlm", "token", "oauth", "hawk"}
@@ -23,12 +24,11 @@ type rule struct {
 }
 
 var tokenRules = []rule{
-	{regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\z)`), RedactedMarker},
+	{regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----|\z)`), RedactedMarker},
 	{regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{16,}`), RedactedMarker},
 	{regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}`), RedactedMarker},
 	{regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}`), RedactedMarker},
 	{regexp.MustCompile(`\bxox[abprs]-[A-Za-z0-9-]{10,}`), RedactedMarker},
-	{regexp.MustCompile(`\bAKIA[0-9A-Z]{16}`), RedactedMarker},
 	{regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{30,}`), RedactedMarker},
 	{regexp.MustCompile(`\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`), RedactedMarker},
 	{regexp.MustCompile(`((?i:\bBearer)[ \t]+)[A-Za-z0-9._~+/=-]{8,}`), "${1}" + RedactedMarker},
@@ -36,28 +36,123 @@ var tokenRules = []rule{
 
 const jsonScalarStops = ",}] \t\r\n"
 
-const keyPattern = `([A-Za-z0-9_.\[\]-]+)`
+const (
+	keyPattern       = `([A-Za-z0-9_.\[\]-]+)`
+	jsonSeparator    = `[ \t]*:[ \t]*(?:\r?\n[ \t]*)?`
+	urlPasswordStart = `(://[^/\s:@]*:)`
+)
 
 var (
-	jsonKeyPattern    = regexp.MustCompile(`"` + keyPattern + `"[ \t]*:[ \t]*(")`)
-	jsonRawKeyPattern = regexp.MustCompile(`"` + keyPattern + `"[ \t]*:[ \t]*()`)
-	equalsKeyPattern  = regexp.MustCompile(keyPattern + `[ \t]*=[ \t]*(["']?)`)
-	colonKeyPattern   = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*(["']?)`)
+	jsonKeyPattern         = regexp.MustCompile(`"` + keyPattern + `"` + jsonSeparator + `(")`)
+	jsonRawKeyPattern      = regexp.MustCompile(`"` + keyPattern + `"` + jsonSeparator + `()`)
+	escapedJSONKeyPattern  = regexp.MustCompile(`\\"` + keyPattern + `\\"[ \t]*:[ \t]*(\\")`)
+	singleQuotedKeyPattern = regexp.MustCompile(`'` + keyPattern + `'[ \t]*:[ \t]*([` + quoteChars + `]?)`)
+	equalsKeyPattern       = regexp.MustCompile(keyPattern + `[ \t]*=[ \t]*([` + quoteChars + `]?)`)
+	colonKeyPattern        = regexp.MustCompile(keyPattern + `[ \t]*:[ \t]*([` + quoteChars + `]?)`)
+	blockScalarPattern     = regexp.MustCompile(`(?m)^([ \t]*(?:-[ \t]+)?)` + keyPattern + `([ \t]*:[ \t]*)[|>][-+0-9]*[ \t\r]*$`)
+	urlPasswordPattern     = regexp.MustCompile(urlPasswordStart + `[^/\s@]+(@)`)
+)
+
+type keyedPass struct {
+	pattern  *regexp.Regexp
+	valueEnd valueEndFunc
+	needs    string
+}
+
+var keyedPasses = []keyedPass{
+	{jsonKeyPattern, quotedValueEnd, ""},
+	{jsonRawKeyPattern, jsonRawValueEnd, ""},
+	{escapedJSONKeyPattern, escapedValueEnd, `\"`},
+	{singleQuotedKeyPattern, colonValueEnd, "'"},
+	{equalsKeyPattern, equalsValueEnd, ""},
+	{colonKeyPattern, colonValueEnd, ""},
+}
+
+var (
+	prefixedTokenPattern = regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}|\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{16,}|\bwhsec_[A-Za-z0-9]{16,}|\bglpat-[A-Za-z0-9_-]{20,}|\bnpm_[A-Za-z0-9]{30,}|\bpypi-[A-Za-z0-9_-]{16,}|\bhf_[A-Za-z0-9]{20,}`)
+	prefixedTokenHints   = []string{"AKIA", "ASIA", "_live_", "_test_", "whsec_", "glpat-", "npm_", "pypi-", "hf_"}
 )
 
 func applyTokenRules(text string) string {
 	for _, rule := range tokenRules {
 		text = rule.pattern.ReplaceAllString(text, rule.replacement)
 	}
+	if containsAny(text, prefixedTokenHints) {
+		text = prefixedTokenPattern.ReplaceAllString(text, RedactedMarker)
+	}
 	return text
+}
+
+func containsAny(text string, needles []string) bool {
+	for _, needle := range needles {
+		if strings.Contains(text, needle) {
+			return true
+		}
+	}
+	return false
 }
 
 func Redact(text string) string {
 	text = applyTokenRules(text)
-	text = redactKeyedValues(text, jsonKeyPattern, quotedValueEnd)
-	text = redactKeyedValues(text, jsonRawKeyPattern, jsonRawValueEnd)
-	text = redactKeyedValues(text, equalsKeyPattern, equalsValueEnd)
-	return redactKeyedValues(text, colonKeyPattern, colonValueEnd)
+	text = redactURLPasswords(text)
+	text = redactBlockScalars(text)
+	for _, pass := range keyedPasses {
+		if pass.needs != "" && !strings.Contains(text, pass.needs) {
+			continue
+		}
+		text = redactKeyedValues(text, pass.pattern, pass.valueEnd)
+	}
+	return text
+}
+
+func redactURLPasswords(text string) string {
+	if !strings.Contains(text, "://") {
+		return text
+	}
+	return urlPasswordPattern.ReplaceAllString(text, "${1}"+RedactedMarker+"${2}")
+}
+
+func redactBlockScalars(text string) string {
+	if !strings.ContainsAny(text, "|>") {
+		return text
+	}
+	var b strings.Builder
+	last := 0
+	for _, m := range blockScalarPattern.FindAllStringSubmatchIndex(text, -1) {
+		if m[0] < last || !sensitive.IsKey(text[m[4]:m[5]]) {
+			continue
+		}
+		b.WriteString(text[last:m[7]])
+		b.WriteString(RedactedMarker)
+		last = blockBodyEnd(text, m[1], m[3]-m[2])
+	}
+	b.WriteString(text[last:])
+	return b.String()
+}
+
+func blockBodyEnd(text string, headerEnd, keyColumn int) int {
+	end := headerEnd
+	for pos := headerEnd; pos < len(text); {
+		lineStart := pos + 1
+		lineEnd := lineStart + lineLength(text[lineStart:])
+		line := text[lineStart:lineEnd]
+		content := strings.TrimLeft(line, " \t\r")
+		if content != "" && len(line)-len(content) <= keyColumn {
+			break
+		}
+		if content != "" {
+			end = lineEnd
+		}
+		pos = lineEnd
+	}
+	return end
+}
+
+func lineLength(text string) int {
+	if i := strings.IndexByte(text, '\n'); i >= 0 {
+		return i
+	}
+	return len(text)
 }
 
 type valueEndFunc func(text string, start int, quote byte) int
@@ -107,6 +202,17 @@ func quotedValueEnd(text string, start int, quote byte) int {
 	return len(text)
 }
 
+func escapedValueEnd(text string, start int, _ byte) int {
+	closing := strings.Index(text[start:], `\"`)
+	if closing < 0 {
+		closing = len(text) - start
+	}
+	if lineBreak := strings.IndexByte(text[start:start+closing], '\n'); lineBreak >= 0 {
+		return start + lineBreak
+	}
+	return start + closing
+}
+
 func equalsValueEnd(text string, start int, quote byte) int {
 	if quote != 0 {
 		return quotedValueEnd(text, start, quote)
@@ -121,6 +227,9 @@ func equalsValueEnd(text string, start int, quote byte) int {
 func colonValueEnd(text string, start int, quote byte) int {
 	if quote != 0 {
 		return quotedValueEnd(text, start, quote)
+	}
+	if strings.HasPrefix(text[start:], "=") {
+		return start
 	}
 	lineEnd := strings.IndexAny(text[start:], lineBreaks)
 	if lineEnd < 0 {

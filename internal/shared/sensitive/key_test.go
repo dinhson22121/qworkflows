@@ -17,6 +17,15 @@ func TestIsKeyMatchesSegmentsOnly(t *testing.T) {
 		{key: "author", want: false},
 		{key: "authority", want: false},
 		{key: "OAUTH_CLIENT", want: true},
+		{key: "DBPass", want: true},
+		{key: "SSHKey", want: true},
+		{key: "TLSKey", want: true},
+		{key: "AWSAuth", want: true},
+		{key: "JWTKey", want: true},
+		{key: "APIKeyID", want: true},
+		{key: "HTTPServer", want: false},
+		{key: "IDKeys", want: false},
+		{key: "KEYBOARD", want: false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.key, func(t *testing.T) {

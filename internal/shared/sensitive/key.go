@@ -32,6 +32,7 @@ func IsKey(key string) bool {
 }
 
 func keySegments(key string) []string {
+	runes := []rune(key)
 	var segments []string
 	var word strings.Builder
 	flush := func() {
@@ -40,21 +41,29 @@ func keySegments(key string) []string {
 			word.Reset()
 		}
 	}
-	var prev rune
-	for _, r := range key {
+	for i, r := range runes {
 		switch {
 		case isKeySeparator(r):
 			flush()
-		case unicode.IsUpper(r) && unicode.IsLower(prev):
+		case unicode.IsUpper(r) && startsWord(runes, i):
 			flush()
 			word.WriteRune(unicode.ToLower(r))
 		default:
 			word.WriteRune(unicode.ToLower(r))
 		}
-		prev = r
 	}
 	flush()
 	return segments
+}
+
+func startsWord(runes []rune, i int) bool {
+	if i == 0 {
+		return false
+	}
+	if unicode.IsLower(runes[i-1]) {
+		return true
+	}
+	return unicode.IsUpper(runes[i-1]) && i+1 < len(runes) && unicode.IsLower(runes[i+1])
 }
 
 func isKeySeparator(r rune) bool {
