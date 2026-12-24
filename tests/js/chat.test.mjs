@@ -457,15 +457,22 @@ describe('B11 live sidebar state and context refresh', () => {
 });
 
 describe('live lead chips', () => {
-  function fakeChip(id, classes = [], project = 'demo') {
+  function fakeChip(id, classes = [], project = 'demo', state = 'idle') {
     const dot = { className: 'chat-dot is-idle' };
+    const meta = { textContent: `${project} · idle · 24/12/2026 22:54` };
     const chip = {
-      attrs: { 'data-lead-id': id },
+      attrs: { 'data-lead-id': id, 'data-project': project, 'data-time': '24/12/2026 22:54' },
       classes: new Set(classes),
       dot,
+      meta,
+      state,
       classList: { contains: (name) => chip.classes.has(name) },
       getAttribute: (name) => chip.attrs[name] ?? null,
-      querySelector: (sel) => (sel === '.chat-dot' ? dot : null),
+      querySelector: (sel) => {
+        if (sel === '.chat-dot') return dot;
+        if (sel === '.chat-thread-meta') return meta;
+        return null;
+      },
       contains: (node) => node === chip,
       remove: () => {},
       project,
@@ -477,13 +484,18 @@ describe('live lead chips', () => {
     const bar = {
       children: chips,
       querySelectorAll: (sel) => (sel.includes('chat-empty') ? [] : bar.children.slice()),
-      prepend: (...nodes) => { bar.children.unshift(...nodes); },
+      prepend: (...nodes) => {
+        bar.children = bar.children.filter((child) => !nodes.includes(child));
+        bar.children.unshift(...nodes);
+      },
     };
     chips.forEach((chip) => {
+      chip.parentNode = bar;
       chip.remove = () => { bar.children = bar.children.filter((other) => other !== chip); };
     });
     const doc = {
       activeElement,
+      documentElement: { lang: 'en' },
       querySelector: (sel) => (sel === '.chat-thread-list[data-group="leads"]' ? bar : null),
       createElement: () => {
         const node = { className: '', attrs: {}, children: [], textContent: '' };
@@ -502,6 +514,28 @@ describe('live lead chips', () => {
     assert.equal(chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'demo', state: 'waiting_approval' }]), true);
 
     assert.equal(chip.dot.className, 'chat-dot is-waiting');
+  });
+
+  test('refreshes the state text of an existing chip and keeps its project and start time', () => {
+    const chip = fakeChip('lead-1');
+    const { doc } = fakeDoc([chip]);
+
+    chat.syncLeadChips(doc, [{ id: 'lead-1', project: 'demo', state: 'stopped' }], { 'chat.state.stopped': 'Đã dừng' });
+
+    assert.equal(chip.meta.textContent, 'demo · Đã dừng · 24/12/2026 22:54');
+  });
+
+  test('moves a lead that now waits for approval to the top of the list', () => {
+    const idle = fakeChip('lead-idle');
+    const other = fakeChip('lead-other');
+    const { doc, bar } = fakeDoc([idle, other]);
+
+    chat.syncLeadChips(doc, [
+      { id: 'lead-idle', project: 'demo', state: 'idle' },
+      { id: 'lead-other', project: 'demo', state: 'waiting_approval' },
+    ]);
+
+    assert.deepEqual(bar.children.map((chip) => chip.attrs['data-lead-id']), ['lead-other', 'lead-idle']);
   });
 
   test('removes a chip whose lead is gone unless it is selected or focused', () => {

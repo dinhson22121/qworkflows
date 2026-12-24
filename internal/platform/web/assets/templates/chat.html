@@ -1,3 +1,10 @@
+{{define "chat_thread"}}
+<a class="chat-thread{{if .LeadID}} chat-lead{{end}}{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{with .LeadID}} data-lead-id="{{.}}"{{end}} data-project="{{.Project}}" data-time="{{.Time}}"{{if .Selected}} aria-current="true"{{end}}>
+  <span class="chat-thread-top"><span class="chat-dot {{.StateClass}}" aria-hidden="true"></span><span class="chat-thread-title" title="{{.Title}}">{{.Title}}</span></span>
+  <span class="chat-thread-meta">{{.Meta}}</span>
+</a>
+{{end}}
+
 {{define "content"}}
 <link rel="stylesheet" href="/static/terminal.css">
 <link rel="stylesheet" href="/static/chat.css">
@@ -14,18 +21,19 @@
         <span class="chat-sr-only">{{call .T "chat.threads.search_label"}}</span>
         <input id="chat-search" class="chat-search-input" type="search" placeholder="{{call .T "chat.threads.search"}}" autocomplete="off">
       </label>
-      <div class="chat-threads-scroll">
+      <div id="chat-threads-scroll" class="chat-threads-scroll">
         {{range .Groups}}
         <section class="chat-group" aria-labelledby="h-group-{{.ID}}">
           <h3 id="h-group-{{.ID}}" class="chat-group-title">{{.Title}}</h3>
           <div id="chat-group-{{.ID}}" class="chat-thread-list" data-group="{{.ID}}">
-            {{range .Threads}}
-            <a class="chat-thread{{if .LeadID}} chat-lead{{end}}{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}"{{with .LeadID}} data-lead-id="{{.}}"{{end}}{{if .Selected}} aria-current="true"{{end}}>
-              <span class="chat-thread-top"><span class="chat-dot {{.StateClass}}" aria-hidden="true"></span><span class="chat-thread-title">{{.Title}}</span></span>
-              <span class="chat-thread-meta">{{.Meta}}</span>
-            </a>
-            {{else}}
+            {{range .Threads}}{{template "chat_thread" .}}{{else}}
             <p class="chat-empty">{{.Empty}}</p>
+            {{end}}
+            {{if .More}}
+            <details class="chat-more">
+              <summary>{{.MoreLabel}}</summary>
+              {{range .More}}{{template "chat_thread" .}}{{end}}
+            </details>
             {{end}}
           </div>
         </section>
@@ -114,16 +122,18 @@
       <div id="chat-companion-slot" class="chat-companion-slot">{{.CompanionHTML}}</div>
       <section id="chat-audit" class="chat-context chat-audit-region" aria-labelledby="chat-h-audit">
         {{with .Context}}{{if .ShowAudit}}
-        <h3 id="chat-h-audit" class="chat-section">{{call $.T "chat.context.audit"}}</h3>
-        <ol class="chat-audit">
-          {{range .Audit}}
-          <li>{{.Time}} · {{.Outcome}} · {{.Tool}}{{if .Summary}} {{.Summary}}{{end}}</li>
-          {{else}}
-          <li class="chat-muted">{{call $.T "chat.context.audit_empty"}}</li>
-          {{end}}
-        </ol>
-        {{if .AuditPartial}}<p class="chat-muted">{{call $.T "chat.audit.partial"}}</p>{{end}}
-        <p class="chat-muted">{{call $.T "chat.context.audit_note"}}</p>
+        <details class="chat-audit-details" data-details-key="audit">
+          <summary id="chat-h-audit" class="chat-section">{{call $.T "chat.context.audit"}} ({{.AuditTotal}})</summary>
+          <ol class="chat-audit">
+            {{range .Audit}}
+            <li class="chat-audit-line" title="{{.Text}}">{{.Text}}</li>
+            {{else}}
+            <li class="chat-muted">{{call $.T "chat.context.audit_empty"}}</li>
+            {{end}}
+          </ol>
+          {{if .AuditPartial}}<p class="chat-muted">{{call $.T "chat.audit.partial"}}</p>{{end}}
+          <p class="chat-muted">{{call $.T "chat.context.audit_note"}}</p>
+        </details>
         {{end}}{{end}}
       </section>
     </aside>

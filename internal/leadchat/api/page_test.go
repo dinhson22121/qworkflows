@@ -1,6 +1,7 @@
 package api
 
 import (
+	"fmt"
 	"go/parser"
 	"go/token"
 	"html/template"
@@ -218,7 +219,7 @@ func TestChatPageAgentIsReadOnlyAndLinksWorkspace(t *testing.T) {
 	})
 	body := chatBody(t, env, "/chat?agent="+subagentID)
 
-	for _, want := range []string{`id="terminal"`, `data-messages-url="/api/agents/sub-1/messages"`, `/workspace?agent=sub-1`, "QES-149 review", `href="/history?selected=sub-1"`} {
+	for _, want := range []string{`id="terminal"`, `data-messages-url="/api/agents/sub-1/messages"`, `/workspace?agent=sub-1`, "review", `href="/history?selected=sub-1"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("agent page missing %q", want)
 		}
@@ -341,5 +342,36 @@ func TestChatPageThreadsViewShowsNoConversation(t *testing.T) {
 	body := chatBody(t, env, "/chat?threads=1")
 	if strings.Contains(body, `id="chat-log"`) || !strings.Contains(body, `data-open="threads"`) {
 		t.Fatal("threads=1 must show the thread list alone")
+	}
+}
+
+func TestLeadThreadsKeepFiveNewestStoppedAndNameLeadsByFirstMessage(t *testing.T) {
+	var sessions []application.SessionInfo
+	for i := range 7 {
+		sessions = append(sessions, application.SessionInfo{
+			ID: fmt.Sprintf("stopped%d", i), Project: "p", State: domain.StateStopped, StartedAt: testNow.Add(time.Duration(i) * time.Minute),
+		})
+	}
+	sessions = append(sessions, application.SessionInfo{ID: "busy1", Project: "p", State: domain.StateBusy, StartedAt: testNow, Title: "Review QES-142"})
+	env := newEnv(t, func(d *Deps) {
+		d.List = fakeList{calls: &fakeCalls{}, sessions: sessions}
+	})
+	body := chatBody(t, env, "/chat?threads=1")
+
+	visible := body
+	if i := strings.Index(body, `<details class="chat-more">`); i >= 0 {
+		visible = body[:i]
+	}
+	if got := strings.Count(visible, `class="chat-thread chat-lead`); got != 6 {
+		t.Fatalf("lead rows outside the disclosure = %d, want 1 active + 5 newest stopped", got)
+	}
+	if !strings.Contains(body, "(2)") {
+		t.Fatal("older stopped leads must sit behind a show-more control")
+	}
+	if !strings.Contains(body, "Review QES-142") {
+		t.Fatal("lead title must be the first message")
+	}
+	if !strings.Contains(body, `data-lead-id="stopped0"`) {
+		t.Fatal("older stopped lead must still be in the list behind the control")
 	}
 }

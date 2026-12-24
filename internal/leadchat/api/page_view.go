@@ -145,31 +145,12 @@ func recordedFor(agents []application.RecordedAgent, id string) *application.Rec
 	return nil
 }
 
+// agentTitle is the description, or "Lead · <project>" for a recorded agent without one.
 func agentTitle(agent application.RecordedAgent) string {
-	return joinNonEmpty(agent.Ticket, labelFor(agent))
-}
-
-func labelFor(agent application.RecordedAgent) string {
-	return firstNonEmpty(agent.Description, agent.AgentType, agent.ID)
-}
-
-func firstNonEmpty(values ...string) string {
-	for _, v := range values {
-		if strings.TrimSpace(v) != "" {
-			return v
-		}
+	if strings.TrimSpace(agent.Description) != "" {
+		return agent.Description
 	}
-	return ""
-}
-
-func joinNonEmpty(parts ...string) string {
-	kept := make([]string, 0, len(parts))
-	for _, p := range parts {
-		if strings.TrimSpace(p) != "" {
-			kept = append(kept, p)
-		}
-	}
-	return strings.Join(kept, " ")
+	return "Lead · " + agent.Project
 }
 
 func workspaceAgentHref(id string) string {

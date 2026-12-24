@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
+	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
@@ -13,6 +14,8 @@ const (
 	groupRecent = "recent"
 	leadsHref   = "/chat?lead="
 	agentHref   = "/chat?agent="
+
+	stoppedLeadLimit = 5
 )
 
 type threadView struct {
@@ -22,52 +25,85 @@ type threadView struct {
 	Meta       string
 	Search     string
 	StateClass string
+	Project    string
+	StateLabel string
+	Time       string
 	Selected   bool
 }
 
 type threadGroupView struct {
-	ID      string
-	Title   string
-	Empty   string
-	Threads []threadView
+	ID        string
+	Title     string
+	Empty     string
+	Threads   []threadView
+	More      []threadView
+	MoreLabel string
 }
 
 func threadGroups(page web.Page, data pageData) []threadGroupView {
 	managed := cliSessionMap(data.sessions)
+	visible, hidden := leadThreads(page, data)
+	group := threadGroupView{
+		ID:      groupLeads,
+		Title:   page.T("chat.threads.leads"),
+		Empty:   page.T("chat.threads.leads_empty"),
+		Threads: visible,
+		More:    hidden,
+	}
+	if len(hidden) > 0 {
+		group.MoreLabel = page.T("chat.threads.more", len(hidden))
+	}
 	return []threadGroupView{
-		{
-			ID:      groupLeads,
-			Title:   page.T("chat.threads.leads"),
-			Empty:   page.T("chat.threads.leads_empty"),
-			Threads: leadThreads(page, data),
-		},
+		group,
 		{
 			ID:      groupRecent,
 			Title:   page.T("chat.threads.recent"),
 			Empty:   page.T("chat.threads.recent_empty"),
-			Threads: recentThreads(data, managed),
+			Threads: recentThreads(page, data, managed),
 		},
 	}
 }
 
-func leadThreads(page web.Page, data pageData) []threadView {
+// leadThreads lists every active lead, then the newest stopped ones; older stopped leads go behind "show more".
+func leadThreads(page web.Page, data pageData) (visible, hidden []threadView) {
 	sessions := slices.Clone(data.sessions)
 	slices.SortStableFunc(sessions, compareLeads)
-	out := make([]threadView, 0, len(sessions))
+	shownStopped := 0
 	for _, s := range sessions {
-		title := page.T("chat.page.lead_title", modelOrStarting(page, s.Model))
-		state := labelOr(page.T, prefixState, string(s.State))
-		out = append(out, threadView{
-			LeadID:     s.ID,
-			Href:       leadsHref + s.ID,
-			Title:      title,
-			Meta:       joinDot(s.Project, state),
-			Search:     searchText(title, s.Project),
-			StateClass: stateDotClass(string(s.State)),
-			Selected:   s.ID == data.selectedID,
-		})
+		view := leadThread(page, s, data.selectedID)
+		if s.State != domain.StateStopped {
+			visible = append(visible, view)
+			continue
+		}
+		if shownStopped < stoppedLeadLimit {
+			visible = append(visible, view)
+			shownStopped++
+			continue
+		}
+		hidden = append(hidden, view)
 	}
-	return out
+	return visible, hidden
+}
+
+func leadThread(page web.Page, s application.SessionInfo, selectedID string) threadView {
+	title := s.Title
+	if title == "" {
+		title = joinDot(s.Project, page.DateTime(s.StartedAt))
+	}
+	state := labelOr(page.T, prefixState, string(s.State))
+	meta := joinDot(s.Project, state, page.DateTime(s.StartedAt))
+	return threadView{
+		LeadID:     s.ID,
+		Href:       leadsHref + s.ID,
+		Title:      title,
+		Meta:       meta,
+		Search:     searchText(title, s.Project),
+		StateClass: stateDotClass(string(s.State)),
+		Project:    s.Project,
+		StateLabel: state,
+		Time:       page.DateTime(s.StartedAt),
+		Selected:   s.ID == selectedID,
+	}
 }
 
 func compareLeads(a, b application.SessionInfo) int {
@@ -80,7 +116,7 @@ func compareLeads(a, b application.SessionInfo) int {
 	return b.StartedAt.Compare(a.StartedAt)
 }
 
-func recentThreads(data pageData, managed map[string]string) []threadView {
+func recentThreads(page web.Page, data pageData, managed map[string]string) []threadView {
 	agents := make([]application.RecordedAgent, 0, len(data.recorded))
 	for _, a := range data.recorded {
 		if _, isLead := managed[a.ID]; !isLead {
@@ -94,10 +130,11 @@ func recentThreads(data pageData, managed map[string]string) []threadView {
 	out := make([]threadView, 0, len(agents))
 	for _, a := range agents {
 		title := agentTitle(a)
+		meta := joinDot(a.Model, page.DateTime(a.FirstSeen))
 		out = append(out, threadView{
 			Href:     agentHref + a.ID,
 			Title:    title,
-			Meta:     a.Model,
+			Meta:     meta,
 			Search:   searchText(title, a.Project, a.Ticket, a.Branch),
 			Selected: data.agent != nil && data.agent.ID == a.ID,
 		})

@@ -21,17 +21,17 @@ func (c SendMessage) Execute(user, id, text string) error {
 	if err != nil {
 		return err
 	}
-	changed, err := sendTurnMessage(sess, trimmed)
+	changed, err := sendTurnMessage(sess, trimmed, c.Sessions.redacted)
 	if changed {
 		c.Sessions.notifyListChanged()
 	}
 	return err
 }
 
-func sendTurnMessage(sess *session, text string) (bool, error) {
+func sendTurnMessage(sess *session, text string, redact Redactor) (bool, error) {
 	sess.sendMu.Lock()
 	defer sess.sendMu.Unlock()
-	proc, err := beginTurn(sess, text)
+	proc, err := beginTurn(sess, text, redact)
 	if err != nil {
 		return false, err
 	}
@@ -53,7 +53,7 @@ func validateMessage(text string) error {
 	}
 }
 
-func beginTurn(sess *session, text string) (Process, error) {
+func beginTurn(sess *session, text string, redact Redactor) (Process, error) {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
 	switch {
@@ -66,6 +66,9 @@ func beginTurn(sess *session, text string) (Process, error) {
 	}
 	sess.turnActive = true
 	updateStateLocked(sess, domain.StateBusy)
+	if sess.title == "" {
+		sess.title = threadTitle(text, redact)
+	}
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventUser, Text: text})
 	return sess.proc, nil
 }
@@ -80,4 +83,18 @@ func failTurn(sess *session) {
 	sess.turnActive = false
 	updateStateLocked(sess, domain.StateIdle)
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventError, Text: "failed to send message to lead process"})
+}
+
+const maxTitleRunes = 80
+
+// threadTitle is the first user message as one redacted line, cut to a short title.
+func threadTitle(text string, redact Redactor) string {
+	line := strings.Join(strings.Fields(text), " ")
+	if redact != nil {
+		line = redact(line)
+	}
+	if utf8.RuneCountInString(line) > maxTitleRunes {
+		line = string([]rune(line)[:maxTitleRunes]) + "…"
+	}
+	return line
 }

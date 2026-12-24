@@ -114,6 +114,7 @@
         document: doc,
         localStorage: win.localStorage,
         matchMedia: win.matchMedia.bind(win),
+        addEventListener: win.addEventListener.bind(win),
         MutationObserver: win.MutationObserver,
         QWCompanion3D: win.QWCompanion3D,
       }, card);
@@ -146,7 +147,7 @@
 
   function bindSearch(doc) {
     const input = doc.getElementById(SEARCH_ID);
-    const scroll = doc.getElementById(THREADS_ID) ?? doc.querySelector('.chat-threads-scroll');
+    const scroll = doc.getElementById(THREADS_ID);
     if (!input) return;
     const apply = () => applySearch(doc, input.value);
     input.addEventListener('input', apply);

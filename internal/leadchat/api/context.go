@@ -19,6 +19,7 @@ type auditRowView struct {
 	Outcome string
 	Tool    string
 	Summary string
+	Text    string
 }
 
 type contextView struct {
@@ -26,6 +27,7 @@ type contextView struct {
 	HistoryHref  string
 	ShowAudit    bool
 	Audit        []auditRowView
+	AuditTotal   int
 	AuditPartial bool
 }
 
@@ -49,7 +51,9 @@ func contextFor(page web.Page, redact func(string) string, data pageData) contex
 		view.Rows = facts.rows(page)
 		view.HistoryHref = historyHref(facts.historyID)
 		view.ShowAudit = true
-		view.Audit = auditRows(page, redact, recentAuditEntries(dedupeAuditByRequest(data.audit.Entries), recentAuditRows))
+		entries := dedupeAuditByRequest(data.audit.Entries)
+		view.AuditTotal = len(entries)
+		view.Audit = auditRows(page, redact, recentAuditEntries(entries, recentAuditRows))
 		view.AuditPartial = data.audit.Partial
 	case data.agent != nil:
 		facts := agentFacts(*data.agent)
@@ -138,12 +142,14 @@ func historyHref(agentID string) string {
 func auditRows(page web.Page, redact func(string) string, entries []domain.AuditEntry) []auditRowView {
 	out := make([]auditRowView, 0, len(entries))
 	for _, e := range entries {
-		out = append(out, auditRowView{
+		row := auditRowView{
 			Time:    page.Clock(e.At),
 			Outcome: labelOr(page.T, prefixAuditOutcome, string(e.Outcome)),
 			Tool:    e.Tool,
 			Summary: redact(e.Summary),
-		})
+		}
+		row.Text = joinDot(row.Time, row.Outcome, row.Tool, row.Summary)
+		out = append(out, row)
 	}
 	return out
 }

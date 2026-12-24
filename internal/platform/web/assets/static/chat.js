@@ -34,7 +34,7 @@
   const CHIP_SELECTED_CLASS = 'is-selected';
   const CHAT_HREF = '/chat?lead=';
   const EMPTY_CLASS = 'chat-empty';
-  const LEAD_TITLE_KEY = 'chat.page.lead_title';
+  const STATE_WAITING = 'waiting_approval';
 
   const INITIAL_STATE = Object.freeze({ rows: Object.freeze([]), lastSeq: 0 });
 
@@ -310,9 +310,11 @@
   function replaceAuditRegion(currentDoc, nextDoc) {
     const current = currentDoc.getElementById(AUDIT_REGION_ID);
     const next = nextDoc.getElementById(AUDIT_REGION_ID);
-    if (current && next) {
-      current.replaceChildren(...Array.from(next.childNodes));
-    }
+    if (!current || !next) return;
+    const wasOpen = current.querySelector('details')?.open === true;
+    current.replaceChildren(...Array.from(next.childNodes));
+    const details = current.querySelector('details');
+    if (wasOpen && details) details.open = true;
   }
 
   function syncSidebarLead(doc, leadId, stateName, stateLabel) {
@@ -337,19 +339,37 @@
     return updated;
   }
 
-  function leadTitle(labels, model) {
-    const name = String(model ?? '');
-    const shown = name.charAt(0).toUpperCase() + name.slice(1);
-    return (labels[LEAD_TITLE_KEY] ?? '%s').replace('%s', shown);
+  function formatStarted(iso, lang) {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return '';
+    return date.toLocaleString(lang === 'vi' ? 'vi-VN' : 'en-GB', {
+      day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
+    });
   }
 
-  function buildLeadChip(doc, lead, labels) {
-    const title = leadTitle(labels, lead.model);
-    const state = labelOf(labels, STATE_PREFIX + String(lead.state ?? '')) || String(lead.state ?? '');
+  function stateTextOf(labels, state) {
+    const name = String(state ?? '');
+    return labelOf(labels, STATE_PREFIX + name) || name;
+  }
+
+  function threadMeta(project, state, started) {
+    return [project, state, started].filter(Boolean).join(' · ');
+  }
+
+  function leadTitleOf(lead, started) {
+    return String(lead.title ?? '') || [lead.project, started].filter(Boolean).join(' · ');
+  }
+
+  function buildLeadChip(doc, lead, labels, lang) {
+    const started = formatStarted(lead.startedAt, lang);
+    const title = leadTitleOf(lead, started);
+    const project = String(lead.project ?? '');
     const chip = doc.createElement('a');
     chip.className = 'chat-thread chat-lead';
     chip.setAttribute('data-lead-id', lead.id);
-    chip.setAttribute('data-search', [title, lead.project].join(' ').toLowerCase());
+    chip.setAttribute('data-search', [title, project].join(' ').toLowerCase());
+    chip.setAttribute('data-project', project);
+    chip.setAttribute('data-time', started);
     chip.setAttribute('href', CHAT_HREF + encodeURIComponent(lead.id));
     const top = doc.createElement('span');
     top.className = 'chat-thread-top';
@@ -358,11 +378,12 @@
     dot.setAttribute('aria-hidden', 'true');
     const name = doc.createElement('span');
     name.className = 'chat-thread-title';
+    name.setAttribute('title', title);
     name.textContent = title;
     top.append(dot, name);
     const meta = doc.createElement('span');
     meta.className = 'chat-thread-meta';
-    meta.textContent = [lead.project, state].filter(Boolean).join(' · ');
+    meta.textContent = threadMeta(project, stateTextOf(labels, lead.state), started);
     chip.append(top, meta);
     return chip;
   }
@@ -371,11 +392,28 @@
     return chip.classList.contains(CHIP_SELECTED_CLASS) || chip.contains(doc.activeElement);
   }
 
+  function refreshExistingChip(chip, lead, labels) {
+    const dot = chip.querySelector('.chat-dot');
+    if (dot) {
+      dot.className = 'chat-dot ' + stateDotClass(lead.state);
+    }
+    const meta = chip.querySelector('.chat-thread-meta');
+    if (meta) {
+      const project = chip.getAttribute('data-project') ?? '';
+      const started = chip.getAttribute('data-time') ?? '';
+      meta.textContent = threadMeta(project, stateTextOf(labels, lead.state), started);
+    }
+    if (lead.state === STATE_WAITING) {
+      chip.parentNode?.prepend(chip);
+    }
+  }
+
   function syncLeadChips(doc, leads, labels = {}) {
     const bar = doc.querySelector(CHIP_BAR_SELECTOR);
     if (!bar || !Array.isArray(leads)) {
       return false;
     }
+    const lang = doc.documentElement?.lang ?? '';
     const incoming = new Map(leads.filter((lead) => lead && lead.id).map((lead) => [lead.id, lead]));
     bar.querySelectorAll(CHIP_SELECTOR).forEach((chip) => {
       const lead = incoming.get(chip.getAttribute('data-lead-id'));
@@ -384,15 +422,16 @@
         return;
       }
       incoming.delete(lead.id);
-      const dot = chip.querySelector('.chat-dot');
-      if (dot) {
-        dot.className = 'chat-dot ' + stateDotClass(lead.state);
-      }
+      refreshExistingChip(chip, lead, labels);
     });
     if (incoming.size > 0) {
       bar.querySelectorAll(':scope > .' + EMPTY_CLASS).forEach((node) => node.remove());
     }
-    bar.prepend(...Array.from(incoming.values(), (lead) => buildLeadChip(doc, lead, labels)));
+    const fresh = Array.from(incoming.values());
+    const build = (lead) => buildLeadChip(doc, lead, labels, lang);
+    const waiting = fresh.filter((lead) => lead.state === STATE_WAITING).map(build);
+    const others = fresh.filter((lead) => lead.state !== STATE_WAITING).map(build);
+    bar.prepend(...waiting, ...others);
     return true;
   }
 
@@ -418,6 +457,7 @@
     syncSidebarLead,
     syncLeadChips,
     buildLeadChip,
+    formatStarted,
   };
   root.QWChat = api;
   if (typeof module !== 'undefined') {
