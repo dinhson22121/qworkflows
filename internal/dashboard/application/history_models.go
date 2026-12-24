@@ -118,3 +118,17 @@ func sumWorkingDuration(agents []agentsapp.Summary) time.Duration {
 	}
 	return total
 }
+
+func historyRepresentativeCwd(agents []agentsapp.Summary) string {
+	for _, a := range agents {
+		if a.Kind == agentsapp.KindLead && a.Cwd != "" {
+			return a.Cwd
+		}
+	}
+	for _, a := range agents {
+		if a.Cwd != "" {
+			return a.Cwd
+		}
+	}
+	return ""
+}

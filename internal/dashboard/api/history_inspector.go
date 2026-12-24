@@ -14,7 +14,7 @@ import (
 
 const (
 	inspectorAgentsVisibleLimit = 12
-	folderMiddleEllipsisLimit   = 40
+	folderMiddleEllipsisLimit   = 28
 	shortSessionIDRunes         = 12
 	tinyCostThreshold           = 0.01
 	descLongRuneThreshold       = 260

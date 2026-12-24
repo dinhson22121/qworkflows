@@ -386,7 +386,7 @@ func (b BuildHistory) buildHistoryGroup(
 		Description:     firstNonEmpty(primary.Description, primary.Task),
 		Project:         projectLabel,
 		Projects:        projects,
-		Cwd:             representativeCwd(ordered),
+		Cwd:             historyRepresentativeCwd(ordered),
 		Branch:          firstNonEmpty(bucket.branch, primary.Branch),
 		Ticket:          bucket.ticket,
 		Sources:         sourcesOf(ordered),

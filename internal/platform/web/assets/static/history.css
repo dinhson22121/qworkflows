@@ -147,7 +147,7 @@
 }
 
 .hist-workspace.has-inspector {
-  grid-template-columns: minmax(0, 1fr) 372px;
+  grid-template-columns: minmax(0, 1fr) 348px;
 }
 
 .hist-main {

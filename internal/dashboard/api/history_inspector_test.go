@@ -20,6 +20,9 @@ func TestFormatFolderPathAndMiddleEllipsis(t *testing.T) {
 	if !strings.HasPrefix(long, "~/Projects/") || !strings.Contains(long, "…") || !strings.HasSuffix(long, "folder-name") {
 		t.Fatalf("long = %q", long)
 	}
+	if len([]rune(long)) > 28 {
+		t.Fatalf("long folder display = %d runes (%q), want <= 28 so tail stays visible", len([]rune(long)), long)
+	}
 	if formatFolderPath("/Users/dinhson", home) != "~" {
 		t.Fatalf("home itself did not collapse to ~")
 	}
