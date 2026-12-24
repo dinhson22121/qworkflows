@@ -5,6 +5,7 @@
   const DETAIL_PREVIEW_LINES = 12;
   const EVENT_CHAT = 'chat';
   const EVENT_INFO = 'info';
+  const EVENT_END = 'end';
   const EVENT_SOURCE_CLOSED = 2;
   const STOPPED_STATE = 'stopped';
   const JSON_MEDIA_TYPE = /^application\/json\s*(;|$)/i;
@@ -500,6 +501,7 @@
     replaceContext,
     syncSidebarLead,
     bindStart,
+    bindStream,
     syncLeadChips,
     replaceKeepingDetails,
     createRequestGate,
@@ -849,11 +851,6 @@
 
   function bindStream(config, ctx) {
     const stream = new EventSource(config.streamUrl);
-    const closeWhenStopped = () => {
-      if (ctx.leadState === STOPPED_STATE) {
-        stream.close();
-      }
-    };
     stream.addEventListener(EVENT_INFO, (event) => {
       const info = parseJson(event.data);
       if (info) {
@@ -864,8 +861,10 @@
       const payload = parseJson(event.data);
       if (payload) {
         ctx.dispatch(payload);
-        closeWhenStopped();
       }
+    });
+    stream.addEventListener(EVENT_END, () => {
+      stream.close();
     });
     stream.addEventListener('error', () => {
       if (stream.readyState === EVENT_SOURCE_CLOSED) {

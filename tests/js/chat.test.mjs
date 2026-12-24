@@ -747,3 +747,57 @@ describe('bindStart', () => {
   });
 });
 
+describe('bindStream end of stream', () => {
+  function streamFixture(t) {
+    const created = [];
+    const original = globalThis.EventSource;
+    globalThis.EventSource = class {
+      constructor(url) {
+        this.url = url;
+        this.readyState = 1;
+        this.listeners = {};
+        this.closed = 0;
+        created.push(this);
+      }
+      addEventListener(type, fn) { this.listeners[type] = fn; }
+      close() { this.closed += 1; this.readyState = 2; }
+    };
+    t.after(() => { globalThis.EventSource = original; });
+    const dispatched = [];
+    const ctx = {
+      leadState: 'busy',
+      banner: { textContent: '', hidden: true },
+      dispatch: (payload) => { dispatched.push(payload); ctx.leadState = payload.state ?? ctx.leadState; },
+      setState: (state) => { ctx.leadState = state; },
+    };
+    chat.bindStream({ streamUrl: '/s', labels: {} }, ctx);
+    return { stream: created[0], ctx, dispatched };
+  }
+
+  test('a stopped chat event with more events to come keeps the stream open', (t) => {
+    const { stream, dispatched } = streamFixture(t);
+
+    stream.listeners.chat({ data: JSON.stringify({ seq: 1, kind: 'permission_decided', state: 'stopped' }) });
+
+    assert.equal(dispatched.length, 1);
+    assert.equal(stream.closed, 0);
+  });
+
+  test('an end event closes the stream', (t) => {
+    const { stream } = streamFixture(t);
+
+    stream.listeners.chat({ data: JSON.stringify({ seq: 1, kind: 'status', state: 'stopped' }) });
+    stream.listeners.end({ data: '{}' });
+
+    assert.equal(stream.closed, 1);
+  });
+
+  test('an idle lead keeps its stream open', (t) => {
+    const { stream } = streamFixture(t);
+
+    stream.listeners.chat({ data: JSON.stringify({ seq: 2, kind: 'status', state: 'idle' }) });
+
+    assert.equal(stream.closed, 0);
+  });
+});
+

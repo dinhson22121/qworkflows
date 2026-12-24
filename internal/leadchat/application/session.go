@@ -48,6 +48,7 @@ type session struct {
 	openPem          string
 	forcedAttemptLen int
 	events           []domain.ChatEvent
+	partial          partialStream
 	title            string
 	pending          map[string]*permissionRequest
 	seenRequests     map[string]struct{}
@@ -146,8 +147,18 @@ func (sess *session) markStopped() (Process, []*permissionRequest, bool) {
 		sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(domain.AuditCancelled)})
 	}
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: string(domain.StateStopped)})
-	sess.closeSubscribersLocked()
+	sess.endSubscribersLocked()
 	return sess.proc, claimed, true
+}
+
+func (sess *session) endSubscribersLocked() {
+	for sub := range sess.subs {
+		select {
+		case sub.ch <- domain.ChatEvent{Kind: domain.EventEnd}:
+		default:
+		}
+	}
+	sess.closeSubscribersLocked()
 }
 
 func (sess *session) closeSubscribersLocked() {
