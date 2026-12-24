@@ -298,7 +298,10 @@
       }
       hasOpened = true;
     });
-    source.addEventListener('error', () => setOffline(indicator(), true));
+    source.addEventListener('error', () => {
+      setOffline(indicator(), true);
+      session.probeSession(env.fetch ?? globalThis.fetch, env.location?.href ?? '/', env);
+    });
     REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => scheduler.trigger()));
     if (typeof doc.addEventListener === 'function') {
       doc.addEventListener('visibilitychange', () => {

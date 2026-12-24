@@ -364,8 +364,8 @@ describe('start', () => {
     const stream = fakeStream();
     const env = fakeEnv();
     let fetches = 0;
-    env.fetch = async () => {
-      fetches += 1;
+    env.fetch = async (url, init = {}) => {
+      if (init.cache !== 'no-store') fetches += 1;
       return { ok: true, status: 200, text: async () => '<main id="live"></main>' };
     };
     env.EventSource = class {
