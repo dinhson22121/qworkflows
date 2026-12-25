@@ -1,4 +1,5 @@
 {{define "content"}}
+<link rel="stylesheet" href="/static/workspace.css">
 <link rel="stylesheet" href="/static/overview_v2.css">
 <link rel="stylesheet" href="/static/companion3d.css">
 {{template "nav" .}}
@@ -39,51 +40,73 @@
         </article>
       </section>
 
-      <section class="ov-card ov-floor-card" aria-labelledby="floor-h">
-        <header class="ov-card-head">
-          <h2 id="floor-h" class="ov-card-title">{{call .T "overview.v2.floor.title"}}</h2>
-          <div class="ov-floor-badges">
-            <span class="ov-chip">{{.FloorBadge}}</span>
-            {{if .FloorOverflow}}<span class="ov-chip">{{.FloorOverflow}}</span>{{end}}
-          </div>
+      <section class="ov-card ov-hub" aria-labelledby="hub-h">
+        <header class="ov-card-head ov-hub-head">
+          <h2 id="hub-h" class="ov-card-title">{{call .T "overview.hub.title"}}</h2>
+          {{with .Hub.Tabs}}
+          <nav class="ov-tabs" aria-label="{{call $.T "overview.hub.tabs"}}">
+            <a class="ov-tab" href="{{.PrevHref}}" data-hub-work data-focus-key="work-prev" aria-label="{{call $.T "overview.hub.prev"}}">‹</a>
+            <span class="ov-tab-position">{{.Position}}</span>
+            <a class="ov-tab" href="{{.NextHref}}" data-hub-work data-focus-key="work-next" aria-label="{{call $.T "overview.hub.next"}}">›</a>
+          </nav>
+          {{end}}
         </header>
-        <div class="ov-floor-stage">
-          <div class="ov-floor-canvas">
-            <img class="ov-floor-img" src="/static/art/floor-dark.png" alt="">
-            {{if .Desks}}
-            <div class="ov-desks">
-              {{range .Desks}}
-              <a class="ov-desk-chip {{.SlotClass}}" href="{{.Href}}" title="{{.Title}}">
-                <span class="ov-desk-top">
-                  <span class="ov-desk-dot {{.FamilyClass}}" aria-hidden="true"></span>
-                  <strong class="ov-desk-type">{{.Type}}</strong>
-                  <span class="ov-desk-model">{{.Model}}</span>
-                </span>
-                <span class="ov-desk-act">{{.Activity.Label}}</span>
-              </a>
-              {{end}}
-            </div>
+        <div class="ov-hub-body">
+          {{with .Hub.Work}}
+          <p class="ov-task"><strong>{{call $.T "overview.hub.task"}}</strong> <span>{{.Task}}</span>{{if .Project}} <span class="ov-task-project">{{.Project}}</span>{{end}}</p>
+          <div class="ov-graph {{.GraphClass}}{{if not .Lead}} is-leaderless{{end}}" role="group" aria-label="{{call $.T "overview.hub.graph"}}">
+            {{with .Lead}}{{template "hub-node" .}}{{end}}
+            {{if .Subagents}}
+            <ul class="ov-subs">
+              {{range .Subagents}}<li class="ov-sub {{.Class}}" data-focus-key="sub-{{.Key}}"><span class="ov-wire" aria-hidden="true"></span>{{template "hub-node" .}}</li>{{end}}
+            </ul>
             {{end}}
+            {{if .Hidden}}<span class="ov-graph-more">{{.Hidden}}</span>{{end}}
           </div>
+          {{if .Steps}}
+          <ol class="ov-steps" aria-label="{{call $.T "overview.hub.steps"}}">
+            {{range .Steps}}
+            <li class="ov-step{{if .Running}} is-running{{end}}">
+              <span class="ov-step-mark" aria-hidden="true">{{if .Running}}▶{{else}}✓{{end}}</span>
+              <span class="ws-sr-only">{{if .Running}}{{call $.T "status.running"}}{{else}}{{call $.T "status.finished"}}{{end}}</span>
+              <span class="ov-step-text">{{.Text}} <span class="ov-step-role">{{.Role}}</span></span>
+              <span class="ov-step-time"{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Time}}</span>
+            </li>
+            {{end}}
+          </ol>
+          {{end}}
+          <ol class="ov-log" aria-label="{{call $.T "overview.hub.log"}}">
+            {{range .Console}}<li>{{.Text}}</li>{{else}}<li class="ov-muted">{{call $.T "ws.console.empty"}}</li>{{end}}
+          </ol>
+          {{else}}
+          <div class="ov-idle">
+            <p class="ov-idle-title">{{call $.T "overview.hub.idle"}}</p>
+            {{with $.Hub.Last}}
+            <p class="ov-muted">{{call $.T "overview.hub.last"}}</p>
+            <a class="ov-idle-last" href="{{.Href}}"><strong>{{.Task}}</strong><span>{{.Meta}}</span></a>
+            {{else}}
+            <p class="ov-muted">{{call $.T "overview.hub.no_work"}}</p>
+            {{end}}
+            <a class="ov-idle-new" href="/chat?new=1">{{call $.T "nav.new_lead"}}</a>
+          </div>
+          {{end}}
         </div>
+        <div id="ov-hub-box" class="ov-hub-box" data-live-keep>{{template "lead-message" .Hub.Box}}</div>
+        <nav class="ov-quick" aria-label="{{call .T "overview.hub.links"}}">
+          {{range .Hub.Links}}<a class="ov-quick-link{{if .Strong}} is-strong{{end}}" href="{{.Href}}" data-focus-key="quick-{{.Label}}">{{.Label}}</a>{{end}}
+        </nav>
       </section>
 
-      <section class="ov-card ov-sources-card" aria-labelledby="src-h">
-        <header class="ov-card-head">
-          <h2 id="src-h" class="ov-card-title">{{call .T "source.title"}}</h2>
-          {{if .LastSync}}<span class="ov-muted ov-small">{{.LastSync}}</span>{{end}}
+      <section class="ov-card ov-status" aria-labelledby="status-h">
+        <header class="ov-status-head">
+          <h2 id="status-h" class="ov-card-title">{{call .T "overview.hub.status.title"}}</h2>
+          <button type="button" class="ov-pat" data-hub-pat>{{call .T "overview.hub.pat"}}</button>
         </header>
-        <ul class="ov-source-list">
-          {{range .Sources}}
-          <li class="ov-source-item" title="{{.Title}}">
-            <span class="ov-source-info">
-              <strong class="ov-source-name">{{.Name}}</strong>
-              <span class="ov-source-path">{{.Path}}</span>
-            </span>
-            <span class="ov-source-state{{if .Available}} is-ok{{else}} is-missing{{end}}">{{.StateLabel}}</span>
-          </li>
-          {{end}}
-        </ul>
+        <dl class="ov-status-list">
+          <div><dt>{{call .T "overview.hub.status.watching"}}</dt><dd>{{.Status.Watching}}</dd></div>
+          <div><dt>{{call .T "overview.hub.status.mood"}}</dt><dd>{{.Status.Mood}}</dd></div>
+          <div><dt>{{call .T "overview.hub.status.latest"}}</dt><dd>{{.Status.Latest}}{{if .Status.LatestAt}} <span class="ov-muted">{{.Status.LatestAt}}</span>{{end}}</dd></div>
+        </dl>
       </section>
 
       <section class="ov-projects-section" aria-labelledby="proj-h">
@@ -105,9 +128,33 @@
         <p class="ov-card ov-empty">{{call .T "overview.v2.projects.empty"}}</p>
         {{end}}
       </section>
+
+      <section class="ov-card ov-sources-card" aria-labelledby="src-h">
+        <header class="ov-card-head">
+          <h2 id="src-h" class="ov-card-title">{{call .T "source.title"}}</h2>
+          {{if .LastSync}}<span class="ov-muted ov-small">{{.LastSync}}</span>{{end}}
+        </header>
+        <ul class="ov-source-list">
+          {{range .Sources}}
+          <li class="ov-source-item" title="{{.Title}}">
+            <span class="ov-source-info">
+              <strong class="ov-source-name">{{.Name}}</strong>
+              <span class="ov-source-path">{{.Path}}</span>
+            </span>
+            <span class="ov-source-state{{if .Available}} is-ok{{else}} is-missing{{end}}">{{.StateLabel}}</span>
+          </li>
+          {{end}}
+        </ul>
+      </section>
     </div>
 
     {{template "companion-card" .Companion}}
   </div>
 </main>
+{{end}}
+{{define "hub-node"}}
+<a class="ov-node {{.Class}}" href="{{.Href}}" data-focus-key="{{.Key}}">
+  <span class="ov-node-top"><span class="ov-node-dot {{.Family}}" aria-hidden="true"></span><strong class="ov-node-name">{{.Role}} · {{.Model}}</strong></span>
+  <span class="ov-node-state">{{.State}}</span>
+</a>
 {{end}}

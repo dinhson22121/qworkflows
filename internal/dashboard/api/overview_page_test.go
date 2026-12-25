@@ -25,14 +25,11 @@ func TestOverviewRendersV2SectionsAndEscapesXSS(t *testing.T) {
 		`href="/static/companion3d.css"`,
 		`src="/static/companion3d.js"`,
 		`src="/static/companion.js"`,
-		`src="/static/art/floor-dark.png"`,
 		`href="/workspace"`,
 		`href="/chat?lead=lead-9"`,
 		`href="/usage"`,
 		`href="/chat?agent=agent-1"`,
 		`href="/history?project=linhtinh"`,
-		"2/6 desks",
-		"&#43;1 more",
 		"~/.claude/projects",
 		"Not found",
 		"box-1",
@@ -52,7 +49,7 @@ func TestOverviewAllPricedOmitsWarningDot(t *testing.T) {
 	if strings.Contains(body, "ov-warn-dot") {
 		t.Error("warning dot must not render when all models have a price")
 	}
-	if !strings.Contains(body, "All priced") || !strings.Contains(body, "Standby · 0/6 desks") {
-		t.Error("empty overview missing expected standby / all-priced text")
+	if !strings.Contains(body, "All priced") || !strings.Contains(body, "Nothing is running") {
+		t.Error("empty overview missing expected idle / all-priced text")
 	}
 }

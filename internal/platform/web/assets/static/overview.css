@@ -153,21 +153,6 @@
   align-items: flex-start;
 }
 
-.ov-floor {
-  flex: 999 1 640px;
-  min-width: 0;
-  box-sizing: border-box;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  background: var(--surface-3);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: var(--shadow-soft);
-}
-
-.ov-floor-head,
 .ov-section-head {
   display: flex;
   flex-wrap: wrap;
@@ -199,82 +184,6 @@
   background: var(--fam-other);
 }
 
-.ov-rooms {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
-  gap: 12px;
-}
-
-.ov-room {
-  position: relative;
-  min-width: 0;
-  min-height: 230px;
-  display: flex;
-  flex-direction: column;
-  background-color: var(--surface);
-  background-image: linear-gradient(var(--surface-hover) 1px, transparent 1px), linear-gradient(90deg, var(--surface-hover) 1px, transparent 1px);
-  background-size: 24px 24px;
-  border: 1px solid var(--border-strong);
-  border-radius: 8px;
-}
-
-.ov-room-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  background: var(--surface-2);
-  color: var(--ink);
-  border-bottom: 1px solid var(--border);
-  border-radius: 8px 8px 0 0;
-}
-
-.ov-room-name {
-  margin: 0;
-  font-family: var(--sans);
-  font-size: 15px;
-  font-weight: 600;
-}
-
-.ov-room-count {
-  font-size: 12px;
-  background: var(--surface);
-  color: var(--ink);
-  border-radius: 999px;
-  padding: 2px 8px;
-}
-
-.ov-room-types {
-  margin: 0;
-  padding: 6px 12px 0;
-  font-size: 11px;
-  color: var(--ink-muted);
-}
-
-.ov-room-agents {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px 14px;
-}
-
-.ov-room-empty {
-  margin: 18px 0 0;
-  font-size: 13px;
-  color: var(--ink-muted);
-  text-align: center;
-}
-
-.ov-room-foot {
-  position: absolute;
-  bottom: -2px;
-  left: 24px;
-  width: 40px;
-  height: 2px;
-  background: var(--surface-3);
-}
-
 .ov-agent {
   display: flex;
   align-items: flex-start;
@@ -301,13 +210,6 @@
   border-radius: 50%;
   font-weight: 600;
   font-size: 15px;
-}
-
-.ov-desk {
-  width: 44px;
-  height: 8px;
-  background: var(--desk);
-  border-radius: 2px;
 }
 
 .ov-agent-card {
@@ -815,10 +717,6 @@
 }
 
 @media (max-width: 720px) {
-  .ov-rooms {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .ov-roles {
     grid-template-columns: auto minmax(0, 1fr) auto;
   }
