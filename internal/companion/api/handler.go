@@ -91,7 +91,9 @@ func (h handler) talk(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusConflict, codeBusy)
 		return
 	}
-	writeJSON(w, http.StatusOK, toReplyDTO(out.Reply))
+	reply := toReplyDTO(out.Reply)
+	reply.Question = out.Question
+	writeJSON(w, http.StatusOK, reply)
 }
 
 func (h handler) turnContext(request context.Context) (context.Context, context.CancelFunc) {

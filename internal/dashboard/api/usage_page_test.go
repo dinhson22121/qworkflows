@@ -143,3 +143,16 @@ func TestUsagePageEmptyDayNoDataAndLongRange(t *testing.T) {
 		expect(t, usageBody(t, long, "/usage?days=30", lang), `<div class="usage-days is-long">`, "#day-")
 	}
 }
+
+func TestUsageShowsNoAmountPerDayWhenNothingHasAPrice(t *testing.T) {
+	report := usageReport()
+	report.Total, report.AvgCostPerDay = tally(600000, 0, 600000), 0
+
+	unpriced := usageBody(t, report, "/usage", "en")
+	report.Total, report.AvgCostPerDay = tally(600000, 4.5, 1000), 0.64
+
+	if strings.Contains(unpriced, "($0.00)") || !strings.Contains(unpriced, "/ day</li>") {
+		t.Error("unpriced range still shows an amount per day")
+	}
+	expect(t, usageBody(t, report, "/usage", "en"), "/ day ($0.64)")
+}

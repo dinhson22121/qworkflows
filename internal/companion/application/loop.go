@@ -167,7 +167,7 @@ func (h *Harness) executeCalls(ctx context.Context, calls []ToolCall, state *loo
 	out := make([]domain.Turn, 0, 2*len(calls))
 	for _, call := range calls {
 		result := h.executeTool(ctx, call, state)
-		out = append(out, domain.Turn{Role: domain.RoleAssistant, Content: h.redact(writtenCall(call))}, domain.Turn{
+		out = append(out, domain.Turn{Role: domain.RoleAssistant, Content: defuseMarkers(h.redact(writtenCall(call)))}, domain.Turn{
 			Role:       domain.RoleTool,
 			Content:    result,
 			ToolCallID: call.ID,

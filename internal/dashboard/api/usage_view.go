@@ -104,7 +104,7 @@ func newUsageView(page web.Page, report application.UsageReport) usageView {
 		AgentsUnit:       strings.TrimPrefix(page.Count(report.Agents, keyCountAgentOne, keyCountAgentOther), agents+" "),
 		AvgTokens:        page.Compact(report.AvgTokensPerDay),
 		AvgTokensTitle:   page.Num(report.AvgTokensPerDay),
-		PerDay:           page.T("usage.strip.per_day", page.Money(report.AvgCostPerDay)),
+		PerDay:           usagePerDay(page, report),
 		HasUsage:         report.Total.Tokens > 0,
 		LongRange:        len(report.Daily) > usageScrollDays,
 		Families:         usageFamilyRows(page, report.Families),
@@ -115,6 +115,13 @@ func newUsageView(page web.Page, report application.UsageReport) usageView {
 	}
 	view.Daily = usageDayRows(page, report, view.LongRange)
 	return view
+}
+
+func usagePerDay(page web.Page, report application.UsageReport) string {
+	if usageCostOf(page, report.Total).Money == "" {
+		return page.T("usage.strip.per_day_unpriced")
+	}
+	return page.T("usage.strip.per_day", page.Money(report.AvgCostPerDay))
 }
 
 func usageHref(days int, day string) string {

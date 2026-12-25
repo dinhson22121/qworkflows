@@ -72,6 +72,9 @@ func (h *Harness) historyTurns(user string) []domain.Turn {
 }
 
 func historyTurn(role LineRole, text string) domain.Turn {
+	if role != LineNotice {
+		text = defuseMarkers(text)
+	}
 	switch role {
 	case LineOwner:
 		return domain.Turn{Role: domain.RoleUser, Content: text}

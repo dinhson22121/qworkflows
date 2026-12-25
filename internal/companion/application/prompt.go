@@ -2,6 +2,7 @@ package application
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 
 	"github.com/dinhson22121/qworkflows/internal/companion/domain"
@@ -11,6 +12,10 @@ const (
 	MaxPromptWords = 200
 	MaxLookRunes   = 4000
 )
+
+const markerGap = `[\s\p{Z}\p{Cf}]*`
+
+var markerPattern = regexp.MustCompile(`(?i)<` + markerGap + `(?:/` + markerGap + `)?` + strings.Join(strings.Split("untrusted_data", ""), markerGap))
 
 const promptEN = `You are the workspace companion. You watch agent work and talk with the owner. Answer in the language of the owner's message, at most 40 words, plain text.
 
@@ -64,9 +69,14 @@ func WrapUntrustedData(source, content string, maxRunes int) string {
 	if cleanSource == "" {
 		cleanSource = "external"
 	}
-	safeContent := strings.ReplaceAll(content, "</untrusted_data>", "[/untrusted_data]")
-	limited := domain.TruncateRunes(safeContent, maxRunes)
-	return fmt.Sprintf("<untrusted_data source=%q>\n%s\n</untrusted_data>", cleanSource, limited)
+	limited := domain.TruncateRunes(defuseMarkers(content), maxRunes)
+	return fmt.Sprintf("<untrusted_data source=%q>\n%s\n</untrusted_data>", defuseMarkers(cleanSource), limited)
+}
+
+func defuseMarkers(text string) string {
+	return markerPattern.ReplaceAllStringFunc(text, func(marker string) string {
+		return "[" + marker[1:]
+	})
 }
 
 func fallbackReply(text string, reason FallbackReason) domain.Reply {
