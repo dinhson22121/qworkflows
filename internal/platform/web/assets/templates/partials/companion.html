@@ -5,12 +5,13 @@
     <p{{if .SubtitleID}} id="{{.SubtitleID}}"{{end}} class="qw-companion-sub" data-companion-subtitle><span data-situation="{{.Situation}}" data-activity="{{.Work}}" data-failed="{{.FailedAt}}">{{.StateLabel}}</span></p>
     {{with .Message}}{{template "ws-enlarge" .Enlarge}}{{end}}
   </header>
-  <div class="qw-companion-stage" data-companion-stage>
+  <div class="qw-companion-stage" data-companion-stage{{if .Message}} data-talk-stage{{end}}>
     <div class="qw-companion-floor" aria-hidden="true"></div>
     <div{{if .BubbleID}} id="{{.BubbleID}}"{{end}} class="qw-companion-bubble" data-companion-bubble{{if not .Bubble}} hidden{{end}}>
       <p title="{{.Bubble}}">{{.Bubble}}</p>
       {{if .BubbleHref}}<a class="qw-companion-link" href="{{.BubbleHref}}">{{.BubbleLink}}</a>{{end}}
     </div>
+    {{if .Message}}{{template "talk-bubble" .Message}}{{end}}
     <div class="qw-companion-figure" data-companion-figure data-labels="{{.Labels}}" data-model-url="/static/models/companion.vrm">
       <img class="qw-companion-art qw-companion-art-light" src="/static/art/companion-light.png" width="150" height="216" alt="">
       <img class="qw-companion-art qw-companion-art-dark" src="/static/art/companion-dark.png" width="150" height="216" alt="">
@@ -25,6 +26,10 @@
   <footer class="qw-companion-footer">
     <span class="qw-companion-name">{{.Name}}</span>
     <span{{if .WatchingID}} id="{{.WatchingID}}"{{end}} class="qw-companion-watching">{{.Watching}}</span>
+    {{with .Message}}
+    <span class="ws-talk-tokens" data-talk-tokens hidden></span>
+    <span class="ws-talk-tokens" data-talk-limit hidden>{{.Limit}}</span>
+    {{end}}
   </footer>
   {{end}}
 </section>
@@ -42,12 +47,22 @@
         <textarea class="ws-message-input" data-message-input rows="1" aria-label="{{.Input}}" placeholder="{{.Placeholder}}"></textarea>
         <button type="button" class="ws-btn" data-message-send>{{.Send}}</button>
       </div>
-      <p class="ws-message-hint">{{.Hint}}</p>
+      <p class="ws-message-hint" data-message-hint>{{.Hint}}</p>
     </div>
     <p class="ws-message-status" data-message-status role="status" hidden></p>
     <a class="qw-companion-link" data-message-chat href="/chat" hidden>{{.Open}}</a>
     <p class="ws-message-start" data-message-empty hidden><a class="qw-companion-link" href="/chat?new=1">{{.Start}}</a></p>
     <p class="ws-message-start" data-message-noprojects hidden>{{.NoProjects}}</p>
+    <div class="ws-talk-draft" data-talk-draft hidden role="group" aria-label="{{.DraftTitle}}">
+      <p class="ws-talk-draft-head"><span>{{.DraftTitle}}</span> <strong data-talk-draft-name></strong></p>
+      <p class="ws-talk-draft-text" data-talk-draft-text></p>
+      <div class="ws-talk-draft-actions">
+        <button type="button" class="ws-btn" data-talk-draft-use></button>
+        <button type="button" class="ws-btn ws-btn-quiet" data-talk-draft-dismiss>{{.Dismiss}}</button>
+      </div>
+    </div>
+    <button type="button" class="ws-btn ws-btn-quiet ws-talk-toggle" data-talk-toggle aria-expanded="false" hidden>{{.Conversation}}</button>
+    <ol class="ws-talk-list" data-talk-list aria-label="{{.Conversation}}" hidden></ol>
   </div>
 {{end}}
 
@@ -56,4 +71,13 @@
     <svg class="ws-enlarge-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
     <svg class="ws-enlarge-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>
   </button>
+{{end}}
+
+{{define "talk-bubble"}}
+    <div class="qw-companion-bubble ws-talk" data-talk-bubble hidden tabindex="0" role="group" aria-label="{{.Conversation}}">
+      <p class="ws-talk-question" data-talk-question></p>
+      <p class="ws-talk-answer" data-talk-answer></p>
+      <p class="ws-talk-quiet" data-talk-quiet hidden>{{.Thinking}}</p>
+    </div>
+    <p class="ws-sr-only" data-talk-announce aria-live="polite"></p>
 {{end}}

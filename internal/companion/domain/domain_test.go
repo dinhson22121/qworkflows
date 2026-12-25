@@ -89,3 +89,17 @@ func TestMeterAndBudgetRollover(t *testing.T) {
 		t.Fatalf("expected budget reset on next local day")
 	}
 }
+
+func TestNewReplyLeavesTheDraftLeadIDOutOfTheText(t *testing.T) {
+	draft := &Draft{LeadID: "lead-0042", Text: "run the tests"}
+	got := NewReply("Draft for lead lead-0042 (idle) is ready.", GestureNod, MoodHappy, draft)
+	if want := "Draft for lead (idle) is ready."; got.Text != want {
+		t.Fatalf("text = %q, want %q", got.Text, want)
+	}
+	if got.Draft == nil || got.Draft.LeadID != "lead-0042" {
+		t.Fatalf("draft lost its lead: %+v", got.Draft)
+	}
+	if plain := NewReply("  two  spaces\nkept ", GestureNod, MoodHappy, draft); plain.Text != "two  spaces\nkept" {
+		t.Fatalf("text without the id changed: %q", plain.Text)
+	}
+}

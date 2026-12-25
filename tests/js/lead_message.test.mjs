@@ -7,9 +7,9 @@ const message = require('../../internal/platform/web/assets/static/lead_message.
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const lead = (id, state = 'idle', extra = {}) => ({ id, state, title: '', project: `p-${id}`, model: 'opus', startedAt: `2026-12-25T0${id.length}:00:00Z`, ...extra });
-const labels = Object.fromEntries(['network', 'generic', 'lead_busy', 'lead_not_ready', 'session_stopped', 'not_found', 'text_too_long', 'unauthorized']
+const labels = Object.fromEntries(['network', 'generic', 'lead_busy', 'lead_not_ready', 'session_stopped', 'not_found', 'text_too_long', 'unauthorized', 'companion_busy', 'companion_off', 'companion_text_too_long']
   .map((code) => [`chat.error.${code}`, code]));
-Object.assign(labels, { 'ws.message.waiting': 'waiting', 'ws.message.sent': 'sent', 'ws.message.kept': 'kept' });
+Object.assign(labels, { 'ws.talk.leads': 'Leads', 'ws.message.waiting': 'waiting', 'ws.message.sent': 'sent', 'ws.message.kept': 'kept' });
 
 function element(extra = {}) {
   const listeners = {};
@@ -32,11 +32,15 @@ function setup(t, { stored = {}, reply = { status: 200 }, leads, projects = 1 } 
     if (reply.fails) throw new Error('offline');
     return { ok: reply.status < 400, status: reply.status, text: async () => '', json: async () => ({ error: reply.code }), headers: { get: () => '' } };
   };
-  const names = ['form', 'name', 'select', 'input', 'send', 'status', 'chat', 'empty', 'noprojects'];
+  const names = ['form', 'name', 'select', 'input', 'send', 'status', 'chat', 'empty', 'noprojects', 'hint'];
   const nodes = Object.fromEntries(names.map((name) => [name, element()]));
+  Object.assign(nodes.hint, { textContent: 'to the lead' });
+  Object.assign(nodes.input, { placeholder: 'write' });
+  nodes.input.getAttribute = () => 'label';
+  nodes.input.setAttribute = () => {};
   const box = element({ dataset: { labels: JSON.stringify(labels) }, querySelector: (selector) => nodes[selector.slice('[data-message-'.length, -1)], dispatchEvent: (event) => events.push(event.type) });
   const store = new Map(Object.entries(stored));
-  const doc = { documentElement: { lang: 'en' }, createElement: () => element(), getElementById: () => null, addEventListener() {} };
+  const doc = { documentElement: { lang: 'en' }, createElement: (tag) => element(tag === 'optgroup' ? { label: 'group', append(...nodes) { this.children = nodes; } } : {}), getElementById: () => null, addEventListener() {} };
   const env = { document: doc, sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) }, CustomEvent: class { constructor(type) { this.type = type; } } };
   const api = message.bindBox(env, box);
   if (leads) api.setLeads(leads, projects);
@@ -185,5 +189,131 @@ describe('message box sending', () => {
     press({});
     await flush();
     assert.equal(h.sent.length, 1);
+  });
+});
+
+describe('the companion as a receiver', () => {
+  const companion = (extra = {}) => {
+    const asked = [];
+    return { asked, key: 'companion', name: 'Haiku-chan', hint: 'she only suggests', placeholder: 'ask her', inputLabel: 'to her', limit: 2000, tooLong: 'companion_text_too_long', background: true, blocked: '', send: async (text) => { asked.push(text); }, ...extra };
+  };
+
+  test('comes first, with the leads grouped after her, and changes the hint', (t) => {
+    const h = setup(t, { leads: [lead('a'), lead('bb')] });
+    h.api.setCompanion(companion());
+    assert.equal(h.nodes.select.value, 'companion');
+    assert.deepEqual(h.nodes.select.children.map((node) => node.value || node.label), ['companion', 'Leads']);
+    assert.equal(h.nodes.hint.textContent, 'she only suggests');
+    assert.equal(h.nodes.input.placeholder, 'ask her');
+    h.nodes.select.value = 'lead:a';
+    h.nodes.select.fire('change');
+    assert.equal(h.nodes.hint.textContent, 'to the lead');
+    assert.equal(h.nodes.input.placeholder, 'write');
+  });
+
+  test('can be written to with no lead, and the link to start one stays', (t) => {
+    const h = setup(t, { leads: [] });
+    h.api.setCompanion(companion());
+    assert.deepEqual([h.nodes.form.hidden, h.nodes.empty.hidden], [false, false]);
+  });
+
+  test('is not shown when the agent is off', (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    h.api.setCompanion(null);
+    assert.deepEqual([h.nodes.select.hidden, h.nodes.name.textContent, h.nodes.hint.textContent], [true, 'p-a · opus', 'to the lead']);
+  });
+
+  test('takes the message at once and leaves the box free while she thinks', async (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    let release;
+    const her = companion({ send: () => new Promise((resolve) => { release = resolve; }) });
+    h.api.setCompanion(her);
+    h.type('how many?');
+    await h.send();
+    assert.deepEqual([h.nodes.input.value, h.nodes.input.readOnly, h.nodes.select.disabled], ['', false, false]);
+    h.nodes.select.value = 'lead:a';
+    h.nodes.select.fire('change');
+    h.type('ship it');
+    await h.send();
+    assert.equal(h.sent.length, 1);
+    release();
+  });
+
+  test('gives the text back with one sentence when she cannot answer', async (t) => {
+    const h = setup(t, { leads: [] });
+    h.api.setCompanion(companion({ send: async () => { throw Object.assign(new Error('busy'), { code: 'companion_busy' }); } }));
+    h.type('how many?');
+    await h.send();
+    assert.equal(h.nodes.input.value, 'how many?');
+    assert.equal(h.nodes.status.textContent, 'companion_busy');
+  });
+
+  test('does not repeat under the box what the bubble already shows', (t) => {
+    const h = setup(t, { leads: [] });
+    h.api.setCompanion(companion({ blocked: 'companion_busy', isBusyShown: true }));
+    assert.deepEqual([h.nodes.send.disabled, h.nodes.status.hidden], [true, true]);
+  });
+
+  const failing = () => {
+    let fail;
+    const her = companion({ send: () => new Promise((resolve, reject) => { fail = () => reject(Object.assign(new Error('busy'), { code: 'companion_busy' })); }) });
+    return { her, fail: async () => { fail(); await flush(); } };
+  };
+
+  test('gives her question back to her, not to the lead picked meanwhile', async (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    const turn = failing();
+    h.api.setCompanion(turn.her);
+    h.type('private');
+    await h.send();
+    h.nodes.select.value = 'lead:a';
+    h.nodes.select.fire('change');
+    await turn.fail();
+    assert.deepEqual([h.nodes.input.value, h.nodes.select.value], ['private', 'companion']);
+    assert.equal(h.sent.length, 0);
+  });
+
+  test('keeps her question until the box is free when something else is being written', async (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    const turn = failing();
+    h.api.setCompanion(turn.her);
+    h.type('private');
+    await h.send();
+    h.nodes.select.value = 'lead:a';
+    h.nodes.select.fire('change');
+    h.type('ship it');
+    await turn.fail();
+    assert.deepEqual([h.nodes.input.value, h.nodes.select.value], ['ship it', 'lead:a']);
+    h.type('');
+    h.nodes.select.value = 'companion';
+    h.nodes.select.fire('change');
+    assert.equal(h.nodes.input.value, 'private');
+  });
+
+  test('holds a shorter message limit than a lead', async (t) => {
+    const h = setup(t, { leads: [] });
+    const her = companion();
+    h.api.setCompanion(her);
+    h.type('x'.repeat(2001));
+    await h.send();
+    assert.equal(her.asked.length, 0);
+    assert.equal(h.nodes.status.textContent, 'companion_text_too_long');
+  });
+
+  test('keeps the lead a message was being written for when she appears', (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    h.type('ship it');
+    h.api.setCompanion(companion());
+    assert.equal(h.nodes.select.value, 'lead:a');
+  });
+
+  test('never hands a question meant for her to a lead', async (t) => {
+    const h = setup(t, { stored: { qw_message_draft: 'private', qw_message_receiver: 'companion' }, leads: [lead('a')] });
+    await h.send();
+    assert.equal(h.sent.length, 0);
+    h.api.setCompanion(null);
+    await h.send();
+    assert.equal(h.sent.length, 0);
+    assert.equal(h.nodes.status.textContent, 'companion_off');
   });
 });
