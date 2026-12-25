@@ -29,6 +29,7 @@
   clickSlopPx: 6,
   clickReach: 0.25,
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
+  motionsUrl: '/static/models/companion-motions.glb',
   });
 
   function clampZoom(zoom, limits = DEFAULTS) {
@@ -218,34 +219,45 @@
   }
 
   function bodyMeasures(engine, vrm) {
+  vrm.scene.updateMatrixWorld(true);
   const box = new engine.Box3().setFromObject(vrm.scene);
   const center = box.getCenter(new engine.Vector3());
   const hips = vrm.humanoid?.getNormalizedBoneNode('hips');
+  const head = vrm.humanoid?.getNormalizedBoneNode('head');
   const hipsPos = new engine.Vector3();
+  const headPos = new engine.Vector3();
   let hipsY = box.min.y + box.getSize(new engine.Vector3()).y * 0.5;
+  let centerX = center.x;
+  let centerZ = center.z;
   if (hips) {
     hips.getWorldPosition(hipsPos);
     hipsY = hipsPos.y;
+    centerX = hipsPos.x;
+    centerZ = hipsPos.z;
   }
-  return { headTopY: box.max.y, hipsY, centerX: center.x, centerZ: center.z };
+  if (head) {
+    head.getWorldPosition(headPos);
+    centerX = hips ? (hipsPos.x + headPos.x) * 0.5 : headPos.x;
+  }
+  return { headTopY: box.max.y, hipsY, centerX, centerZ };
   }
 
-  function applyFrame(vrm, frame, { timeSec, talking, still, look, engine }) {
-  const pose = root.QWCompanionPose;
-  const life = pose.lifeAt(timeSec, still ? 0 : frame.breathRate);
-  const head = life.bones.head ?? [0, 0, 0];
-  const added = { ...life.bones, head: [head[0] + look.pitch, head[1] + look.yaw, head[2]] };
-  for (const [name, rotation] of Object.entries(frame.bones)) {
-    const bone = vrm.humanoid?.getNormalizedBoneNode(name);
-    const quat = added[name] ? pose.quatMultiply(rotation, pose.quatFromEuler(added[name])) : rotation;
-    bone?.quaternion.set(...quat);
+  function mapStateToEvent(state, prevFailedAt) {
+  const situation = state?.situation ?? '';
+  if (situation === 'waiting') return { event: 'waiting', failedAt: prevFailedAt };
+  const failedAt = state?.failedAt ?? '';
+  if (failedAt && failedAt !== prevFailedAt) return { event: 'failed', failedAt };
+  if (situation === 'finished') return { event: 'finished', failedAt: prevFailedAt };
+  return { event: 'none', failedAt: prevFailedAt };
   }
-  if (engine) root.QWCompanionReach?.applyReach(engine, vrm, frame.reach);
-  vrm.scene.position.x = frame.root[0] + life.root[0];
-  vrm.scene.position.y = frame.root[1] + life.root[1];
-  for (const [name, weight] of Object.entries(pose.faceAt(frame.face, { timeSec, talking, still }))) {
-    vrm.expressionManager?.setValue(name, weight);
+
+  function applyFrame(vrm, frame, { presence = null, baseHipsPos = null } = {}) {
+  const pres = root.QWCompanionPresence;
+  if (pres) {
+    pres.applyPresenceToVrm(vrm, frame, presence, { baseHipsPos });
+    return;
   }
+  root.QWCompanionPlayer?.applyToVrm(vrm, frame, { baseHipsPos });
   }
 
   function isClickOnCharacter(down, up, box) {
@@ -348,7 +360,13 @@
     yaw: 0,
     pitch: 0,
     elapsedSec: 0,
-    director: null,
+    clips: null,
+    player: null,
+    presence: null,
+    activeBody: 'Idle_Loop',
+    baseHipsPos: null,
+    pendingState: options.state ?? null,
+    lastFailedAt: options.state?.failedAt ?? '',
     clock: typeof options.clock === 'function' ? options.clock : () => win.performance.now() / 1000,
     motionFps: DEFAULTS.idleFps,
     contextLost: false,
@@ -418,17 +436,30 @@
     ));
   }
 
-  function poseNow() {
-    const frame = s.director.frame(s.clock());
-    const look = frame.name.startsWith('doze') ? NO_LOOK : motion().headOffset(s.look);
-    s.motionFps = frame.fps;
-    applyFrame(s.vrm, frame, { timeSec: s.elapsedSec, talking: s.talking, still: false, look, engine: s.engine });
-    aimEyes(frame.gaze);
+  function poseNow(dt) {
+    if (!s.presence || !s.player || !s.clips) return;
+    const pres = s.presence.step(dt);
+    if (pres.bodyClip !== s.activeBody && s.clips[pres.bodyClip]) {
+      s.activeBody = pres.bodyClip;
+      s.player.play(s.clips[s.activeBody], { loop: true, blendSec: 0.35, inPlace: true, soften: true });
+    }
+    const body = s.player.step(dt);
+    const ptr = motion().headOffset(s.look);
+    const combined = {
+      ...pres,
+      eye: [pres.eye[0] + s.look.yaw, pres.eye[1] + s.look.pitch],
+      head: [pres.head[0] + ptr.yaw, pres.head[1] - ptr.pitch, pres.head[2]],
+    };
+    s.motionFps = DEFAULTS.idleFps;
+    applyFrame(s.vrm, body, { presence: combined, baseHipsPos: s.baseHipsPos });
+    aimEyes(pres.eye);
   }
 
   function poseStill() {
-    const frame = s.director.still();
-    applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: NO_LOOK, engine: s.engine });
+    if (!s.clips?.Idle_Loop) return;
+    const frame = root.QWCompanionPlayer.sampleClip(s.clips.Idle_Loop, 0, { loop: false, inPlace: true, soften: true, targetRestHipsY: s.body?.hipsY ?? 0 });
+    const neutral = { eye: [0, 0], head: [0, 0, 0], neckYaw: 0, blink: 0, breath: 0, expressions: { happy: 0, sad: 0 } };
+    applyFrame(s.vrm, frame, { presence: neutral, baseHipsPos: s.baseHipsPos });
     aimEyes();
     s.vrm.update(0);
   }
@@ -476,7 +507,7 @@
     s.lastTickMs = nowMs;
     s.elapsedSec += dt;
     advanceLook(dt);
-    poseNow();
+    poseNow(dt);
     s.vrm.update(dt);
     s.renderer.render(s.scene, s.camera);
   }
@@ -637,7 +668,7 @@
     }
     const up = { x: ev.clientX, y: ev.clientY };
     if (isClickOnCharacter(s.pressedAt, up, s.stage.getBoundingClientRect())) {
-      s.director.poke(s.clock());
+      s.presence?.trigger('headpat');
     }
   }
 
@@ -705,6 +736,7 @@
     play() {
       if (s.disposed) return;
       s.paused = false;
+      s.presence?.setOptions({ paused: false });
       syncPlayButton(s);
       s.options.onPausedChange?.(s.paused);
       loop.updateLoopState();
@@ -712,6 +744,7 @@
     pause() {
       if (s.disposed) return;
       s.paused = true;
+      s.presence?.setOptions({ paused: true });
       syncPlayButton(s);
       s.options.onPausedChange?.(s.paused);
       loop.stopLoop();
@@ -722,7 +755,10 @@
     },
     setState(state) {
       if (s.disposed) return;
-      s.director.observe(state, s.clock());
+      s.pendingState = state;
+      const mapped = mapStateToEvent(state, s.lastFailedAt);
+      s.lastFailedAt = mapped.failedAt;
+      s.presence?.setEvent(mapped.event);
       if (s.paused && s.vrm) {
         loop.poseStill();
         loop.renderOnce();
@@ -736,15 +772,15 @@
     ...createPlayback(s, loop),
     wave() {
       if (s.disposed || loop.motionStill()) return;
-      s.director.wave(s.clock());
+      s.presence?.trigger('headpat');
     },
-    gesture(name, mood) {
+    gesture(name) {
       if (s.disposed || loop.motionStill()) return;
-      s.director.gesture(name, mood, s.clock());
+      if (name === 'glance' || name === 'lost' || name === 'thinking' || name === 'headpat' || name === 'idle') {
+        s.presence?.trigger(name);
+      }
     },
-    setTalking(active) {
-      s.talking = Boolean(active);
-    },
+    setTalking() {},
     resetView() {
       s.zoom = DEFAULTS.defaultZoom;
       s.yaw = 0;
@@ -912,11 +948,6 @@
   s.loop = loop;
   s.cameraRig = camera;
   s.controller = createController(s, camera, loop);
-  s.director = root.QWCompanionDirector.createDirector({
-    random: s.random,
-    isCompact: () => Boolean(options.calm) || s.stage.clientHeight < DEFAULTS.compactStagePx,
-  });
-  if (options.state) s.director.observe(options.state, s.clock());
   s.controls = buildControls(doc, labels, createControlHandlers(s, camera, loop));
   syncPlayButton(s);
   loadScene(s, camera, loop, input, { onReady, onError });
@@ -948,9 +979,35 @@
   };
   }
 
-  function poseForMeasure(s) {
-  const frame = root.QWCompanionDirector.createDirector().still();
-  applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: { pitch: 0, yaw: 0 } });
+  async function initRecordedMotions(s, engine) {
+  const animLoader = new engine.GLTFLoader();
+  const pack = await animLoader.loadAsync(s.options.motionsUrl ?? DEFAULTS.motionsUrl);
+  if (s.disposed) return false;
+  const retarget = root.QWCompanionRetarget;
+  const playerMod = root.QWCompanionPlayer;
+  const presenceMod = root.QWCompanionPresence;
+  s.clips = {
+    Idle_Loop: retarget.compileClip(pack, { animationName: 'Idle_Loop' }),
+    Idle_FoldArms_Loop: retarget.compileClip(pack, { animationName: 'Idle_FoldArms_Loop' }),
+  };
+  const hipsNode = s.vrm.humanoid?.getNormalizedBoneNode('hips');
+  s.baseHipsPos = hipsNode ? hipsNode.position.toArray() : null;
+  const hipsPos = new engine.Vector3();
+  if (hipsNode) hipsNode.getWorldPosition(hipsPos);
+  const maxEyeYaw = Math.min(0.28, ((s.vrm.lookAt?.applier?.rangeMapHorizontalOuter?.outputScale ?? 15) * Math.PI) / 180);
+  const maxEyePitch = Math.min(0.2, ((s.vrm.lookAt?.applier?.rangeMapVerticalDown?.outputScale ?? 10) * Math.PI) / 180);
+  s.player = playerMod.createPlayer({ targetRestHipsY: hipsPos.y });
+  s.presence = presenceMod.createPresenceDirector({ seed: Math.floor(s.random() * 1e9) || 1, maxEyeYaw, maxEyePitch });
+  s.presence.setOptions({ paused: s.paused, reducedMotion: s.reducedMotion });
+  if (s.pendingState) {
+    const mapped = mapStateToEvent(s.pendingState, s.lastFailedAt);
+    s.lastFailedAt = mapped.failedAt;
+    s.presence.setEvent(mapped.event);
+  }
+  s.activeBody = 'Idle_Loop';
+  s.player.play(s.clips.Idle_Loop, { loop: true, blendSec: 0, inPlace: true, soften: true });
+  playerMod.warmUpVrm(s.vrm, s.player.step(0.016), { durationSec: 1.0, baseHipsPos: s.baseHipsPos });
+  return true;
   }
 
   async function prepareModel(s, engine) {
@@ -967,10 +1024,7 @@
   s.pivot.add(s.vrm.scene);
   await warmUpScene(s);
   if (s.disposed) return false;
-  poseForMeasure(s);
-  for (let i = 0; i < 12; i++) {
-    s.vrm.update(0.016);
-  }
+  if (!(await initRecordedMotions(s, engine))) return false;
   s.body = bodyMeasures(engine, s.vrm);
   await nextTurn(s);
   return !s.disposed;
