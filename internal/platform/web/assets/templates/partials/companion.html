@@ -12,7 +12,7 @@
       {{if .BubbleHref}}<a class="qw-companion-link" href="{{.BubbleHref}}">{{.BubbleLink}}</a>{{end}}
     </div>
     {{if .Message}}{{template "talk-bubble" .Message}}{{end}}
-    <div class="qw-companion-figure" data-companion-figure data-labels="{{.Labels}}" data-model-url="/static/models/companion.vrm">
+    <div class="qw-companion-figure" data-companion-figure data-labels="{{.Labels}}" data-model-url="{{.Character.ModelURL}}"{{with .Character.FallbackURL}} data-fallback-url="{{.}}"{{end}}>
       <img class="qw-companion-art qw-companion-art-light" src="/static/art/companion-light.png" width="150" height="216" alt="">
       <img class="qw-companion-art qw-companion-art-dark" src="/static/art/companion-dark.png" width="150" height="216" alt="">
     </div>
@@ -22,7 +22,7 @@
     </button>
   </div>
   {{if not .MessageOutside}}{{with .Message}}{{template "lead-message" .}}{{end}}{{end}}
-  {{if or .Name .Watching}}
+  {{if or .Name .Watching .Character.Credit}}
   <footer class="qw-companion-footer">
     <span class="qw-companion-name">{{.Name}}</span>
     <span{{if .WatchingID}} id="{{.WatchingID}}"{{end}} class="qw-companion-watching">{{.Watching}}</span>
@@ -30,6 +30,7 @@
     <span class="ws-talk-tokens" data-talk-tokens hidden></span>
     <span class="ws-talk-tokens" data-talk-limit hidden>{{.Limit}}</span>
     {{end}}
+    {{if .Character.Credit}}<span class="qw-companion-credit" data-companion-credit title="{{.CreditLabel}}: {{.Character.Credit}}">{{.Character.Credit}}</span>{{end}}
   </footer>
   {{end}}
 </section>

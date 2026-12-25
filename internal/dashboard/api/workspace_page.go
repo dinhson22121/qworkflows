@@ -23,7 +23,9 @@ func (h workspaceHandler) workspace(w http.ResponseWriter, r *http.Request) {
 		leads = h.deps.Chat.Index(r)
 	}
 	ws := h.deps.Workspace.Execute(selected, now)
-	h.deps.Renderer.Render(w, http.StatusOK, workspaceTemplate, newWorkspaceView(page, ws, now, leads, selected != ""))
+	view := newWorkspaceView(page, ws, now, leads, selected != "")
+	view.Companion.Character = h.deps.Character
+	h.deps.Renderer.Render(w, http.StatusOK, workspaceTemplate, view)
 }
 
 func chatRedirect(query url.Values) (string, bool) {

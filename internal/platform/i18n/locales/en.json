@@ -336,6 +336,7 @@
   "ws.companion.title": "AI Companion",
   "ws.companion.name": "Haiku-chan",
   "ws.companion.play": "Play animation",
+  "ws.companion.credit": "Character",
   "ws.companion.pause": "Pause animation",
   "ws.companion.open": "Open the chat",
   "ws.enlarge": "Enlarge or restore this card",

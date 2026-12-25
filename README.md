@@ -20,7 +20,7 @@ Costs are estimates at the API list price. On a claude.ai plan you do not pay th
 
 The 3D companion is served by qworkflows itself and makes no external requests. It stops when it is paused, hidden or off screen, follows the reduced motion setting of your system, and shows a picture when WebGL is not available.
 
-To use your own character, replace `internal/platform/web/assets/static/models/companion.vrm` with another VRM file, ideally under 3 MB, and run `make build`. The source and licence of the included model are in `COMPANION-LICENSE` in the same folder.
+To use your own character, set `QW_COMPANION_VRM` to the absolute path of a VRM 1.0 file of up to 100 MB and restart; use only files whose licence allows your use. The file stays where it is, is served to signed-in users only, and a credit line shows under the card when the file asks for one. To replace the bundled character in your own build, replace `internal/platform/web/assets/static/models/companion.vrm` with another VRM file, ideally under 3 MB, and run `make build`. The source and licence of the included model are in `COMPANION-LICENSE` in the same folder.
 
 ## Install
 
@@ -63,6 +63,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_COMPANION_AGENT` | `true` gives the companion her own agent, see [Companion agent](#companion-agent) | `false` |
 | `QW_COMPANION_MODEL` | Model of the companion agent, for example `claude-haiku-5-5` | none, required when on |
 | `QW_COMPANION_DAILY_TOKENS` | Tokens the companion may use per local day, cached tokens included | `200000` |
+| `QW_COMPANION_VRM` | Absolute path of your own VRM 1.0 character, up to 100 MB; use only files whose licence allows your use | none, the bundled character |
 | `QW_REVOCATIONS_FILE` | Signed-out sessions | `data/session-revocations.jsonl` |
 
 ## Security

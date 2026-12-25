@@ -45,6 +45,7 @@ type Config struct {
 	CompanionAgent       bool
 	CompanionModel       string
 	CompanionDailyTokens int64
+	CompanionVRM         string
 }
 
 type TokenPrice struct {
@@ -91,6 +92,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.CompanionDailyTokens = dailyTokens
+	cfg.CompanionVRM = strings.TrimSpace(getenv("QW_COMPANION_VRM"))
 	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
