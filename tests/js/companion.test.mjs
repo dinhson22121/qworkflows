@@ -212,3 +212,71 @@ describe('companion follows the talk', () => {
     assert.deepEqual(calls, [['nod', 'happy'], true]);
   });
 });
+
+describe('companion with her own character', () => {
+  const labels = JSON.stringify({ zoomIn: 'In', zoomOut: 'Out', reset: 'Reset', play: 'Play', pause: 'Pause', stage: '3D' });
+
+  function ownCard(fallbackUrl) {
+    const credit = { hidden: false };
+    const figure = {
+      classList: fakeClassList(),
+      dataset: { modelUrl: '/companion/character.vrm?v=1', labels, ...(fallbackUrl ? { fallbackUrl } : {}) },
+    };
+    const parts = {
+      '[data-companion-stage]': { classList: fakeClassList() },
+      '[data-companion-figure]': figure,
+      '[data-companion-credit]': credit,
+    };
+    const mounts = [];
+    const env = {
+      QWCompanion3D: {
+        mountCompanion(_, options) {
+          mounts.push(options);
+          return { setState() {}, dispose() {}, setTalking() {} };
+        },
+      },
+    };
+    companion.mountCard(env, { querySelector: (selector) => parts[selector] ?? null });
+    return { credit, figure, mounts };
+  }
+
+  test('a failed load falls back to the bundled character, then to the picture', () => {
+    const { credit, figure, mounts } = ownCard('/static/models/companion.vrm');
+
+    mounts[0].onError(new Error('broken'));
+
+    assert.equal(mounts[1].modelUrl, '/static/models/companion.vrm');
+    assert.equal(credit.hidden, true);
+    mounts[1].onError(new Error('broken too'));
+    assert.equal(mounts.length, 2);
+    assert.equal(figure.classList.classes.has('is-mounted'), false);
+  });
+
+  test('her own character keeps to the calm poses, the bundled one does not', () => {
+    const { mounts } = ownCard('/static/models/companion.vrm');
+
+    mounts[0].onError(new Error('broken'));
+
+    assert.deepEqual(mounts.map((options) => options.calm), [true, false]);
+  });
+
+  test('a lost context switches to the bundled character once', () => {
+    const { credit, mounts } = ownCard('/static/models/companion.vrm');
+    mounts[0].onReady({ setState() {}, dispose() {} });
+
+    mounts[0].onContextLost();
+    mounts[0].onContextRestored();
+
+    assert.equal(mounts.length, 2);
+    assert.equal(mounts[1].modelUrl, '/static/models/companion.vrm');
+    assert.equal(credit.hidden, true);
+  });
+
+  test('the bundled character alone keeps the picture on a failure', () => {
+    const { mounts } = ownCard('');
+
+    mounts[0].onError(new Error('broken'));
+
+    assert.equal(mounts.length, 1);
+  });
+});

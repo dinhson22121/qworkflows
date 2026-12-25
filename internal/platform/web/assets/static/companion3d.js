@@ -230,7 +230,7 @@
   return { headTopY: box.max.y, hipsY, centerX: center.x, centerZ: center.z };
   }
 
-  function applyFrame(vrm, frame, { timeSec, talking, still, look }) {
+  function applyFrame(vrm, frame, { timeSec, talking, still, look, engine }) {
   const pose = root.QWCompanionPose;
   const life = pose.lifeAt(timeSec, still ? 0 : frame.breathRate);
   const head = life.bones.head ?? [0, 0, 0];
@@ -240,6 +240,7 @@
     const quat = added[name] ? pose.quatMultiply(rotation, pose.quatFromEuler(added[name])) : rotation;
     bone?.quaternion.set(...quat);
   }
+  if (engine) root.QWCompanionReach?.applyReach(engine, vrm, frame.reach);
   vrm.scene.position.x = frame.root[0] + life.root[0];
   vrm.scene.position.y = frame.root[1] + life.root[1];
   for (const [name, weight] of Object.entries(pose.faceAt(frame.face, { timeSec, talking, still }))) {
@@ -284,6 +285,28 @@
       }
     }
   });
+  }
+
+  function texturesOf(scene) {
+  const found = new Set();
+  scene.traverse((obj) => {
+    for (const mat of [obj.material ?? []].flat()) {
+      const uniforms = Object.values(mat.uniforms ?? {}).map((uniform) => uniform?.value);
+      for (const value of [...Object.values(mat), ...uniforms]) {
+        if (value?.isTexture) found.add(value);
+      }
+    }
+  });
+  return [...found];
+  }
+
+  async function warmUp({ renderer, scene, camera, pause, stop }) {
+  for (const texture of texturesOf(scene)) {
+    if (stop()) return;
+    renderer.initTexture?.(texture);
+    await pause();
+  }
+  if (!stop()) await renderer.compileAsync?.(scene, camera);
   }
 
   function hasCommandModifier(ev) {
@@ -399,13 +422,13 @@
     const frame = s.director.frame(s.clock());
     const look = frame.name.startsWith('doze') ? NO_LOOK : motion().headOffset(s.look);
     s.motionFps = frame.fps;
-    applyFrame(s.vrm, frame, { timeSec: s.elapsedSec, talking: s.talking, still: false, look });
+    applyFrame(s.vrm, frame, { timeSec: s.elapsedSec, talking: s.talking, still: false, look, engine: s.engine });
     aimEyes(frame.gaze);
   }
 
   function poseStill() {
     const frame = s.director.still();
-    applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: NO_LOOK });
+    applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: NO_LOOK, engine: s.engine });
     aimEyes();
     s.vrm.update(0);
   }
@@ -804,6 +827,16 @@
   s.stage.appendChild(s.controls.topWrap);
   s.stage.appendChild(s.controls.bottomWrap);
   s.element.appendChild(s.stage);
+  s.doc.addEventListener('visibilitychange', input.onVisibilityChange);
+  s.doc.addEventListener('pointermove', input.onDocPointerMove, root.QWCompanionMotion.LOOK_LISTENER_OPTIONS);
+  s.stage.addEventListener('pointerdown', input.onPointerDown);
+  s.stage.addEventListener('pointermove', input.onPointerMove);
+  s.stage.addEventListener('pointerup', input.onPointerUp);
+  s.stage.addEventListener('pointercancel', input.onPointerUp);
+  s.stage.addEventListener('keydown', input.onKeyDown);
+  }
+
+  function followContext(s) {
   watchContext(s.renderer.domElement, {
     onLost() {
       s.contextLost = true;
@@ -812,13 +845,20 @@
     },
     onRestored: () => s.options.onContextRestored?.(),
   });
-  s.doc.addEventListener('visibilitychange', input.onVisibilityChange);
-  s.doc.addEventListener('pointermove', input.onDocPointerMove, root.QWCompanionMotion.LOOK_LISTENER_OPTIONS);
-  s.stage.addEventListener('pointerdown', input.onPointerDown);
-  s.stage.addEventListener('pointermove', input.onPointerMove);
-  s.stage.addEventListener('pointerup', input.onPointerUp);
-  s.stage.addEventListener('pointercancel', input.onPointerUp);
-  s.stage.addEventListener('keydown', input.onKeyDown);
+  }
+
+  function nextTurn(s) {
+  return new Promise((resolve) => s.win.setTimeout(resolve, 0));
+  }
+
+  function warmUpScene(s) {
+  return warmUp({
+    renderer: s.renderer,
+    scene: s.scene,
+    camera: s.camera,
+    pause: () => nextTurn(s),
+    stop: () => s.disposed,
+  });
   }
 
   function observeStage(s, camera, loop) {
@@ -874,7 +914,7 @@
   s.controller = createController(s, camera, loop);
   s.director = root.QWCompanionDirector.createDirector({
     random: s.random,
-    isCompact: () => s.stage.clientHeight < DEFAULTS.compactStagePx,
+    isCompact: () => Boolean(options.calm) || s.stage.clientHeight < DEFAULTS.compactStagePx,
   });
   if (options.state) s.director.observe(options.state, s.clock());
   s.controls = buildControls(doc, labels, createControlHandlers(s, camera, loop));
@@ -913,35 +953,47 @@
   applyFrame(s.vrm, frame, { timeSec: 0, talking: false, still: true, look: { pitch: 0, yaw: 0 } });
   }
 
+  async function prepareModel(s, engine) {
+  s.engine = engine;
+  buildSceneGraph(s);
+  followContext(s);
+  const loader = new engine.GLTFLoader();
+  registerCspTexturePlugin(loader, engine);
+  loader.register((parser) => new engine.VRMLoaderPlugin(parser, { autoUpdateHumanBones: true }));
+  const loadedVrm = await loadModel(s, engine, loader);
+  if (!loadedVrm) return false;
+  engine.VRMUtils.rotateVRM0(loadedVrm);
+  s.vrm = loadedVrm;
+  s.pivot.add(s.vrm.scene);
+  await warmUpScene(s);
+  if (s.disposed) return false;
+  poseForMeasure(s);
+  for (let i = 0; i < 12; i++) {
+    s.vrm.update(0.016);
+  }
+  s.body = bodyMeasures(engine, s.vrm);
+  await nextTurn(s);
+  return !s.disposed;
+  }
+
+  function showModel(s, camera, loop, input) {
+  attachDom(s, input);
+  observeStage(s, camera, loop);
+  camera.applyOrbit();
+  camera.applyCamera();
+  camera.applyResize();
+  if (s.paused) {
+    loop.poseStill();
+    loop.renderOnce();
+  }
+  }
+
   function loadScene(s, camera, loop, input, { onReady, onError }) {
   const engineUrl = s.options.engineUrl ?? DEFAULTS.engineUrl;
   import(engineUrl)
     .then(async (mod) => {
-      if (s.disposed) return;
-      s.engine = mod;
-      buildSceneGraph(s);
-      const loader = new mod.GLTFLoader();
-      registerCspTexturePlugin(loader, mod);
-      loader.register((parser) => new mod.VRMLoaderPlugin(parser, { autoUpdateHumanBones: true }));
-      const loadedVrm = await loadModel(s, mod, loader);
-      if (!loadedVrm) return;
-      mod.VRMUtils.rotateVRM0(loadedVrm);
-      s.vrm = loadedVrm;
-      s.pivot.add(s.vrm.scene);
-      attachDom(s, input);
-      observeStage(s, camera, loop);
-      poseForMeasure(s);
-      for (let i = 0; i < 12; i++) {
-        s.vrm.update(0.016);
-      }
-      s.body = bodyMeasures(mod, s.vrm);
-      camera.applyOrbit();
-      camera.applyCamera();
-      camera.applyResize();
-      if (s.paused) {
-        loop.poseStill();
-        loop.renderOnce();
-      }
+      if (s.disposed || !(await prepareModel(s, mod))) return;
+      showModel(s, camera, loop, input);
       onReady(s.controller);
       loop.updateLoopState();
     })
@@ -967,6 +1019,7 @@
     frameForBody,
     isClickOnCharacter,
     watchContext,
+    warmUp,
     createInput,
     applyFrame,
     mountCompanion,

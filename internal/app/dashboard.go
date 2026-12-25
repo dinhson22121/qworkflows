@@ -93,11 +93,12 @@ type companionCardAdapter struct {
 	leads     dashboardapi.ChatPanel
 	renderer  *web.Renderer
 	now       func() time.Time
+	character dashboardapi.CompanionCharacter
 }
 
 func (a companionCardAdapter) Render(r *http.Request, page web.Page) (template.HTML, error) {
 	ws := a.workspace.Execute("", a.now())
-	return dashboardapi.RenderCompanionCard(a.renderer, page, ws.Companion, a.leads.Index(r), "")
+	return dashboardapi.RenderCompanionCard(a.renderer, page, ws.Companion, a.leads.Index(r), a.character)
 }
 
 func newCompanionCard(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, leads dashboardapi.ChatPanel, now func() time.Time) companionCardAdapter {

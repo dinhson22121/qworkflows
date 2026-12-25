@@ -29,5 +29,6 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 	overview := h.deps.Overview.Execute(application.OverviewQuery{Days: days}, now)
 	view := newOverviewView(page, overview, waitingLeads, now)
 	view.Insight.Saved = budgetOutcome(page, r.URL.Query().Get(queryBudget))
+	view.Companion.Character = h.deps.Character
 	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, view)
 }
