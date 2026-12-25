@@ -32,10 +32,15 @@ type GetUseCase interface {
 	Execute(id string, query application.MessageQuery, now time.Time) (application.AgentDetail, bool)
 }
 
+type ReadingStatusProvider interface {
+	Status() application.ReadingStatus
+}
+
 type Deps struct {
 	Events        EventSource
 	List          ListUseCase
 	Get           GetUseCase
+	Reading       ReadingStatusProvider
 	Renderer      *web.Renderer
 	Bundle        *i18n.Bundle
 	Now           func() time.Time

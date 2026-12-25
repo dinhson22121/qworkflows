@@ -5,17 +5,24 @@ import "github.com/dinhson22121/qworkflows/internal/agents/domain"
 type EventKind string
 
 const (
-	EventAgentChanged EventKind = "agent_changed"
-	EventMessage      EventKind = "message"
-	EventTokens       EventKind = "tokens"
-	EventLeadsChanged EventKind = "leads_changed"
+	EventAgentChanged    EventKind = "agent_changed"
+	EventMessage         EventKind = "message"
+	EventTokens          EventKind = "tokens"
+	EventLeadsChanged    EventKind = "leads_changed"
+	EventReadingProgress EventKind = "reading_progress"
 )
+
+type ReadingStatus struct {
+	Active  bool
+	Percent int
+}
 
 type Event struct {
 	Kind    EventKind
 	AgentID string
 	Message *domain.Message
 	Summary *Summary
+	Reading *ReadingStatus
 }
 
 type EventPublisher interface {

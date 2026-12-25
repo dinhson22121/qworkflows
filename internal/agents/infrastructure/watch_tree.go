@@ -14,6 +14,7 @@ const toolResultsDir = "tool-results"
 type fileEntry struct {
 	path    string
 	modTime time.Time
+	size    int64
 }
 
 func (w *Watcher) watchDirTree(fsw *fsnotify.Watcher, dir string) error {
@@ -37,18 +38,18 @@ func (w *Watcher) listFiles(dir string) []fileEntry {
 		if err != nil {
 			return
 		}
-		files = append(files, fileEntry{path: path, modTime: info.ModTime()})
+		files = append(files, fileEntry{path: path, modTime: info.ModTime(), size: info.Size()})
 	})
 	return files
 }
 
-func splitByAge(files []fileEntry, cutoff time.Time) (recent, stale []string) {
+func splitByAge(files []fileEntry, cutoff time.Time) (recent, stale []fileEntry) {
 	for _, file := range files {
 		if cutoff.IsZero() || !file.modTime.Before(cutoff) {
-			recent = append(recent, file.path)
+			recent = append(recent, file)
 			continue
 		}
-		stale = append(stale, file.path)
+		stale = append(stale, file)
 	}
 	return recent, stale
 }

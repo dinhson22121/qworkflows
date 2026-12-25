@@ -30,6 +30,11 @@ type agentChangedJSON struct {
 
 type leadsChangedJSON struct{}
 
+type readingProgressJSON struct {
+	Active  bool `json:"active"`
+	Percent int  `json:"percent"`
+}
+
 type tokensJSON struct {
 	AgentID string `json:"agentId"`
 	Total   int64  `json:"total"`
@@ -62,6 +67,10 @@ func (h handler) events(w http.ResponseWriter, r *http.Request) {
 
 	sse := newSSEWriter(w, h.deps.WriteDeadline)
 	if err := sse.start(); err != nil {
+		return
+	}
+	if err := h.sendInitialReading(sse); err != nil {
+		logStreamEnd(err)
 		return
 	}
 	if err := streamReplay(sse, replay, filter); err != nil {
@@ -133,7 +142,25 @@ func send(sse sseWriter, ev SequencedEvent, filter string) error {
 	return sse.write(fmt.Sprintf("id: %d\nevent: %s\ndata: %s\n\n", ev.ID, ev.Event.Kind, data))
 }
 
+func (h handler) sendInitialReading(sse sseWriter) error {
+	if h.deps.Reading == nil {
+		return nil
+	}
+	st := h.deps.Reading.Status()
+	if !st.Active {
+		return nil
+	}
+	data, err := json.Marshal(readingProgressJSON{Active: st.Active, Percent: st.Percent})
+	if err != nil {
+		return fmt.Errorf("encode reading_progress event: %w", err)
+	}
+	return sse.write(fmt.Sprintf("event: %s\ndata: %s\n\n", application.EventReadingProgress, data))
+}
+
 func payloadFor(ev application.Event, filter string) (any, bool) {
+	if ev.Kind == application.EventReadingProgress {
+		return readingProgressPayload(ev.Reading)
+	}
 	if filter != "" && ev.AgentID != filter {
 		return nil, false
 	}
@@ -148,6 +175,13 @@ func payloadFor(ev application.Event, filter string) (any, bool) {
 		return leadsChangedJSON{}, filter == ""
 	}
 	return nil, false
+}
+
+func readingProgressPayload(s *application.ReadingStatus) (any, bool) {
+	if s == nil {
+		return nil, false
+	}
+	return readingProgressJSON{Active: s.Active, Percent: s.Percent}, true
 }
 
 func messagePayload(ev application.Event, scoped bool) (any, bool) {

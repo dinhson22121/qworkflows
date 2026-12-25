@@ -22,6 +22,7 @@
   "nav.new_lead": "Lead mới",
   "nav.account": "Tài khoản đăng nhập",
   "nav.logout": "Đăng xuất",
+  "nav.reading_progress": "Đang đọc các hội thoại cũ hơn, %d%%",
   "theme.label": "Giao diện",
   "theme.system": "Hệ thống",
   "theme.light": "Sáng",

@@ -4,7 +4,7 @@
   const STREAM_URL = '/api/events';
   const LOCK_NAME = 'qw_stream';
   const CHANNEL_NAME = 'qw_stream';
-  const EVENT_TYPES = ['open', 'error', 'agent_changed', 'message', 'tokens', 'leads_changed'];
+  const EVENT_TYPES = ['open', 'error', 'agent_changed', 'message', 'tokens', 'leads_changed', 'reading_progress'];
   const CLIENT_ID_RADIX = 36;
   const SOURCE_CLOSED = 2;
   const RETRY_MIN_MS = 1000;

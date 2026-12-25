@@ -7,11 +7,12 @@ import (
 )
 
 type IngestInput struct {
-	Source domain.Source
-	Path   string
-	Lines  [][]byte
-	Reset  bool
-	More   bool
+	Source      domain.Source
+	Path        string
+	Lines       [][]byte
+	Reset       bool
+	More        bool
+	CompactOnly bool
 }
 
 type IngestTranscript struct {
@@ -37,7 +38,7 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 	var batch appliedBatch
 	var summary Summary
 	workspace := uc.workspaceOf(id)
-	entries := parseLines(in.Lines)
+	entries := parseLines(in.Lines, in.CompactOnly)
 	uc.Repo.Mutate(id,
 		func() *domain.Agent {
 			created = true
@@ -47,7 +48,7 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 			uc.locateProject(agent, workspace)
 			batch = applyInput(agent, in, entries)
 			changed = created || in.Reset || batch.parsed > 0
-			if !in.More && uc.shouldCompact(agent) {
+			if !in.More && (in.CompactOnly || uc.shouldCompact(agent)) {
 				agent.CompactMessages()
 				batch.messages = nil
 			}
@@ -104,10 +105,14 @@ func (uc IngestTranscript) shouldCompact(agent *domain.Agent) bool {
 	return agent.Status(now) == domain.StatusFinished && now.Sub(agent.LastActivity) > uc.CompactAfter
 }
 
-func parseLines(lines [][]byte) []domain.Entry {
+func parseLines(lines [][]byte, compactOnly bool) []domain.Entry {
 	entries := make([]domain.Entry, 0, len(lines))
+	parse := domain.ParseEntry
+	if compactOnly {
+		parse = domain.ParseEntrySummary
+	}
 	for _, line := range lines {
-		if entry, ok := domain.ParseEntry(line); ok {
+		if entry, ok := parse(line); ok {
 			entries = append(entries, entry)
 		}
 	}

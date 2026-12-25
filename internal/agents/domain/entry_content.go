@@ -2,6 +2,8 @@ package domain
 
 import (
 	"encoding/json"
+	"hash/fnv"
+	"strconv"
 	"strings"
 )
 
@@ -39,6 +41,75 @@ func parseContent(raw json.RawMessage) []Block {
 		}
 	}
 	return blocks
+}
+
+func parseContentSummary(raw json.RawMessage, isUser bool) []Block {
+	if len(raw) == 0 {
+		return nil
+	}
+	if raw[0] == '"' {
+		return parseStringSummary(raw, isUser)
+	}
+	var items []rawBlock
+	if json.Unmarshal(raw, &items) != nil {
+		return nil
+	}
+	blocks := make([]Block, 0, len(items))
+	for _, item := range items {
+		switch item.Type {
+		case rawTypeText:
+			blocks = append(blocks, summaryTextBlock(item.Text, isUser))
+		case rawTypeToolUse:
+			blocks = append(blocks, parseToolUseSummary(item))
+		case rawTypeToolResult:
+			blocks = append(blocks, Block{Kind: BlockToolResult, ToolUseID: item.ToolUseID, IsError: item.IsError})
+		}
+	}
+	return blocks
+}
+
+func parseStringSummary(raw json.RawMessage, isUser bool) []Block {
+	if !isUser {
+		if len(raw) <= 2 {
+			return []Block{{Kind: BlockText}}
+		}
+		return []Block{{Kind: BlockText, Text: summaryTextTag(raw)}}
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return []Block{{Kind: BlockText, Text: truncateRunes(text, 32)}}
+	}
+	return nil
+}
+
+func summaryTextBlock(text string, isUser bool) Block {
+	if isUser {
+		return Block{Kind: BlockText, Text: truncateRunes(text, 32)}
+	}
+	if text == "" {
+		return Block{Kind: BlockText}
+	}
+	return Block{Kind: BlockText, Text: summaryTextTag([]byte(text))}
+}
+
+func summaryTextTag(data []byte) string {
+	h := fnv.New64a()
+	_, _ = h.Write(data)
+	return strconv.FormatUint(h.Sum64(), 16)
+}
+
+func parseToolUseSummary(item rawBlock) Block {
+	var input struct {
+		Command string `json:"command"`
+	}
+	_ = json.Unmarshal(item.Input, &input)
+	return Block{
+		Kind:      BlockToolUse,
+		ToolName:  item.Name,
+		ToolUseID: item.ID,
+		Activity:  classifyTool(item.Name, input.Command),
+		Detail:    describeInput(item.Name, item.Input),
+	}
 }
 
 func parseBlock(raw json.RawMessage) (Block, bool) {

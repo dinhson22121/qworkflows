@@ -74,6 +74,7 @@ var clientFormatted = map[string]int{
 	"duration.hours_minutes": 2,
 	"duration.minutes":       1,
 	"duration.seconds":       1,
+	"nav.reading_progress":   1,
 }
 
 var reviewedDynamicCalls = map[string]int{

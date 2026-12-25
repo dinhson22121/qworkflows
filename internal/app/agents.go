@@ -19,6 +19,7 @@ const (
 	brokerHistory        = 2000
 	brokerBuffer         = 128
 	compactMessagesAfter = 7 * 24 * time.Hour
+	snapshotSaveInterval = time.Minute
 	watcherRestartWait   = 5 * time.Second
 	statusClockInterval  = time.Second
 	agyTranscriptsDir    = "brain"
@@ -32,6 +33,7 @@ type agentsModule struct {
 	agy       *agentsinfra.Watcher
 	statuses  *agentsapp.PublishStatusChanges
 	sandboxes *agentsinfra.SandboxWatchers
+	snapshots *agentsinfra.SnapshotCoordinator
 	publisher agentsapp.EventPublisher
 }
 
@@ -41,15 +43,23 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	list := agentsapp.ListAgents{Repo: repo}
 	loader := agentsinfra.NewCachedTranscriptLoader(agentsinfra.FileTranscriptLoader{SandboxesDir: cfg.SandboxesDir})
 	get := agentsapp.GetAgent{Repo: repo, Loader: loader}
+	reading := agentsapp.NewReadingProgress(broker)
+	store := &agentsinfra.FileSnapshotStore{Path: cfg.SnapshotFile}
+	snapshots := agentsinfra.NewSnapshotCoordinator(store, repo, snapshotSaveInterval, time.Now, nil)
+	restore := agentsapp.RestoreSnapshot{Repo: repo, Publisher: broker, Now: time.Now}
 	maxAge := historyMaxAge(cfg)
 	newWatcher := func(sandbox, root string) *agentsinfra.Watcher {
 		return &agentsinfra.Watcher{
-			Root:        root,
-			Sandbox:     sandbox,
-			Transcripts: agentsapp.IngestTranscript{Repo: repo, Publisher: broker, Now: time.Now, CompactAfter: compactMessagesAfter},
-			Meta:        agentsapp.IngestMeta{Repo: repo, Publisher: broker, Now: time.Now},
-			Tailer:      agentsinfra.NewTailer(),
-			MaxAge:      maxAge,
+			Root:         root,
+			Sandbox:      sandbox,
+			Transcripts:  agentsapp.IngestTranscript{Repo: repo, Publisher: broker, Now: time.Now, CompactAfter: compactMessagesAfter},
+			Meta:         agentsapp.IngestMeta{Repo: repo, Publisher: broker, Now: time.Now},
+			Restore:      restore,
+			Snapshots:    snapshots,
+			Reading:      reading,
+			Tailer:       agentsinfra.NewTailer(),
+			MaxAge:       maxAge,
+			CompactAfter: compactMessagesAfter,
 		}
 	}
 	agyWatcher := newWatcher(hostSource, filepath.Join(cfg.AgyDir, agyTranscriptsDir))
@@ -62,10 +72,11 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 	return agentsModule{
 		agy:       agyWatcher,
 		list:      list,
-		apiDeps:   agentsapi.Deps{Events: broker, List: list, Get: get, Renderer: renderer, Bundle: bundle, Now: time.Now},
+		apiDeps:   agentsapi.Deps{Events: broker, List: list, Get: get, Reading: reading, Renderer: renderer, Bundle: bundle, Now: time.Now},
 		watcher:   newWatcher(hostSource, cfg.TranscriptsDir),
 		statuses:  agentsapp.NewPublishStatusChanges(repo, broker),
 		sandboxes: &agentsinfra.SandboxWatchers{Dir: cfg.SandboxesDir, NewWatcher: newWatcher},
+		snapshots: snapshots,
 		publisher: broker,
 	}
 }
@@ -80,6 +91,10 @@ func (m agentsModule) runAgy(ctx context.Context) {
 
 func (m agentsModule) runStatusClock(ctx context.Context) {
 	agentsinfra.RunStatusClock(ctx, statusClockInterval, m.statuses)
+}
+
+func (m agentsModule) runSnapshots(ctx context.Context) {
+	m.snapshots.Run(ctx)
 }
 
 func historyMaxAge(cfg config.Config) time.Duration {

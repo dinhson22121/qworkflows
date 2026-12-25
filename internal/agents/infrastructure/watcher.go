@@ -31,19 +31,27 @@ type MetaIngestor interface {
 	Execute(source domain.Source, data []byte) error
 }
 
+type SnapshotRestorer interface {
+	Execute(snap domain.AgentSnapshot)
+}
+
 type Watcher struct {
-	Root        string
-	Sandbox     string
-	Classify    func(root, path string) (domain.Source, bool)
-	WatchDir    func(root, dir string) bool
-	Transcripts TranscriptIngestor
-	Meta        MetaIngestor
-	Tailer      *Tailer
-	MaxAge      time.Duration
-	BatchBytes  int
-	Now         func() time.Time
-	Debounce    time.Duration
-	Logf        func(format string, args ...any)
+	Root         string
+	Sandbox      string
+	Classify     func(root, path string) (domain.Source, bool)
+	WatchDir     func(root, dir string) bool
+	Transcripts  TranscriptIngestor
+	Meta         MetaIngestor
+	Restore      SnapshotRestorer
+	Snapshots    *SnapshotCoordinator
+	Reading      *application.ReadingProgress
+	Tailer       *Tailer
+	MaxAge       time.Duration
+	CompactAfter time.Duration
+	BatchBytes   int
+	Now          func() time.Time
+	Debounce     time.Duration
+	Logf         func(format string, args ...any)
 }
 
 func (w *Watcher) Run(ctx context.Context) error {
@@ -56,7 +64,12 @@ func (w *Watcher) Run(ctx context.Context) error {
 	if err := w.watchDirTree(fsw, w.Root); err != nil {
 		return err
 	}
-	w.ingestTree(w.Root)
+	w.ingestTree(ctx, w.Root)
+	if w.Snapshots != nil && ctx.Err() == nil {
+		if err := w.Snapshots.SaveNow(); err != nil {
+			w.logf("save snapshot after scan: %v", err)
+		}
+	}
 
 	debounce := newDebouncer(ctx, w.debounceDelay())
 	defer debounce.stopAll()
@@ -129,6 +142,9 @@ func (w *Watcher) onEvent(fsw *fsnotify.Watcher, event fsnotify.Event, debounce 
 	if event.Has(fsnotify.Remove) || event.Has(fsnotify.Rename) {
 		debounce.cancel(path)
 		w.Tailer.Forget(path)
+		if w.Snapshots != nil {
+			w.Snapshots.Forget(path)
+		}
 		if isRegularFile(path) {
 			debounce.schedule(path)
 		}
@@ -162,7 +178,7 @@ func (w *Watcher) rescan(fsw *fsnotify.Watcher) {
 	if err := w.watchDirTree(fsw, w.Root); err != nil {
 		w.logf("rescan watch: %v", err)
 	}
-	w.ingestTree(w.Root)
+	w.ingestTree(context.Background(), w.Root)
 }
 
 func (w *Watcher) adoptDir(fsw *fsnotify.Watcher, dir string) {
@@ -170,7 +186,7 @@ func (w *Watcher) adoptDir(fsw *fsnotify.Watcher, dir string) {
 		return
 	}
 	_ = w.watchDirTree(fsw, dir)
-	w.ingestTree(dir)
+	w.ingestTree(context.Background(), dir)
 }
 
 func (w *Watcher) cutoff() time.Time {

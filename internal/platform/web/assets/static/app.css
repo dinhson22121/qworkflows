@@ -381,6 +381,19 @@ summary:focus-visible {
   gap: 10px;
 }
 
+.qw-reading-progress {
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font: 500 12px/1.35 var(--sans);
+}
+
+.qw-reading-progress[hidden] {
+  display: none;
+}
+
 .qw-side-row {
   display: flex;
   align-items: center;

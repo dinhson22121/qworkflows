@@ -1,10 +1,17 @@
 package domain
 
 import (
+	"bytes"
 	"encoding/json"
 	"slices"
 	"strings"
 	"time"
+)
+
+var (
+	stepIndexHint     = []byte(`"step_index"`)
+	roleUserHint      = []byte(`"user"`)
+	roleAssistantHint = []byte(`"assistant"`)
 )
 
 const (
@@ -48,6 +55,20 @@ type rawCacheCreation struct {
 }
 
 func ParseEntry(line []byte) (Entry, bool) {
+	return parseEntry(line, false)
+}
+
+func ParseEntrySummary(line []byte) (Entry, bool) {
+	return parseEntry(line, true)
+}
+
+func parseEntry(line []byte, summaryOnly bool) (Entry, bool) {
+	if bytes.Contains(line, stepIndexHint) {
+		return parseAgyEntry(line)
+	}
+	if !bytes.Contains(line, roleUserHint) && !bytes.Contains(line, roleAssistantHint) {
+		return Entry{}, false
+	}
 	var raw rawLine
 	if err := json.Unmarshal(line, &raw); err != nil {
 		return Entry{}, false
@@ -69,7 +90,11 @@ func ParseEntry(line []byte) (Entry, bool) {
 		entry.Model = raw.Message.Model
 		entry.Usage = toTokenUsage(raw.Message.Usage)
 		entry.Fast = raw.Message.Usage != nil && raw.Message.Usage.Speed == speedFast
-		entry.Blocks = parseContent(raw.Message.Content)
+		if summaryOnly {
+			entry.Blocks = parseContentSummary(raw.Message.Content, raw.Type == RoleUser)
+		} else {
+			entry.Blocks = parseContent(raw.Message.Content)
+		}
 		entry.StopReason = raw.Message.Stop
 		entry.EndsTurn = endsTurn(raw.Message.Stop, entry.Blocks)
 	}
