@@ -37,8 +37,11 @@ func TestWatcherIngestsNewestFirstAndMarksCompactOnly(t *testing.T) {
 	var order []string
 	compactFlags := map[string]bool{}
 	watcher := &Watcher{
-		Root:         root,
-		Transcripts:  orderSink{onCall: func(in application.IngestInput) { order = append(order, in.Source.SessionID); compactFlags[in.Source.SessionID] = in.CompactOnly }},
+		Root: root,
+		Transcripts: orderSink{onCall: func(in application.IngestInput) {
+			order = append(order, in.Source.SessionID)
+			compactFlags[in.Source.SessionID] = in.CompactOnly
+		}},
 		Meta:         metaSink{rec: &recorder{}},
 		Tailer:       NewTailer(),
 		CompactAfter: 7 * 24 * time.Hour,

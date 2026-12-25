@@ -6,10 +6,10 @@ import (
 )
 
 type PendingToolSnapshot struct {
-	ID       string       `json:"id"`
-	Kind     ActivityKind `json:"kind"`
-	Detail   string       `json:"detail,omitempty"`
-	Since    time.Time    `json:"since"`
+	ID     string       `json:"id"`
+	Kind   ActivityKind `json:"kind"`
+	Detail string       `json:"detail,omitempty"`
+	Since  time.Time    `json:"since"`
 }
 
 type MessageUsageSnapshot struct {
@@ -20,30 +20,30 @@ type MessageUsageSnapshot struct {
 }
 
 type AgentSnapshot struct {
-	ID             string                          `json:"id"`
-	Kind           Kind                            `json:"kind"`
-	ParentID       string                          `json:"parent_id,omitempty"`
-	Sandbox        string                          `json:"sandbox,omitempty"`
-	Tool           string                          `json:"tool,omitempty"`
-	ProjectDir     string                          `json:"project_dir,omitempty"`
-	Project        string                          `json:"project,omitempty"`
-	Cwd            string                          `json:"cwd,omitempty"`
-	Branch         string                          `json:"branch,omitempty"`
-	AgentType      string                          `json:"agent_type,omitempty"`
-	Description    string                          `json:"description,omitempty"`
-	Model          string                          `json:"model,omitempty"`
-	Finished       bool                            `json:"finished,omitempty"`
-	Epoch          int                             `json:"epoch,omitempty"`
-	FirstSeen      time.Time                       `json:"first_seen,omitempty"`
-	LastActivity   time.Time                       `json:"last_activity,omitempty"`
-	LastFailureAt  time.Time                       `json:"last_failure_at,omitempty"`
-	TranscriptPath string                          `json:"transcript_path,omitempty"`
-	HasUsage       bool                            `json:"has_usage,omitempty"`
-	UsageByMessage map[string]MessageUsageSnapshot `json:"usage_by_message,omitempty"`
-	UnkeyedUsage   []MessageUsageSnapshot          `json:"unkeyed_usage,omitempty"`
-	MetaModel      string                          `json:"meta_model,omitempty"`
-	ModelObserved  bool                            `json:"model_observed,omitempty"`
-	ProjectFromCwd bool                            `json:"project_from_cwd,omitempty"`
+	ID                string                          `json:"id"`
+	Kind              Kind                            `json:"kind"`
+	ParentID          string                          `json:"parent_id,omitempty"`
+	Sandbox           string                          `json:"sandbox,omitempty"`
+	Tool              string                          `json:"tool,omitempty"`
+	ProjectDir        string                          `json:"project_dir,omitempty"`
+	Project           string                          `json:"project,omitempty"`
+	Cwd               string                          `json:"cwd,omitempty"`
+	Branch            string                          `json:"branch,omitempty"`
+	AgentType         string                          `json:"agent_type,omitempty"`
+	Description       string                          `json:"description,omitempty"`
+	Model             string                          `json:"model,omitempty"`
+	Finished          bool                            `json:"finished,omitempty"`
+	Epoch             int                             `json:"epoch,omitempty"`
+	FirstSeen         time.Time                       `json:"first_seen,omitempty"`
+	LastActivity      time.Time                       `json:"last_activity,omitempty"`
+	LastFailureAt     time.Time                       `json:"last_failure_at,omitempty"`
+	TranscriptPath    string                          `json:"transcript_path,omitempty"`
+	HasUsage          bool                            `json:"has_usage,omitempty"`
+	UsageByMessage    map[string]MessageUsageSnapshot `json:"usage_by_message,omitempty"`
+	UnkeyedUsage      []MessageUsageSnapshot          `json:"unkeyed_usage,omitempty"`
+	MetaModel         string                          `json:"meta_model,omitempty"`
+	ModelObserved     bool                            `json:"model_observed,omitempty"`
+	ProjectFromCwd    bool                            `json:"project_from_cwd,omitempty"`
 	NextSeq           int64                           `json:"next_seq,omitempty"`
 	Pending           []PendingToolSnapshot           `json:"pending,omitempty"`
 	Turn              int                             `json:"turn,omitempty"`
@@ -55,28 +55,28 @@ type AgentSnapshot struct {
 
 func (a *Agent) Snapshot() AgentSnapshot {
 	snap := AgentSnapshot{
-		ID:             a.ID,
-		Kind:           a.Kind,
-		ParentID:       a.ParentID,
-		Sandbox:        a.Sandbox,
-		Tool:           a.Tool,
-		ProjectDir:     a.ProjectDir,
-		Project:        a.Project,
-		Cwd:            a.Cwd,
-		Branch:         a.Branch,
-		AgentType:      a.AgentType,
-		Description:    a.Description,
-		Model:          a.Model,
-		Finished:       a.Finished,
-		Epoch:          a.Epoch,
-		FirstSeen:      a.FirstSeen,
-		LastActivity:   a.LastActivity,
-		LastFailureAt:  a.LastFailureAt,
-		TranscriptPath: a.TranscriptPath,
-		HasUsage:       a.hasUsage,
-		MetaModel:      a.metaModel,
-		ModelObserved:  a.modelObserved,
-		ProjectFromCwd: a.projectFromCwd,
+		ID:                a.ID,
+		Kind:              a.Kind,
+		ParentID:          a.ParentID,
+		Sandbox:           a.Sandbox,
+		Tool:              a.Tool,
+		ProjectDir:        a.ProjectDir,
+		Project:           a.Project,
+		Cwd:               a.Cwd,
+		Branch:            a.Branch,
+		AgentType:         a.AgentType,
+		Description:       a.Description,
+		Model:             a.Model,
+		Finished:          a.Finished,
+		Epoch:             a.Epoch,
+		FirstSeen:         a.FirstSeen,
+		LastActivity:      a.LastActivity,
+		LastFailureAt:     a.LastFailureAt,
+		TranscriptPath:    a.TranscriptPath,
+		HasUsage:          a.hasUsage,
+		MetaModel:         a.metaModel,
+		ModelObserved:     a.modelObserved,
+		ProjectFromCwd:    a.projectFromCwd,
 		NextSeq:           a.nextSeq,
 		Turn:              int(a.turn),
 		SessionTitle:      a.sessionTitle,
