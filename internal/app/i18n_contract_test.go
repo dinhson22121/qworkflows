@@ -78,6 +78,7 @@ var clientFormatted = map[string]int{
 
 var reviewedDynamicCalls = map[string]int{
 	"internal/agents/api/agent_page.go":             1,
+	"internal/app/companion.go":                     1,
 	"internal/dashboard/api/format.go":              2,
 	"internal/dashboard/api/history_inspector.go":   1,
 	"internal/dashboard/api/view.go":                1,
