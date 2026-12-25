@@ -7,6 +7,7 @@
   --ws-row-bottom: 440px;
   --ws-companion-width: 340px;
   --ws-companion-stage: 300px;
+  --ws-companion-stage-wide: 315px;
 }
 
 .workspace-body {
@@ -332,6 +333,92 @@
   min-height: 0;
 }
 
+.ws-message {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--border);
+}
+
+.ws-message-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ws-message [hidden] {
+  display: none;
+}
+
+.ws-message-to {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.ws-message-to strong {
+  overflow: hidden;
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ws-message-select {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--ws-control-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ws-message-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.ws-message-input {
+  box-sizing: border-box;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 34px;
+  max-height: 70px;
+  padding: 7px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--ws-control-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  line-height: 18px;
+  resize: none;
+}
+
+.ws-message-row .ws-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ws-message p {
+  margin: 0;
+}
+
+.ws-message-hint {
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+.ws-message-status {
+  font-size: 12px;
+  color: var(--ink-soft);
+}
+
 @media (min-width: 1024px) {
   .ws-body {
     grid-template-columns: calc(50% - 8px) minmax(0, 1fr) var(--ws-companion-width);
@@ -348,12 +435,18 @@
   }
 
   .ws-companion {
-    height: var(--ws-row-top);
+    min-height: var(--ws-row-top);
   }
 
   .ws-companion .qw-companion-stage {
-    flex: 1 1 0;
+    flex: 1 0 var(--ws-companion-stage-wide);
     height: auto;
+  }
+
+  .ws-body:not(.is-panel) .ws-agents {
+    height: auto;
+    min-height: var(--ws-row-top);
+    contain: size;
   }
 }
 

@@ -34,10 +34,13 @@ type companionView struct {
 	WatchingID   string
 	ToggleID     string
 	Compact      bool
+	Message      *messageView
 }
 
 func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
-	return newCompanionCard(page, companion, chat, "ws-card ws-companion", false)
+	view := newCompanionCard(page, companion, chat, "ws-card ws-companion", false)
+	view.Message = newMessageView(page)
+	return view
 }
 
 func newCompanionCard(page web.Page, companion application.Companion, chat ChatPanelResult, sectionClass string, compact bool) companionView {

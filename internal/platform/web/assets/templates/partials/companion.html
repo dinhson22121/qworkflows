@@ -19,6 +19,7 @@
       <svg class="qw-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
     </button>
   </div>
+  {{with .Message}}{{template "lead-message" .}}{{end}}
   {{if or .Name .Watching}}
   <footer class="qw-companion-footer">
     <span class="qw-companion-name">{{.Name}}</span>
@@ -26,4 +27,25 @@
   </footer>
   {{end}}
 </section>
+{{end}}
+
+{{define "lead-message"}}
+  <div class="ws-message" data-message-box data-labels="{{.Labels}}">
+    <div class="ws-message-form" data-message-form hidden>
+      <div class="ws-message-to">
+        <span>{{.To}}</span>
+        <strong data-message-name></strong>
+        <select class="ws-message-select" data-message-select aria-label="{{.To}}" hidden></select>
+      </div>
+      <div class="ws-message-row">
+        <textarea class="ws-message-input" data-message-input rows="1" aria-label="{{.Input}}" placeholder="{{.Placeholder}}"></textarea>
+        <button type="button" class="ws-btn" data-message-send>{{.Send}}</button>
+      </div>
+      <p class="ws-message-hint">{{.Hint}}</p>
+    </div>
+    <p class="ws-message-status" data-message-status role="status" hidden></p>
+    <a class="qw-companion-link" data-message-chat href="/chat" hidden>{{.Open}}</a>
+    <p class="ws-message-start" data-message-empty hidden><a class="qw-companion-link" href="/chat?new=1">{{.Start}}</a></p>
+    <p class="ws-message-start" data-message-noprojects hidden>{{.NoProjects}}</p>
+  </div>
 {{end}}

@@ -553,6 +553,9 @@
     submitDecision,
     settlePending,
     bindCompose,
+    bindComposeInput,
+    fitComposer,
+    postJson,
     bindLead,
     refreshContext,
     REFRESH_TIMEOUT_MS,
@@ -1136,7 +1139,11 @@
         .finally(() => ctx.setSending(false));
     };
     send.addEventListener('click', submit);
-    input.addEventListener('input', () => fitComposer(ctx.doc, input));
+    bindComposeInput(ctx.doc, input, submit);
+  }
+
+  function bindComposeInput(doc, input, submit) {
+    input.addEventListener('input', () => fitComposer(doc, input));
     input.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' && !event.shiftKey && !isImeEnter(event)) {
         event.preventDefault();

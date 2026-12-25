@@ -171,3 +171,23 @@ describe('companion lost graphics context', () => {
     assert.equal(figure.classList.classes.has('is-mounted'), false);
   });
 });
+
+describe('companion reaction to a sent message', () => {
+  test('waves', () => {
+    let waves = 0;
+    const listeners = {};
+    const node = () => ({ classList: { toggle() {}, add() {}, remove() {} }, dataset: { labels: '{}' }, addEventListener() {}, setAttribute() {}, querySelector: () => null });
+    const stage = node();
+    const figure = node();
+    const card = {
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      querySelector: (selector) => ({ '[data-companion-stage]': stage, '[data-companion-figure]': figure })[selector] ?? null,
+    };
+    const env = { QWCompanion3D: { mountCompanion: () => ({ wave: () => { waves += 1; }, setState() {}, dispose() {} }) } };
+    companion.mountCard(env, card);
+
+    listeners['qw:message-sent']();
+
+    assert.equal(waves, 1);
+  });
+});
