@@ -25,24 +25,55 @@ func ParseRange(raw string) Range {
 	}
 }
 
-type Overview struct {
-	RunningCount    int
-	LeadCount       int
-	SubagentCount   int
-	WaitingAgentIDs []string
-	UnpricedModels  []string
-	Hub             Hub
-	Watched         []string
-	Latest          *FeedEntry
-	Sources         []DataSource
-	Companion       Companion
-	Projects        []RecentProject
+const todayRange = 1
+
+type OverviewQuery struct {
+	Days int
 }
 
-type RecentProject struct {
-	Name         string
+type Overview struct {
+	Days          int
+	Ranges        []int
+	Total         UsageTally
+	Today         UsageTally
+	Trend         []TrendPoint
+	Models        []UsageShare
+	Top           []SpendGroup
+	BurnPerMinute int64
+	Limits        Limits
+	Budget        BudgetStatus
+	Working       []AgentCard
+	WorkingCount  int
+	More          int
+	Waiting       []string
+	Tickets       []string
+	Sources       []DataSource
+	Companion     Companion
+}
+
+type TrendPoint struct {
+	At     time.Time
+	Tokens int64
+	Cost   float64
+}
+
+type SpendGroup struct {
+	UsageTally
+	Name string
+}
+
+type AgentCard struct {
+	UsageTally
+	ID           string
+	Type         string
+	Model        string
+	Family       string
+	Task         string
+	Project      string
+	Running      bool
+	Activity     Activity
+	FirstSeen    time.Time
 	LastActivity time.Time
-	LatestLeadID string
 }
 
 type ModelUsage struct {

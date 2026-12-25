@@ -9,6 +9,9 @@
   const SEEN_TTL_MS = 10 * 60 * 1000;
   const LEADS_URL = '/api/leads';
   const LEADS_EVENT = 'qw:leads';
+  const BUDGET_URL = '/api/budget';
+  const BUDGET_SEEN_KEY = 'qw_alerts_budget';
+  const BUDGET_TIMEOUT_MS = 10000;
   const BADGE_ID = 'qw-chat-badge';
   const BUTTON_ID = 'qw-alerts-btn';
   const LABEL_ID = 'qw-alerts-label';
@@ -204,6 +207,40 @@
     }
   }
 
+  function readBudgetSeen(storage) {
+    try {
+      const parsed = JSON.parse(storage.getItem(BUDGET_SEEN_KEY) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function claimBudgetNote(storage, key) {
+    if (!storage) return true;
+    const seen = readBudgetSeen(storage);
+    if (seen.includes(key)) return false;
+    const day = key.slice(0, key.indexOf(':') + 1);
+    const today = seen.filter((other) => String(other).startsWith(day));
+    try {
+      storage.setItem(BUDGET_SEEN_KEY, JSON.stringify([...today, key]));
+    } catch {
+      return true;
+    }
+    return true;
+  }
+
+  async function claimBudgetNoteLocked(storage, key, locks) {
+    if (locks && typeof locks.request === 'function') {
+      try {
+        return await locks.request(DEDUP_LOCK, () => claimBudgetNote(storage, key));
+      } catch {
+        return claimBudgetNote(storage, key);
+      }
+    }
+    return claimBudgetNote(storage, key);
+  }
+
   function createController(env) {
     const { win, doc, fetchFn, storage, NotificationCtor, nowFn, locks, stream } = env;
     const badge = doc.getElementById(BADGE_ID);
@@ -218,6 +255,7 @@
     let timer = null;
     let streamTimer = null;
     let lastStreamPollAt = -Infinity;
+    let lastBudgetAt = -Infinity;
 
     function permission() {
       return supported ? NotificationCtor.permission : 'unsupported';
@@ -251,19 +289,40 @@
     }
 
     async function notify(ev) {
-      if (!btn || !supported || !enabled || permission() !== PERMISSION_GRANTED) return;
+      if (!canNotify()) return;
       if (!(await claimDedupKeyLocked(storage, ev.key, nowFn, locks))) return;
       const title = ev.kind === 'approval'
         ? btn.dataset.titleApproval
         : btn.dataset.titleFinished;
-      const note = new NotificationCtor(title, {
-        body: formatNotificationBody(ev),
-        tag: ev.key,
-      });
+      show(title, formatNotificationBody(ev), ev.key, ev.href);
+    }
+
+    function canNotify() {
+      return Boolean(btn) && supported && enabled && permission() === PERMISSION_GRANTED;
+    }
+
+    function show(title, body, tag, href) {
+      const note = new NotificationCtor(title, { body, tag });
       note.onclick = () => {
         if (typeof win.focus === 'function') win.focus();
-        if (win.location && ev.href) win.location.href = ev.href;
+        if (win.location && href) win.location.href = href;
       };
+    }
+
+    async function pollBudget() {
+      if (!canNotify() || nowFn() - lastBudgetAt < POLL_MS) return;
+      lastBudgetAt = nowFn();
+      const res = await fetchFn(BUDGET_URL, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(BUDGET_TIMEOUT_MS),
+      });
+      if (!res || !res.ok) return;
+      const { notes } = await res.json();
+      for (const note of notes ?? []) {
+        if (await claimBudgetNoteLocked(storage, note.key, locks)) {
+          show(note.title, note.body, 'budget:' + note.key, '/');
+        }
+      }
     }
 
     async function poll() {
@@ -284,6 +343,7 @@
         for (const ev of events) {
           await notify(ev);
         }
+        await pollBudget();
       } catch {
         return;
       } finally {

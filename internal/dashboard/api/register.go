@@ -11,6 +11,8 @@ import (
 
 const (
 	routeOverview     = "GET /{$}"
+	routeSaveBudget   = "POST /budget"
+	routeBudgetNotes  = "GET /api/budget"
 	overviewTemplate  = "overview.html"
 	overviewTitleKey  = "overview.title"
 	overviewBodyClass = "overview-body"
@@ -19,10 +21,18 @@ const (
 	liveScript        = "live.js"
 )
 
-var overviewScripts = []string{"session.js", "typing.js", "patch.js", "live.js", "companion-motion.js", "companion-pose.js", "companion-clips.js", "companion-director.js", "companion3d.js", "companion.js", "chat.js", "lead_message.js", "companion_talk.js", "overview_hub.js"}
+var overviewScripts = []string{sessionScript, patchScript, liveScript, "companion-motion.js", "companion-pose.js", "companion-clips.js", "companion-director.js", "companion3d.js", "companion.js", "overview.js"}
 
 type OverviewUseCase interface {
-	Execute(now time.Time) application.Overview
+	Execute(query application.OverviewQuery, now time.Time) application.Overview
+}
+
+type SetBudgetUseCase interface {
+	Execute(usd float64, tokens int64) error
+}
+
+type CheckBudgetUseCase interface {
+	Execute(now time.Time) application.BudgetStatus
 }
 
 type WaitingLead struct {
@@ -36,6 +46,8 @@ type WaitingLeadLister interface {
 
 type Deps struct {
 	Overview OverviewUseCase
+	Budget   SetBudgetUseCase
+	Check    CheckBudgetUseCase
 	Leads    WaitingLeadLister
 	Renderer *web.Renderer
 	Bundle   *i18n.Bundle
@@ -49,6 +61,8 @@ type handler struct {
 func Register(mux *http.ServeMux, deps Deps) {
 	h := handler{deps: withDefaults(deps)}
 	mux.HandleFunc(routeOverview, h.overview)
+	mux.HandleFunc(routeSaveBudget, h.saveBudget)
+	mux.HandleFunc(routeBudgetNotes, h.budgetNotes)
 }
 
 func withDefaults(deps Deps) Deps {

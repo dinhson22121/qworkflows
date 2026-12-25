@@ -1,7 +1,6 @@
 package application
 
 import (
-	"sort"
 	"strings"
 	"time"
 
@@ -9,63 +8,52 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
-const (
-	minFullRowProject = 3
-	maxRecentProjects = 6
-)
-
 type BuildOverview struct {
-	Agents  AgentLister
-	Prices  domain.PriceList
-	Sources SourceInspector
+	Agents      AgentLister
+	Prices      domain.PriceList
+	Sources     SourceInspector
+	Limits      LimitsReader
+	Budgets     BudgetReader
+	HistoryDays int
 }
 
-func (b BuildOverview) Execute(now time.Time) Overview {
+type listed []agentsapp.Summary
+
+func (l listed) Execute(time.Time) []agentsapp.Summary { return l }
+
+func (b BuildOverview) Execute(query OverviewQuery, now time.Time) Overview {
 	all := b.Agents.Execute(now)
 	running := filterAgents(all, isRunning)
-	leads, subs, waitingIDs := countRunningKinds(running)
-	return Overview{
-		RunningCount:    len(running),
-		LeadCount:       leads,
-		SubagentCount:   subs,
-		WaitingAgentIDs: waitingIDs,
-		UnpricedModels:  findUnpricedModels(all, b.Prices),
-		Hub:             b.hub(all, now),
-		Watched:         watchedProjects(running),
-		Latest:          latestEvent(all, now),
-		Sources:         buildSourceStatuses(b.Sources, all),
-		Companion:       buildCompanion(running, all, now),
-		Projects:        buildRecentProjects(all),
-	}
+	overview := b.report(all, query.Days, now)
+	overview.BurnPerMinute = burnPerMinute(all)
+	overview.Limits = BuildWorkspace{Limits: b.Limits}.limits(now)
+	overview.Budget = budgetStatus(loadBudget(b.Budgets), overview.Today, now)
+	overview.Sources = buildSourceStatuses(b.Sources, all)
+	overview.Companion = buildCompanion(running, all, now)
+	b.fillAgents(&overview, all, now)
+	return overview
 }
 
-func countRunningKinds(running []agentsapp.Summary) (leads, subs int, waitingIDs []string) {
-	for _, agent := range running {
-		if agent.Kind == agentsapp.KindLead {
-			leads++
-		} else {
-			subs++
-		}
-		if agent.Activity.Kind == agentsapp.ActivityWaiting {
-			waitingIDs = append(waitingIDs, agent.ID)
-		}
+func (b BuildOverview) report(all []agentsapp.Summary, requested int, now time.Time) Overview {
+	usage := BuildUsage{Agents: listed(all), Prices: b.Prices, HistoryDays: b.HistoryDays}
+	report := usage.Execute(UsageQuery{Days: requested}, now)
+	overview := Overview{Ranges: append([]int{todayRange}, report.AvailableRanges...)}
+	today := report.Daily[len(report.Daily)-1]
+	overview.Today = today.UsageTally
+	if requested != report.Days {
+		overview.Days, overview.Total, overview.Models = todayRange, today.UsageTally, report.Chosen.Models
+		overview.Trend = usage.hourlyTrend(all, now)
+		overview.Top = usage.topSpenders(all, []time.Time{today.Date})
+		return overview
 	}
-	return leads, subs, waitingIDs
-}
-
-func findUnpricedModels(all []agentsapp.Summary, prices domain.PriceList) []string {
-	seen := make(map[string]struct{})
-	for _, agent := range all {
-		for _, model := range agentUnpricedModels(agent, prices) {
-			seen[model] = struct{}{}
-		}
+	overview.Days, overview.Total, overview.Models = report.Days, report.Total, report.Models
+	var dates []time.Time
+	for _, day := range report.Daily {
+		dates = append(dates, day.Date)
+		overview.Trend = append(overview.Trend, TrendPoint{At: day.Date, Tokens: day.Tokens, Cost: day.Cost})
 	}
-	out := make([]string, 0, len(seen))
-	for model := range seen {
-		out = append(out, model)
-	}
-	sort.Strings(out)
-	return out
+	overview.Top = usage.topSpenders(all, dates)
+	return overview
 }
 
 func buildSourceStatuses(inspector SourceInspector, all []agentsapp.Summary) []DataSource {
@@ -111,61 +99,4 @@ func sourceKey(kind, name string) string {
 		return kind + ":" + name
 	}
 	return kind
-}
-
-func buildRecentProjects(all []agentsapp.Summary) []RecentProject {
-	type acc struct {
-		lastActivity time.Time
-		leadID       string
-		leadAt       time.Time
-		anyID        string
-		anyAt        time.Time
-	}
-	byProject := make(map[string]*acc)
-	for _, agent := range all {
-		name := strings.TrimSpace(agent.Project)
-		if name == "" {
-			continue
-		}
-		entry, ok := byProject[name]
-		if !ok {
-			entry = &acc{}
-			byProject[name] = entry
-		}
-		if agent.LastActivity.After(entry.lastActivity) {
-			entry.lastActivity = agent.LastActivity
-		}
-		if agent.Kind == agentsapp.KindLead && (entry.leadID == "" || agent.LastActivity.After(entry.leadAt)) {
-			entry.leadID = agent.ID
-			entry.leadAt = agent.LastActivity
-		}
-		if entry.anyID == "" || agent.LastActivity.After(entry.anyAt) {
-			entry.anyID = agent.ID
-			entry.anyAt = agent.LastActivity
-		}
-	}
-	projects := make([]RecentProject, 0, len(byProject))
-	for name, entry := range byProject {
-		latestID := entry.leadID
-		if latestID == "" {
-			latestID = entry.anyID
-		}
-		projects = append(projects, RecentProject{
-			Name:         name,
-			LastActivity: entry.lastActivity,
-			LatestLeadID: latestID,
-		})
-	}
-	sort.Slice(projects, func(i, j int) bool {
-		if !projects[i].LastActivity.Equal(projects[j].LastActivity) {
-			return projects[i].LastActivity.After(projects[j].LastActivity)
-		}
-		return projects[i].Name < projects[j].Name
-	})
-	if len(projects) >= maxRecentProjects {
-		projects = projects[:maxRecentProjects]
-	} else if len(projects) > minFullRowProject {
-		projects = projects[:minFullRowProject]
-	}
-	return projects
 }

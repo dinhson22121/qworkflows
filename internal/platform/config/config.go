@@ -41,6 +41,7 @@ type Config struct {
 	ClaudeBin            string
 	AuditLogPath         string
 	LimitsFile           string
+	BudgetFile           string
 	HistoryDays          int
 	CompanionAgent       bool
 	CompanionModel       string
@@ -69,6 +70,7 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		ClaudeBin:          valueOr(getenv("QW_CLAUDE_BIN"), "claude"),
 		AuditLogPath:       valueOr(getenv("QW_AUDIT_LOG"), filepath.Join("data", "leadchat-audit.jsonl")),
 		LimitsFile:         LimitsFile(getenv, homeDir),
+		BudgetFile:         valueOr(getenv("QW_BUDGET_FILE"), filepath.Join(homeDir, ".qworkflows", "budget.json")),
 	}
 	prices, err := ParsePrices(getenv("QW_PRICES"))
 	if err != nil {

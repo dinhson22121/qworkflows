@@ -1,160 +1,157 @@
 {{define "content"}}
+<link rel="stylesheet" href="/static/overview.css">
 <link rel="stylesheet" href="/static/workspace.css">
-<link rel="stylesheet" href="/static/overview_v2.css">
 <link rel="stylesheet" href="/static/companion3d.css">
+<link rel="stylesheet" href="/static/overview_v4.css">
 {{template "nav" .}}
-<main class="ov-page">
-  <header class="qw-page-head">
+<main class="ov4-page">
+  <header class="qw-page-head ov4-head">
     <div>
       <h1 class="qw-page-title">{{call .T "nav.overview"}}</h1>
-      <p class="qw-page-sub">{{call .T "overview.v2.subtitle"}}</p>
+      <p class="qw-page-sub">{{call .T "overview.v4.subtitle"}}</p>
     </div>
-    <div class="ov-head-right">
+    <div class="ov4-head-right">
       <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
-      <span id="ov-state-wrap"><span class="ov-state-chip{{if .HasRunning}} is-running{{end}}">{{.StateChip}}</span></span>
+      <dl id="ov-head-totals" class="ov4-totals">
+        <div><dt>{{.SpendLabel}}</dt><dd class="ov4-spend">{{.Spend}}</dd></div>
+        <div><dt>{{call .T "overview.v4.tokens.short"}}</dt><dd title="{{.TokensTitle}}">{{.Tokens}}</dd></div>
+      </dl>
+      <nav class="ov-segment" aria-label="{{call .T "overview.range.label"}}">
+        {{range .Ranges}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+      </nav>
     </div>
   </header>
 
-  <div class="ov-layout">
-    <div id="live" class="ov-live-grid">
-      <section class="ov-kpis" aria-label="{{call .T "overview.v2.kpis.label"}}">
-        <article class="ov-card ov-kpi">
-          <span class="ov-kpi-label">{{call .T "overview.v2.running.title"}}</span>
-          <strong class="ov-kpi-value">{{.RunningValue}}</strong>
-          <span class="ov-kpi-note">{{.RunningNote}}</span>
-          <a class="ov-kpi-link" href="/workspace">{{call .T "overview.v2.running.link"}}</a>
-        </article>
-
-        <article class="ov-card ov-kpi">
-          <span class="ov-kpi-label">{{call .T "overview.v2.waiting.title"}}</span>
-          <strong class="ov-kpi-value">{{.WaitingValue}}</strong>
-          <span class="ov-kpi-note">{{.WaitingNote}}</span>
-          {{if .WaitingHref}}<a class="ov-kpi-link" href="{{.WaitingHref}}">{{.WaitingLink}}</a>{{end}}
-        </article>
-
-        <article class="ov-card ov-kpi">
-          <span class="ov-kpi-label">{{call .T "overview.v2.unpriced.title"}}</span>
-          <strong class="ov-kpi-value">{{.UnpricedValue}}{{if .UnpricedWarn}}<span class="ov-warn-dot" aria-hidden="true"></span>{{end}}</strong>
-          <span class="ov-kpi-note" title="{{.UnpricedNote}}">{{.UnpricedNote}}</span>
-          <a class="ov-kpi-link" href="/usage">{{call .T "overview.v2.unpriced.link"}}</a>
-        </article>
-      </section>
-
-      <section class="ov-card ov-hub" aria-labelledby="hub-h">
-        <header class="ov-card-head ov-hub-head">
-          <h2 id="hub-h" class="ov-card-title">{{call .T "overview.hub.title"}}</h2>
-          {{with .Hub.Tabs}}
-          <nav class="ov-tabs" aria-label="{{call $.T "overview.hub.tabs"}}">
-            <a class="ov-tab" href="{{.PrevHref}}" data-hub-work data-focus-key="work-prev" aria-label="{{call $.T "overview.hub.prev"}}">‹</a>
-            <span class="ov-tab-position">{{.Position}}</span>
-            <a class="ov-tab" href="{{.NextHref}}" data-hub-work data-focus-key="work-next" aria-label="{{call $.T "overview.hub.next"}}">›</a>
-          </nav>
-          {{end}}
-        </header>
-        <div class="ov-hub-body">
-          {{with .Hub.Work}}
-          <p class="ov-task"><strong>{{call $.T "overview.hub.task"}}</strong> <span>{{.Task}}</span>{{if .Project}} <span class="ov-task-project">{{.Project}}</span>{{end}}</p>
-          <div class="ov-graph {{.GraphClass}}{{if not .Lead}} is-leaderless{{end}}" role="group" aria-label="{{call $.T "overview.hub.graph"}}">
-            {{with .Lead}}{{template "hub-node" .}}{{end}}
-            {{if .Subagents}}
-            <ul class="ov-subs">
-              {{range .Subagents}}<li class="ov-sub {{.Class}}" data-focus-key="sub-{{.Key}}"><span class="ov-wire" aria-hidden="true"></span>{{template "hub-node" .}}</li>{{end}}
-            </ul>
-            {{end}}
-            {{if .Hidden}}<span class="ov-graph-more">{{.Hidden}}</span>{{end}}
-          </div>
-          {{if .Steps}}
-          <ol class="ov-steps" aria-label="{{call $.T "overview.hub.steps"}}">
-            {{range .Steps}}
-            <li class="ov-step{{if .Running}} is-running{{end}}">
-              <span class="ov-step-mark" aria-hidden="true">{{if .Running}}▶{{else}}✓{{end}}</span>
-              <span class="ws-sr-only">{{if .Running}}{{call $.T "status.running"}}{{else}}{{call $.T "status.finished"}}{{end}}</span>
-              <span class="ov-step-text">{{.Text}} <span class="ov-step-role">{{.Role}}</span></span>
-              <span class="ov-step-time"{{if .Since}} data-since="{{.Since}}"{{end}}>{{.Time}}</span>
-            </li>
-            {{end}}
-          </ol>
-          {{end}}
-          <ol class="ov-log" aria-label="{{call $.T "overview.hub.log"}}">
-            {{range .Console}}<li>{{.Text}}</li>{{else}}<li class="ov-muted">{{call $.T "ws.console.empty"}}</li>{{end}}
-          </ol>
-          {{else}}
-          <div class="ov-idle">
-            <p class="ov-idle-title">{{call $.T "overview.hub.idle"}}</p>
-            {{with $.Hub.Last}}
-            <p class="ov-muted">{{call $.T "overview.hub.last"}}</p>
-            <a class="ov-idle-last" href="{{.Href}}"><strong>{{.Task}}</strong><span>{{.Meta}}</span></a>
-            {{else}}
-            <p class="ov-muted">{{call $.T "overview.hub.no_work"}}</p>
-            {{end}}
-            <a class="ov-idle-new" href="/chat?new=1">{{call $.T "nav.new_lead"}}</a>
-          </div>
-          {{end}}
-        </div>
-        <div id="ov-hub-box" class="ov-hub-box" data-live-keep>{{template "lead-message" .Hub.Box}}</div>
-        <nav class="ov-quick" aria-label="{{call .T "overview.hub.links"}}">
-          {{range .Hub.Links}}<a class="ov-quick-link{{if .Strong}} is-strong{{end}}" href="{{.Href}}" data-focus-key="quick-{{.Label}}">{{.Label}}</a>{{end}}
-        </nav>
-      </section>
-
-      <section class="ov-card ov-status" aria-labelledby="status-h">
-        <header class="ov-status-head">
-          <h2 id="status-h" class="ov-card-title">{{call .T "overview.hub.status.title"}}</h2>
-          <button type="button" class="ov-pat" data-hub-pat>{{call .T "overview.hub.pat"}}</button>
-        </header>
-        <dl class="ov-status-list">
-          <div><dt>{{call .T "overview.hub.status.watching"}}</dt><dd>{{.Status.Watching}}</dd></div>
-          <div><dt>{{call .T "overview.hub.status.mood"}}</dt><dd>{{.Status.Mood}}</dd></div>
-          <div><dt>{{call .T "overview.hub.status.latest"}}</dt><dd>{{.Status.Latest}}{{if .Status.LatestAt}} <span class="ov-muted">{{.Status.LatestAt}}</span>{{end}}</dd></div>
-        </dl>
-      </section>
-
-      <section class="ov-projects-section" aria-labelledby="proj-h">
-        <h2 id="proj-h" class="ov-section-title">{{call .T "overview.v2.projects.title"}}</h2>
-        {{if .Projects}}
-        <div class="ov-projects-grid">
-          {{range .Projects}}
-          <article class="ov-card ov-project-card">
-            <h3 class="ov-project-name">{{.Name}}</h3>
-            <p class="ov-project-meta">{{.LastActive}}</p>
-            <div class="ov-project-links">
-              {{if .ChatHref}}<a class="ov-kpi-link" href="{{.ChatHref}}">{{call $.T "overview.v2.projects.chat"}}</a>{{end}}
-              <a class="ov-kpi-link" href="{{.HistoryHref}}">{{call $.T "overview.v2.projects.history"}}</a>
-            </div>
-          </article>
+  <div class="ov4-layout">
+    <div id="live" class="ov4-live">
+      <section class="ov4-card ov4-agents" aria-labelledby="ov4-agents-h">
+        <h2 id="ov4-agents-h" class="ov4-title">{{.WorkingTitle}}</h2>
+        <p class="ov4-sub">{{call .T "overview.v4.working.sub"}}</p>
+        {{if .Cards}}
+        <div class="ov4-agent-grid">
+          {{range .Cards}}
+          <a class="ov4-agent {{.StateClass}}" href="{{.Href}}" data-focus-key="{{.Key}}">
+            <span class="ov4-agent-name"><span class="ov4-dot {{.Family}}" aria-hidden="true"></span>{{.Title}}</span>
+            <span class="ov4-agent-meta"><strong class="ov4-state">{{.State}}</strong> • {{.Usage}}</span>
+            <span class="ov4-agent-task">{{.Task}}</span>
+            <span class="ov4-agent-meta">{{.When}}{{if .Age}} <span data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>
+            {{if .Tool}}<span class="ov4-agent-tool" title="{{.Tool}}">{{.Tool}}</span>{{end}}
+          </a>
           {{end}}
         </div>
         {{else}}
-        <p class="ov-card ov-empty">{{call .T "overview.v2.projects.empty"}}</p>
+        <p class="ov4-empty">{{call .T "overview.v4.working.none"}}</p>
+        {{end}}
+        {{if .More}}<a class="ov4-more" href="/workspace" data-focus-key="more-agents">{{.More}}</a>{{end}}
+      </section>
+
+      <section class="ov4-card ov4-report" aria-labelledby="ov4-report-h">
+        <h2 id="ov4-report-h" class="ov4-title">{{call .T "overview.v4.report"}}</h2>
+        <p class="ov4-sub">{{call .T "overview.v4.report.sub"}}</p>
+        {{with .Report}}
+        <div class="ov4-tiles">
+          {{range .Tiles}}
+          <div class="ov4-tile">
+            <span class="ov4-tile-label">{{.Label}}</span>
+            <strong class="ov4-tile-value"{{if .Title}} title="{{.Title}}"{{end}}>{{.Value}}</strong>
+            {{with .Bar}}<div class="ov4-budget-bar">{{template "ov4-meter" .}}</div>{{end}}
+          </div>
+          {{end}}
+        </div>
+        {{if .Limits}}<div class="ov4-limits">{{range .Limits}}<div>{{template "ov4-meter" .}}</div>{{end}}</div>{{end}}
+        <div class="ov4-split">
+          <div class="ov4-panel-box">
+            <h3 class="ov4-box-title">{{.TrendTitle}}</h3>
+            {{template "ov4-trend" (.Trend)}}
+          </div>
+          <div class="ov4-panel-box">
+            <h3 class="ov4-box-title">{{call $.T "overview.v4.models"}}</h3>
+            <ul class="ov4-models">
+              {{range .Models}}<li><span class="ov4-model-name">{{.Name}}</span> <span class="ov4-model-line">{{.Line}}</span></li>{{else}}<li class="ov4-empty">{{call $.T "overview.v4.trend.empty"}}</li>{{end}}
+            </ul>
+            {{if .ModelsMore}}<p class="ov4-muted">{{.ModelsMore}}</p>{{end}}
+            {{if .Top}}<p class="ov4-top">{{.Top}}</p>{{end}}
+            <a class="ov4-more" href="{{.DetailHref}}" data-focus-key="usage-detail">{{call $.T "overview.v4.details"}}</a>
+          </div>
+        </div>
         {{end}}
       </section>
 
-      <section class="ov-card ov-sources-card" aria-labelledby="src-h">
-        <header class="ov-card-head">
-          <h2 id="src-h" class="ov-card-title">{{call .T "source.title"}}</h2>
-          {{if .LastSync}}<span class="ov-muted ov-small">{{.LastSync}}</span>{{end}}
-        </header>
-        <ul class="ov-source-list">
-          {{range .Sources}}
-          <li class="ov-source-item" title="{{.Title}}">
-            <span class="ov-source-info">
-              <strong class="ov-source-name">{{.Name}}</strong>
-              <span class="ov-source-path">{{.Path}}</span>
-            </span>
-            <span class="ov-source-state{{if .Available}} is-ok{{else}} is-missing{{end}}">{{.StateLabel}}</span>
-          </li>
-          {{end}}
-        </ul>
+      <section class="ov4-sources" aria-label="{{call .T "source.title"}}">
+        <strong>{{call .T "source.title"}}:</strong>
+        {{range .Sources}}<span class="ov4-source" title="{{.Title}}">{{.Name}} · <span class="{{if .Available}}ov4-ok{{else}}ov4-missing{{end}}">{{.StateLabel}}</span></span>{{end}}
+        {{if .LastSync}}<span>{{.LastSync}}</span>{{end}}
       </section>
     </div>
 
-    {{template "companion-card" .Companion}}
+    <aside class="ov4-card ov4-side">
+      {{template "companion-card" .Companion}}
+      <div class="ov4-actions"><button type="button" class="ov4-btn ov4-pat" data-ov-pat>{{call .T "overview.hub.pat"}}</button></div>
+      <div id="ov-insight" class="ov4-insight">
+        {{with .Insight}}
+        <h2 class="ov4-box-title">{{call $.T "overview.v4.insight"}}</h2>
+        {{if .State}}
+        <dl class="ov4-insight-grid">
+          <div><dt>{{call $.T "overview.v4.budget.title"}}</dt><dd class="ov4-budget-state {{.StateClass}}">{{.State}}</dd></div>
+          <div><dt>{{call $.T "overview.v4.alerts"}}</dt><dd>{{.Alerts}}</dd></div>
+          <div><dt>{{call $.T "overview.v4.budget.left"}}</dt><dd>{{.Left}}</dd></div>
+        </dl>
+        {{else}}
+        {{range .Limits}}<p class="ov4-muted">{{.Label}}: {{.Value}}</p>{{end}}
+        <p class="ov4-muted">{{.Offer}}</p>
+        {{end}}
+        {{if .Unpriced}}<p class="ov4-muted">{{.Unpriced}}</p>{{end}}
+        {{if .Saved}}<p class="ov4-saved" role="status">{{.Saved}}</p>{{end}}
+        <div class="ov4-insight-foot">
+          {{if .ApprovalHref}}<a class="ov4-more" href="{{.ApprovalHref}}" data-focus-key="approvals">{{.Approvals}}</a>{{end}}
+          <button type="button" class="ov4-btn" popovertarget="budget-dialog" data-focus-key="budget-open">{{call $.T "overview.v4.budget.open"}}</button>
+        </div>
+        {{end}}
+      </div>
+      <div id="budget-dialog" class="ov4-dialog" popover role="dialog" aria-labelledby="budget-h">
+        <h2 id="budget-h" class="ov4-title">{{call .T "overview.v4.budget.open"}}</h2>
+        <p class="ov4-muted">{{call .T "overview.v4.budget.help"}}</p>
+        <form method="post" action="/budget">
+          <input type="hidden" name="range" value="{{.Insight.Range}}">
+          <label>{{call .T "overview.v4.budget.usd"}}<input type="number" name="usd" min="0" step="any" inputmode="decimal" value="{{.Insight.USD}}"></label>
+          <label>{{call .T "overview.v4.budget.tokens"}}<input type="number" name="tokens_millions" min="0" step="any" inputmode="decimal" value="{{.Insight.Tokens}}"></label>
+          <div class="ov4-dialog-actions">
+            <button type="button" class="ov4-btn" popovertarget="budget-dialog" popovertargetaction="hide">{{call .T "overview.v4.budget.close"}}</button>
+            <button type="submit" class="ov4-btn is-strong">{{call .T "overview.v4.budget.save"}}</button>
+          </div>
+        </form>
+      </div>
+    </aside>
   </div>
 </main>
 {{end}}
-{{define "hub-node"}}
-<a class="ov-node {{.Class}}" href="{{.Href}}" data-focus-key="{{.Key}}">
-  <span class="ov-node-top"><span class="ov-node-dot {{.Family}}" aria-hidden="true"></span><strong class="ov-node-name">{{.Role}} · {{.Model}}</strong></span>
-  <span class="ov-node-state">{{.State}}</span>
-</a>
+{{define "ov4-meter"}}<span class="ov4-meter-text"><span>{{.Label}}</span><span>{{.Value}}</span></span><span class="ov4-track" aria-hidden="true"><span class="ov4-fill {{.Class}}"></span></span>{{end}}
+{{define "ov4-trend"}}
+{{if .Empty}}<p class="ov4-empty">{{.Empty}}</p>{{else}}
+<figure class="ov4-trend">
+  <figcaption class="ov4-legend">
+    <span class="ov4-key is-tokens">{{.TokenAxis}} {{.TokenMax}}</span>
+    <span class="ov4-key is-cost">{{.CostAxis}} {{.CostMax}}</span>
+  </figcaption>
+  <div class="ov4-plot">
+    <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <path class="ov4-grid" d="M0 6H600M0 60H600M0 114H600"/>
+      <path class="ov4-line is-tokens" d="{{.TokenPath}}"/>
+      <path class="ov4-line is-cost" d="{{.CostPath}}"/>
+      <path class="ov4-dots is-tokens" d="{{.TokenDots}}"/>
+      <path class="ov4-dots is-cost" d="{{.CostDots}}"/>
+    </svg>
+    <div class="ov4-cols">
+      {{range .Columns}}<span class="ov4-col {{.Side}}" tabindex="0" role="img" aria-label="{{.Aria}}" data-focus-key="{{.Key}}"><span class="ov4-tip" aria-hidden="true"><strong>{{.Label}}</strong><span>{{.Tokens}}</span><span>{{.Cost}}</span></span></span>{{end}}
+    </div>
+  </div>
+  <div class="ov4-ticks" aria-hidden="true"><span>{{.TickStart}}</span><span>{{.TickMiddle}}</span><span>{{.TickEnd}}</span></div>
+  <div class="ws-sr-only">
+    <table>
+      <thead><tr><th scope="col">{{.TimeHead}}</th><th scope="col">{{.TokenAxis}}</th><th scope="col">{{.CostAxis}}</th></tr></thead>
+      <tbody>{{range .Columns}}<tr><th scope="row">{{.Label}}</th><td>{{.Tokens}}</td><td>{{.Cost}}</td></tr>{{end}}</tbody>
+    </table>
+  </div>
+</figure>
+{{end}}
 {{end}}
