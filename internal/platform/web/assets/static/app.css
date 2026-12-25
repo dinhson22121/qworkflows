@@ -381,7 +381,7 @@ summary:focus-visible {
   gap: 10px;
 }
 
-.qw-reading-progress {
+.qw-reading {
   margin: 0;
   padding: 6px 10px;
   border-radius: 7px;
@@ -390,7 +390,7 @@ summary:focus-visible {
   font: 500 12px/1.35 var(--sans);
 }
 
-.qw-reading-progress[hidden] {
+.qw-reading[hidden] {
   display: none;
 }
 

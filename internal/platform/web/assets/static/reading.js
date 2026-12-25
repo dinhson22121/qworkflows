@@ -18,7 +18,7 @@
   }
 
   function attach(doc, stream) {
-    const el = doc?.getElementById?.('qw-reading-progress');
+    const el = doc?.getElementById?.('qw-reading');
     if (!el || !stream || typeof stream.addEventListener !== 'function') return;
     stream.addEventListener('reading_progress', (ev) => {
       try {
