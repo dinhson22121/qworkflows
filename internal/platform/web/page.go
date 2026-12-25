@@ -96,16 +96,18 @@ func accountView(r *http.Request) AccountView {
 }
 
 const (
-	streamScript = "stream.js"
-	alertsScript = "alerts.js"
+	sessionScript = "session.js"
+	streamScript  = "stream.js"
+	alertsScript  = "alerts.js"
 )
 
 func (p Page) WithNav(active string) Page {
 	p.ActiveNav = active
-	scripts := slices.Clone(p.Scripts)
+	scripts := slices.DeleteFunc(slices.Clone(p.Scripts), func(script string) bool { return script == sessionScript })
 	if !slices.Contains(scripts, streamScript) {
 		scripts = append([]string{streamScript}, scripts...)
 	}
+	scripts = append([]string{sessionScript}, scripts...)
 	if !slices.Contains(scripts, alertsScript) {
 		scripts = append(scripts, alertsScript)
 	}

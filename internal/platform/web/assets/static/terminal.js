@@ -526,7 +526,6 @@
     });
     stream.addEventListener('error', () => {
       setConnectionState(true);
-      session?.probeSession(globalThis.fetch, globalThis);
     });
     stream.addEventListener('message', onMessage);
     stream.addEventListener('agent_changed', onAgentChanged);

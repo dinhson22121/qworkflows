@@ -252,8 +252,10 @@
   function shared(env) {
     if (!sharedHub) {
       const listeners = {};
-      const conn = connect(env || root);
+      const cfg = env || root;
+      const conn = connect(cfg);
       let lastStatus = null;
+      conn.addEventListener('error', () => (cfg.QWSession ?? root.QWSession)?.probeSession(cfg.fetch ?? root.fetch, cfg));
       for (const type of EVENT_TYPES) {
         conn.addEventListener(type, (ev) => {
           if (type === 'open' || type === 'error') {

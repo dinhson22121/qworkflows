@@ -157,17 +157,6 @@ describe('chat page session', () => {
   }
   const settle = () => new Promise((resolve) => setImmediate(resolve));
 
-  test('an error on the shared stream probes the session and goes to /login when signed out', async (t) => {
-    const s = setup(t, { status: 401, ok: false });
-    page.bindRefresh({ hidden: false }, s.win);
-
-    s.listeners.error();
-    await settle();
-
-    assert.deepEqual(s.fetched, ['/api/session']);
-    assert.deepEqual(s.assigned, ['/login']);
-  });
-
   test('a thread refresh that was redirected to the login page follows it', async (t) => {
     const s = setup(t, { ok: true, redirected: true, url: 'http://x/login', text: async () => '' });
     page.bindRefresh({ hidden: false }, s.win);

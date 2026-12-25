@@ -1,6 +1,8 @@
 (function (root) {
   const MAX_MESSAGE_RUNES = 8000;
   const NEAR_BOTTOM_PX = 48;
+  const COMPOSER_MAX_PX = 140;
+  const IME_KEY_CODE = 229;
   const DETAIL_PREVIEW_CHARS = 600;
   const DETAIL_PREVIEW_LINES = 12;
   const EVENT_CHAT = 'chat';
@@ -549,6 +551,7 @@
     createLogRenderer,
     submitDecision,
     settlePending,
+    bindCompose,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -598,7 +601,8 @@
 
   function buildMessageRow(row, ctx) {
     const isUser = row.kind === 'user';
-    const text = el('span', 'tm-text', row.text);
+    const text = el('span', 'tm-text');
+    text.appendChild(document.createTextNode(row.text));
     if (isStreaming(row) && ctx.caret) {
       text.appendChild(el('span', 'qw-caret'));
     }
@@ -886,6 +890,21 @@
     focusBox(log);
   }
 
+  function updateMessageRow(node, previous, row) {
+    if (row.kind !== previous.kind || (row.kind !== 'assistant' && row.kind !== 'user')) {
+      return false;
+    }
+    const host = node.querySelector('.tm-text');
+    const text = host.firstChild;
+    if (isStreaming(row)) {
+      text.appendData(row.text.slice(previous.text.length));
+      return true;
+    }
+    if (text.data !== row.text) text.data = row.text;
+    host.querySelector('.qw-caret')?.remove();
+    return true;
+  }
+
   function createLogRenderer(log, ctx) {
     const nodes = new Map();
     return (rows) => {
@@ -893,6 +912,10 @@
       rows.forEach((row) => {
         const cached = nodes.get(row.key);
         if (cached && cached.row === row) {
+          return;
+        }
+        if (cached && updateMessageRow(cached.node, cached.row, row)) {
+          nodes.set(row.key, { row, node: cached.node });
           return;
         }
         const node = buildRow(row, ctx);
@@ -1024,6 +1047,19 @@
     });
   }
 
+  function isImeEnter(event) {
+    return event.isComposing === true || event.keyCode === IME_KEY_CODE;
+  }
+
+  function fitComposer(doc, input) {
+    const log = doc.getElementById('chat-log');
+    const follow = log && isNearBottom(log);
+    const top = log?.scrollTop;
+    input.style.height = 'auto';
+    input.style.height = `${Math.min(input.scrollHeight, COMPOSER_MAX_PX)}px`;
+    if (log) log.scrollTop = follow ? log.scrollHeight : top;
+  }
+
   function bindCompose(config, ctx) {
     const input = ctx.doc.getElementById('chat-input');
     const send = ctx.doc.getElementById('chat-send');
@@ -1045,14 +1081,16 @@
       postJson(config.messagesUrl, { text: check.text })
         .then(() => {
           input.value = '';
+          fitComposer(ctx.doc, input);
           hideBanner(ctx.banner);
         })
         .catch((error) => showBanner(ctx.banner, errorLabel(config.labels, error.code)))
         .finally(() => ctx.setSending(false));
     };
     send.addEventListener('click', submit);
+    input.addEventListener('input', () => fitComposer(ctx.doc, input));
     input.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      if (event.key === 'Enter' && !event.shiftKey && !isImeEnter(event)) {
         event.preventDefault();
         submit();
       }
@@ -1284,7 +1322,7 @@
         return;
       }
       const nextDoc = new win.DOMParser().parseFromString(await response.text(), 'text/html');
-      if (replaceContext(doc, nextDoc)) {
+      if (!patch.reloadWhenRestyled(doc, nextDoc, win) && replaceContext(doc, nextDoc)) {
         patch.announceRefresh(doc, win.CustomEvent);
       }
     } catch {
