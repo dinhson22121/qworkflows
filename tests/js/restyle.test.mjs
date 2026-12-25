@@ -137,16 +137,3 @@ for (const [name, chosen] of [['the wanted style', VI], ['a third style', ['en',
     assert.equal(h.reloads, 1);
   });
 }
-
-test('waits while she is thinking or her answer is on screen, then catches up', () => {
-  const h = tab();
-  let bubbleShown = true;
-  h.doc.querySelector = (selector) => (bubbleShown && selector.includes('[data-talk-bubble]:not([hidden])') ? {} : null);
-
-  h.fetched('en', 'dark');
-
-  assert.equal(h.reloads, 0);
-  bubbleShown = false;
-  h.timers.at(-1)();
-  assert.equal(h.reloads, 1);
-});

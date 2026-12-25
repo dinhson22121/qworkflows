@@ -20,7 +20,6 @@ type hubView struct {
 	Tabs  *hubTabsView
 	Last  *hubLastView
 	Links []hubLinkView
-	Box   *messageView
 }
 
 type hubWorkView struct {
@@ -78,7 +77,7 @@ type hubStatusView struct {
 }
 
 func newHubView(page web.Page, hub application.Hub, key string, chat ChatPanelResult, now time.Time) hubView {
-	view := hubView{Box: newMessageView(page)}
+	view := hubView{}
 	work, index := hub.Select(key)
 	if work != nil {
 		view.Work = hubWorkViewOf(page, *work, chat, now)

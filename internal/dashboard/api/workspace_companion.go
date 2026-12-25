@@ -57,14 +57,12 @@ type companionView struct {
 	WatchingID   string
 	ToggleID     string
 	Compact      bool
-	Message      *messageView
-
-	MessageOutside bool
+	Enlarge      string
 }
 
 func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
 	view := newCompanionCard(page, companion, chat, "ws-card ws-companion", false)
-	view.Message = newMessageView(page)
+	view.Enlarge = page.T("ws.enlarge")
 	return view
 }
 

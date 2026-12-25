@@ -172,28 +172,8 @@ describe('companion lost graphics context', () => {
   });
 });
 
-describe('companion reaction to a sent message', () => {
-  test('waves', () => {
-    let waves = 0;
-    const listeners = {};
-    const node = () => ({ classList: { toggle() {}, add() {}, remove() {} }, dataset: { labels: '{}' }, addEventListener() {}, setAttribute() {}, querySelector: () => null });
-    const stage = node();
-    const figure = node();
-    const card = {
-      addEventListener: (type, fn) => { listeners[type] = fn; },
-      querySelector: (selector) => ({ '[data-companion-stage]': stage, '[data-companion-figure]': figure })[selector] ?? null,
-    };
-    const env = { QWCompanion3D: { mountCompanion: () => ({ wave: () => { waves += 1; }, setState() {}, dispose() {} }) } };
-    companion.mountCard(env, card);
-
-    listeners['qw:message-sent']();
-
-    assert.equal(waves, 1);
-  });
-});
-
-describe('companion follows the talk', () => {
-  test('passes gestures and talking on to the figure', () => {
+describe('companion follows the page', () => {
+  test('passes a headpat on to the figure and takes no message events', () => {
     const calls = [];
     const listeners = {};
     const node = () => ({ classList: { toggle() {}, add() {}, remove() {} }, dataset: { labels: '{}' }, addEventListener() {}, setAttribute() {}, querySelector: () => null });
@@ -207,9 +187,9 @@ describe('companion follows the talk', () => {
     companion.mountCard({ QWCompanion3D: { mountCompanion: () => controller } }, card);
 
     listeners['qw:companion-gesture']({ detail: { gesture: 'nod', mood: 'happy' } });
-    listeners['qw:companion-talk']({ detail: true });
 
-    assert.deepEqual(calls, [['nod', 'happy'], true]);
+    assert.deepEqual(calls, [['nod', 'happy']]);
+    assert.deepEqual(Object.keys(listeners), ['qw:companion-gesture']);
   });
 });
 

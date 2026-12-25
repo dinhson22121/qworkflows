@@ -91,7 +91,6 @@
           </div>
           {{end}}
         </div>
-        <div id="ov-hub-box" class="ov-hub-box" data-live-keep>{{template "lead-message" .Hub.Box}}</div>
         <nav class="ov-quick" aria-label="{{call .T "overview.hub.links"}}">
           {{range .Hub.Links}}<a class="ov-quick-link{{if .Strong}} is-strong{{end}}" href="{{.Href}}" data-focus-key="quick-{{.Label}}">{{.Label}}</a>{{end}}
         </nav>

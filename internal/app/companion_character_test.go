@@ -11,7 +11,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	accountsdomain "github.com/dinhson22121/qworkflows/internal/accounts/domain"
+	accountsinfra "github.com/dinhson22121/qworkflows/internal/accounts/infrastructure"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 )
 
@@ -37,6 +40,30 @@ func characterConfig(t *testing.T, setting string) config.Config {
 	cfg.AuditLogPath = filepath.Join(t.TempDir(), "audit.jsonl")
 	cfg.CompanionVRM = setting
 	return cfg
+}
+
+func signedIn(t *testing.T, cfg config.Config, method, path, body string) *http.Request {
+	t.Helper()
+	codec, err := accountsinfra.NewHMACSessionCodec([]byte(cfg.SessionSecret), time.Now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := accountsdomain.Session{ID: "s1", Email: cfg.AllowedEmails[0], Name: "Dev", ExpiresAt: time.Now().Add(time.Hour)}
+	value, err := codec.Encode(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.AddCookie(&http.Cookie{Name: "qw_session", Value: value})
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", testBaseURL)
+	return req
+}
+
+func serve(handler http.Handler, req *http.Request) *httptest.ResponseRecorder {
+	rec := httptest.NewRecorder()
+	handler.ServeHTTP(rec, req)
+	return rec
 }
 
 var modelURL = regexp.MustCompile(`data-model-url="([^"]+)"`)
@@ -97,5 +124,29 @@ func TestBundledCharacterStaysWhenTheSettingIsEmptyOrBroken(t *testing.T) {
 				t.Errorf("warnings = %d, want %d: %q", warned, want, lines)
 			}
 		})
+	}
+}
+
+func TestThereIsNoWayToWriteToTheCompanion(t *testing.T) {
+	cfg := characterConfig(t, "")
+	application, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, page := range []string{"/", "/workspace", "/chat"} {
+		body := serve(application.Handler, signedIn(t, cfg, http.MethodGet, page, "")).Body.String()
+		for _, gone := range []string{"data-message-box", "data-talk", "lead_message.js", "companion_talk.js"} {
+			if strings.Contains(body, gone) {
+				t.Errorf("%s still has %q", page, gone)
+			}
+		}
+	}
+	state := serve(application.Handler, signedIn(t, cfg, http.MethodGet, "/api/companion", ""))
+	talk := serve(application.Handler, signedIn(t, cfg, http.MethodPost, "/api/companion/talk", `{"message":"hi"}`))
+	unknown := serve(application.Handler, signedIn(t, cfg, http.MethodPost, "/api/nothing", `{}`))
+
+	if state.Code != http.StatusNotFound || talk.Code != unknown.Code || talk.Code < http.StatusBadRequest {
+		t.Fatalf("state = %d talk = %d unknown = %d", state.Code, talk.Code, unknown.Code)
 	}
 }
