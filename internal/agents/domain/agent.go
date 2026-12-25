@@ -59,16 +59,20 @@ type Agent struct {
 	TranscriptPath    string
 	MessagesCompacted bool
 
-	usageByMessage map[string]messageUsage
-	unkeyedUsage   []messageUsage
-	seenBlocks     map[[sha256.Size]byte]struct{}
-	hasUsage       bool
-	metaModel      string
-	modelObserved  bool
-	projectFromCwd bool
-	nextSeq        int64
-	pending        []pendingTool
-	turn           turnState
+	usageByMessage    map[string]messageUsage
+	unkeyedUsage      []messageUsage
+	seenBlocks        map[[sha256.Size]byte]struct{}
+	hasUsage          bool
+	metaModel         string
+	modelObserved     bool
+	projectFromCwd    bool
+	sessionTitle      string
+	renamed           bool
+	request           string
+	requestSaysEnough bool
+	nextSeq           int64
+	pending           []pendingTool
+	turn              turnState
 }
 
 func NewLead(sessionID, projectDir string) *Agent {

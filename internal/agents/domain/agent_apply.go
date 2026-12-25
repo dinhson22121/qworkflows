@@ -30,6 +30,7 @@ func (a *Agent) ApplyEntry(entry Entry) []Message {
 	a.observeContext(entry)
 	a.applyUsage(entry)
 	a.observeTurn(entry)
+	a.observeTitle(entry)
 	return a.applyBlocks(entry)
 }
 

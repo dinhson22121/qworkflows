@@ -77,22 +77,25 @@ func New(cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	companion, err := newCompanionModule(cfg, agents.list, chat, bundle)
-	if err != nil {
-		return nil, err
-	}
-	chat.deps.Companion = newCompanionCard(cfg, agents.list, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
+	character, look := newCompanionCharacter(cfg)
+	card := newCompanionCard(cfg, agents.list, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
+	card.character = look
+	chat.deps.Companion = card
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
-	dashboardapi.Register(mux, newDashboardDeps(cfg, agents.list, renderer, bundle, chat.deps.List))
-	dashboardapi.RegisterWorkspace(mux, newWorkspaceDeps(cfg, agents.list, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}))
+	overviewDeps := newDashboardDeps(cfg, agents.list, renderer, bundle, chat.deps.List)
+	overviewDeps.Character = look
+	dashboardapi.Register(mux, overviewDeps)
+	workspaceDeps := newWorkspaceDeps(cfg, agents.list, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)})
+	workspaceDeps.Character = look
+	dashboardapi.RegisterWorkspace(mux, workspaceDeps)
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
-	companionapi.Register(mux, companion.deps)
+	companionapi.RegisterCharacter(mux, character)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler, cfg.SecureCookies())
-	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, agents.runSnapshots, chat.run, companion.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, agents.runSnapshots, chat.run}}, nil
 }

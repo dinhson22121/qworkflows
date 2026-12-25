@@ -13,7 +13,30 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
+const bundledModelURL = "/static/models/companion.vrm"
+
+type CompanionCharacter struct {
+	URL    string
+	Credit string
+}
+
+func (c CompanionCharacter) ModelURL() string {
+	if c.URL == "" {
+		return bundledModelURL
+	}
+	return c.URL
+}
+
+func (c CompanionCharacter) FallbackURL() string {
+	if c.URL == "" {
+		return ""
+	}
+	return bundledModelURL
+}
+
 type companionView struct {
+	Character    CompanionCharacter
+	CreditLabel  string
 	Title        string
 	StateLabel   string
 	Situation    string
@@ -34,20 +57,19 @@ type companionView struct {
 	WatchingID   string
 	ToggleID     string
 	Compact      bool
-	Message      *messageView
-
-	MessageOutside bool
+	Enlarge      string
 }
 
 func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {
 	view := newCompanionCard(page, companion, chat, "ws-card ws-companion", false)
-	view.Message = newMessageView(page)
+	view.Enlarge = page.T("ws.enlarge")
 	return view
 }
 
 func newCompanionCard(page web.Page, companion application.Companion, chat ChatPanelResult, sectionClass string, compact bool) companionView {
 	view := companionView{
 		Title:        page.T(wsKeyCompanionTitle),
+		CreditLabel:  page.T("ws.companion.credit"),
 		StateLabel:   page.T(wsKeyCompanionState + string(companion.State)),
 		Situation:    string(companion.Situation),
 		Work:         companion.Work,
@@ -129,8 +151,10 @@ func leadHref(leadID string) string {
 
 const companionCardFragment = "companion-card"
 
-func RenderCompanionCard(renderer *web.Renderer, page web.Page, companion application.Companion, chat ChatPanelResult, sectionClass string) (template.HTML, error) {
-	return renderer.RenderFragment(companionCardFragment, newCompanionCard(page, companion, chat, sectionClass, true))
+func RenderCompanionCard(renderer *web.Renderer, page web.Page, companion application.Companion, chat ChatPanelResult, character CompanionCharacter) (template.HTML, error) {
+	view := newCompanionCard(page, companion, chat, "", true)
+	view.Character = character
+	return renderer.RenderFragment(companionCardFragment, view)
 }
 
 func companionMessage(page web.Page, companion application.Companion) string {

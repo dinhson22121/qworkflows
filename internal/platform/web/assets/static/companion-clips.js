@@ -290,7 +290,9 @@
     }),
   });
 
-  const api = { BASE, PRIORITY, CLIPS };
+  const REACHES = Object.freeze({ mouth: mouthHand.rightUpperArm, chin: chinHand.rightUpperArm });
+
+  const api = { BASE, PRIORITY, CLIPS, REACHES };
   root.QWCompanionClips = api;
   if (typeof module === 'object' && module.exports) {
     module.exports = api;

@@ -5,6 +5,7 @@
   const STAGE_SELECTOR = '[data-companion-stage]';
   const FIGURE_SELECTOR = '[data-companion-figure]';
   const TOGGLE_SELECTOR = '[data-companion-toggle]';
+  const CREDIT_SELECTOR = '[data-companion-credit]';
   const SUBTITLE_SELECTOR = '[data-companion-subtitle]';
   const BUBBLE_SELECTOR = '[data-companion-bubble]';
   const PAUSED_KEY = 'qw-companion-paused';
@@ -12,9 +13,7 @@
   const MOUNTED_CLASS = 'is-mounted';
   const TALK_MS = 1800;
   const REFRESHED_EVENT = 'qw:refreshed';
-  const MESSAGE_SENT_EVENT = 'qw:message-sent';
   const GESTURE_EVENT = 'qw:companion-gesture';
-  const TALK_EVENT = 'qw:companion-talk';
 
   function nextPaused(stored, reduced) {
     if (stored === '1') return true;
@@ -56,7 +55,23 @@
     });
   }
 
-  function createMount(env, figure, toggle, labels, reduced, isPaused, setPaused) {
+  function modelSource(figure, credit) {
+    let url = figure.dataset.modelUrl;
+    let fallback = figure.dataset.fallbackUrl;
+    return {
+      url: () => url,
+      own: () => Boolean(fallback),
+      fallBack() {
+        if (!fallback) return false;
+        url = fallback;
+        fallback = '';
+        if (credit) credit.hidden = true;
+        return true;
+      },
+    };
+  }
+
+  function createMount(env, figure, toggle, source, labels, reduced, isPaused, setPaused) {
     let controller = null;
     let state = stateOf(null);
     let remounted = false;
@@ -67,13 +82,17 @@
     };
     const mount = () => {
       controller = env.QWCompanion3D.mountCompanion(figure, {
-        modelUrl: figure.dataset.modelUrl,
+        modelUrl: source.url(),
+        calm: source.own(),
         labels,
         reducedMotion: reduced,
         paused: isPaused(),
         state,
         onPausedChange: setPaused,
-        onContextLost: showArt,
+        onContextLost() {
+          showArt();
+          if (source.fallBack()) mount();
+        },
         onContextRestored() {
           if (remounted || controller !== null) return;
           remounted = true;
@@ -85,7 +104,10 @@
           figure.classList.add(MOUNTED_CLASS);
           if (toggle) toggle.hidden = true;
         },
-        onError: showArt,
+        onError() {
+          showArt();
+          if (source.fallBack()) mount();
+        },
       });
     };
     const dispose = () => {
@@ -104,7 +126,6 @@
         controller?.setState?.(next);
       },
       talk: (active) => controller?.setTalking(active),
-      wave: () => controller?.wave(),
       gesture: (name, mood) => controller?.gesture?.(name, mood),
     };
   }
@@ -152,13 +173,11 @@
     toggle?.addEventListener('click', () => setPaused(!paused));
     const labels = parseLabels(figure.dataset.labels);
     const companion = env.QWCompanion3D && labels
-      ? createMount(env, figure, toggle, labels, reduced, () => paused, setPaused)
+      ? createMount(env, figure, toggle, modelSource(figure, card.querySelector(CREDIT_SELECTOR)), labels, reduced, () => paused, setPaused)
       : null;
     companion?.setState(stateOf(card.querySelector(SUBTITLE_SELECTOR)));
     companion?.mount();
-    card.addEventListener?.(MESSAGE_SENT_EVENT, () => companion?.wave());
     card.addEventListener?.(GESTURE_EVENT, (event) => companion?.gesture(event.detail.gesture, event.detail.mood));
-    card.addEventListener?.(TALK_EVENT, (event) => companion?.talk(event.detail));
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }

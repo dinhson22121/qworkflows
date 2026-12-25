@@ -8,7 +8,7 @@ qworkflows reads the transcripts that Claude Code and agy already write. It send
 
 | Page | What it is for |
 | --- | --- |
-| Overview | An assistant hub for the work in hand (lead and subagents, latest steps and console lines, a message box), the companion, recent projects and data sources |
+| Overview | An assistant hub for the work in hand (lead and subagents, latest steps and console lines), the companion, recent projects and data sources |
 | Workspace | Running agents, a delegation graph, recent activity and a 3D companion that says what needs you. Terminal opens the conversation of an agent beside them |
 | Chat | Opens in Workspace. Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
@@ -20,7 +20,7 @@ Costs are estimates at the API list price. On a claude.ai plan you do not pay th
 
 The 3D companion is served by qworkflows itself and makes no external requests. It stops when it is paused, hidden or off screen, follows the reduced motion setting of your system, and shows a picture when WebGL is not available.
 
-To use your own character, replace `internal/platform/web/assets/static/models/companion.vrm` with another VRM file, ideally under 3 MB, and run `make build`. The source and licence of the included model are in `COMPANION-LICENSE` in the same folder.
+To use your own character, set `QW_COMPANION_VRM` to the absolute path of a VRM 1.0 file of up to 100 MB and restart; use only files whose licence allows your use. The file stays where it is, is served to signed-in users only, and a credit line shows under the card when the file asks for one. To replace the bundled character in your own build, replace `internal/platform/web/assets/static/models/companion.vrm` with another VRM file, ideally under 3 MB, and run `make build`. The source and licence of the included model are in `COMPANION-LICENSE` in the same folder.
 
 ## Install
 
@@ -60,9 +60,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |
 | `QW_PRICES` | Extra or changed prices in USD per million tokens: `model=input/output/cacheRead` | API list price |
 | `QW_AUDIT_LOG` | Log of every approval and denial | `data/leadchat-audit.jsonl` |
-| `QW_COMPANION_AGENT` | `true` gives the companion her own agent, see [Companion agent](#companion-agent) | `false` |
-| `QW_COMPANION_MODEL` | Model of the companion agent, for example `claude-haiku-5-5` | none, required when on |
-| `QW_COMPANION_DAILY_TOKENS` | Tokens the companion may use per local day, cached tokens included | `200000` |
+| `QW_COMPANION_VRM` | Absolute path of your own VRM 1.0 character, up to 100 MB; use only files whose licence allows your use | none, the bundled character |
 | `QW_REVOCATIONS_FILE` | Signed-out sessions | `data/session-revocations.jsonl` |
 
 ## Security
@@ -71,16 +69,6 @@ Environment variables win over the settings file. The settings file is `.env` in
 - Known secret formats and values of secret-looking keys are hidden in conversations. This is pattern matching, so an unusual secret can still show.
 - A lead started in Chat works in one allowed project. Common read-only actions run at once, everything else waits for your approval, and each decision is logged.
 - Conversations contain your code and commands. Keep the default loopback address, or put an https proxy in front.
-
-## Companion agent
-
-Off by default. When on, the companion answers through the installed `claude` command on your Claude subscription. `ANTHROPIC_API_KEY` is not passed to it, so sign `claude` in first (`CLAUDE_CODE_OAUTH_TOKEN` works on a server).
-
-- She can read a short, redacted view of agents, history and cost, keep private notes and draft a message for you to send. She cannot run commands, edit files, send or approve.
-- She reports a waiting lead, finished work or repeated failure only while a Workspace page is open, at most 4 times an hour.
-- Notes and the day's token count are private files beside the limits file. The audit log records the tokens of every turn, never the text.
-
-API: `GET /api/companion` (add `?watch=1` while the Workspace page is visible) and `POST /api/companion/talk` with `{"message":"..."}`.
 
 ## Sandboxes
 

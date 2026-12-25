@@ -172,28 +172,8 @@ describe('companion lost graphics context', () => {
   });
 });
 
-describe('companion reaction to a sent message', () => {
-  test('waves', () => {
-    let waves = 0;
-    const listeners = {};
-    const node = () => ({ classList: { toggle() {}, add() {}, remove() {} }, dataset: { labels: '{}' }, addEventListener() {}, setAttribute() {}, querySelector: () => null });
-    const stage = node();
-    const figure = node();
-    const card = {
-      addEventListener: (type, fn) => { listeners[type] = fn; },
-      querySelector: (selector) => ({ '[data-companion-stage]': stage, '[data-companion-figure]': figure })[selector] ?? null,
-    };
-    const env = { QWCompanion3D: { mountCompanion: () => ({ wave: () => { waves += 1; }, setState() {}, dispose() {} }) } };
-    companion.mountCard(env, card);
-
-    listeners['qw:message-sent']();
-
-    assert.equal(waves, 1);
-  });
-});
-
-describe('companion follows the talk', () => {
-  test('passes gestures and talking on to the figure', () => {
+describe('companion follows the page', () => {
+  test('passes a headpat on to the figure and takes no message events', () => {
     const calls = [];
     const listeners = {};
     const node = () => ({ classList: { toggle() {}, add() {}, remove() {} }, dataset: { labels: '{}' }, addEventListener() {}, setAttribute() {}, querySelector: () => null });
@@ -207,8 +187,76 @@ describe('companion follows the talk', () => {
     companion.mountCard({ QWCompanion3D: { mountCompanion: () => controller } }, card);
 
     listeners['qw:companion-gesture']({ detail: { gesture: 'nod', mood: 'happy' } });
-    listeners['qw:companion-talk']({ detail: true });
 
-    assert.deepEqual(calls, [['nod', 'happy'], true]);
+    assert.deepEqual(calls, [['nod', 'happy']]);
+    assert.deepEqual(Object.keys(listeners), ['qw:companion-gesture']);
+  });
+});
+
+describe('companion with her own character', () => {
+  const labels = JSON.stringify({ zoomIn: 'In', zoomOut: 'Out', reset: 'Reset', play: 'Play', pause: 'Pause', stage: '3D' });
+
+  function ownCard(fallbackUrl) {
+    const credit = { hidden: false };
+    const figure = {
+      classList: fakeClassList(),
+      dataset: { modelUrl: '/companion/character.vrm?v=1', labels, ...(fallbackUrl ? { fallbackUrl } : {}) },
+    };
+    const parts = {
+      '[data-companion-stage]': { classList: fakeClassList() },
+      '[data-companion-figure]': figure,
+      '[data-companion-credit]': credit,
+    };
+    const mounts = [];
+    const env = {
+      QWCompanion3D: {
+        mountCompanion(_, options) {
+          mounts.push(options);
+          return { setState() {}, dispose() {}, setTalking() {} };
+        },
+      },
+    };
+    companion.mountCard(env, { querySelector: (selector) => parts[selector] ?? null });
+    return { credit, figure, mounts };
+  }
+
+  test('a failed load falls back to the bundled character, then to the picture', () => {
+    const { credit, figure, mounts } = ownCard('/static/models/companion.vrm');
+
+    mounts[0].onError(new Error('broken'));
+
+    assert.equal(mounts[1].modelUrl, '/static/models/companion.vrm');
+    assert.equal(credit.hidden, true);
+    mounts[1].onError(new Error('broken too'));
+    assert.equal(mounts.length, 2);
+    assert.equal(figure.classList.classes.has('is-mounted'), false);
+  });
+
+  test('her own character keeps to the calm poses, the bundled one does not', () => {
+    const { mounts } = ownCard('/static/models/companion.vrm');
+
+    mounts[0].onError(new Error('broken'));
+
+    assert.deepEqual(mounts.map((options) => options.calm), [true, false]);
+  });
+
+  test('a lost context switches to the bundled character once', () => {
+    const { credit, mounts } = ownCard('/static/models/companion.vrm');
+    mounts[0].onReady({ setState() {}, dispose() {} });
+
+    mounts[0].onContextLost();
+    mounts[0].onContextRestored();
+
+    assert.equal(mounts.length, 2);
+    assert.equal(mounts[1].modelUrl, '/static/models/companion.vrm');
+    assert.equal(credit.hidden, true);
+  });
+
+  test('the bundled character alone keeps the picture on a failure', () => {
+    const { mounts } = ownCard('');
+
+    mounts[0].onError(new Error('broken'));
+
+    assert.equal(mounts.length, 1);
   });
 });
