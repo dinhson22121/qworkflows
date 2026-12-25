@@ -49,11 +49,18 @@ func NewReply(text string, gesture Gesture, mood Mood, draft *Draft) Reply {
 		}
 	}
 	return Reply{
-		Text:    TruncateRunes(strings.TrimSpace(text), MaxReplyRunes),
+		Text:    TruncateRunes(withoutLeadID(text, cleanDraft), MaxReplyRunes),
 		Gesture: gesture,
 		Mood:    mood,
 		Draft:   cleanDraft,
 	}
+}
+
+func withoutLeadID(text string, draft *Draft) string {
+	if draft == nil || draft.LeadID == "" || !strings.Contains(text, draft.LeadID) {
+		return strings.TrimSpace(text)
+	}
+	return strings.Join(strings.Fields(strings.ReplaceAll(text, draft.LeadID, "")), " ")
 }
 
 func NewNotes(text string, updatedAt time.Time) Notes {
