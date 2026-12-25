@@ -257,7 +257,7 @@ func usageRunRows(page web.Page, runs []application.UsageRun, day string) []usag
 		model := fmt.Sprintf("%s %s", typeLabel(page, run.Type), agentModelLabel(page, run.Model, run.Family))
 		rows = append(rows, usageRunRow{
 			Href:        historyDayHref(day, run.ID),
-			Name:        firstNonEmpty(run.Ticket, run.Project, run.Task),
+			Name:        firstNonEmpty(run.Ticket, run.Task, run.Project),
 			Model:       model,
 			Tokens:      page.Compact(run.Tokens),
 			TokensTitle: page.Num(run.Tokens),

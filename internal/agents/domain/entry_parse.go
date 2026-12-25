@@ -17,13 +17,19 @@ const (
 )
 
 type rawLine struct {
-	StepIndex *int        `json:"step_index"`
-	Type      string      `json:"type"`
-	IsMeta    bool        `json:"isMeta"`
-	Timestamp string      `json:"timestamp"`
-	Cwd       string      `json:"cwd"`
-	GitBranch string      `json:"gitBranch"`
-	Message   *rawMessage `json:"message"`
+	StepIndex        *int        `json:"step_index"`
+	Type             string      `json:"type"`
+	IsMeta           bool        `json:"isMeta"`
+	IsCompactSummary bool        `json:"isCompactSummary"`
+	IsSidechain      bool        `json:"isSidechain"`
+	PromptSource     string      `json:"promptSource"`
+	Origin           *rawOrigin  `json:"origin"`
+	AITitle          string      `json:"aiTitle"`
+	CustomTitle      string      `json:"customTitle"`
+	Timestamp        string      `json:"timestamp"`
+	Cwd              string      `json:"cwd"`
+	GitBranch        string      `json:"gitBranch"`
+	Message          *rawMessage `json:"message"`
 }
 
 type rawMessage struct {
@@ -55,6 +61,12 @@ func ParseEntry(line []byte) (Entry, bool) {
 	if raw.StepIndex != nil {
 		return parseAgyEntry(line)
 	}
+	switch raw.Type {
+	case rawTypeAITitle:
+		return Entry{SessionTitle: titleLine(raw.AITitle)}, true
+	case rawTypeRenamed:
+		return Entry{SessionTitle: titleLine(raw.CustomTitle), Renamed: true}, true
+	}
 	if raw.Type != RoleUser && raw.Type != RoleAssistant {
 		return Entry{}, false
 	}
@@ -75,6 +87,9 @@ func ParseEntry(line []byte) (Entry, bool) {
 	}
 	if raw.Type == RoleUser {
 		entry.StartsTurn, entry.Interrupted = readUserTurn(raw.IsMeta, entry.Blocks)
+		if typedByOwner(raw) {
+			entry.Request = requestTitle(entry.Blocks)
+		}
 	}
 	return entry, true
 }

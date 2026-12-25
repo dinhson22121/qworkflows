@@ -17,6 +17,7 @@ const (
 	agyCheckpoint    = "CHECKPOINT"
 	agyErrorMessage  = "ERROR_MESSAGE"
 	agySourceModel   = "MODEL"
+	agySourceOwner   = "USER_EXPLICIT"
 	agyStatusError   = "ERROR"
 	agyStepPrefix    = "step-"
 	agyCompletedAt   = "Completed At: "
@@ -72,6 +73,9 @@ func parseAgyEntry(line []byte) (Entry, bool) {
 	case agyUserInput:
 		entry.StartsTurn = true
 		entry.Blocks = agyText(unwrap(agyUserRequest, step.Content))
+		if step.Source == agySourceOwner {
+			entry.Request = requestTitle(entry.Blocks)
+		}
 	case agySystemMessage:
 		entry.StartsTurn = true
 		entry.Blocks = agyText(unwrap(agySystemText, step.Content))
