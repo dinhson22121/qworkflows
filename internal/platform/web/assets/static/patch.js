@@ -158,7 +158,7 @@
   function reloadForRestyle(doc, win, store) {
     if (hasUnsentInput(doc)) {
       restyle.timer = win.setTimeout(() => reloadForRestyle(doc, win, store), RESTYLE_RETRY_MS);
-      return false;
+      return true;
     }
     store.setItem(RESTYLE_KEY, restyle.step);
     win.location.reload();
@@ -178,7 +178,7 @@
     if (store.getItem(RESTYLE_KEY) === step) return false;
     if (restyle) {
       restyle.step = step;
-      return false;
+      return true;
     }
     restyle = { step, timer: null };
     return reloadForRestyle(doc, win, store);

@@ -832,6 +832,10 @@
   font-size: 13px;
 }
 
+.chat-log .tm-chunk {
+  display: block;
+}
+
 .chat-log .tm-user .tm-text {
   padding: 10px 14px;
   border: 1px solid var(--control-border);

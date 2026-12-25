@@ -3,6 +3,7 @@
   const NEAR_BOTTOM_PX = 48;
   const COMPOSER_MAX_PX = 140;
   const IME_KEY_CODE = 229;
+  const CHUNK_CHARS = 4000;
   const DETAIL_PREVIEW_CHARS = 600;
   const DETAIL_PREVIEW_LINES = 12;
   const EVENT_CHAT = 'chat';
@@ -552,6 +553,7 @@
     submitDecision,
     settlePending,
     bindCompose,
+    bindLead,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -602,13 +604,38 @@
   function buildMessageRow(row, ctx) {
     const isUser = row.kind === 'user';
     const text = el('span', 'tm-text');
-    text.appendChild(document.createTextNode(row.text));
+    const tail = appendText(text, row.text);
     if (isStreaming(row) && ctx.caret) {
-      text.appendChild(el('span', 'qw-caret'));
+      tail.appendChild(el('span', 'qw-caret'));
     }
     const line = el('div', isUser ? 'tm-row tm-user' : 'tm-row tm-assistant');
     line.append(el('span', 'tm-mark', isUser ? '>' : '⏺'), text);
     return line;
+  }
+
+  function startChunk(host) {
+    const chunk = el('span', 'tm-chunk');
+    chunk.appendChild(document.createTextNode(''));
+    host.appendChild(chunk);
+    return chunk;
+  }
+
+  function isFullChunk(node) {
+    return node.length >= CHUNK_CHARS && node.data.endsWith('\n');
+  }
+
+  function appendText(host, text) {
+    let chunk = host.lastElementChild ?? startChunk(host);
+    let rest = text;
+    while (rest !== '') {
+      if (isFullChunk(chunk.firstChild)) chunk = startChunk(host);
+      const node = chunk.firstChild;
+      const cut = rest.indexOf('\n', Math.max(0, CHUNK_CHARS - node.length - 1));
+      const end = cut < 0 ? rest.length : cut + 1;
+      node.appendData(rest.slice(0, end));
+      rest = rest.slice(end);
+    }
+    return chunk;
   }
 
   function buildToolResult(row) {
@@ -895,13 +922,12 @@
       return false;
     }
     const host = node.querySelector('.tm-text');
-    const text = host.firstChild;
-    if (isStreaming(row)) {
-      text.appendData(row.text.slice(previous.text.length));
-      return true;
-    }
-    if (text.data !== row.text) text.data = row.text;
-    host.querySelector('.qw-caret')?.remove();
+    const caret = host.querySelector('.qw-caret');
+    caret?.remove();
+    const grew = row.text.startsWith(previous.text);
+    if (!grew) host.textContent = '';
+    const tail = appendText(host, grew ? row.text.slice(previous.text.length) : row.text);
+    if (caret && isStreaming(row)) tail.appendChild(caret);
     return true;
   }
 
@@ -933,6 +959,27 @@
         log.scrollTop = log.scrollHeight;
       }
     };
+  }
+
+  function createFramePainter(win, paint) {
+    let frame = null;
+    const now = () => {
+      if (frame !== null) win.cancelAnimationFrame(frame);
+      frame = null;
+      paint();
+    };
+    const later = () => {
+      if (!win?.requestAnimationFrame) return paint();
+      if (frame !== null) return;
+      frame = win.requestAnimationFrame(() => {
+        frame = null;
+        paint();
+      });
+    };
+    const flush = () => {
+      if (frame !== null) now();
+    };
+    return { now, later, flush };
   }
 
   function showBanner(banner, text) {
@@ -1164,6 +1211,7 @@
       state.timer = null;
       state.source?.close();
       state.source = null;
+      ctx.flush?.();
     };
     const showClosed = () => showBanner(ctx.banner, labelOf(config.labels, KEY_STREAM_CLOSED));
     const lose = () => {
@@ -1259,6 +1307,8 @@
     };
     const render = createLogRenderer(log, ctx);
     let state = INITIAL_STATE;
+    const painter = createFramePainter(win, () => render(state.rows));
+    ctx.flush = painter.flush;
     ctx.dispatch = (event) => {
       const next = applyEvent(state, event);
       if (next === state) {
@@ -1269,14 +1319,15 @@
       if (event.state) {
         ctx.setState(event.state);
       }
-      render(state.rows);
+      if (event.kind === 'assistant_delta') painter.later();
+      else painter.now();
       if (shouldRefreshContext(event, prevLeadState)) {
         ctx.refreshContext();
       }
     };
     ctx.settle = () => {
       state = settlePending(state);
-      render(state.rows);
+      painter.now();
     };
     bindStop(config, ctx);
     bindCompose(config, ctx);

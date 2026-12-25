@@ -54,8 +54,8 @@ for (const [name, options, clear] of [
 ]) {
   test(`with ${name} the reload waits until it is gone`, () => {
     const h = tab(options);
-    assert.equal(h.fetched('vi', 'light'), false);
-    h.fetched('vi', 'light');
+    assert.equal(h.fetched('vi', 'light'), true);
+    assert.equal(h.fetched('vi', 'light'), true);
     assert.equal(h.timers.length, 1);
     h.tick();
     assert.equal(h.reloads, 0);
@@ -68,7 +68,7 @@ for (const [name, options, clear] of [
 test('a change taken back while waiting cancels the reload', () => {
   const h = tab({ fields: [{ value: 'x', defaultValue: '' }] });
   h.fetched('vi', 'light');
-  h.fetched('en', 'light');
+  assert.equal(h.fetched('en', 'light'), false);
   h.fields[0].value = '';
   h.tick();
   assert.equal(h.reloads, 0);
