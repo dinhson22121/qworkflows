@@ -30,9 +30,9 @@
     return true;
   }
 
-  function fetchWithTimeout(fetchFn, url, init, timers = root) {
+  function fetchWithTimeout(fetchFn, url, init, timers = root, timeoutMs = REQUEST_TIMEOUT_MS) {
     const controller = new AbortController();
-    const timer = timers.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const timer = timers.setTimeout(() => controller.abort(), timeoutMs);
     const request = { ...init, signal: controller.signal };
     return Promise.resolve(fetchFn(url, request)).finally(() => timers.clearTimeout(timer));
   }

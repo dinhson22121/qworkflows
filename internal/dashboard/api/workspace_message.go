@@ -17,6 +17,12 @@ type messageView struct {
 	Start       string
 	NoProjects  string
 	Enlarge     string
+
+	Thinking     string
+	DraftTitle   string
+	Dismiss      string
+	Conversation string
+	Limit        string
 }
 
 var messageLabelKeys = []string{
@@ -36,6 +42,21 @@ var messageLabelKeys = []string{
 	"chat.error.delivery_failed",
 	"chat.error.unsupported_platform",
 	"chat.error.internal_error",
+	"chat.error.companion_busy",
+	"chat.error.companion_off",
+	"chat.error.companion_text_too_long",
+	"ws.talk.hint",
+	"ws.talk.placeholder",
+	"ws.talk.input",
+	"ws.talk.tokens",
+	"ws.talk.use",
+	"ws.talk.replace",
+	"ws.talk.copy",
+	"ws.talk.unknown_lead",
+	"ws.talk.you",
+	"ws.talk.notice",
+	"ws.talk.copied",
+	"ws.talk.leads",
 }
 
 func newMessageView(page web.Page) *messageView {
@@ -43,6 +64,7 @@ func newMessageView(page web.Page) *messageView {
 	for _, key := range messageLabelKeys {
 		labels[key] = page.T(key)
 	}
+	labels["ws.talk.name"] = page.T(wsKeyCompanionName)
 	data, _ := json.Marshal(labels)
 	return &messageView{
 		Labels:      string(data),
@@ -55,5 +77,11 @@ func newMessageView(page web.Page) *messageView {
 		Start:       page.T("ws.message.start"),
 		NoProjects:  page.T("ws.message.no_projects"),
 		Enlarge:     page.T("ws.enlarge"),
+
+		Thinking:     page.T("ws.talk.thinking", page.T(wsKeyCompanionName)),
+		DraftTitle:   page.T("ws.talk.draft"),
+		Dismiss:      page.T("ws.talk.dismiss"),
+		Conversation: page.T("ws.talk.conversation"),
+		Limit:        page.T("ws.talk.limit", page.T(wsKeyCompanionName)),
 	}
 }

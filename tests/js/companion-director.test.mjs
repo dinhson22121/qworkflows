@@ -224,3 +224,22 @@ describe('quaternion blending', () => {
     assert.ok(Math.abs(Math.hypot(...pose.slerp(a, b, 0.3)) - 1) < 1e-9);
   });
 });
+
+describe('gestures the companion chooses herself', () => {
+  const play = (gesture, mood) => {
+    const director = directing.createDirector({ random: () => 0, hourNow: () => 12 });
+    director.observe({ situation: 'idle' }, 0);
+    director.gesture(gesture, mood, 1);
+    return director.frame(1.1).name;
+  };
+
+  test('drive the existing motions', () => {
+    assert.deepEqual(['nod', 'wave', 'think', 'type', 'happy', 'worried', 'stretch', 'sleep'].map((g) => play(g)),
+      ['nod', 'byeWave', 'think', 'typing', 'giggle', 'worriedClasp', 'stretch', 'dozeOff']);
+    assert.equal(play('idle', 'sleepy'), 'yawn');
+  });
+
+  test('ignore values they do not know', () => {
+    assert.deepEqual([play('__proto__', 'constructor'), play('dance', ''), play(undefined, undefined)], ['rest', 'rest', 'rest']);
+  });
+});
