@@ -52,3 +52,18 @@ describe('pointer look', () => {
     assert.deepEqual(motion.LOOK_LISTENER_OPTIONS, { passive: true });
   });
 });
+
+describe('companion pointer on a stage without a size', () => {
+  const empty = { left: 0, top: 0, width: 0, height: 0 };
+
+  test('looks straight ahead', () => {
+    for (const rect of [empty, { ...empty, width: 200 }, { ...empty, height: 200 }]) {
+      assert.deepEqual(motion.pointerTarget({ x: 0, y: 0 }, rect), { yaw: 0, pitch: 0 });
+    }
+  });
+
+  test('keeps the look finite', () => {
+    const look = motion.stepLook(motion.initialLook(), { nowSec: 1, dtSec: 0.1, point: { x: 0, y: 0 }, rect: empty, allowed: true });
+    assert.ok(Number.isFinite(look.yaw) && Number.isFinite(look.pitch));
+  });
+});

@@ -16,6 +16,7 @@
   }
 
   function pointerTarget(point, rect) {
+    if (!(rect.width > 0 && rect.height > 0)) return { yaw: 0, pitch: 0 };
     const nx = clampUnit((point.x - (rect.left + rect.width / 2)) / (rect.width / 2));
     const ny = clampUnit((point.y - (rect.top + rect.height / 2)) / (rect.height / 2));
     return { yaw: nx * LOOK_MAX_RAD, pitch: -ny * LOOK_MAX_RAD };

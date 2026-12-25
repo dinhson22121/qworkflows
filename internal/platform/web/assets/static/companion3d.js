@@ -25,6 +25,7 @@
   cameraFov: 26,
   lookReach: 1,
   compactStagePx: 260,
+  minFrameBand: 0.2,
   clickSlopPx: 6,
   clickReach: 0.25,
   engineUrl: '/static/vendor/companion3d-engine.min.mjs',
@@ -205,7 +206,7 @@
   const view = Math.max(viewHeightPx, 1);
   const reserve = Math.min(Math.max(reservePx / view, 0), 0.4);
   const headTop = headTopPx === null ? DEFAULTS.frameHeadTopRatio : Math.min(Math.max(headTopPx / view, 0), 0.6);
-  const visibleH = bodyHeight / (1 - headTop - reserve);
+  const visibleH = bodyHeight / Math.max(1 - headTop - reserve, DEFAULTS.minFrameBand);
   const tanHalf = Math.tan((fov * Math.PI) / 360);
   return {
     targetX: centerX,
