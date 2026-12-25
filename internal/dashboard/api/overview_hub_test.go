@@ -68,14 +68,11 @@ func TestOverviewHubRendersTheWorkGraphStepsAndLog(t *testing.T) {
 		"ov-graph is-row", "ov-node is-working", "ov-node is-replied", "ov-node is-finished",
 		"Took on plan it", "verify it", "go test ./...",
 		`href="/workspace"`, `href="/history"`, `href="/usage"`,
-		"data-message-box", "data-talk-bubble", "data-talk-tokens",
-		`src="/static/lead_message.js"`, `src="/static/companion_talk.js"`, `src="/static/overview_hub.js"`,
+		`src="/static/overview_hub.js"`,
 		`href="/static/workspace.css"`,
 	)
-	assertOmits(t, body, "floor-dark", "ov-desk", "data-enlarge", "Approvals (", "data-hub-work")
-	if strings.Count(body, "data-message-box") != 1 {
-		t.Error("exactly one message box expected")
-	}
+	assertOmits(t, body, "floor-dark", "ov-desk", "data-enlarge", "Approvals (", "data-hub-work",
+		"data-message", "data-talk", "/static/chat.js", "/static/lead_message.js", "/static/companion_talk.js")
 }
 
 func TestOverviewHubTabsFollowTheChosenWork(t *testing.T) {
@@ -113,7 +110,7 @@ func TestOverviewHubIdleShowsTheLastWorkAndNewLead(t *testing.T) {
 
 	body := overviewBody(t, ov, "/")
 
-	assertContains(t, body, "Nothing is running", "shipped it", `href="/history?selected=group%3Ax"`, `href="/chat?new=1"`, "data-message-box")
+	assertContains(t, body, "Nothing is running", "shipped it", `href="/history?selected=group%3Ax"`, `href="/chat?new=1"`)
 	assertOmits(t, body, "ov-graph")
 
 	empty := overviewBody(t, application.Overview{}, "/")

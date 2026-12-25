@@ -13,9 +13,7 @@
   const MOUNTED_CLASS = 'is-mounted';
   const TALK_MS = 1800;
   const REFRESHED_EVENT = 'qw:refreshed';
-  const MESSAGE_SENT_EVENT = 'qw:message-sent';
   const GESTURE_EVENT = 'qw:companion-gesture';
-  const TALK_EVENT = 'qw:companion-talk';
 
   function nextPaused(stored, reduced) {
     if (stored === '1') return true;
@@ -128,7 +126,6 @@
         controller?.setState?.(next);
       },
       talk: (active) => controller?.setTalking(active),
-      wave: () => controller?.wave(),
       gesture: (name, mood) => controller?.gesture?.(name, mood),
     };
   }
@@ -180,9 +177,7 @@
       : null;
     companion?.setState(stateOf(card.querySelector(SUBTITLE_SELECTOR)));
     companion?.mount();
-    card.addEventListener?.(MESSAGE_SENT_EVENT, () => companion?.wave());
     card.addEventListener?.(GESTURE_EVENT, (event) => companion?.gesture(event.detail.gesture, event.detail.mood));
-    card.addEventListener?.(TALK_EVENT, (event) => companion?.talk(event.detail));
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }

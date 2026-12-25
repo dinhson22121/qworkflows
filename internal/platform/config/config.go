@@ -14,38 +14,34 @@ import (
 )
 
 const (
-	defaultAddr                 = "127.0.0.1:8090"
-	defaultRevocationsFile      = "data/session-revocations.jsonl"
-	DefaultHistoryDays          = 30
-	DefaultCompanionDailyTokens = 200000
-	minHistoryDays              = 1
-	maxHistoryDays              = 365
-	priceRateCount              = 3
-	minSessionSecretBytes       = 32
+	defaultAddr            = "127.0.0.1:8090"
+	defaultRevocationsFile = "data/session-revocations.jsonl"
+	DefaultHistoryDays     = 30
+	minHistoryDays         = 1
+	maxHistoryDays         = 365
+	priceRateCount         = 3
+	minSessionSecretBytes  = 32
 )
 
 type Config struct {
-	Addr                 string
-	BaseURL              string
-	HomeDir              string
-	TranscriptsDir       string
-	SandboxesDir         string
-	AgyDir               string
-	PriceOverrides       map[string]TokenPrice
-	AllowedEmails        []string
-	GoogleClientID       string
-	GoogleClientSecret   string
-	SessionSecret        string
-	RevocationsFile      string
-	LeadProjects         []string
-	ClaudeBin            string
-	AuditLogPath         string
-	LimitsFile           string
-	HistoryDays          int
-	CompanionAgent       bool
-	CompanionModel       string
-	CompanionDailyTokens int64
-	CompanionVRM         string
+	Addr               string
+	BaseURL            string
+	HomeDir            string
+	TranscriptsDir     string
+	SandboxesDir       string
+	AgyDir             string
+	PriceOverrides     map[string]TokenPrice
+	AllowedEmails      []string
+	GoogleClientID     string
+	GoogleClientSecret string
+	SessionSecret      string
+	RevocationsFile    string
+	LeadProjects       []string
+	ClaudeBin          string
+	AuditLogPath       string
+	LimitsFile         string
+	HistoryDays        int
+	CompanionVRM       string
 }
 
 type TokenPrice struct {
@@ -81,17 +77,6 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.HistoryDays = historyDays
-	companionAgent, err := parseBoolSetting("QW_COMPANION_AGENT", getenv("QW_COMPANION_AGENT"))
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.CompanionAgent = companionAgent
-	cfg.CompanionModel = strings.TrimSpace(getenv("QW_COMPANION_MODEL"))
-	dailyTokens, err := ParseCompanionDailyTokens(getenv("QW_COMPANION_DAILY_TOKENS"))
-	if err != nil {
-		return Config{}, err
-	}
-	cfg.CompanionDailyTokens = dailyTokens
 	cfg.CompanionVRM = strings.TrimSpace(getenv("QW_COMPANION_VRM"))
 	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
 	if err != nil {
@@ -142,9 +127,6 @@ func (c Config) Validate() error {
 	}
 	if len(c.SessionSecret) < minSessionSecretBytes {
 		return fmt.Errorf("QW_SESSION_SECRET must be at least %d bytes (generate with: openssl rand -hex 32)", minSessionSecretBytes)
-	}
-	if c.CompanionAgent && strings.TrimSpace(c.CompanionModel) == "" {
-		return errors.New("QW_COMPANION_MODEL must be set when QW_COMPANION_AGENT is enabled")
 	}
 	return nil
 }
@@ -207,29 +189,6 @@ func ParseHistoryDays(raw string) (int, error) {
 		return 0, fmt.Errorf("QW_HISTORY_DAYS must be an integer between %d and %d", minHistoryDays, maxHistoryDays)
 	}
 	return days, nil
-}
-
-func ParseCompanionDailyTokens(raw string) (int64, error) {
-	trimmed := strings.TrimSpace(raw)
-	if trimmed == "" {
-		return DefaultCompanionDailyTokens, nil
-	}
-	tokens, err := strconv.ParseInt(trimmed, 10, 64)
-	if err != nil || tokens <= 0 {
-		return 0, errors.New("QW_COMPANION_DAILY_TOKENS must be a positive integer")
-	}
-	return tokens, nil
-}
-
-func parseBoolSetting(name, raw string) (bool, error) {
-	switch strings.ToLower(strings.TrimSpace(raw)) {
-	case "", "false", "0", "no", "off":
-		return false, nil
-	case "true", "1", "yes", "on":
-		return true, nil
-	default:
-		return false, fmt.Errorf("%s must be a boolean (true or false)", name)
-	}
 }
 
 var (

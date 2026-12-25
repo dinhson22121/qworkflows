@@ -435,48 +435,6 @@ func TestFromEnvIgnoresARemovedTeamMap(t *testing.T) {
 	}
 }
 
-func TestFromEnvCompanionAgentSettings(t *testing.T) {
-	defCfg, err := FromEnv(envFrom(requiredEnv()), "/home/dev")
-	if err != nil {
-		t.Fatalf("FromEnv() error = %v", err)
-	}
-	if defCfg.CompanionAgent || defCfg.CompanionModel != "" || defCfg.CompanionDailyTokens != DefaultCompanionDailyTokens {
-		t.Fatalf("unexpected companion defaults: agent=%v model=%q tokens=%d", defCfg.CompanionAgent, defCfg.CompanionModel, defCfg.CompanionDailyTokens)
-	}
-
-	onMissingModel := withEnv(map[string]string{"QW_COMPANION_AGENT": "true"})
-	if _, err := FromEnv(envFrom(onMissingModel), "/home/dev"); err == nil || !strings.Contains(err.Error(), "QW_COMPANION_MODEL") {
-		t.Fatalf("expected QW_COMPANION_MODEL error, got %v", err)
-	}
-
-	onValid := withEnv(map[string]string{
-		"QW_COMPANION_AGENT":        "true",
-		"QW_COMPANION_MODEL":        "claude-haiku-4-5",
-		"QW_COMPANION_DAILY_TOKENS": "50000",
-	})
-	cfg, err := FromEnv(envFrom(onValid), "/home/dev")
-	if err != nil {
-		t.Fatalf("FromEnv() error = %v", err)
-	}
-	if !cfg.CompanionAgent || cfg.CompanionModel != "claude-haiku-4-5" || cfg.CompanionDailyTokens != 50000 {
-		t.Fatalf("unexpected companion overrides: %+v", cfg)
-	}
-
-	for _, tc := range []struct {
-		key string
-		val string
-	}{
-		{key: "QW_COMPANION_AGENT", val: "maybe"},
-		{key: "QW_COMPANION_DAILY_TOKENS", val: "0"},
-		{key: "QW_COMPANION_DAILY_TOKENS", val: "-100"},
-		{key: "QW_COMPANION_DAILY_TOKENS", val: "lots"},
-	} {
-		if _, err := FromEnv(envFrom(withEnv(map[string]string{tc.key: tc.val})), "/home/dev"); err == nil || !strings.Contains(err.Error(), tc.key) {
-			t.Fatalf("expected %s error for %q, got %v", tc.key, tc.val, err)
-		}
-	}
-}
-
 func TestCompanionVRMSettingIsTrimmedAndEmptyByDefault(t *testing.T) {
 	def, err := FromEnv(envFrom(withEnv(map[string]string{})), "/home/dev")
 	if err != nil || def.CompanionVRM != "" {
@@ -487,5 +445,13 @@ func TestCompanionVRMSettingIsTrimmedAndEmptyByDefault(t *testing.T) {
 
 	if err != nil || set.CompanionVRM != "/models/own.vrm" {
 		t.Fatalf("set = %q, %v", set.CompanionVRM, err)
+	}
+}
+
+func TestSettingsOfTheRemovedCompanionAgentDoNotStopTheStart(t *testing.T) {
+	old := withEnv(map[string]string{"QW_COMPANION_AGENT": "maybe", "QW_COMPANION_MODEL": "", "QW_COMPANION_DAILY_TOKENS": "lots"})
+
+	if _, err := FromEnv(envFrom(old), "/home/dev"); err != nil {
+		t.Fatalf("FromEnv() = %v", err)
 	}
 }

@@ -4,8 +4,6 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { createHubController } = require('../../internal/platform/web/assets/static/overview_hub.js');
-const message = require('../../internal/platform/web/assets/static/lead_message.js');
-const talk = require('../../internal/platform/web/assets/static/companion_talk.js');
 
 function setup({ fail = false, noCard = false } = {}) {
   const calls = { replaced: [], assigned: [], refreshed: 0, events: [] };
@@ -73,54 +71,5 @@ describe('headpat', () => {
     const h = setup({ noCard: true });
     h.controller.onClick(click('[data-hub-pat]'));
     assert.deepEqual(h.calls.events, []);
-  });
-});
-
-function fakeNode(extra = {}) {
-  const listeners = {};
-  return {
-    hidden: false, value: '', textContent: '', dataset: {}, style: {}, scrollHeight: 0, classList: { toggle() {} },
-    addEventListener: (type, fn) => { listeners[type] = fn; }, fire: (type) => listeners[type]?.({}),
-    setAttribute() {}, getAttribute: () => '', replaceChildren() {}, ...extra,
-  };
-}
-
-describe('a message box outside the companion card', () => {
-  test('tells the card that a message went out', async (t) => {
-    const previous = globalThis.fetch;
-    t.after(() => { globalThis.fetch = previous; });
-    globalThis.fetch = async () => ({ ok: true, status: 200, text: async () => '', headers: { get: () => '' } });
-    const heard = { box: [], card: [] };
-    const nodes = {};
-    const box = fakeNode({ dataset: { labels: '{}' }, closest: () => null, dispatchEvent: (event) => heard.box.push(event.type), querySelector: (selector) => (nodes[selector] ??= fakeNode()) });
-    const card = { dispatchEvent: (event) => heard.card.push(event.type) };
-    const doc = { documentElement: { lang: 'en' }, createElement: () => fakeNode(), getElementById: () => null, addEventListener() {}, querySelector: () => card };
-    const api = message.bindBox({ document: doc, sessionStorage: { getItem: () => null, setItem() {} }, CustomEvent: class { constructor(type) { this.type = type; } } }, box);
-    api.setLeads([{ id: 'a', state: 'idle', title: 't', model: 'opus' }], 1);
-    api.fill({ text: 'go' });
-    nodes['[data-message-send]'].fire('click');
-    for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
-    assert.deepEqual(heard, { box: [], card: ['qw:message-sent'] });
-  });
-
-  test('finds the talk parts in the card and in the box', async () => {
-    const inCard = new Set(['stage', 'bubble', 'question', 'answer', 'quiet', 'announce', 'tokens', 'limit']);
-    const find = (isMine, found) => (selector) => {
-      const name = selector.slice('[data-talk-'.length, -1);
-      return isMine(name) ? (found[name] ??= fakeNode()) : null;
-    };
-    const fromCard = {};
-    const fromPanel = {};
-    const card = fakeNode({ querySelector: find((name) => inCard.has(name), fromCard), dispatchEvent() {} });
-    const panel = { querySelector: find((name) => !inCard.has(name), fromPanel) };
-    const env = {
-      document: fakeNode({ hidden: true }),
-      setTimeout: () => 0,
-      clearTimeout() {},
-    };
-    const box = { setCompanion() {}, onLeads() {} };
-    talk.bind(env, box, card, {}, panel);
-    assert.deepEqual(Object.keys(fromPanel).sort(), ['draft', 'draft-dismiss', 'draft-name', 'draft-text', 'draft-use', 'list', 'toggle']);
-    assert.equal(Object.keys(fromCard).length, inCard.size);
   });
 });

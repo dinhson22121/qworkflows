@@ -59,7 +59,6 @@ func newOverviewView(page web.Page, ov application.Overview, waitingLeads []Wait
 	companion := newCompanionCard(page, ov.Companion, chat, "ov-card ov-companion ws-companion", false)
 	hub := newHubView(page, ov.Hub, workKey, chat, now)
 	hub.Links = hubLinks(page, waitingCount, waitingHref)
-	companion.Message, companion.MessageOutside = hub.Box, true
 	return overviewView{
 		Page:          page,
 		HasRunning:    ov.RunningCount > 0,
