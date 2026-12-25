@@ -7,15 +7,8 @@ import (
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/agents/application"
+	"github.com/dinhson22121/qworkflows/internal/agents/domain"
 )
-
-type trackedFile struct {
-	agentID  string
-	offset   int64
-	size     int64
-	headHash string
-	tailHash string
-}
 
 type SnapshotCoordinator struct {
 	store        application.SnapshotStore
@@ -26,7 +19,7 @@ type SnapshotCoordinator struct {
 
 	mu        sync.Mutex
 	loaded    map[string]application.FileSnapshot
-	tracked   map[string]trackedFile
+	tracked   map[string]application.FileSnapshot
 	dirty     bool
 	lastSaved time.Time
 }
@@ -60,7 +53,7 @@ func NewSnapshotCoordinator(
 		now:          now,
 		logf:         logf,
 		loaded:       loaded,
-		tracked:      map[string]trackedFile{},
+		tracked:      map[string]application.FileSnapshot{},
 	}
 }
 
@@ -72,14 +65,26 @@ func (c *SnapshotCoordinator) Lookup(path string) (application.FileSnapshot, boo
 }
 
 func (c *SnapshotCoordinator) Record(path, agentID string, offset, size int64, headHash, tailHash string) {
+	if c.repo == nil {
+		return
+	}
+	agent, ok := c.repo.Get(agentID)
+	if !ok {
+		return
+	}
+	c.RecordSnapshot(path, offset, size, headHash, tailHash, agent.Snapshot())
+}
+
+func (c *SnapshotCoordinator) RecordSnapshot(path string, offset, size int64, headHash, tailHash string, agentSnap domain.AgentSnapshot) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.tracked[path] = trackedFile{
-		agentID:  agentID,
-		offset:   offset,
-		size:     size,
-		headHash: headHash,
-		tailHash: tailHash,
+	c.tracked[path] = application.FileSnapshot{
+		Path:     path,
+		Offset:   offset,
+		Size:     size,
+		HeadHash: headHash,
+		TailHash: tailHash,
+		Agent:    agentSnap,
 	}
 	c.dirty = true
 }
@@ -146,19 +151,8 @@ func (c *SnapshotCoordinator) Run(ctx context.Context) {
 
 func (c *SnapshotCoordinator) buildLocked() application.Snapshot {
 	files := make(map[string]application.FileSnapshot, len(c.tracked))
-	for path, meta := range c.tracked {
-		agent, ok := c.repo.Get(meta.agentID)
-		if !ok {
-			continue
-		}
-		files[path] = application.FileSnapshot{
-			Path:     path,
-			Offset:   meta.offset,
-			Size:     meta.size,
-			HeadHash: meta.headHash,
-			TailHash: meta.tailHash,
-			Agent:    agent.Snapshot(),
-		}
+	for path, snap := range c.tracked {
+		files[path] = snap
 	}
 	return application.Snapshot{Files: files}
 }

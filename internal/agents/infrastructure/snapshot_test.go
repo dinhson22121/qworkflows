@@ -29,7 +29,7 @@ func (c *countingIngestor) Execute(in application.IngestInput) {
 
 func sampleMidnightTranscript(secret string) string {
 	return strings.Join([]string{
-		`{"type":"user","cwd":"/Users/dev/proj","gitBranch":"feat/` + secret + `","timestamp":"2026-12-24T23:58:00Z","message":{"role":"user","content":"run with ` + secret + ` RAW_UNIQUE_BODY_1"}}`,
+		`{"type":"user","cwd":"/Users/dev/proj","gitBranch":"feat/` + secret + `","timestamp":"2026-12-24T23:58:00Z","message":{"role":"user","content":"run with ` + secret + `\nRAW_UNIQUE_BODY_1"}}`,
 		`{"type":"assistant","cwd":"/Users/dev/proj","gitBranch":"feat/` + secret + `","timestamp":"2026-12-24T23:59:00Z","message":{"id":"m1","model":"claude-sonnet-5-5","stop_reason":"tool_use","content":[{"type":"tool_use","id":"tu1","name":"Bash","input":{"command":"curl -u admin:` + secret + ` https://example.test"}}],"usage":{"input_tokens":500,"output_tokens":100,"cache_read_input_tokens":50}}}`,
 		`{"type":"user","cwd":"/Users/dev/proj","gitBranch":"feat/` + secret + `","timestamp":"2026-12-25T00:02:00Z","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"tu1","is_error":true,"content":"failed ` + secret + ` RAW_UNIQUE_BODY_2"}]}}`,
 		`{"type":"assistant","cwd":"/Users/dev/proj","gitBranch":"feat/` + secret + `","timestamp":"2026-12-25T00:03:00Z","message":{"id":"m2","model":"claude-opus-5-6","stop_reason":"end_turn","content":[{"type":"text","text":"done ` + secret + ` RAW_UNIQUE_BODY_3"}],"usage":{"input_tokens":800,"output_tokens":200}}}`,

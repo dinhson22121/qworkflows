@@ -44,9 +44,13 @@ type AgentSnapshot struct {
 	MetaModel      string                          `json:"meta_model,omitempty"`
 	ModelObserved  bool                            `json:"model_observed,omitempty"`
 	ProjectFromCwd bool                            `json:"project_from_cwd,omitempty"`
-	NextSeq        int64                           `json:"next_seq,omitempty"`
-	Pending        []PendingToolSnapshot           `json:"pending,omitempty"`
-	Turn           int                             `json:"turn,omitempty"`
+	NextSeq           int64                           `json:"next_seq,omitempty"`
+	Pending           []PendingToolSnapshot           `json:"pending,omitempty"`
+	Turn              int                             `json:"turn,omitempty"`
+	SessionTitle      string                          `json:"session_title,omitempty"`
+	Renamed           bool                            `json:"renamed,omitempty"`
+	Request           string                          `json:"request,omitempty"`
+	RequestSaysEnough bool                            `json:"request_says_enough,omitempty"`
 }
 
 func (a *Agent) Snapshot() AgentSnapshot {
@@ -73,8 +77,12 @@ func (a *Agent) Snapshot() AgentSnapshot {
 		MetaModel:      a.metaModel,
 		ModelObserved:  a.modelObserved,
 		ProjectFromCwd: a.projectFromCwd,
-		NextSeq:        a.nextSeq,
-		Turn:           int(a.turn),
+		NextSeq:           a.nextSeq,
+		Turn:              int(a.turn),
+		SessionTitle:      a.sessionTitle,
+		Renamed:           a.renamed,
+		Request:           a.request,
+		RequestSaysEnough: a.requestSaysEnough,
 	}
 	if len(a.usageByMessage) > 0 {
 		snap.UsageByMessage = make(map[string]MessageUsageSnapshot, len(a.usageByMessage))
@@ -127,6 +135,10 @@ func RestoreAgent(s AgentSnapshot) *Agent {
 		projectFromCwd:    s.ProjectFromCwd,
 		nextSeq:           s.NextSeq,
 		turn:              turnState(s.Turn),
+		sessionTitle:      s.SessionTitle,
+		renamed:           s.Renamed,
+		request:           s.Request,
+		requestSaysEnough: s.RequestSaysEnough,
 	}
 	for id, rec := range s.UsageByMessage {
 		a.usageByMessage[id] = messageUsage{Model: rec.Model, Usage: rec.Usage, Fast: rec.Fast, At: rec.At}

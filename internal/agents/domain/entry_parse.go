@@ -12,6 +12,9 @@ var (
 	stepIndexHint     = []byte(`"step_index"`)
 	roleUserHint      = []byte(`"user"`)
 	roleAssistantHint = []byte(`"assistant"`)
+	aiTitleHint       = []byte(`"ai-title"`)
+	customTitleHint   = []byte(`"custom-title"`)
+	attachmentHint    = []byte(`"attachment"`)
 )
 
 const (
@@ -73,7 +76,7 @@ func parseEntry(line []byte, summaryOnly bool) (Entry, bool) {
 	if bytes.Contains(line, stepIndexHint) {
 		return parseAgyEntry(line)
 	}
-	if !bytes.Contains(line, roleUserHint) && !bytes.Contains(line, roleAssistantHint) {
+	if !hasEntryHint(line) {
 		return Entry{}, false
 	}
 	var raw rawLine
@@ -154,6 +157,14 @@ func parseTimestamp(value string) time.Time {
 		return time.Time{}
 	}
 	return parsed
+}
+
+func hasEntryHint(line []byte) bool {
+	return bytes.Contains(line, roleUserHint) ||
+		bytes.Contains(line, roleAssistantHint) ||
+		bytes.Contains(line, aiTitleHint) ||
+		bytes.Contains(line, customTitleHint) ||
+		bytes.Contains(line, attachmentHint)
 }
 
 func toTokenUsage(raw *rawUsage) *TokenUsage {

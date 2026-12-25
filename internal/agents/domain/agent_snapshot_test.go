@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -76,5 +77,71 @@ func TestAgentSnapshotRoundTripPreservesEveryFieldAndNoSecrets(t *testing.T) {
 		if len(gotDays) != len(wantDays) {
 			t.Fatalf("%s usageByDay len=%d want=%d", pair.name, len(gotDays), len(wantDays))
 		}
+	}
+}
+
+func TestAgentSnapshotCoversAllAgentFields(t *testing.T) {
+	omittedReasons := map[string]string{
+		"Tokens":            "derived from usageByMessage and unkeyedUsage",
+		"Messages":          "compacted and loaded on demand from transcript",
+		"MessagesCompacted": "derived from TranscriptPath on restore",
+		"seenBlocks":        "cleared on compaction",
+	}
+	snapType := reflect.TypeOf(AgentSnapshot{})
+	snapFields := map[string]bool{}
+	for i := range snapType.NumField() {
+		snapFields[strings.ToLower(snapType.Field(i).Name)] = true
+	}
+	agentType := reflect.TypeOf(Agent{})
+	for i := range agentType.NumField() {
+		name := agentType.Field(i).Name
+		if _, allowed := omittedReasons[name]; allowed {
+			continue
+		}
+		if !snapFields[strings.ToLower(name)] {
+			t.Errorf("Agent field %q missing from AgentSnapshot", name)
+		}
+	}
+}
+
+func TestTitlesMatchAcrossFullSummaryAndSnapshotAndRedactSecrets(t *testing.T) {
+	secret := "sk_" + "live_" + strings.Repeat("Q", 24)
+	lines := [][]byte{
+		[]byte(`{"type":"user","cwd":"/proj","timestamp":"2026-12-25T00:01:00Z","message":{"role":"user","content":"Implement a very long feature description with token ` + secret + ` across modules"}}`),
+		[]byte(`{"type":"attachment","attachment":{"type":"queued_command","commandMode":"prompt","prompt":"Follow up with another long queued request containing ` + secret + `"}}`),
+		[]byte(`{"type":"ai-title","aiTitle":"Auto title for ` + secret + ` work"}`),
+		[]byte(`{"type":"custom-title","customTitle":"Renamed title for ` + secret + ` release"}`),
+	}
+
+	full := NewLead("sess-t", "-proj")
+	summary := NewLead("sess-t", "-proj")
+	for _, line := range lines {
+		if e, ok := ParseEntry(line); ok {
+			full.ApplyEntry(e)
+		}
+		if e, ok := ParseEntrySummary(line); ok {
+			summary.ApplyEntry(e)
+		}
+	}
+	raw, err := json.Marshal(full.Snapshot())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), secret) {
+		t.Fatalf("snapshot leaked secret in title: %s", string(raw))
+	}
+	var decoded AgentSnapshot
+	if err := json.Unmarshal(raw, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	restored := RestoreAgent(decoded)
+	if full.Title() == "" || summary.Title() != full.Title() || restored.Title() != full.Title() {
+		t.Fatalf("titles mismatch: full=%q summary=%q restored=%q", full.Title(), summary.Title(), restored.Title())
+	}
+	if summary.request != full.request || restored.request != full.request || summary.sessionTitle != full.sessionTitle || restored.sessionTitle != full.sessionTitle || summary.renamed != full.renamed || restored.renamed != full.renamed || summary.requestSaysEnough != full.requestSaysEnough || restored.requestSaysEnough != full.requestSaysEnough {
+		t.Fatalf("title state mismatch: full=(%q,%q,%v,%v) summary=(%q,%q,%v,%v) restored=(%q,%q,%v,%v)",
+			full.sessionTitle, full.request, full.renamed, full.requestSaysEnough,
+			summary.sessionTitle, summary.request, summary.renamed, summary.requestSaysEnough,
+			restored.sessionTitle, restored.request, restored.renamed, restored.requestSaysEnough)
 	}
 }

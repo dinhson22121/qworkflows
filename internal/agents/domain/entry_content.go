@@ -77,14 +77,14 @@ func parseStringSummary(raw json.RawMessage, isUser bool) []Block {
 	}
 	var text string
 	if json.Unmarshal(raw, &text) == nil {
-		return []Block{{Kind: BlockText, Text: truncateRunes(text, 32)}}
+		return []Block{{Kind: BlockText, Text: truncateRunes(text, MaxContentRunes)}}
 	}
 	return nil
 }
 
 func summaryTextBlock(text string, isUser bool) Block {
 	if isUser {
-		return Block{Kind: BlockText, Text: truncateRunes(text, 32)}
+		return Block{Kind: BlockText, Text: truncateRunes(text, MaxContentRunes)}
 	}
 	if text == "" {
 		return Block{Kind: BlockText}

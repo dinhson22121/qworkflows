@@ -1,6 +1,7 @@
 package infrastructure
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -80,28 +81,68 @@ func (s *FileSnapshotStore) logf(format string, args ...any) {
 	log.Printf(format, args...)
 }
 
+type encodedSnapshotEntry struct {
+	keyRaw []byte
+	valRaw []byte
+}
+
 func marshalBoundedSnapshot(snap application.Snapshot, limit int) ([]byte, error) {
-	raw, err := json.Marshal(snap)
-	if err != nil || len(raw) <= limit || len(snap.Files) == 0 {
-		return raw, err
-	}
+	prefix := fmt.Sprintf(`{"state_version":%d,"filter_version":%d,"files":{`, snap.StateVersion, snap.FilterVersion)
+	suffix := `}}`
 	ordered := oldestFileKeys(snap.Files)
-	trimmed := application.Snapshot{
-		StateVersion:  snap.StateVersion,
-		FilterVersion: snap.FilterVersion,
-		Files:         make(map[string]application.FileSnapshot, len(snap.Files)),
+	entries, total, err := encodeSnapshotEntries(ordered, snap.Files, len(prefix)+len(suffix))
+	if err != nil {
+		return nil, err
 	}
-	for k, v := range snap.Files {
-		trimmed.Files[k] = v
+	start := 0
+	for start < len(entries) && total > limit {
+		total -= entryEncodedSize(entries[start], start < len(entries)-1)
+		start++
 	}
-	for _, key := range ordered {
-		delete(trimmed.Files, key)
-		raw, err = json.Marshal(trimmed)
-		if err != nil || len(raw) <= limit {
-			return raw, err
+	return assembleSnapshotJSON(prefix, suffix, entries[start:], total), nil
+}
+
+func encodeSnapshotEntries(ordered []string, files map[string]application.FileSnapshot, baseLen int) ([]encodedSnapshotEntry, int, error) {
+	entries := make([]encodedSnapshotEntry, 0, len(ordered))
+	total := baseLen
+	for i, key := range ordered {
+		kRaw, err := json.Marshal(key)
+		if err != nil {
+			return nil, 0, err
 		}
+		vRaw, err := json.Marshal(files[key])
+		if err != nil {
+			return nil, 0, err
+		}
+		entry := encodedSnapshotEntry{keyRaw: kRaw, valRaw: vRaw}
+		total += entryEncodedSize(entry, i > 0)
+		entries = append(entries, entry)
 	}
-	return raw, nil
+	return entries, total, nil
+}
+
+func entryEncodedSize(entry encodedSnapshotEntry, withComma bool) int {
+	n := len(entry.keyRaw) + 1 + len(entry.valRaw)
+	if withComma {
+		n++
+	}
+	return n
+}
+
+func assembleSnapshotJSON(prefix, suffix string, entries []encodedSnapshotEntry, sizeHint int) []byte {
+	var buf bytes.Buffer
+	buf.Grow(max(sizeHint, len(prefix)+len(suffix)))
+	buf.WriteString(prefix)
+	for i, entry := range entries {
+		if i > 0 {
+			buf.WriteByte(',')
+		}
+		buf.Write(entry.keyRaw)
+		buf.WriteByte(':')
+		buf.Write(entry.valRaw)
+	}
+	buf.WriteString(suffix)
+	return buf.Bytes()
 }
 
 func oldestFileKeys(files map[string]application.FileSnapshot) []string {
