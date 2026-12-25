@@ -1,0 +1,52 @@
+{{define "chat-conversation"}}
+{{with .Conversation}}
+      <div id="chat-root" class="chat-root" data-lead-id="{{if eq .Mode "lead"}}{{.ID}}{{end}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-stop-url="{{.StopURL}}" data-decision-base="{{.DecisionBase}}" data-labels="{{$.Labels}}" data-lead-href="{{$.LeadHref}}">
+        {{if eq .Mode "new"}}
+        <form id="chat-start" class="chat-start" action="/api/leads" method="post">
+          {{if .Projects}}
+          <label class="chat-field" for="chat-start-project">{{call $.T "chat.new.project"}}
+            <select id="chat-start-project" name="project" required>{{range .Projects}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+          </label>
+          <label class="chat-field" for="chat-start-model">{{call $.T "chat.new.model"}}
+            <select id="chat-start-model" name="model" required>{{range .Models}}<option value="{{.Value}}">{{.Label}}</option>{{end}}</select>
+          </label>
+          <button type="submit" class="chat-btn-primary">{{call $.T "chat.new.submit"}}</button>
+          {{else}}
+          <p class="chat-empty">{{call $.T "chat.new.no_projects"}}</p>
+          {{end}}
+          <p id="chat-start-error" class="chat-error" role="alert" hidden></p>
+        </form>
+        {{else if eq .Mode "lead"}}
+        <p id="chat-error" class="chat-error" role="alert" hidden></p>
+        <section id="chat-log" class="terminal chat-log" role="log" aria-live="polite" aria-label="{{call $.T "chat.log.label"}}"></section>
+        {{$.Footer}}
+        <div class="chat-compose-wrap">
+          <div class="chat-compose">
+            <span class="chat-prompt" aria-hidden="true">&gt;</span>
+            <label class="chat-sr-only" for="chat-input">{{call $.T "chat.compose.label"}}</label>
+            <textarea id="chat-input" class="chat-input" rows="1" maxlength="{{$.MaxLength}}" placeholder="{{call $.T "chat.compose.placeholder" .ModelLabel}}"></textarea>
+            <button id="chat-send" type="button" class="chat-btn-send">{{call $.T "chat.compose.send"}}</button>
+          </div>
+          <div class="chat-hint">
+            <span class="chat-model-text">{{.ModelLabel}}</span>
+            <span>{{call $.T "chat.compose.hint"}}</span>
+            <span>{{call $.T "chat.compose.newline"}}</span>
+          </div>
+        </div>
+        {{else if eq .Mode "agent"}}
+        <p id="agent-history-note" class="agent-history-note" role="status" hidden>{{call $.T "agent.history_unavailable"}}</p>
+        <span id="agent-status" hidden data-label-running="{{call $.T "terminal.running"}}" data-label-finished="{{call $.T "status.finished"}}"></span>
+        <section id="terminal" class="terminal chat-log" role="log" aria-live="polite" data-agent-id="{{.ID}}" data-messages-url="{{.MessagesURL}}" data-stream-url="{{.StreamURL}}" data-label-lines="{{call $.T "terminal.lines"}}" data-label-running="{{call $.T "terminal.running"}}" data-label-result-error="{{call $.T "terminal.error"}}" data-label-reconnecting="{{call $.T "terminal.reconnecting"}}"></section>
+        <button id="terminal-jump-latest" class="terminal-jump" type="button" hidden>{{call $.T "terminal.jump_latest"}}</button>
+        {{$.Footer}}
+        <footer class="chat-readonly">{{.ViewOnlyNote}}{{if $.NewHref}} <a class="chat-link" href="{{$.NewHref}}">{{call $.T "nav.new_lead"}}</a>{{end}}</footer>
+        {{else}}
+        <p class="chat-empty">{{call $.T "chat.page.empty"}}</p>
+        {{end}}
+      </div>
+{{end}}
+{{end}}
+{{define "chat-lead-tools"}}
+<span id="chat-state" class="chat-state" data-state="{{.Conversation.State}}">{{.Conversation.StateLabel}}</span>
+<button id="chat-stop" type="button" class="chat-btn-ghost">{{call .T "chat.stop"}}</button>
+{{end}}

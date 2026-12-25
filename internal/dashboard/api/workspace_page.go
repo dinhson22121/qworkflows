@@ -11,37 +11,43 @@ import (
 var agentIDPattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 
 func (h workspaceHandler) workspace(w http.ResponseWriter, r *http.Request) {
-	if target, ok := chatRedirect(r.URL.Query()); ok {
+	query := r.URL.Query()
+	if target, ok := legacyRedirect(query); ok {
 		http.Redirect(w, r, target, http.StatusSeeOther)
 		return
 	}
-	selected := validAgentID(r.URL.Query().Get(queryAgent))
+	request := PanelRequest{Lead: query.Get(queryLead), Agent: validAgentID(query.Get(queryAgent)), New: query.Get(queryNew) == "1"}
 	now := h.deps.Now()
 	page := web.NewPage(h.deps.Bundle, r, wsKeyTitle, workspaceBodyClass, workspaceScripts...).WithNav(navWorkspace)
-	var leads ChatPanelResult
+	var chat ChatPanelResult
 	if h.deps.Chat != nil {
-		leads = h.deps.Chat.Index(r)
+		chat = h.deps.Chat.Index(r)
 	}
-	ws := h.deps.Workspace.Execute(selected, now)
-	view := newWorkspaceView(page, ws, now, leads, selected != "")
-	view.Companion.Character = h.deps.Character
+	ws := h.deps.Workspace.Execute(request.Agent, now)
+	request.Fallback = ws.TerminalID
+	panel := h.panel(r, page, request)
+	view := newWorkspaceView(page, ws, chat, panel.AgentID)
+	view.Panel = panelViews(page, h.deps.Renderer, panel, ws.Focus(panel.AgentID, now), chat, now)
 	h.deps.Renderer.Render(w, http.StatusOK, workspaceTemplate, view)
 }
 
-func chatRedirect(query url.Values) (string, bool) {
-	if lead := query.Get(queryLead); lead != "" {
-		return chatPath + "?" + queryLead + "=" + url.QueryEscape(lead), true
+func (h workspaceHandler) panel(r *http.Request, page web.Page, request PanelRequest) PanelResult {
+	if h.deps.Panel == nil {
+		return fallbackPanel(page, request)
 	}
-	if query.Get(queryNew) == "1" {
-		return chatPath + "?" + queryNew + "=1", true
-	}
+	return h.deps.Panel.Panel(r, page, request)
+}
+
+func legacyRedirect(query url.Values) (string, bool) {
 	if query.Get(queryPanel) != panelChat {
 		return "", false
 	}
-	if agent := query.Get(queryAgent); agent != "" {
-		return chatPath + "?" + queryAgent + "=" + url.QueryEscape(agent), true
+	for _, key := range []string{queryLead, queryNew, queryAgent} {
+		if value := query.Get(key); value != "" {
+			return workspacePath + "?" + key + "=" + url.QueryEscape(value), true
+		}
 	}
-	return chatPath, true
+	return workspacePath, true
 }
 
 func validAgentID(raw string) string {

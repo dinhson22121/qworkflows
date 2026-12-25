@@ -6,7 +6,7 @@
   const STREAM_URL = '/api/events';
   const LIVE_ID = 'live';
   const INDICATOR_ID = 'live-indicator';
-  const SYNCED_REGION_IDS = ['ws-head-live', 'ov-head-totals', 'ov-insight', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
+  const SYNCED_REGION_IDS = ['ws-head-live', 'ov-head-totals', 'ov-insight', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching', 'ws-panel-status', 'ws-panel-count', 'ws-panel-console', 'ws-panel-activity', 'ws-panel-last'];
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];

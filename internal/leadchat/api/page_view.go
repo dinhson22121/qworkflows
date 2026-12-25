@@ -66,6 +66,20 @@ type chatPageView struct {
 	MaxLength     int
 }
 
+type conversationBody struct {
+	Conversation conversationView
+	T            func(key string, args ...any) string
+	Labels       string
+	MaxLength    int
+	LeadHref     string
+	NewHref      string
+	Footer       template.HTML
+}
+
+func (v chatPageView) Body() conversationBody {
+	return conversationBody{Conversation: v.Conversation, T: v.T, Labels: v.Labels, MaxLength: v.MaxLength, LeadHref: leadsHref}
+}
+
 func newChatPageView(page web.Page, redact func(string) string, data pageData) chatPageView {
 	view := chatPageView{
 		Page:      page,

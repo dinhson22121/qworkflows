@@ -75,7 +75,7 @@ describe('applyFilter', () => {
   test('hides rows that do not match and shows the others again', () => {
     const rows = [fakeRow({ search: 'alpha', tone: 'working', family: 'opus' }), fakeRow({ search: 'beta', tone: 'replied', family: 'haiku' })];
     const doc = { querySelectorAll: (selector) => {
-      assert.equal(selector, '.ws-agent');
+      assert.equal(selector, 'a[data-search]');
       return rows;
     } };
 
@@ -192,7 +192,7 @@ describe('filter across live refreshes', () => {
     const elements = { 'agent-search': input, live: { childList: true } };
     const doc = {
       getElementById: (id) => elements[id] ?? null,
-      querySelectorAll: (selector) => (selector === '.ws-agent' ? rows : []),
+      querySelectorAll: (selector) => (selector === 'a[data-search]' ? rows : []),
       addEventListener: (type, handler) => { listeners[type] = handler; },
     };
 

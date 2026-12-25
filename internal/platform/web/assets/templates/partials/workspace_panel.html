@@ -1,0 +1,49 @@
+{{define "ws-panel"}}
+<section id="ws-panel" class="ws-card ws-panel" data-enlarge-card="panel" data-address="{{.Panel.Address}}" data-agent-id="{{.Panel.AgentID}}" data-tab="chat" aria-labelledby="h-chat">
+  <header class="ws-panel-head ws-chat-head">
+    <h2 id="h-chat" class="ws-card-title">{{.Panel.Title}}</h2>
+    <span id="ws-panel-status">{{if .Panel.Status.Label}}<span class="ws-chip ws-chip-{{.Panel.Tone}}">{{.Panel.Status.Label}}</span>{{end}}</span>
+    <div class="ws-chat-tools">{{.Panel.Tools}}<a class="chat-btn-ghost ws-open-several" href="{{.Panel.OpenHref}}">{{call .T "ws.panel.open_several"}}</a></div>
+    {{template "ws-enlarge" (call .T "ws.enlarge")}}
+    <div class="ws-tabs" role="tablist">
+      <button type="button" class="ws-tab" role="tab" id="ws-tab-chat" data-tab-choice="chat" aria-controls="ws-pane-chat" aria-selected="true">{{call .T "ws.panel.tab_chat"}}</button>
+      <button type="button" class="ws-tab" role="tab" id="ws-tab-console" data-tab-choice="console" aria-controls="ws-pane-console" aria-selected="false">{{call .T "ws.console.title"}}</button>
+      <button type="button" class="ws-tab" role="tab" id="ws-tab-activity" data-tab-choice="activity" aria-controls="ws-pane-activity" aria-selected="false">{{call .T "ws.feed.title"}} <span id="ws-panel-count" class="ws-count">{{.Panel.Count}}</span></button>
+    </div>
+  </header>
+  <div class="ws-panes">
+    <div id="ws-pane-chat" class="ws-pane" role="tabpanel" aria-labelledby="ws-tab-chat">
+      {{.Panel.Body}}
+      {{if not .Panel.Body}}<p class="ws-empty">{{call .T "ws.panel.none"}} <a class="chat-link" href="/workspace?new=1">{{call .T "nav.new_lead"}}</a></p>{{end}}
+    </div>
+    <div id="ws-pane-console" class="ws-pane" role="tabpanel" aria-labelledby="ws-tab-console">
+      <ol id="ws-panel-console" class="ws-console-lines">
+        {{range .Panel.Console}}<li class="ws-console-line">{{.Text}}</li>{{else}}<li class="ws-empty">{{call .T "ws.console.empty"}}</li>{{end}}
+      </ol>
+    </div>
+    <div id="ws-pane-activity" class="ws-pane" role="tabpanel" aria-labelledby="ws-tab-activity">
+      <div id="ws-panel-activity">
+        {{if .Panel.Delegated}}
+        <ul class="ws-delegated">
+          {{range .Panel.Delegated}}<li><a class="chat-link" href="{{.Href}}" data-focus-key="work:{{.Href}}">{{.Type}} · {{.Text}}</a></li>{{end}}
+        </ul>
+        {{end}}
+        <ol class="ws-timeline">
+          {{range .Panel.Feed}}
+          <li class="ws-timeline-item">
+            <span class="ws-mono ws-muted ws-small">{{.Time}}</span>
+            <span class="ws-dot" aria-hidden="true"></span>
+            <span class="ws-timeline-body"><span class="ws-strong ws-small">{{.Type}}</span> <span class="ws-soft ws-small">{{.Text}}</span></span>
+          </li>
+          {{else}}
+          <li class="ws-empty">{{call .T "ws.feed.empty"}}</li>
+          {{end}}
+        </ol>
+      </div>
+    </div>
+  </div>
+</section>
+{{end}}
+{{define "ws-last-line"}}
+<div class="ws-last"><span id="ws-panel-last" class="ws-mono ws-last-text">{{.Text}}</span><button type="button" class="ws-expand" data-tab-choice="console">{{.Expand}}</button></div>
+{{end}}

@@ -32,6 +32,7 @@ func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 		TotalCost:   totalCost,
 		SelectedID:  selected.ID,
 		TerminalID:  latestLeadOrAgent(running),
+		Recent:      recent,
 	}
 }
 

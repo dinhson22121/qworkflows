@@ -2,15 +2,17 @@
   const SEARCH_ID = 'agent-search';
   const LIVE_ID = 'live';
   const REFRESHED_EVENT = 'qw:refreshed';
-  const ROW_SELECTOR = '.ws-agent';
+  const ROW_SELECTOR = 'a[data-search]';
+  const PANEL_ID = 'ws-panel';
+  const TAB_KEY = 'qw_ws_tab';
+  const TABS = Object.freeze(['chat', 'console', 'activity']);
+  const ADDRESS_PARAMS = Object.freeze(['lead', 'agent', 'new']);
   const HIDDEN_CLASS = 'is-hidden';
   const TOGGLE_ID = 'ws-filter-toggle';
   const MENU_ID = 'ws-filter-menu';
   const BADGE_ID = 'ws-filter-badge';
   const CLEAR_ID = 'ws-filter-clear';
   const SHORTCUT_ID = 'ws-shortcut';
-  const NEW_PARAM = 'new';
-  const NEW_BUTTON_ID = 'chat-new-toggle';
   const ACTIVE_CLASS = 'is-active';
   const EMPTY_FILTER = Object.freeze({ query: '', status: '', family: '' });
   const WAVE_SITUATIONS = Object.freeze(['waiting', 'finished']);
@@ -68,6 +70,71 @@
     const status = doc.querySelector('input[name="ws-status"]:checked')?.value ?? '';
     const family = doc.querySelector('input[name="ws-family"]:checked')?.value ?? '';
     return { query, status, family };
+  }
+
+  function stored(env, area, key) {
+    try {
+      return env[area]?.getItem(key) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  function store(env, area, key, value) {
+    try {
+      env[area]?.setItem(key, value);
+    } catch {
+      return;
+    }
+  }
+
+  function bindChoice(env, options) {
+    const { doc, hostId, attribute, choices, area, key, pressed } = options;
+    const host = doc.getElementById(hostId);
+    if (!host) return;
+    let current = stored(env, area, key);
+    if (!choices.includes(current)) current = choices[0];
+    const paint = () => {
+      host.setAttribute(`data-${attribute}`, current);
+      doc.querySelectorAll(`[data-${attribute}-choice]`).forEach((button) => {
+        if (button.hasAttribute(pressed)) button.setAttribute(pressed, String(button.getAttribute(`data-${attribute}-choice`) === current));
+      });
+    };
+    doc.addEventListener('click', (event) => {
+      const chosen = event.target.closest?.(`[data-${attribute}-choice]`)?.getAttribute(`data-${attribute}-choice`);
+      if (!choices.includes(chosen)) return;
+      current = chosen;
+      store(env, area, key, current);
+      paint();
+    });
+    doc.addEventListener(REFRESHED_EVENT, paint);
+    paint();
+  }
+
+  function keepAddress(env, doc) {
+    const address = doc.getElementById(PANEL_ID)?.dataset?.address;
+    const params = new URLSearchParams(env.location?.search ?? '');
+    if (!address || ADDRESS_PARAMS.some((name) => params.has(name))) return;
+    env.history?.replaceState(env.history.state, '', address);
+  }
+
+  function markSelected(doc) {
+    const chosen = doc.getElementById(PANEL_ID)?.dataset?.agentId;
+    doc.querySelectorAll('a[data-agent-id]').forEach((link) => {
+      if (chosen && link.getAttribute('data-agent-id') === chosen) link.setAttribute('aria-current', 'true');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  function bindSelection(doc) {
+    doc.addEventListener(REFRESHED_EVENT, () => markSelected(doc));
+    markSelected(doc);
+  }
+
+  function bindPanel(env, doc) {
+    keepAddress(env, doc);
+    bindSelection(doc);
+    bindChoice(env, { doc, hostId: PANEL_ID, attribute: 'tab', choices: TABS, area: 'sessionStorage', key: TAB_KEY, pressed: 'aria-selected' });
   }
 
   function bind(env) {
@@ -135,7 +202,7 @@
     if (kbd) {
       kbd.textContent = shortcutLabel(env.navigator?.platform, { mac: kbd.dataset.labelMac, other: kbd.dataset.labelOther });
     }
-    bindNewLeadParam(env, doc);
+    bindPanel(env, doc);
     doc.addEventListener(REFRESHED_EVENT, apply);
     apply();
     return live;
@@ -143,12 +210,6 @@
 
   function nextWave(previous, current) {
     return current !== previous && WAVE_SITUATIONS.includes(current);
-  }
-
-  function bindNewLeadParam(env, doc) {
-    const params = new URLSearchParams(env.location?.search ?? '');
-    if (params.get(NEW_PARAM) !== '1') return;
-    doc.getElementById(NEW_BUTTON_ID)?.click();
   }
 
   const api = { normalize, matchesRow, countActive, collectRows, applyFilter, isShortcut, shortcutLabel, nextPaused, nextWave, readFilterFromForm, bind };
@@ -161,8 +222,13 @@
       matchMedia: root.matchMedia?.bind(root),
       navigator: root.navigator,
       location: root.location,
-      addEventListener: root.addEventListener?.bind(root),
-      QWCompanion3D: root.QWCompanion3D,
+      history: root.history,
+      get localStorage() {
+        return root.localStorage;
+      },
+      get sessionStorage() {
+        return root.sessionStorage;
+      },
     });
   }
 })(globalThis);

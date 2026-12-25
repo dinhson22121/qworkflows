@@ -76,7 +76,7 @@ func TestOwnCharacterIsOfferedAndServedToSignedInUsersOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, page := range []string{"/", "/workspace", "/chat"} {
+	for _, page := range []string{"/", "/chat"} {
 		body := serve(application.Handler, signedIn(t, cfg, http.MethodGet, page, "")).Body.String()
 		found := modelURL.FindStringSubmatch(body)
 		if found == nil || !strings.HasPrefix(found[1], "/companion/character.vrm?v=") {
@@ -111,7 +111,7 @@ func TestBundledCharacterStaysWhenTheSettingIsEmptyOrBroken(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			body := serve(application.Handler, signedIn(t, cfg, http.MethodGet, "/workspace", "")).Body.String()
+			body := serve(application.Handler, signedIn(t, cfg, http.MethodGet, "/", "")).Body.String()
 
 			if found := modelURL.FindStringSubmatch(body); found == nil || found[1] != "/static/models/companion.vrm" {
 				t.Fatalf("model url = %v", found)
@@ -134,7 +134,7 @@ func TestThereIsNoWayToWriteToTheCompanion(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, page := range []string{"/", "/workspace", "/chat"} {
+	for _, page := range []string{"/", "/chat"} {
 		body := serve(application.Handler, signedIn(t, cfg, http.MethodGet, page, "")).Body.String()
 		for _, gone := range []string{"data-message-box", "data-talk", "lead_message.js", "companion_talk.js"} {
 			if strings.Contains(body, gone) {
