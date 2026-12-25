@@ -31,6 +31,10 @@ type Entry struct {
 	Fast      bool
 	Blocks    []Block
 
+	Request      string
+	SessionTitle string
+	Renamed      bool
+
 	StopReason  string
 	StartsTurn  bool
 	EndsTurn    bool

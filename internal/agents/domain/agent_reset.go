@@ -21,4 +21,6 @@ func (a *Agent) ResetTranscript() {
 	a.modelObserved = false
 	a.pending = nil
 	a.turn = turnUnknown
+	a.sessionTitle, a.renamed = "", false
+	a.request, a.requestSaysEnough = "", false
 }

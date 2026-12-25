@@ -254,10 +254,14 @@ func historyDayHref(day, selected string) string {
 func usageRunRows(page web.Page, runs []application.UsageRun, day string) []usageRunRow {
 	rows := make([]usageRunRow, 0, len(runs))
 	for _, run := range runs {
+		name := firstNonEmpty(run.Ticket, run.Task, run.Project)
 		model := fmt.Sprintf("%s %s", typeLabel(page, run.Type), agentModelLabel(page, run.Model, run.Family))
+		if run.Project != name {
+			model = joinNonEmpty(" · ", model, run.Project)
+		}
 		rows = append(rows, usageRunRow{
 			Href:        historyDayHref(day, run.ID),
-			Name:        firstNonEmpty(run.Ticket, run.Project, run.Task),
+			Name:        name,
 			Model:       model,
 			Tokens:      page.Compact(run.Tokens),
 			TokensTitle: page.Num(run.Tokens),

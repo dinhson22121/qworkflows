@@ -53,7 +53,7 @@ func sourcesOf(agents []agentsapp.Summary) []string {
 }
 
 func agentTask(agent agentsapp.Summary) string {
-	return firstNonEmpty(agent.Description, agent.Branch, agent.Project)
+	return firstNonEmpty(agent.Description, agent.Title, agent.Branch, agent.Project)
 }
 
 func firstNonEmpty(values ...string) string {
