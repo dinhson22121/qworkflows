@@ -12,6 +12,7 @@
   const MOUNTED_CLASS = 'is-mounted';
   const TALK_MS = 1800;
   const REFRESHED_EVENT = 'qw:refreshed';
+  const MESSAGE_SENT_EVENT = 'qw:message-sent';
 
   function nextPaused(stored, reduced) {
     if (stored === '1') return true;
@@ -101,6 +102,7 @@
         controller?.setState?.(next);
       },
       talk: (active) => controller?.setTalking(active),
+      wave: () => controller?.wave(),
     };
   }
 
@@ -151,6 +153,7 @@
       : null;
     companion?.setState(stateOf(card.querySelector(SUBTITLE_SELECTOR)));
     companion?.mount();
+    card.addEventListener?.(MESSAGE_SENT_EVENT, () => companion?.wave());
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }
