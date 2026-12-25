@@ -9,7 +9,6 @@ import (
 
 type TalkRequest struct {
 	Message string `json:"message"`
-	Lang    string `json:"lang"`
 }
 
 type DraftDTO struct {
@@ -23,6 +22,7 @@ type MeterDTO struct {
 	InputTokens   int64   `json:"input_tokens"`
 	OutputTokens  int64   `json:"output_tokens"`
 	CachedTokens  int64   `json:"cached_tokens"`
+	CacheCreation int64   `json:"cache_creation_tokens"`
 	CostUSD       float64 `json:"cost_usd"`
 	ElapsedMs     int64   `json:"elapsed_ms"`
 }
@@ -36,21 +36,39 @@ type ReplyDTO struct {
 	Meter    MeterDTO  `json:"meter"`
 }
 
-type EventDTO struct {
-	Kind    string `json:"kind"`
-	Subject string `json:"subject"`
-	Detail  string `json:"detail"`
+type LineDTO struct {
+	Role    string    `json:"role"`
+	Text    string    `json:"text"`
+	Gesture string    `json:"gesture,omitempty"`
+	Mood    string    `json:"mood,omitempty"`
+	Draft   *DraftDTO `json:"draft,omitempty"`
+	At      time.Time `json:"at"`
 }
 
-type NoticeRequest struct {
-	Events []EventDTO `json:"events"`
-	Lang   string     `json:"lang"`
+type StateDTO struct {
+	On          bool      `json:"on"`
+	TokensUsed  int64     `json:"tokens_used"`
+	TokensLimit int64     `json:"tokens_limit"`
+	Busy        bool      `json:"busy"`
+	Lines       []LineDTO `json:"lines"`
 }
 
-type NoticeResponse struct {
-	Suppressed bool      `json:"suppressed"`
-	EventCount int       `json:"event_count"`
-	Reply      *ReplyDTO `json:"reply,omitempty"`
+func toStateDTO(status application.Status) StateDTO {
+	lines := make([]LineDTO, 0, len(status.Lines))
+	for _, line := range status.Lines {
+		lines = append(lines, LineDTO{
+			Role: string(line.Role), Text: line.Text, Gesture: string(line.Gesture),
+			Mood: string(line.Mood), Draft: toDraftDTO(line.Draft), At: line.At,
+		})
+	}
+	return StateDTO{On: true, TokensUsed: status.Used, TokensLimit: status.Limit, Busy: status.Busy, Lines: lines}
+}
+
+func toDraftDTO(draft *domain.Draft) *DraftDTO {
+	if draft == nil {
+		return nil
+	}
+	return &DraftDTO{LeadID: draft.LeadID, Text: draft.Text}
 }
 
 func toReplyDTO(r domain.Reply) ReplyDTO {
@@ -65,28 +83,11 @@ func toReplyDTO(r domain.Reply) ReplyDTO {
 			InputTokens:   r.Meter.InputTokens,
 			OutputTokens:  r.Meter.OutputTokens,
 			CachedTokens:  r.Meter.CachedTokens,
+			CacheCreation: r.Meter.CacheCreationTokens,
 			CostUSD:       r.Meter.CostUSD,
 			ElapsedMs:     r.Meter.Elapsed.Milliseconds(),
 		},
 	}
-	if r.Draft != nil {
-		dto.Draft = &DraftDTO{
-			LeadID: r.Draft.LeadID,
-			Text:   r.Draft.Text,
-		}
-	}
+	dto.Draft = toDraftDTO(r.Draft)
 	return dto
-}
-
-func toDomainEvents(in []EventDTO, now time.Time) []application.Event {
-	out := make([]application.Event, 0, len(in))
-	for _, e := range in {
-		out = append(out, application.Event{
-			Kind:    application.EventKind(e.Kind),
-			Subject: e.Subject,
-			Detail:  e.Detail,
-			At:      now,
-		})
-	}
-	return out
 }

@@ -8,6 +8,7 @@ import (
 )
 
 type TalkInput struct {
+	User    string
 	Message string
 	Lang    string
 }
@@ -16,6 +17,7 @@ type TalkOutput struct {
 	Reply    domain.Reply
 	Meter    domain.Meter
 	Fallback FallbackReason
+	Busy     bool
 }
 
 type Talk struct {
@@ -27,27 +29,23 @@ func NewTalk(harness *Harness) *Talk {
 }
 
 func (t *Talk) Execute(ctx context.Context, in TalkInput) TalkOutput {
-	msg := strings.TrimSpace(t.harness.redact(in.Message))
+	h := t.harness
+	msg := strings.TrimSpace(h.redact(in.Message))
 	if msg == "" {
 		var meter domain.Meter
-		return TalkOutput{
-			Reply:    t.harness.makeFallback(in.Lang, FallbackError, meter),
-			Meter:    meter,
-			Fallback: FallbackError,
-		}
+		return TalkOutput{Reply: h.makeFallback(in.Lang, FallbackError, meter), Meter: meter, Fallback: FallbackError}
 	}
+	if !h.acquire() {
+		return TalkOutput{Busy: true}
+	}
+	defer h.release()
+	h.transcript.add(in.User, Line{Role: LineOwner, Text: msg, At: h.clock.Now()})
 	messages := make([]domain.Turn, 0, 2)
-	if noteTurn, ok := t.harness.loadNotesTurn(ctx); ok {
+	if noteTurn, ok := h.loadNotesTurn(ctx); ok {
 		messages = append(messages, noteTurn)
 	}
-	messages = append(messages, domain.Turn{
-		Role:    domain.RoleUser,
-		Content: msg,
-	})
-	reply, meter, fb := t.harness.runLoop(ctx, in.Lang, messages)
-	return TalkOutput{
-		Reply:    reply,
-		Meter:    meter,
-		Fallback: fb,
-	}
+	messages = append(messages, domain.Turn{Role: domain.RoleUser, Content: msg})
+	reply, meter, fb := h.runLoop(WithUser(ctx, in.User), in.Lang, messages)
+	h.record(in.User, "talk", LineCompanion, reply, meter)
+	return TalkOutput{Reply: reply, Meter: meter, Fallback: fb}
 }

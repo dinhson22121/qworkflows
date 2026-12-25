@@ -53,24 +53,28 @@ func (s *FileNotesStore) Save(ctx context.Context, notes domain.Notes) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	dir := filepath.Dir(s.path)
+	clean := domain.NewNotes(notes.Text, time.Now())
+	return writePrivate(s.path, []byte(clean.Text))
+}
+
+func writePrivate(path string, data []byte) error {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, notesDirPerm); err != nil {
 		return err
 	}
-	if err := rejectSymlink(s.path); err != nil {
+	if err := rejectSymlink(path); err != nil {
 		return err
 	}
-	clean := domain.NewNotes(notes.Text, time.Now())
-	tmp, err := os.CreateTemp(dir, ".companion-notes-*")
+	tmp, err := os.CreateTemp(dir, ".companion-*")
 	if err != nil {
 		return err
 	}
 	tmpPath := tmp.Name()
-	if err := writeTempFile(tmp, tmpPath, []byte(clean.Text)); err != nil {
+	if err := writeTempFile(tmp, tmpPath, data); err != nil {
 		_ = os.Remove(tmpPath)
 		return err
 	}
-	return os.Rename(tmpPath, s.path)
+	return os.Rename(tmpPath, path)
 }
 
 func rejectSymlink(path string) error {
@@ -82,7 +86,7 @@ func rejectSymlink(path string) error {
 		return err
 	}
 	if info.Mode()&os.ModeSymlink != 0 || !info.Mode().IsRegular() {
-		return fmt.Errorf("refusing to write non-regular notes file")
+		return fmt.Errorf("refusing to write a non-regular companion file")
 	}
 	return nil
 }

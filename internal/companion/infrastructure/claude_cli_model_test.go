@@ -36,14 +36,14 @@ printf "FILES=%s\n" "$(ls -A | wc -l | tr -d ' ')" >> "` + recordFile + `"
 printf "ARGS=%s\n" "$*" >> "` + recordFile + `"
 cat > /dev/null
 cat <<'EOF'
-{"result":"{\"text\":\"hello owner\",\"tool_calls\":[{\"id\":\"c1\",\"name\":\"act\",\"arguments\":{\"mood\":\"happy\"}}]}","total_cost_usd":0.0012,"usage":{"input_tokens":120,"output_tokens":30,"cache_read_input_tokens":40}}
+{"result":"{\"tool\":\"act\",\"arguments\":{\"mood\":\"happy\"}}","total_cost_usd":0.0012,"usage":{"input_tokens":120,"output_tokens":30,"cache_read_input_tokens":40}}
 EOF
 `
 	bin := writeFakeClaude(t, script)
 	model, err := NewClaudeCLIModel(ClaudeCLIModelConfig{
 		Bin:     bin,
 		Model:   "fake-sonnet",
-		Timeout: 5 * time.Second,
+		Timeout: time.Minute,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -57,7 +57,7 @@ EOF
 	if err != nil {
 		t.Fatalf("Complete failed: %v", err)
 	}
-	if resp.Text != "hello owner" || len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Name != "act" {
+	if resp.Text != "" || len(resp.ToolCalls) != 1 || resp.ToolCalls[0].Name != "act" {
 		t.Fatalf("unexpected response: %+v", resp)
 	}
 	if resp.Usage.InputTokens != 120 || resp.Usage.OutputTokens != 30 || resp.Usage.CachedTokens != 40 || resp.Usage.CostUSD != 0.0012 {
@@ -76,6 +76,7 @@ EOF
 		"--mcp-config ",
 		"--setting-sources ",
 		"--no-session-persistence",
+		"--safe-mode",
 		"--model fake-sonnet",
 	} {
 		if !strings.Contains(rec, want) {

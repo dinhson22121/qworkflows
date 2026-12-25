@@ -55,3 +55,16 @@ func (l *DayLedger) Consume(tokens int64, now time.Time) {
 		l.used += tokens
 	}
 }
+
+type LedgerState struct {
+	Day  string
+	Used int64
+}
+
+func RestoreLedger(state LedgerState) DayLedger {
+	return DayLedger{day: state.Day, used: max(state.Used, 0)}
+}
+
+func (l *DayLedger) State() LedgerState {
+	return LedgerState{Day: l.day, Used: l.used}
+}

@@ -28,10 +28,12 @@ type Usage struct {
 	CachedTokens  int64
 	CostUSD       float64
 	Elapsed       time.Duration
+
+	CacheCreationTokens int64
 }
 
 func (u Usage) TotalTokens() int64 {
-	return max(u.InputTokens, 0) + max(u.OutputTokens, 0)
+	return max(u.InputTokens, 0) + max(u.CacheCreationTokens, 0) + max(u.CachedTokens, 0) + max(u.OutputTokens, 0)
 }
 
 type Meter struct {
@@ -42,6 +44,8 @@ type Meter struct {
 	CachedTokens  int64
 	CostUSD       float64
 	Elapsed       time.Duration
+
+	CacheCreationTokens int64
 }
 
 func (m *Meter) Add(u Usage) {
@@ -52,6 +56,7 @@ func (m *Meter) Add(u Usage) {
 	m.InputTokens += max(u.InputTokens, 0)
 	m.OutputTokens += max(u.OutputTokens, 0)
 	m.CachedTokens += max(u.CachedTokens, 0)
+	m.CacheCreationTokens += max(u.CacheCreationTokens, 0)
 	if u.CostUSD > 0 {
 		m.CostUSD += u.CostUSD
 	}
@@ -61,7 +66,7 @@ func (m *Meter) Add(u Usage) {
 }
 
 func (m Meter) TotalTokens() int64 {
-	return m.InputTokens + m.OutputTokens
+	return m.InputTokens + m.CacheCreationTokens + m.CachedTokens + m.OutputTokens
 }
 
 func (m Meter) Summary() string {

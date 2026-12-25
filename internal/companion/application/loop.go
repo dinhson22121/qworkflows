@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -19,7 +20,9 @@ type HarnessConfig struct {
 	Redactor    Redactor
 	Clock       Clock
 	Budget      domain.Budget
-	Fallback    FallbackFunc
+	Phrases     Phrases
+	Ledger      LedgerStore
+	Audit       AuditSink
 }
 
 type Harness struct {
@@ -29,33 +32,67 @@ type Harness struct {
 	redactor    Redactor
 	clock       Clock
 	budget      domain.Budget
-	ledger      domain.DayLedger
-	fallback    FallbackFunc
+	phrases     Phrases
+	store       LedgerStore
+	audit       AuditSink
+	transcript  transcript
+	turn        chan struct{}
 	mu          sync.Mutex
+	ledger      domain.DayLedger
 }
 
-func NewHarness(cfg HarnessConfig) *Harness {
+func NewHarness(cfg HarnessConfig) (*Harness, error) {
+	if cfg.Redactor == nil || cfg.Phrases == nil {
+		return nil, errors.New("companion needs a redactor and fallback phrases")
+	}
 	clk := cfg.Clock
 	if clk == nil {
 		clk = SystemClock{}
 	}
-	red := cfg.Redactor
-	if red == nil {
-		red = DefaultRedactor{}
-	}
-	fb := cfg.Fallback
-	if fb == nil {
-		fb = DefaultFallback
-	}
-	return &Harness{
+	h := &Harness{
 		model:       cfg.Model,
 		observatory: cfg.Observatory,
 		notes:       cfg.Notes,
-		redactor:    red,
+		redactor:    cfg.Redactor,
 		clock:       clk,
 		budget:      domain.NewBudget(cfg.Budget.DailyTokens),
-		fallback:    fb,
+		phrases:     cfg.Phrases,
+		store:       cfg.Ledger,
+		audit:       cfg.Audit,
+		turn:        make(chan struct{}, 1),
 	}
+	if cfg.Ledger != nil {
+		state, err := cfg.Ledger.Load(context.Background())
+		if err != nil {
+			return nil, fmt.Errorf("read companion token ledger: %w", err)
+		}
+		h.ledger = domain.RestoreLedger(state)
+	}
+	return h, nil
+}
+
+func (h *Harness) acquire() bool {
+	select {
+	case h.turn <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (h *Harness) release() {
+	<-h.turn
+}
+
+func (h *Harness) Wait() {
+	h.turn <- struct{}{}
+	h.release()
+}
+
+func (h *Harness) Used() int64 {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.ledger.Used(h.clock.Now())
 }
 
 func (h *Harness) RemainingTokens() int64 {
@@ -69,7 +106,7 @@ func (h *Harness) redact(text string) string {
 }
 
 func (h *Harness) makeFallback(lang string, reason FallbackReason, meter domain.Meter) domain.Reply {
-	rep := h.fallback(lang, reason)
+	rep := fallbackReply(h.phrases(lang, reason), reason)
 	rep.Fallback = true
 	rep.Meter = meter
 	return rep
@@ -92,39 +129,45 @@ func (h *Harness) runLoop(ctx context.Context, lang string, initialMessages []do
 		if ctx.Err() != nil {
 			return h.makeFallback(lang, FallbackTimeout, meter), meter, FallbackTimeout
 		}
-		req := ModelRequest{
+		resp, err := h.model.Complete(ctx, ModelRequest{
 			SystemPrompt: sysPrompt,
 			Messages:     messages,
 			Tools:        tools,
 			Meter:        h.formatMeter(meter),
+		})
+		if err == nil || resp.Usage.TotalTokens() > 0 {
+			meter.Add(resp.Usage)
+			if saveErr := h.consumeTokens(ctx, resp.Usage.TotalTokens()); saveErr != nil {
+				err = saveErr
+			}
 		}
-		resp, err := h.model.Complete(ctx, req)
 		if err != nil {
 			reason := classifyError(ctx, err)
 			return h.makeFallback(lang, reason, meter), meter, reason
 		}
-		meter.Add(resp.Usage)
-		h.consumeTokens(resp.Usage.TotalTokens())
-
 		if len(resp.ToolCalls) == 0 {
-			text := strings.TrimSpace(h.redact(resp.Text))
-			if text == "" {
-				return h.makeFallback(lang, FallbackError, meter), meter, FallbackError
-			}
-			rep := domain.NewReply(text, state.gesture, state.mood, state.draft)
-			rep.Meter = meter
-			return rep, meter, FallbackNone
+			return h.answer(lang, resp.Text, state, meter)
 		}
 		messages = append(messages, h.executeCalls(ctx, resp.ToolCalls, &state)...)
 	}
 	return h.makeFallback(lang, FallbackMaxSteps, meter), meter, FallbackMaxSteps
 }
 
+func (h *Harness) answer(lang, raw string, state loopState, meter domain.Meter) (domain.Reply, domain.Meter, FallbackReason) {
+	text := strings.TrimSpace(h.redact(raw))
+	if text == "" {
+		return h.makeFallback(lang, FallbackError, meter), meter, FallbackError
+	}
+	rep := domain.NewReply(text, state.gesture, state.mood, state.draft)
+	rep.Meter = meter
+	return rep, meter, FallbackNone
+}
+
 func (h *Harness) executeCalls(ctx context.Context, calls []ToolCall, state *loopState) []domain.Turn {
-	out := make([]domain.Turn, 0, len(calls))
+	out := make([]domain.Turn, 0, 2*len(calls))
 	for _, call := range calls {
 		result := h.executeTool(ctx, call, state)
-		out = append(out, domain.Turn{
+		out = append(out, domain.Turn{Role: domain.RoleAssistant, Content: h.redact(writtenCall(call))}, domain.Turn{
 			Role:       domain.RoleTool,
 			Content:    result,
 			ToolCallID: call.ID,
@@ -140,17 +183,32 @@ func (h *Harness) isBudgetExhausted() bool {
 	return h.ledger.Exhausted(h.budget, h.clock.Now())
 }
 
-func (h *Harness) consumeTokens(tokens int64) {
+func (h *Harness) consumeTokens(ctx context.Context, tokens int64) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.ledger.Consume(tokens, h.clock.Now())
+	if h.store == nil {
+		return nil
+	}
+	return h.store.Save(context.WithoutCancel(ctx), h.ledger.State())
+}
+
+func writtenCall(call ToolCall) string {
+	raw, err := json.Marshal(struct {
+		Tool      string          `json:"tool"`
+		Arguments json.RawMessage `json:"arguments"`
+	}{call.Name, call.Arguments})
+	if err != nil {
+		return call.Name
+	}
+	return string(raw)
 }
 
 func (h *Harness) formatMeter(meter domain.Meter) string {
 	h.mu.Lock()
 	rem := h.ledger.Remaining(h.budget, h.clock.Now())
 	h.mu.Unlock()
-	return fmt.Sprintf("%s remaining=%d", meter.Summary(), rem)
+	return fmt.Sprintf("%s tokens_left_today=%d", meter.Summary(), rem)
 }
 
 func (h *Harness) loadNotesTurn(ctx context.Context) (domain.Turn, bool) {
@@ -164,7 +222,7 @@ func (h *Harness) loadNotesTurn(ctx context.Context) (domain.Turn, bool) {
 	clean := domain.NewNotes(h.redact(n.Text), n.UpdatedAt)
 	return domain.Turn{
 		Role:    domain.RoleSystem,
-		Content: "Private notes:\n" + clean.Text,
+		Content: WrapUntrustedData("notes", clean.Text, domain.MaxNotesRunes),
 	}, true
 }
 

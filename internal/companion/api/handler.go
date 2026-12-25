@@ -1,83 +1,143 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
+	"io"
+	"log"
+	"mime"
 	"net/http"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dinhson22121/qworkflows/internal/companion/application"
 )
 
-const maxRequestBodyBytes = 16 * 1024
+const (
+	MaxMessageRunes = 2000
+	maxBodyBytes    = 16 * 1024
+	turnTimeout     = 60 * time.Second
+	writeMargin     = 5 * time.Second
+	mediaJSON       = "application/json"
 
-type Handler struct {
-	talk   *application.Talk
-	notice *application.Notice
+	codeOff         = "companion_off"
+	codeBusy        = "companion_busy"
+	codeInvalidJSON = "invalid_json"
+	codeUnsupported = "unsupported_media_type"
+	codeEmptyText   = "empty_text"
+	codeTextTooLong = "text_too_long"
+)
+
+type Deps struct {
+	Harness *application.Harness
+	Watcher *application.Watcher
+	UserOf  func(*http.Request) string
+	LangOf  func(*http.Request) string
+	Root    context.Context
 }
 
-func NewHandler(talk *application.Talk, notice *application.Notice) *Handler {
-	return &Handler{talk: talk, notice: notice}
+type handler struct {
+	deps Deps
 }
 
-func (h *Handler) HandleTalk(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+func Register(mux *http.ServeMux, deps Deps) {
+	if deps.UserOf == nil {
+		deps.UserOf = func(*http.Request) string { return "" }
+	}
+	if deps.LangOf == nil {
+		deps.LangOf = func(*http.Request) string { return "" }
+	}
+	if deps.Root == nil {
+		deps.Root = context.Background()
+	}
+	h := handler{deps: deps}
+	mux.HandleFunc("GET /api/companion", h.state)
+	mux.HandleFunc("POST /api/companion/talk", h.talk)
+}
+
+func (h handler) state(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	if h.deps.Harness == nil {
+		writeJSON(w, http.StatusOK, StateDTO{Lines: []LineDTO{}})
 		return
 	}
-	if h.talk == nil {
-		http.Error(w, "companion unavailable", http.StatusServiceUnavailable)
+	user := h.deps.UserOf(r)
+	if r.URL.Query().Get("watch") == "1" {
+		h.deps.Watcher.Seen(user, h.deps.LangOf(r))
+	}
+	writeJSON(w, http.StatusOK, toStateDTO(h.deps.Harness.Status(user)))
+}
+
+func (h handler) talk(w http.ResponseWriter, r *http.Request) {
+	if h.deps.Harness == nil {
+		writeError(w, http.StatusNotFound, codeOff)
 		return
 	}
-	var req TalkRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+	req, status, code := readTalk(w, r)
+	if code != "" {
+		writeError(w, status, code)
 		return
 	}
-	out := h.talk.Execute(r.Context(), application.TalkInput{
-		Message: req.Message,
-		Lang:    req.Lang,
-	})
+	ctx, cancel := h.turnContext(r.Context())
+	defer cancel()
+	deadline := time.Now().Add(turnTimeout + writeMargin)
+	if err := http.NewResponseController(w).SetWriteDeadline(deadline); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		log.Printf("companion write deadline: %v", err)
+	}
+	out := application.NewTalk(h.deps.Harness).Execute(ctx, application.TalkInput{User: h.deps.UserOf(r), Message: req.Message, Lang: h.deps.LangOf(r)})
+	if out.Busy {
+		writeError(w, http.StatusConflict, codeBusy)
+		return
+	}
 	writeJSON(w, http.StatusOK, toReplyDTO(out.Reply))
 }
 
-func (h *Handler) HandleNotice(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
+func (h handler) turnContext(request context.Context) (context.Context, context.CancelFunc) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(request), turnTimeout)
+	stop := context.AfterFunc(h.deps.Root, cancel)
+	return ctx, func() {
+		stop()
+		cancel()
 	}
-	if h.notice == nil {
-		http.Error(w, "companion unavailable", http.StatusServiceUnavailable)
-		return
-	}
-	var req NoticeRequest
-	if err := decodeJSON(w, r, &req); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
-		return
-	}
-	out := h.notice.Execute(r.Context(), application.NoticeInput{
-		Events: toDomainEvents(req.Events, time.Now()),
-		Lang:   req.Lang,
-	})
-	resp := NoticeResponse{
-		Suppressed: out.Suppressed,
-		EventCount: out.EventCount,
-	}
-	if !out.Suppressed {
-		dto := toReplyDTO(out.Reply)
-		resp.Reply = &dto
-	}
-	writeJSON(w, http.StatusOK, resp)
 }
 
-func decodeJSON(w http.ResponseWriter, r *http.Request, dst any) error {
-	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBodyBytes)
-	dec := json.NewDecoder(r.Body)
+func readTalk(w http.ResponseWriter, r *http.Request) (TalkRequest, int, string) {
+	var req TalkRequest
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if err != nil || mediaType != mediaJSON {
+		return req, http.StatusUnsupportedMediaType, codeUnsupported
+	}
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
 	dec.DisallowUnknownFields()
-	return dec.Decode(dst)
+	if err := dec.Decode(&req); err != nil {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			return req, http.StatusRequestEntityTooLarge, codeTextTooLong
+		}
+		return req, http.StatusBadRequest, codeInvalidJSON
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return req, http.StatusBadRequest, codeInvalidJSON
+	}
+	if strings.TrimSpace(req.Message) == "" {
+		return req, http.StatusBadRequest, codeEmptyText
+	}
+	if utf8.RuneCountInString(req.Message) > MaxMessageRunes {
+		return req, http.StatusRequestEntityTooLarge, codeTextTooLong
+	}
+	return req, http.StatusOK, ""
+}
+
+func writeError(w http.ResponseWriter, status int, code string) {
+	writeJSON(w, status, map[string]string{"error": code})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
-	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Content-Type", mediaJSON)
 	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(payload)
+	if err := json.NewEncoder(w).Encode(payload); err != nil {
+		log.Printf("companion response: %v", err)
+	}
 }

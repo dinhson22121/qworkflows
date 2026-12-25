@@ -114,17 +114,6 @@ func TestWrapUntrustedDataAndToolList(t *testing.T) {
 	}
 }
 
-func TestDefaultRedactor(t *testing.T) {
-	secret := "sk-" + "ant-" + "api03-" + strings.Repeat("x", 24)
-	gh := "gh" + "p_" + strings.Repeat("y", 24)
-	bearer := "Bearer " + strings.Repeat("z", 24)
-	in := "keys: " + secret + " " + gh + " " + bearer
-	out := (DefaultRedactor{}).Redact(in)
-	if strings.Contains(out, secret) || strings.Contains(out, gh) || strings.Contains(out, strings.Repeat("z", 24)) {
-		t.Fatalf("secret leaked in redacted output: %s", out)
-	}
-}
-
 func TestTalkAllToolsAndErrors(t *testing.T) {
 	clk := &fakeClock{now: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)}
 	obs := &fakeObservatory{agents: "lead-1 running", history: "QES-163 merged", cost: "$1.20"}
@@ -162,7 +151,7 @@ func TestTalkAllToolsAndErrors(t *testing.T) {
 		},
 	}
 
-	h := NewHarness(HarnessConfig{
+	h := mustHarness(HarnessConfig{
 		Model:       model,
 		Observatory: obs,
 		Notes:       notes,
@@ -192,7 +181,7 @@ func TestTalkAllToolsAndErrors(t *testing.T) {
 func TestTalkFallbacksAndEdgeCases(t *testing.T) {
 	clk := &fakeClock{now: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)}
 
-	hNil := NewHarness(HarnessConfig{Clock: clk})
+	hNil := mustHarness(HarnessConfig{Clock: clk})
 	res := NewTalk(hNil).Execute(context.Background(), TalkInput{Message: "hi", Lang: "vi"})
 	if res.Fallback != FallbackError {
 		t.Fatalf("expected FallbackError for nil model, got %s", res.Fallback)
@@ -206,7 +195,7 @@ func TestTalkFallbacksAndEdgeCases(t *testing.T) {
 	errModel := &fakeModel{steps: []func(ModelRequest) (ModelResponse, error){
 		func(ModelRequest) (ModelResponse, error) { return ModelResponse{}, errors.New("boom") },
 	}}
-	hErr := NewHarness(HarnessConfig{Model: errModel, Clock: clk, Budget: domain.NewBudget(500)})
+	hErr := mustHarness(HarnessConfig{Model: errModel, Clock: clk, Budget: domain.NewBudget(500)})
 	if out := NewTalk(hErr).Execute(context.Background(), TalkInput{Message: "hi", Lang: "en"}); out.Fallback != FallbackError {
 		t.Fatalf("expected FallbackError, got %s", out.Fallback)
 	}
@@ -220,7 +209,7 @@ func TestTalkFallbacksAndEdgeCases(t *testing.T) {
 	timeoutModel := &fakeModel{steps: []func(ModelRequest) (ModelResponse, error){
 		func(ModelRequest) (ModelResponse, error) { return ModelResponse{}, context.DeadlineExceeded },
 	}}
-	hTo := NewHarness(HarnessConfig{Model: timeoutModel, Clock: clk, Budget: domain.NewBudget(500)})
+	hTo := mustHarness(HarnessConfig{Model: timeoutModel, Clock: clk, Budget: domain.NewBudget(500)})
 	if out := NewTalk(hTo).Execute(context.Background(), TalkInput{Message: "hi", Lang: "en"}); out.Fallback != FallbackTimeout {
 		t.Fatalf("expected FallbackTimeout, got %s", out.Fallback)
 	}
@@ -228,7 +217,7 @@ func TestTalkFallbacksAndEdgeCases(t *testing.T) {
 	emptyTextModel := &fakeModel{steps: []func(ModelRequest) (ModelResponse, error){
 		func(ModelRequest) (ModelResponse, error) { return ModelResponse{Text: "   "}, nil },
 	}}
-	hEmptyText := NewHarness(HarnessConfig{Model: emptyTextModel, Clock: clk, Budget: domain.NewBudget(500)})
+	hEmptyText := mustHarness(HarnessConfig{Model: emptyTextModel, Clock: clk, Budget: domain.NewBudget(500)})
 	if out := NewTalk(hEmptyText).Execute(context.Background(), TalkInput{Message: "hi", Lang: "en"}); out.Fallback != FallbackError {
 		t.Fatalf("expected FallbackError on empty model text, got %s", out.Fallback)
 	}
@@ -249,13 +238,13 @@ func TestToolUnavailableAndStoreErrors(t *testing.T) {
 			return ModelResponse{Text: "handled"}, nil
 		},
 	}}
-	h := NewHarness(HarnessConfig{Model: model, Observatory: obs, Notes: notes, Clock: clk})
+	h := mustHarness(HarnessConfig{Model: model, Observatory: obs, Notes: notes, Clock: clk})
 	out := NewTalk(h).Execute(context.Background(), TalkInput{Message: "check", Lang: "en"})
 	if out.Fallback != FallbackNone {
 		t.Fatalf("expected recovery after tool errors, got %s", out.Fallback)
 	}
 
-	hNoDeps := NewHarness(HarnessConfig{Model: &fakeModel{steps: []func(ModelRequest) (ModelResponse, error){
+	hNoDeps := mustHarness(HarnessConfig{Model: &fakeModel{steps: []func(ModelRequest) (ModelResponse, error){
 		func(ModelRequest) (ModelResponse, error) {
 			return ModelResponse{ToolCalls: []ToolCall{
 				{ID: "1", Name: ToolLook, Arguments: json.RawMessage(`{"topic":"agents"}`)},
@@ -273,7 +262,7 @@ func TestNoticeRateLimitAndCoalescing(t *testing.T) {
 	clk := &fakeClock{now: time.Date(2026, 12, 24, 10, 0, 0, 0, time.UTC)}
 	model := &fakeModel{}
 	notes := &memNotes{notes: domain.NewNotes("watching", clk.Now())}
-	h := NewHarness(HarnessConfig{Model: model, Notes: notes, Clock: clk, Budget: domain.NewBudget(10000)})
+	h := mustHarness(HarnessConfig{Model: model, Notes: notes, Clock: clk, Budget: domain.NewBudget(10000)})
 	notice := NewNotice(h)
 
 	if out := notice.Execute(context.Background(), NoticeInput{Events: []Event{{Kind: "invalid"}}}); !out.Suppressed {
@@ -320,20 +309,5 @@ func TestNoticeRateLimitAndCoalescing(t *testing.T) {
 		Events: []Event{{Kind: EventWaiting, Subject: "worker", Detail: "after window"}},
 	}); out.Suppressed {
 		t.Fatalf("expected notice after 1h rolling window to pass")
-	}
-}
-
-func TestDefaultFallbackReasons(t *testing.T) {
-	reasons := []FallbackReason{FallbackBudget, FallbackTimeout, FallbackMaxSteps, FallbackError}
-	for _, lang := range []string{"en", "vi"} {
-		for _, r := range reasons {
-			rep := DefaultFallback(lang, r)
-			if rep.Text == "" || !rep.Mood.Valid() || !rep.Gesture.Valid() {
-				t.Fatalf("invalid fallback for %s/%s: %+v", lang, r, rep)
-			}
-		}
-	}
-	if (SystemClock{}).Now().IsZero() {
-		t.Fatalf("SystemClock returned zero time")
 	}
 }

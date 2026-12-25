@@ -52,6 +52,38 @@ type Redactor interface {
 	Redact(text string) string
 }
 
+type LedgerStore interface {
+	Load(ctx context.Context) (domain.LedgerState, error)
+	Save(ctx context.Context, state domain.LedgerState) error
+}
+
+type AuditSink interface {
+	Turn(user, kind string, meter domain.Meter)
+}
+
+type SignalSource interface {
+	Signals(ctx context.Context, user string) []Signal
+}
+
+type Signal struct {
+	Kind    EventKind
+	Key     string
+	Subject string
+	Detail  string
+	At      time.Time
+}
+
+type userKey struct{}
+
+func WithUser(ctx context.Context, user string) context.Context {
+	return context.WithValue(ctx, userKey{}, user)
+}
+
+func UserFrom(ctx context.Context) string {
+	user, _ := ctx.Value(userKey{}).(string)
+	return user
+}
+
 type Clock interface {
 	Now() time.Time
 }
@@ -72,7 +104,7 @@ const (
 	FallbackMaxSteps FallbackReason = "max_steps"
 )
 
-type FallbackFunc func(lang string, reason FallbackReason) domain.Reply
+type Phrases func(lang string, reason FallbackReason) string
 
 type EventKind string
 

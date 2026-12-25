@@ -27,6 +27,7 @@ type leadchatModule struct {
 	deps     leadchatapi.Deps
 	sessions *leadchatapp.Sessions
 	cancel   context.CancelFunc
+	audit    *leadchatinfra.FileAuditLog
 }
 
 func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher agentsapp.EventPublisher, renderer *web.Renderer, bundle *i18n.Bundle) (leadchatModule, error) {
@@ -60,7 +61,7 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher
 		Bundle:    bundle,
 		Now:       time.Now,
 	}
-	return leadchatModule{deps: deps, sessions: sessions, cancel: cancel}, nil
+	return leadchatModule{deps: deps, sessions: sessions, cancel: cancel, audit: audit}, nil
 }
 
 func (m leadchatModule) run(ctx context.Context) {

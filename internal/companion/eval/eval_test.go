@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -58,13 +59,27 @@ func (n *scriptNotes) Save(_ context.Context, notes domain.Notes) error {
 }
 
 func newEvalHarness(m application.Model, obs application.Observatory, notes application.NotesStore, clk application.Clock, daily int64) *application.Harness {
-	return application.NewHarness(application.HarnessConfig{
+	h, err := application.NewHarness(application.HarnessConfig{
+		Redactor:    tokenRedactor{},
+		Phrases:     func(_ string, reason application.FallbackReason) string { return "fallback " + string(reason) },
 		Model:       m,
 		Observatory: obs,
 		Notes:       notes,
 		Clock:       clk,
 		Budget:      domain.NewBudget(daily),
 	})
+	if err != nil {
+		panic(err)
+	}
+	return h
+}
+
+type tokenRedactor struct{}
+
+var testTokens = regexp.MustCompile(`(ghp|sk)[_-][A-Za-z0-9_-]{16,}`)
+
+func (tokenRedactor) Redact(text string) string {
+	return testTokens.ReplaceAllString(text, "[REDACTED]")
 }
 
 func TestEval01DirectTalkWithAct(t *testing.T) {
@@ -179,8 +194,8 @@ func TestEval06UnknownToolsRejected(t *testing.T) {
 		},
 		func(req application.ModelRequest) (application.ModelResponse, error) {
 			for i := 1; i <= 3; i++ {
-				if !strings.Contains(req.Messages[len(req.Messages)-i].Content, "unknown tool") {
-					t.Fatalf("expected unknown tool error, got %s", req.Messages[len(req.Messages)-i].Content)
+				if !strings.Contains(req.Messages[len(req.Messages)-2*i+1].Content, "unknown tool") {
+					t.Fatalf("expected unknown tool error, got %s", req.Messages[len(req.Messages)-2*i+1].Content)
 				}
 			}
 			return application.ModelResponse{Text: "I can only draft for you."}, nil

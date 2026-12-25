@@ -17,6 +17,7 @@ const (
 )
 
 type NoticeInput struct {
+	User   string
 	Events []Event
 	Lang   string
 }
@@ -44,20 +45,28 @@ func (n *Notice) Execute(ctx context.Context, in NoticeInput) NoticeOutput {
 	if len(valid) == 0 {
 		return NoticeOutput{Suppressed: true}
 	}
-	now := n.harness.clock.Now()
-	if !n.allowAndRecord(now) {
+	if !n.harness.acquire() {
+		return NoticeOutput{Suppressed: true, EventCount: len(valid)}
+	}
+	defer n.harness.release()
+	if n.harness.isBudgetExhausted() || !n.allowAndRecord(n.harness.clock.Now()) {
 		return NoticeOutput{Suppressed: true, EventCount: len(valid)}
 	}
 	messages := make([]domain.Turn, 0, 2)
 	if noteTurn, ok := n.harness.loadNotesTurn(ctx); ok {
 		messages = append(messages, noteTurn)
 	}
-	summary := n.formatEvents(valid)
+	summary := noticeRequest(in.Lang, len(valid)) + "\n" + n.formatEvents(valid)
 	messages = append(messages, domain.Turn{
 		Role:    domain.RoleUser,
 		Content: summary,
 	})
-	reply, meter, fb := n.harness.runLoop(ctx, in.Lang, messages)
+	reply, meter, fb := n.harness.runLoop(WithUser(ctx, in.User), in.Lang, messages)
+	if fb != FallbackNone {
+		n.harness.record(in.User, "notice", "", reply, meter)
+	} else {
+		n.harness.record(in.User, "notice", LineNotice, reply, meter)
+	}
 	return NoticeOutput{
 		Reply:      reply,
 		Meter:      meter,
@@ -90,7 +99,6 @@ func (n *Notice) allowAndRecord(now time.Time) bool {
 
 func (n *Notice) formatEvents(events []Event) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "Workspace events (%d) to summarize in one short notice:\n", len(events))
 	for _, ev := range events {
 		subj := n.harness.redact(strings.TrimSpace(ev.Subject))
 		detail := n.harness.redact(strings.TrimSpace(ev.Detail))
@@ -99,6 +107,13 @@ func (n *Notice) formatEvents(events []Event) string {
 		b.WriteByte('\n')
 	}
 	return WrapUntrustedData("workspace_events", b.String(), MaxLookRunes)
+}
+
+func noticeRequest(lang string, count int) string {
+	if normalizeLang(lang) == "vi" {
+		return fmt.Sprintf("Tóm tắt %d sự kiện dưới đây thành một thông báo ngắn cho chủ, bằng tiếng Việt.", count)
+	}
+	return fmt.Sprintf("Summarize the %d events below as one short notice for the owner, in English.", count)
 }
 
 func filterValidEvents(events []Event) []Event {

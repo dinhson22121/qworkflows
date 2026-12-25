@@ -61,7 +61,7 @@ func TestMeterAndBudgetRollover(t *testing.T) {
 	meter.Add(Usage{ContextTokens: 1000, InputTokens: 400, OutputTokens: 100, CachedTokens: 200, CostUSD: 0.01, Elapsed: 50 * time.Millisecond})
 	meter.Add(Usage{ContextTokens: 1500, InputTokens: 500, OutputTokens: 200, CachedTokens: 300, CostUSD: 0.02, Elapsed: 70 * time.Millisecond})
 
-	if meter.Steps != 2 || meter.TotalTokens() != 1200 || meter.ContextTokens != 1500 {
+	if meter.Steps != 2 || meter.TotalTokens() != 1700 || meter.ContextTokens != 1500 {
 		t.Fatalf("meter = %+v", meter)
 	}
 	if !strings.Contains(meter.Summary(), "steps=2") || !strings.Contains(meter.Summary(), "in=900") {
