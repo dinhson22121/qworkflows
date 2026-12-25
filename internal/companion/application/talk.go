@@ -14,6 +14,7 @@ type TalkInput struct {
 }
 
 type TalkOutput struct {
+	Question string
 	Reply    domain.Reply
 	Meter    domain.Meter
 	Fallback FallbackReason
@@ -48,5 +49,5 @@ func (t *Talk) Execute(ctx context.Context, in TalkInput) TalkOutput {
 	h.transcript.add(in.User, Line{Role: LineOwner, Text: msg, At: h.clock.Now()})
 	reply, meter, fb := h.runLoop(WithUser(ctx, in.User), in.Lang, messages)
 	h.record(in.User, "talk", LineCompanion, reply, meter)
-	return TalkOutput{Reply: reply, Meter: meter, Fallback: fb}
+	return TalkOutput{Question: msg, Reply: reply, Meter: meter, Fallback: fb}
 }

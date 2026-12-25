@@ -317,3 +317,27 @@ describe('the companion as a receiver', () => {
     assert.equal(h.nodes.status.textContent, 'companion_off');
   });
 });
+
+describe('round 10', () => {
+  test('neither link shows while the number of folders is unknown', (t) => {
+    const h = setup(t);
+    h.api.setLeads([]);
+    assert.deepEqual([h.nodes.empty.hidden, h.nodes.noprojects.hidden], [true, true]);
+  });
+
+  test('a kept draft gets its full height when the box appears', (t) => {
+    const h = setup(t, { stored: { qw_message_draft: 'one\ntwo\nthree\nfour' } });
+    h.nodes.input.scrollHeight = 70;
+    h.api.setLeads([lead('a')], 1);
+    assert.equal(h.nodes.input.style.height, '70px');
+  });
+
+  test('Sent goes away with the lead it belonged to', async (t) => {
+    const h = setup(t, { leads: [lead('a'), lead('bb')] });
+    h.type('hello');
+    await h.send();
+    assert.equal(h.nodes.chat.hidden, false);
+    h.api.setLeads([lead('bb')], 1);
+    assert.deepEqual([h.nodes.status.hidden, h.nodes.chat.hidden], [true, true]);
+  });
+});
