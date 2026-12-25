@@ -24,6 +24,7 @@ type tileView struct {
 	Label string
 	Value string
 	Title string
+	Note  string
 	Bar   *meterView
 }
 
@@ -70,7 +71,7 @@ func newReportView(page web.Page, ov application.Overview) reportView {
 
 func reportTiles(page web.Page, ov application.Overview) []tileView {
 	name := rangeName(page, ov.Days)
-	spend := tileView{Label: page.T("overview.v4.spend", name), Value: usageCostOf(page, ov.Total).text(page)}
+	spend := spendTile(page, page.T("overview.v4.spend", name), usageCostOf(page, ov.Total))
 	tokens := tileView{Label: page.T("overview.v4.tokens", name), Value: page.Compact(ov.Total.Tokens), Title: page.Num(ov.Total.Tokens)}
 	budget := ov.Budget
 	if budget.DailyUSD > 0 {
@@ -84,6 +85,13 @@ func reportTiles(page web.Page, ov application.Overview) []tileView {
 		burn.Value = page.T("overview.v4.burn_value", page.Compact(ov.BurnPerMinute))
 	}
 	return []tileView{spend, tokens, burn}
+}
+
+func spendTile(page web.Page, label string, cost usageCost) tileView {
+	if cost.Unpriced && cost.Money != "" {
+		return tileView{Label: label, Value: cost.Money, Note: page.T("overview.v4.plus_unpriced")}
+	}
+	return tileView{Label: label, Value: cost.text(page)}
 }
 
 func budgetMeter(page web.Page, limit string, percent int) *meterView {

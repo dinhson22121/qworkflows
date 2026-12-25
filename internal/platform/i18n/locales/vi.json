@@ -531,5 +531,6 @@
   "overview.v4.budget.failed": "Chưa lưu: không ghi được tệp.",
   "overview.v4.note.title": "Ngân sách ngày: đã chạm %d%%",
   "overview.v4.note.body": "Hôm nay đã dùng %s. Agent vẫn chạy tiếp; thông báo này không dừng gì cả.",
-  "overview.v4.note.of": "%s trên %s"
+  "overview.v4.note.of": "%s trên %s",
+  "overview.v4.plus_unpriced": "+ chưa có giá"
 }

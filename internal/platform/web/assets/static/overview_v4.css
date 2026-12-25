@@ -1,18 +1,16 @@
 :root {
-  --ov4-cost: #1f6fb2;
+  --ov4-cost: color-mix(in srgb, var(--fam-sonnet) 85%, var(--ink));
   --ov4-room-light: none;
   --ov4-room-dark: none;
   --ov4-room: var(--ov4-room-light);
 }
 
 :root[data-theme="dark"] {
-  --ov4-cost: #3f8fd4;
   --ov4-room: var(--ov4-room-dark);
 }
 
 @media (prefers-color-scheme: dark) {
   :root[data-theme="system"] {
-    --ov4-cost: #3f8fd4;
     --ov4-room: var(--ov4-room-dark);
   }
 }

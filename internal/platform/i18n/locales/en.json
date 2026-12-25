@@ -531,5 +531,6 @@
   "overview.v4.budget.failed": "Not saved: the file could not be written.",
   "overview.v4.note.title": "Daily budget: %d%% reached",
   "overview.v4.note.body": "%s used today. Agents keep running; this note stops nothing.",
-  "overview.v4.note.of": "%s of %s"
+  "overview.v4.note.of": "%s of %s",
+  "overview.v4.plus_unpriced": "+ unpriced"
 }

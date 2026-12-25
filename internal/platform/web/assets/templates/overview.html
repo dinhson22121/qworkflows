@@ -54,6 +54,7 @@
           <div class="ov4-tile">
             <span class="ov4-tile-label">{{.Label}}</span>
             <strong class="ov4-tile-value"{{if .Title}} title="{{.Title}}"{{end}}>{{.Value}}</strong>
+            {{if .Note}}<span class="ov4-tile-label">{{.Note}}</span>{{end}}
             {{with .Bar}}<div class="ov4-budget-bar">{{template "ov4-meter" .}}</div>{{end}}
           </div>
           {{end}}

@@ -63,6 +63,15 @@ func TestOverviewBubbleIsBuiltFromRealFigures(t *testing.T) {
 	mustContain(t, body, "Today: 811.2M tokens, $1482.50.", "1 agent at work on QES-163.", "Budget: within the limit.")
 }
 
+func TestOverviewSpendTileKeepsUnpricedOnItsOwnLine(t *testing.T) {
+	ov := richOverview()
+	ov.Total = overviewTally(100, 1.5, 40)
+
+	body := overviewPage(t, ov, "/", "en")
+
+	mustContain(t, body, ">$1.50</strong>", `<span class="ov4-tile-label">&#43; unpriced</span>`)
+}
+
 func TestOverviewAsksForTheRangeInTheAddress(t *testing.T) {
 	for target, days := range map[string]int{"/": 1, "/?range=today": 1, "/?range=7d": 7, "/?range=30d": 30, "/?range=nonsense": 1} {
 		fake := &fakeOverview{overview: richOverview()}
