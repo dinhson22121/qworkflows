@@ -14,5 +14,7 @@ func (h handler) overview(w http.ResponseWriter, r *http.Request) {
 		waitingLeads = h.deps.Leads.WaitingLeads(r)
 	}
 	overview := h.deps.Overview.Execute(now)
-	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, newOverviewView(page, overview, waitingLeads, now))
+	view := newOverviewView(page, overview, waitingLeads, now)
+	view.Companion.Character = h.deps.Character
+	h.deps.Renderer.Render(w, http.StatusOK, overviewTemplate, view)
 }

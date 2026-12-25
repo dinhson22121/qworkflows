@@ -250,3 +250,37 @@ describe('companion3d small and hidden stages', () => {
     assert.ok(Math.abs(visibleH - 0.65 / (1 - 80 / 300 - 58 / 300)) < 0.005);
   });
 });
+
+describe('companion3d warm up before the first frame', () => {
+  const texture = (name) => ({ isTexture: true, name });
+
+  function scene(...materials) {
+    return { traverse(visit) { materials.forEach((material) => visit({ material })); } };
+  }
+
+  function fakeRenderer(log) {
+    return {
+      initTexture: (t) => log.push(t.name),
+      compileAsync: async () => log.push('compile'),
+    };
+  }
+
+  test('uploads every texture once, one per turn, then compiles', async () => {
+    const log = [];
+    const shared = texture('a');
+    const graph = scene({ map: shared, uniforms: { shade: { value: texture('b') }, none: { value: null } } }, [{ map: shared }]);
+
+    await companion3d.warmUp({ renderer: fakeRenderer(log), scene: graph, camera: {}, pause: async () => log.push('pause'), stop: () => false });
+
+    assert.deepEqual(log, ['a', 'pause', 'b', 'pause', 'compile']);
+  });
+
+  test('stops when the card is gone', async () => {
+    const log = [];
+    let disposed = false;
+
+    await companion3d.warmUp({ renderer: fakeRenderer(log), scene: scene({ map: texture('a'), normalMap: texture('b') }), camera: {}, pause: async () => { disposed = true; }, stop: () => disposed });
+
+    assert.deepEqual(log, ['a']);
+  });
+});

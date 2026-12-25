@@ -19,7 +19,7 @@ const (
 	liveScript        = "live.js"
 )
 
-var overviewScripts = []string{"session.js", "patch.js", "live.js", "companion-motion.js", "companion-pose.js", "companion-clips.js", "companion-director.js", "companion3d.js", "companion.js"}
+var overviewScripts = []string{"session.js", "patch.js", "live.js", "companion-motion.js", "companion-pose.js", "companion-clips.js", "companion-director.js", "companion-reach.js", "companion3d.js", "companion.js"}
 
 type OverviewUseCase interface {
 	Execute(now time.Time) application.Overview
@@ -40,6 +40,8 @@ type Deps struct {
 	Renderer *web.Renderer
 	Bundle   *i18n.Bundle
 	Now      func() time.Time
+
+	Character CompanionCharacter
 }
 
 type handler struct {

@@ -476,3 +476,16 @@ func TestFromEnvCompanionAgentSettings(t *testing.T) {
 		}
 	}
 }
+
+func TestCompanionVRMSettingIsTrimmedAndEmptyByDefault(t *testing.T) {
+	def, err := FromEnv(envFrom(withEnv(map[string]string{})), "/home/dev")
+	if err != nil || def.CompanionVRM != "" {
+		t.Fatalf("default = %q, %v", def.CompanionVRM, err)
+	}
+
+	set, err := FromEnv(envFrom(withEnv(map[string]string{"QW_COMPANION_VRM": " /models/own.vrm "})), "/home/dev")
+
+	if err != nil || set.CompanionVRM != "/models/own.vrm" {
+		t.Fatalf("set = %q, %v", set.CompanionVRM, err)
+	}
+}

@@ -2,7 +2,7 @@
   'use strict';
 
   const pose = root.QWCompanionPose ?? require('./companion-pose.js');
-  const { BASE, PRIORITY, CLIPS } = root.QWCompanionClips ?? require('./companion-clips.js');
+  const { BASE, PRIORITY, CLIPS, REACHES } = root.QWCompanionClips ?? require('./companion-clips.js');
 
   const WORK_CLIPS = Object.freeze({
     running: 'typing', testing: 'typing', building: 'typing', versioning: 'typing', editing: 'typing', tool: 'typing',
@@ -34,7 +34,11 @@
     for (const [name, euler] of Object.entries(BASE)) {
       bones[name] = pose.quatFromEuler(key.bones?.[name] ?? euler);
     }
-    return { at: key.at, bones, face: { ...FACE, ...key.face }, gaze: key.gaze ?? NO_GAZE, root: key.root ?? NO_GAZE };
+    const reach = {};
+    for (const [anchor, upperArm] of Object.entries(REACHES)) {
+      reach[anchor] = key.bones?.rightUpperArm === upperArm ? 1 : 0;
+    }
+    return { at: key.at, bones, reach, face: { ...FACE, ...key.face }, gaze: key.gaze ?? NO_GAZE, root: key.root ?? NO_GAZE };
   }
 
   const compiled = new Map();
@@ -56,7 +60,11 @@
     for (const name of Object.keys(to.face)) {
       face[name] = from.face[name] + (to.face[name] - from.face[name]) * weight;
     }
-    return { bones, face, gaze: mix(from.gaze, to.gaze, weight), root: mix(from.root, to.root, weight) };
+    const reach = {};
+    for (const name of Object.keys(to.reach)) {
+      reach[name] = from.reach[name] + (to.reach[name] - from.reach[name]) * weight;
+    }
+    return { bones, reach, face, gaze: mix(from.gaze, to.gaze, weight), root: mix(from.root, to.root, weight) };
   }
 
   function sampleClip(name, timeSec) {
