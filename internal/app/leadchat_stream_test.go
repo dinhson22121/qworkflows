@@ -20,7 +20,7 @@ const (
 	streamYAMLSecret    = "hunter " + "two"
 	streamPEMBody       = "MIIEpAIBAAKCAQEA0" + "synthetic"
 	streamOptionValue   = "corgi-" + "battery-staple"
-	streamQuietWindow   = 300 * time.Millisecond
+	streamEndMarker     = "end-of-test-stream"
 	streamCurlSecret    = "Curl" + "Pass" + "99x"
 	streamDockerSecret  = "Docker" + "Pass" + "123456"
 	streamSessionSecret = "Xk9fQ2mZr7Lp4Wd8"
@@ -70,21 +70,6 @@ func splitIntoPieces(text string, size int) []string {
 	return pieces
 }
 
-func drainStream(live <-chan leadchatdomain.ChatEvent, initial []leadchatdomain.ChatEvent) []leadchatdomain.ChatEvent {
-	events := append([]leadchatdomain.ChatEvent(nil), initial...)
-	for {
-		select {
-		case ev, ok := <-live:
-			if !ok {
-				return events
-			}
-			events = append(events, ev)
-		case <-time.After(streamQuietWindow):
-			return events
-		}
-	}
-}
-
 func joinedDeltas(events []leadchatdomain.ChatEvent) string {
 	var out strings.Builder
 	for _, ev := range events {
@@ -107,6 +92,11 @@ func newStreamSessions(t *testing.T, proc *streamProcess) *leadchatapp.Sessions 
 
 func streamedEvents(t *testing.T, text string, size int) []leadchatdomain.ChatEvent {
 	t.Helper()
+	return streamPieces(t, splitIntoPieces(text, size))
+}
+
+func streamPieces(t *testing.T, pieces []string) []leadchatdomain.ChatEvent {
+	t.Helper()
 	proc := &streamProcess{events: make(chan leadchatapp.ProcessEvent, 4096)}
 	sessions := newStreamSessions(t, proc)
 	info, err := leadchatapp.StartLead{Sessions: sessions}.Execute(context.Background(), streamUser, streamProject, "sonnet")
@@ -119,11 +109,25 @@ func streamedEvents(t *testing.T, text string, size int) []leadchatdomain.ChatEv
 	}
 	t.Cleanup(sub.Cancel)
 	proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcInit, SessionID: "cli-1"}
-	for _, piece := range splitIntoPieces(text, size) {
+	for _, piece := range pieces {
 		proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcTextDelta, Text: piece}
 	}
 	proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcResult}
-	return drainStream(sub.Live, sub.Replay)
+	proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcWarning, Text: streamEndMarker}
+	return eventsUntilEnd(t, sub.Replay, sub.Live)
+}
+
+func eventsUntilEnd(t *testing.T, replay []leadchatdomain.ChatEvent, live <-chan leadchatdomain.ChatEvent) []leadchatdomain.ChatEvent {
+	t.Helper()
+	events := append([]leadchatdomain.ChatEvent(nil), replay...)
+	for ev := range live {
+		events = append(events, ev)
+		if ev.Kind == leadchatdomain.EventStatus && ev.Text == streamEndMarker {
+			return events
+		}
+	}
+	t.Fatalf("the subscription closed before the end of the stream, after %d events", len(events))
+	return nil
 }
 
 func assertNoSecretInEvents(t *testing.T, events []leadchatdomain.ChatEvent, secrets []string) {

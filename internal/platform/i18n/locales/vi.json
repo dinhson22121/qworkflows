@@ -469,5 +469,9 @@
   "chat.context.toggle": "Ngữ cảnh",
   "chat.open_workspace": "Mở trong Workspace ↗",
   "chat.threads.more": "Xem thêm (%d)",
-  "chat.page.lead_project_title": "Lead · %s"
+  "chat.page.lead_project_title": "Lead · %s",
+  "companion.fallback.budget": "Đã hết hạn mức token hôm nay; mình nghỉ đến ngày mai nhé.",
+  "companion.fallback.timeout": "Mình đang phản hồi hơi chậm; bạn thử lại sau chút nhé.",
+  "companion.fallback.max_steps": "Mình chưa tổng hợp kịp; bạn xem trực tiếp Workspace nhé.",
+  "companion.fallback.error": "Mình đang trực và theo dõi Workspace."
 }
