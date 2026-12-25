@@ -480,5 +480,9 @@
   "chat.context.toggle": "Context",
   "chat.open_workspace": "Open in Workspace ↗",
   "chat.threads.more": "Show more (%d)",
-  "chat.page.lead_project_title": "Lead · %s"
+  "chat.page.lead_project_title": "Lead · %s",
+  "companion.fallback.budget": "Daily token budget reached; resting until tomorrow.",
+  "companion.fallback.timeout": "Taking too long to think right now; please try again.",
+  "companion.fallback.max_steps": "I could not wrap that up in time; please check the workspace.",
+  "companion.fallback.error": "I am standing by and watching the workspace."
 }

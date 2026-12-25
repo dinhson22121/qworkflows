@@ -8,6 +8,7 @@ import (
 	"time"
 
 	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
+	companionapi "github.com/dinhson22121/qworkflows/internal/companion/api"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
 	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
@@ -76,6 +77,10 @@ func New(cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	companion, err := newCompanionModule(cfg, agents.list, chat, bundle)
+	if err != nil {
+		return nil, err
+	}
 	chat.deps.Companion = newCompanionCard(cfg, agents.list, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
@@ -84,9 +89,10 @@ func New(cfg config.Config) (*App, error) {
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
+	companionapi.Register(mux, companion.deps)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler, cfg.SecureCookies())
-	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, chat.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, chat.run, companion.run}}, nil
 }
