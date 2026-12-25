@@ -87,13 +87,13 @@ func (a *Agent) Snapshot() AgentSnapshot {
 	if len(a.usageByMessage) > 0 {
 		snap.UsageByMessage = make(map[string]MessageUsageSnapshot, len(a.usageByMessage))
 		for id, rec := range a.usageByMessage {
-			snap.UsageByMessage[id] = MessageUsageSnapshot{Model: rec.Model, Usage: rec.Usage, Fast: rec.Fast, At: rec.At}
+			snap.UsageByMessage[id] = MessageUsageSnapshot(rec)
 		}
 	}
 	if len(a.unkeyedUsage) > 0 {
 		snap.UnkeyedUsage = make([]MessageUsageSnapshot, len(a.unkeyedUsage))
 		for i, rec := range a.unkeyedUsage {
-			snap.UnkeyedUsage[i] = MessageUsageSnapshot{Model: rec.Model, Usage: rec.Usage, Fast: rec.Fast, At: rec.At}
+			snap.UnkeyedUsage[i] = MessageUsageSnapshot(rec)
 		}
 	}
 	if len(a.pending) > 0 {
@@ -141,11 +141,11 @@ func RestoreAgent(s AgentSnapshot) *Agent {
 		requestSaysEnough: s.RequestSaysEnough,
 	}
 	for id, rec := range s.UsageByMessage {
-		a.usageByMessage[id] = messageUsage{Model: rec.Model, Usage: rec.Usage, Fast: rec.Fast, At: rec.At}
+		a.usageByMessage[id] = messageUsage(rec)
 		a.Tokens[rec.Model] = a.Tokens[rec.Model].Add(rec.Usage)
 	}
 	for _, rec := range s.UnkeyedUsage {
-		a.unkeyedUsage = append(a.unkeyedUsage, messageUsage{Model: rec.Model, Usage: rec.Usage, Fast: rec.Fast, At: rec.At})
+		a.unkeyedUsage = append(a.unkeyedUsage, messageUsage(rec))
 		a.Tokens[rec.Model] = a.Tokens[rec.Model].Add(rec.Usage)
 	}
 	for _, p := range s.Pending {
