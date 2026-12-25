@@ -30,10 +30,7 @@ Commands:
   version     print the version
   help        print this text
 
-Companion agent (off by default, settings file or environment):
-  QW_COMPANION_AGENT         true turns it on
-  QW_COMPANION_MODEL         required when on, for example claude-haiku-5-5
-  QW_COMPANION_DAILY_TOKENS  tokens per local day, default 200000
+Companion:
   QW_COMPANION_VRM           absolute path of your own VRM 1.0 character, up to 100 MB
 `
 )

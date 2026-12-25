@@ -77,10 +77,6 @@ func New(cfg config.Config) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	companion, err := newCompanionModule(cfg, agents.list, chat, bundle)
-	if err != nil {
-		return nil, err
-	}
 	character, look := newCompanionCharacter(cfg)
 	card := newCompanionCard(cfg, agents.list, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
 	card.character = look
@@ -96,11 +92,10 @@ func New(cfg config.Config) (*App, error) {
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
-	companionapi.Register(mux, companion.deps)
 	companionapi.RegisterCharacter(mux, character)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler, cfg.SecureCookies())
-	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, chat.run, companion.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, chat.run}}, nil
 }
