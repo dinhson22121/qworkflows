@@ -28,6 +28,7 @@ type MeterDTO struct {
 }
 
 type ReplyDTO struct {
+	Question string    `json:"question"`
 	Text     string    `json:"text"`
 	Gesture  string    `json:"gesture"`
 	Mood     string    `json:"mood"`

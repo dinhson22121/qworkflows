@@ -42,6 +42,7 @@
       <button type="submit" class="qw-nav-btn hist-apply-btn">{{call .T "history.filter.apply"}}</button>
       {{if .HasFilters}}<a class="hist-clear-link" href="/history">{{call .T "history.filter.clear"}}</a>{{end}}
     </div>
+    {{if .Day}}<p class="hist-day-note">{{call .T "history.day_note"}}</p>{{end}}
   </form>
 
   <svg class="hist-sprite" aria-hidden="true">

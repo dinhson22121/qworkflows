@@ -118,7 +118,7 @@ describe('talking to her', () => {
     await flush();
     const done = h.her().send('how many?');
     await flush();
-    assert.deepEqual([h.nodes.bubble.hidden, h.nodes.question.textContent, h.nodes.quiet.hidden, h.her().blocked], [false, 'how many?', false, 'companion_busy']);
+    assert.deepEqual([h.nodes.bubble.hidden, h.nodes.question.hidden, h.nodes.question.textContent, h.nodes.quiet.hidden, h.her().blocked], [false, true, '', false, 'companion_busy']);
     assert.deepEqual(h.events.at(-1), ['qw:companion-gesture', { gesture: 'think', mood: 'focused' }]);
     release(answer());
     await done;
@@ -302,5 +302,14 @@ describe('conversation and drafts', () => {
     const again = setup(t, { states: [state({ lines })], store });
     await flush();
     assert.deepEqual([h.nodes.draft.hidden, again.nodes.draft.hidden], [true, true]);
+  });
+});
+
+describe('the question in the bubble', () => {
+  test('is the one the server kept, never the typed one', async (t) => {
+    const h = setup(t, { reply: { status: 200, body: { question: 'check [REDACTED]', text: 'No.', gesture: 'nod', mood: 'happy' } } });
+    await flush();
+    await h.her().send('check typed-value');
+    assert.deepEqual([h.nodes.question.hidden, h.nodes.question.textContent], [false, 'check [REDACTED]']);
   });
 });

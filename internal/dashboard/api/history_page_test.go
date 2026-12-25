@@ -251,3 +251,16 @@ func TestHistoryDayFilterStaysInTheFormAndTheExportLink(t *testing.T) {
 	}
 	expect(t, rec.Body.String(), `name="day" value="2026-12-25"`, `href="/history/export.csv?day=2026-12-25"`, `class="hist-clear-link"`)
 }
+
+func TestHistoryOfADaySaysTheFiguresAreForThatDayOnly(t *testing.T) {
+	for lang, note := range map[string]string{"en": "Tokens and cost are for this day only.", "vi": "Token và chi phí chỉ tính riêng ngày này."} {
+		scoped := &fakeHistory{page: application.HistoryPage{Filter: application.HistoryFilter{Day: "2026-12-25", Limit: 50}}}
+		handler := newHistoryHandler(t, &fakeHistory{})
+		with := get(t, newHistoryHandler(t, scoped), "/history?day=2026-12-25", map[string]string{"Accept-Language": lang}).Body.String()
+		without := get(t, handler, "/history", map[string]string{"Accept-Language": lang}).Body.String()
+
+		if !strings.Contains(with, note) || strings.Contains(without, note) {
+			t.Errorf("%s: note = %v without day = %v", lang, strings.Contains(with, note), strings.Contains(without, note))
+		}
+	}
+}

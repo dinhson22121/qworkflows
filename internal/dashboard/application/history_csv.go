@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	"unicode"
+
+	"github.com/dinhson22121/qworkflows/internal/dashboard/domain"
 )
 
 var historyCSVHeader = []string{
@@ -51,7 +53,7 @@ func isIgnoredCSVLead(r rune) bool {
 const utf8BOM = "\xEF\xBB\xBF"
 
 func (b BuildHistory) ExportCSV(w io.Writer, raw HistoryFilter, now time.Time) error {
-	all := b.Agents.Execute(now)
+	all := onDay(b.Agents.Execute(now), domain.ValidDay(raw.Day))
 	buckets := groupHistoryAgents(all)
 	filter := normalizeHistoryFilter(raw, collectHistoryOptions(all, buckets))
 	filtering := hasActiveHistoryFilter(filter)

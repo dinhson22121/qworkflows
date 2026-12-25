@@ -147,7 +147,7 @@ type BuildHistory struct {
 }
 
 func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
-	all := b.Agents.Execute(now)
+	all := onDay(b.Agents.Execute(now), domain.ValidDay(raw.Day))
 	buckets := groupHistoryAgents(all)
 	opts := collectHistoryOptions(all, buckets)
 	filter := normalizeHistoryFilter(raw, opts)
@@ -176,6 +176,22 @@ func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 		Sources:       opts.sources,
 		Projects:      opts.projects,
 	}
+}
+
+func onDay(all []agentsapp.Summary, day string) []agentsapp.Summary {
+	if day == "" {
+		return all
+	}
+	scoped := slices.Clone(all)
+	for i := range scoped {
+		scoped[i].Usage = scoped[i].UsageByDay[day]
+		var total agentsapp.TokenUsage
+		for _, usage := range scoped[i].Usage {
+			total = total.Add(usage)
+		}
+		scoped[i].Tokens = total
+	}
+	return scoped
 }
 
 func collectHistoryOptions(all []agentsapp.Summary, buckets []historyBucket) historyOptions {
