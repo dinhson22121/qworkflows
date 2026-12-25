@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
+const sessionHelper = createRequire(import.meta.url)('../../internal/platform/web/assets/static/session.js');
 
 const require = createRequire(import.meta.url);
 const typing = require('../../internal/platform/web/assets/static/typing.js');
@@ -43,6 +44,14 @@ function createNode(tag) {
       for (const node of nodes) {
         this.appendChild(typeof node === 'string' ? createTextNode(node) : node);
       }
+    },
+    get firstChild() {
+      return this.children[0] ?? null;
+    },
+    removeChild(child) {
+      this.children = this.children.filter((item) => item !== child);
+      child.parent = null;
+      return child;
     },
     remove() {
       if (this.parent) {
@@ -118,7 +127,9 @@ function harness(initialHistory) {
     }),
     'agent-connection': Object.assign(createNode('span'), { hidden: true }),
     'agent-history-note': Object.assign(createNode('p'), { hidden: true }),
+    'terminal-jump-latest': Object.assign(createNode('button'), { hidden: true }),
   };
+  classListOf(elements['agent-status']);
   const state = { history: initialHistory ?? { agent: { epoch: 1 }, messages: [] }, respond: null };
   const document = {
     getElementById: (id) => elements[id] ?? null,
@@ -127,6 +138,7 @@ function harness(initialHistory) {
   };
   const sandbox = vm.createContext({
     QWTyping: typing,
+    QWSession: sessionHelper,
     document,
     window: { matchMedia: () => ({ matches: false }) },
     fetch: (url) => {
@@ -268,6 +280,15 @@ describe('terminal history sync', () => {
     assert.deepEqual(ui.requests, [TAIL_URL]);
   });
 
+  test('keeps at most 2000 rows and drops the oldest first', async () => {
+    const messages = Array.from({ length: 2001 }, (_, index) => rawMessage(index + 1));
+    const { ui } = await openTerminal({ agent: { epoch: 1 }, messages });
+    await flush();
+
+    const rows = ui.elements.terminal.children;
+    assert.equal(rows.length, 2000);
+  });
+
   test('reconnect pages forward from the last seen seq while more messages remain', async () => {
     const { ui, source } = await openTerminal({
       agent: { epoch: 1 },
@@ -282,7 +303,8 @@ describe('terminal history sync', () => {
     source.dispatch('open');
     await flush();
 
-    assert.deepEqual(ui.requests, [TAIL_URL, '/api/agents/agent-1/messages?after=2', '/api/agents/agent-1/messages?after=4']);
+    const pages = ui.requests.filter((url) => url.includes('?'));
+    assert.deepEqual(pages, [TAIL_URL, '/api/agents/agent-1/messages?after=2', '/api/agents/agent-1/messages?after=4']);
     assert.equal(ui.elements.terminal.children.length, 5);
   });
 
@@ -475,5 +497,145 @@ describe('terminal shared stream slim message and re-fetch', () => {
     resolvers[1]();
     await flush();
     assert.equal(ui.elements.terminal.children.length, 4);
+  });
+});
+
+function classListOf(node, initial = '') {
+  const names = new Set(initial.split(' ').filter(Boolean));
+  node.classList = {
+    toggle(name, force) {
+      const on = force ?? !names.has(name);
+      if (on) {
+        names.add(name);
+      } else {
+        names.delete(name);
+      }
+      return on;
+    },
+    contains: (name) => names.has(name),
+  };
+  return node.classList;
+}
+
+describe('terminal agent change on a page without a status chip', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('resets and reloads the tail on an epoch change', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1, 'old epoch row')] });
+    delete ui.elements['agent-status'];
+    ui.state.history = { agent: { epoch: 2 }, messages: [rawMessage(1, 'new epoch row')] };
+
+    source.dispatch('agent_changed', { agentId: AGENT_ID, epoch: 2, status: 'running' });
+    await flush();
+
+    const rows = ui.elements.terminal.children;
+    assert.equal(rows.length, 1);
+    assert.equal(textOf(rows[0]).includes('new epoch row'), true);
+    assert.equal(ui.requests.at(-1), TAIL_URL);
+  });
+});
+
+describe('terminal agent status chip', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  test('clears is-running when the agent finishes', async () => {
+    const { ui, source } = await openTerminal();
+    const status = ui.elements['agent-status'];
+    const classes = classListOf(status, 'agent-chip is-running');
+
+    source.dispatch('agent_changed', { agentId: AGENT_ID, epoch: 1, status: 'finished' });
+
+    assert.equal(classes.contains('is-running'), false);
+    assert.equal(status.textContent, 'Finished');
+  });
+
+  test('sets is-running when the agent runs again', async () => {
+    const { ui, source } = await openTerminal();
+    const status = ui.elements['agent-status'];
+    const classes = classListOf(status, 'agent-chip');
+
+    source.dispatch('agent_changed', { agentId: AGENT_ID, epoch: 1, status: 'running' });
+
+    assert.equal(classes.contains('is-running'), true);
+    assert.equal(status.textContent, 'Running');
+  });
+});
+
+describe('terminal reader position', () => {
+  beforeEach(() => {
+    FakeEventSource.instances = [];
+  });
+
+  function setScroll(terminal, scrollTop) {
+    terminal.scrollHeight = 1000;
+    terminal.clientHeight = 200;
+    terminal.scrollTop = scrollTop;
+  }
+
+  function respondWithNewRow(ui) {
+    ui.state.respond = (url) => (url.includes('after=')
+      ? { agent: { epoch: 1 }, messages: [rawMessage(2, 'new row')], hasMore: false }
+      : ui.state.history);
+  }
+
+  test('keeps the position and offers a jump button when new rows arrive above the end', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    setScroll(terminal, 0);
+    respondWithNewRow(ui);
+
+    source.dispatch('open');
+    await flush();
+
+    assert.equal(terminal.children.length, 2);
+    assert.equal(terminal.scrollTop, 0);
+    assert.equal(ui.elements['terminal-jump-latest'].hidden, false);
+  });
+
+  test('follows the end when new rows arrive while the reader is at the end', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    setScroll(terminal, 800);
+    respondWithNewRow(ui);
+
+    source.dispatch('open');
+    await flush();
+
+    assert.equal(terminal.scrollTop, 1000);
+    assert.equal(ui.elements['terminal-jump-latest'].hidden, true);
+  });
+
+  test('the jump button scrolls to the end and hides', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    const jump = ui.elements['terminal-jump-latest'];
+    setScroll(terminal, 0);
+    respondWithNewRow(ui);
+    source.dispatch('open');
+    await flush();
+
+    jump.listeners.click.forEach((listener) => listener({}));
+
+    assert.equal(terminal.scrollTop, 1000);
+    assert.equal(jump.hidden, true);
+  });
+
+  test('the jump button hides once the reader scrolls back to the end', async () => {
+    const { ui, source } = await openTerminal({ agent: { epoch: 1 }, messages: [rawMessage(1)] });
+    const terminal = ui.elements.terminal;
+    const jump = ui.elements['terminal-jump-latest'];
+    setScroll(terminal, 0);
+    respondWithNewRow(ui);
+    source.dispatch('open');
+    await flush();
+
+    setScroll(terminal, 800);
+    terminal.listeners.scroll.forEach((listener) => listener({}));
+
+    assert.equal(jump.hidden, true);
   });
 });

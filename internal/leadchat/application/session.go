@@ -46,8 +46,11 @@ type session struct {
 	seq              int64
 	held             string
 	openPem          string
+	line             CommandLine
 	forcedAttemptLen int
 	events           []domain.ChatEvent
+	evictedThrough   int64
+	partial          partialStream
 	title            string
 	pending          map[string]*permissionRequest
 	seenRequests     map[string]struct{}
@@ -146,8 +149,18 @@ func (sess *session) markStopped() (Process, []*permissionRequest, bool) {
 		sess.emitLocked(domain.ChatEvent{Kind: domain.EventPermissionDecided, RequestID: req.id, Decision: string(domain.AuditCancelled)})
 	}
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: string(domain.StateStopped)})
-	sess.closeSubscribersLocked()
+	sess.endSubscribersLocked()
 	return sess.proc, claimed, true
+}
+
+func (sess *session) endSubscribersLocked() {
+	for sub := range sess.subs {
+		select {
+		case sub.ch <- domain.ChatEvent{Kind: domain.EventEnd}:
+		default:
+		}
+	}
+	sess.closeSubscribersLocked()
 }
 
 func (sess *session) closeSubscribersLocked() {
@@ -176,6 +189,13 @@ func (sess *session) markRequestSeen(id string) bool {
 	}
 	sess.seenRequests[id] = struct{}{}
 	return false
+}
+
+func (sess *session) pendingQuestion(id string) (*permissionRequest, bool) {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	req, ok := sess.pending[id]
+	return req, ok && len(req.questions) > 0
 }
 
 func (sess *session) claimPending(id string) (*permissionRequest, bool) {
@@ -218,6 +238,18 @@ func (sess *session) takeApproval(toolUseID string) (domain.AuditEntry, bool) {
 		delete(sess.approvals, toolUseID)
 	}
 	return entry, ok
+}
+
+func (sess *session) takeApprovals() []domain.AuditEntry {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	ids := slices.Sorted(maps.Keys(sess.approvals))
+	entries := make([]domain.AuditEntry, 0, len(ids))
+	for _, id := range ids {
+		entries = append(entries, sess.approvals[id])
+	}
+	clear(sess.approvals)
+	return entries
 }
 
 func (sess *session) settleStateLocked() {

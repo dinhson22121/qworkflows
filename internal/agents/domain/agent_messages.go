@@ -1,6 +1,9 @@
 package domain
 
-import "strings"
+import (
+	"crypto/sha256"
+	"strings"
+)
 
 const blockKeySeparator = "\x00"
 
@@ -35,6 +38,7 @@ func (a *Agent) applyBlock(entry Entry, block Block) (Message, bool) {
 		}), true
 	case BlockToolResult:
 		a.finishTool(block.ToolUseID)
+		a.observeOutcome(entry, block)
 		return a.attachResult(block)
 	default:
 		return Message{}, false
@@ -47,7 +51,7 @@ func (a *Agent) alreadySeen(entry Entry, block Block) bool {
 	}
 	key := blockKey(entry.MessageID, block)
 	if a.seenBlocks == nil {
-		a.seenBlocks = map[string]struct{}{}
+		a.seenBlocks = map[[sha256.Size]byte]struct{}{}
 	}
 	if _, seen := a.seenBlocks[key]; seen {
 		return true
@@ -56,12 +60,12 @@ func (a *Agent) alreadySeen(entry Entry, block Block) bool {
 	return false
 }
 
-func blockKey(messageID string, block Block) string {
+func blockKey(messageID string, block Block) [sha256.Size]byte {
 	identity := block.Text
 	if block.Kind == BlockToolUse {
 		identity = block.ToolUseID
 	}
-	return strings.Join([]string{messageID, string(block.Kind), identity}, blockKeySeparator)
+	return sha256.Sum256([]byte(strings.Join([]string{messageID, string(block.Kind), identity}, blockKeySeparator)))
 }
 
 func (a *Agent) appendMessage(msg Message) Message {

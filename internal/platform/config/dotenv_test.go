@@ -9,26 +9,26 @@ import (
 func TestLoadDotEnvReturnsEmptyMapWhenFileIsMissing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
 
-	values, err := LoadDotEnv(path)
+	values, err := loadTestEnv(path)
 
 	if err != nil {
-		t.Fatalf("LoadDotEnv() error = %v", err)
+		t.Fatalf("loadTestEnv() error = %v", err)
 	}
 	if values == nil || len(values) != 0 {
-		t.Errorf("LoadDotEnv() = %v, want empty non-nil map", values)
+		t.Errorf("loadTestEnv() = %v, want empty non-nil map", values)
 	}
 }
 
 func TestLoadDotEnvReturnsErrorWhenPathCannotBeOpened(t *testing.T) {
 	path := "invalid\x00name.env"
 
-	values, err := LoadDotEnv(path)
+	values, err := loadTestEnv(path)
 
 	if err == nil {
-		t.Fatalf("LoadDotEnv() = %v, want error", values)
+		t.Fatalf("loadTestEnv() = %v, want error", values)
 	}
 	if values != nil {
-		t.Errorf("LoadDotEnv() values = %v, want nil on error", values)
+		t.Errorf("loadTestEnv() values = %v, want nil on error", values)
 	}
 }
 
@@ -49,10 +49,10 @@ EMPTY=
 `
 	path := writeEnvFile(t, content)
 
-	values, err := LoadDotEnv(path)
+	values, err := loadTestEnv(path)
 
 	if err != nil {
-		t.Fatalf("LoadDotEnv() error = %v", err)
+		t.Fatalf("loadTestEnv() error = %v", err)
 	}
 	expected := map[string]string{
 		"EXPORTED":        "from-export",
@@ -66,7 +66,7 @@ EMPTY=
 		"EMPTY":           "",
 	}
 	if len(values) != len(expected) {
-		t.Fatalf("LoadDotEnv() = %v, want %d keys", values, len(expected))
+		t.Fatalf("loadTestEnv() = %v, want %d keys", values, len(expected))
 	}
 	for key, want := range expected {
 		if got, ok := values[key]; !ok || got != want {
@@ -78,10 +78,10 @@ EMPTY=
 func TestLoadDotEnvLaterDuplicateKeyWins(t *testing.T) {
 	path := writeEnvFile(t, "KEY=first\nKEY=second\n")
 
-	values, err := LoadDotEnv(path)
+	values, err := loadTestEnv(path)
 
 	if err != nil {
-		t.Fatalf("LoadDotEnv() error = %v", err)
+		t.Fatalf("loadTestEnv() error = %v", err)
 	}
 	if values["KEY"] != "second" {
 		t.Errorf("values[KEY] = %q, want second", values["KEY"])

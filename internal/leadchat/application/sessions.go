@@ -12,6 +12,12 @@ import (
 
 type Redactor func(string) string
 
+type CommandLine interface {
+	Redact(text string) string
+	Open(text string) (start int, unfinished bool)
+	After(released string) CommandLine
+}
+
 type IDGenerator func() string
 
 type Sessions struct {
@@ -20,6 +26,7 @@ type Sessions struct {
 	catalog         domain.Catalog
 	audit           AuditLog
 	redact          Redactor
+	line            CommandLine
 	newID           IDGenerator
 	clock           Clock
 	approvalTimeout time.Duration
@@ -32,7 +39,7 @@ type Sessions struct {
 	listSignature string
 }
 
-func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, newID IDGenerator, clock Clock) *Sessions {
+func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog, audit AuditLog, redact Redactor, line CommandLine, newID IDGenerator, clock Clock) *Sessions {
 	if clock == nil {
 		clock = time.Now
 	}
@@ -42,6 +49,7 @@ func NewSessions(root context.Context, launcher Launcher, catalog domain.Catalog
 		catalog:         catalog,
 		audit:           audit,
 		redact:          redact,
+		line:            line,
 		newID:           newID,
 		clock:           clock,
 		approvalTimeout: ApprovalTimeout,
@@ -229,6 +237,7 @@ func (s *Sessions) stopSession(sess *session, by string) bool {
 		}
 	}
 	sess.cancel()
+	s.recordOrphanApprovals(sess)
 	for _, req := range claimed {
 		s.appendAudit(sess, s.entry(sess, req, sess.owner, domain.AuditCancelled, by))
 	}

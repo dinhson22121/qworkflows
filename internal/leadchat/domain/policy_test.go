@@ -52,7 +52,7 @@ func TestClassifyReadOnlyTools(t *testing.T) {
 		{"task needs approval", "Task", map[string]any{"prompt": "x"}, DecisionAsk},
 		{"agent needs approval", "Agent", map[string]any{"prompt": "x"}, DecisionAsk},
 		{"tool search allowed", "ToolSearch", map[string]any{"query": "x"}, DecisionAllow},
-		{"ask user allowed", "AskUserQuestion", map[string]any{}, DecisionAllow},
+		{"ask user needs an answer", "AskUserQuestion", map[string]any{}, DecisionAsk},
 		{"glob absolute pattern", "Glob", map[string]any{"pattern": "/etc/*"}, DecisionAsk},
 		{"glob home pattern", "Glob", map[string]any{"pattern": "~/.ssh/*"}, DecisionAsk},
 		{"grep parent pattern", "Grep", map[string]any{"pattern": "../x", "glob": "*.go"}, DecisionAsk},
@@ -248,5 +248,35 @@ func TestClassifyWriteSymlinkIntoGitDenies(t *testing.T) {
 	verdict := Classify(ToolRequest{ToolName: "Write", Input: map[string]any{"file_path": "alias/hooks/pre-push"}}, fx.project)
 	if verdict.Decision != DecisionDeny || verdict.Reason != reasonWriteGit {
 		t.Fatalf("got %+v, want deny/%q", verdict, reasonWriteGit)
+	}
+}
+
+func TestClassifyAutoAllowRequiresKnownParameters(t *testing.T) {
+	fx := newPolicyFixture(t)
+	tests := []struct {
+		name     string
+		tool     string
+		input    map[string]any
+		decision Decision
+		reason   string
+	}{
+		{"read with offset and limit", "Read", map[string]any{"file_path": "main.go", "offset": 1.0, "limit": 10.0}, DecisionAllow, reasonReadOnlyTool},
+		{"read with unknown key asks", "Read", map[string]any{"file_path": "main.go", "extra": true}, DecisionAsk, reasonUnknownParam},
+		{"glob with unknown key asks", "Glob", map[string]any{"pattern": "**/*.go", "sandbox": false}, DecisionAsk, reasonUnknownParam},
+		{"grep with known flags allowed", "Grep", map[string]any{"pattern": "x", "path": "main.go", "-i": true, "output_mode": "content", "head_limit": 5.0}, DecisionAllow, reasonReadOnlyTool},
+		{"grep with unknown key asks", "Grep", map[string]any{"pattern": "x", "path": "main.go", "dangerouslyScan": true}, DecisionAsk, reasonUnknownParam},
+		{"todo write with unknown key asks", "TodoWrite", map[string]any{"todos": []any{}, "skip": true}, DecisionAsk, reasonUnknownParam},
+		{"bash read with description and timeout allowed", "Bash", map[string]any{"command": "ls", "description": "list", "timeout": 5000.0}, DecisionAllow, reasonReadCmd},
+		{"bash read with background run asks", "Bash", map[string]any{"command": "ls", "run_in_background": true}, DecisionAsk, reasonUnknownParam},
+		{"bash read with sandbox flag asks", "Bash", map[string]any{"command": "ls", "dangerouslyDisableSandbox": true}, DecisionAsk, reasonUnknownParam},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			verdict := Classify(ToolRequest{ToolName: tc.tool, Input: tc.input}, fx.project)
+
+			if verdict.Decision != tc.decision || verdict.Reason != tc.reason {
+				t.Fatalf("Classify() = %+v, want %s %q", verdict, tc.decision, tc.reason)
+			}
+		})
 	}
 }

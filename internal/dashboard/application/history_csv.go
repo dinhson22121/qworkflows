@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 var historyCSVHeader = []string{
@@ -32,31 +33,29 @@ var historyCSVHeader = []string{
 }
 
 func SanitizeCSVCell(value string) string {
-	if value == "" {
-		return ""
+	trimmed := strings.TrimLeftFunc(value, isIgnoredCSVLead)
+	if trimmed == "" {
+		return value
 	}
-	switch value[0] {
-	case '=', '+', '-', '@', '\t', '\r':
+	switch trimmed[0] {
+	case '=', '+', '-', '@':
 		return "'" + value
 	}
-	trimmed := strings.TrimLeft(value, " \t\r\n")
-	if trimmed != "" {
-		switch trimmed[0] {
-		case '=', '+', '-', '@':
-			return "'" + value
-		}
-	}
 	return value
+}
+
+func isIgnoredCSVLead(r rune) bool {
+	return unicode.IsSpace(r) || unicode.IsControl(r) || r == '\uFEFF'
 }
 
 const utf8BOM = "\xEF\xBB\xBF"
 
 func (b BuildHistory) ExportCSV(w io.Writer, raw HistoryFilter, now time.Time) error {
 	all := b.Agents.Execute(now)
-	opts := collectHistoryOptions(all)
-	filter := normalizeHistoryFilter(raw, opts)
+	buckets := groupHistoryAgents(all)
+	filter := normalizeHistoryFilter(raw, collectHistoryOptions(all, buckets))
 	filtering := hasActiveHistoryFilter(filter)
-	groups := b.buildFilteredGroups(all, filter)
+	groups := b.buildFilteredGroups(buckets, filter)
 
 	if _, err := io.WriteString(w, utf8BOM); err != nil {
 		return err

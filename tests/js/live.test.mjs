@@ -91,6 +91,23 @@ describe('replaceLive', () => {
   });
 });
 
+describe('replaceLive attributes of the live region', () => {
+  const page = (classes) => {
+    const doc = docWithRegions({ live: ['same'] });
+    doc.getElementById('live').setAttribute('class', classes);
+    return doc;
+  };
+
+  for (const [name, from, to] of [['drops', 'hist has-inspector', 'hist'], ['adds', 'hist', 'hist has-inspector']]) {
+    test(`${name} a class that the refreshed page changed`, () => {
+      const current = page(from);
+
+      assert.equal(live.replaceLive(current, page(to)), true);
+      assert.equal(current.getElementById('live').getAttribute('class'), to);
+    });
+  }
+});
+
 describe('leads_changed', () => {
   test('a leads_changed event refreshes the live region at once', async () => {
     const stream = fakeStream();
@@ -364,8 +381,8 @@ describe('start', () => {
     const stream = fakeStream();
     const env = fakeEnv();
     let fetches = 0;
-    env.fetch = async () => {
-      fetches += 1;
+    env.fetch = async (url, init = {}) => {
+      if (init.cache !== 'no-store') fetches += 1;
       return { ok: true, status: 200, text: async () => '<main id="live"></main>' };
     };
     env.EventSource = class {
@@ -565,5 +582,69 @@ describe('replaceLive details preservation', () => {
     assert.equal(live.replaceLive(currentDoc, nextDoc), true);
     assert.equal(details.hasAttribute('open'), true);
     assert.equal(details.textContent, 'new');
+  });
+});
+
+function liveHtmlParser() {
+  return class {
+    parseFromString(html) {
+      const parsed = createDocument();
+      parsed.body.appendChild(el(parsed, 'MAIN', { id: 'live' }, [html]));
+      return parsed;
+    }
+  };
+}
+
+function pendingLiveEnv() {
+  const env = fakeEnv();
+  env.DOMParser = liveHtmlParser();
+  env.pending = [];
+  env.fetch = (url) => new Promise((resolve, reject) => {
+    env.pending.push({ url, resolve: (html) => resolve({ ok: true, status: 200, url, redirected: false, text: async () => html }), reject });
+  });
+  return env;
+}
+
+describe('refreshLive ordering', () => {
+  test('a response for an earlier selection does not overwrite a newer one that arrived first', async () => {
+    const env = pendingLiveEnv();
+    env.location.href = '/history?a=2';
+    const older = live.refreshLive(env);
+    env.location.href = '/history?a=1';
+    const newer = live.refreshLive(env);
+
+    env.pending[1].resolve('a=1 page');
+    await newer;
+    env.pending[0].resolve('a=2 page');
+    await older;
+
+    assert.equal(env.liveNode.textContent, 'a=1 page');
+  });
+
+  test('an earlier response that arrives first is ignored while the newer selection is on its way', async () => {
+    const env = pendingLiveEnv();
+    env.location.href = '/workspace?agent=old';
+    const scheduled = live.refreshLive(env);
+    env.location.href = '/workspace?agent=new';
+    const selection = live.refreshLive(env);
+
+    env.pending[0].resolve('old selection');
+    assert.equal(await scheduled, false);
+    assert.notEqual(env.liveNode.textContent, 'old selection');
+    env.pending[1].resolve('new selection');
+    assert.equal(await selection, true);
+
+    assert.equal(env.liveNode.textContent, 'new selection');
+  });
+
+  test('a failure of a superseded request does not report the page offline', async () => {
+    const env = pendingLiveEnv();
+    const stale = live.refreshLive(env);
+    const current = live.refreshLive(env);
+
+    env.pending[0].reject(new Error('network down'));
+    assert.equal(await stale, false);
+    env.pending[1].resolve('current page');
+    assert.equal(await current, true);
   });
 });

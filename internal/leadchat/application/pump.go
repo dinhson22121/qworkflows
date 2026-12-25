@@ -8,6 +8,7 @@ const (
 	toolResultRunes = 2000
 	resultOK        = "ok"
 	resultError     = "error"
+	resultNoResult  = "no result"
 )
 
 func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
@@ -43,12 +44,13 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	case ProcAssistantText:
 		sess.emit(domain.ChatEvent{Kind: domain.EventAssistant, Text: s.redacted(ev.Text)})
 	case ProcToolUse:
-		sess.emit(domain.ChatEvent{Kind: domain.EventTool, ToolName: ev.ToolName, ToolUseID: ev.ToolUseID, Summary: s.redacted(domain.Summarize(toolRequest(ev)))})
+		sess.emit(domain.ChatEvent{Kind: domain.EventTool, ToolName: ev.ToolName, ToolUseID: ev.ToolUseID, Summary: domain.SummarizeRedacted(toolRequest(ev), s.redacted)})
 	case ProcToolResult:
 		s.handleToolResult(sess, ev)
 	case ProcPermissionRequest:
 		s.handlePermissionRequest(sess, ev)
 	case ProcResult:
+		s.recordOrphanApprovals(sess)
 		if sess.handleTurnEnd() {
 			s.notifyListChanged()
 		}
@@ -101,6 +103,13 @@ func (sess *session) handleTurnEnd() bool {
 	updateStateLocked(sess, domain.StateIdle)
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventStatus, Text: StatusTurnComplete})
 	return true
+}
+
+func (s *Sessions) recordOrphanApprovals(sess *session) {
+	for _, entry := range sess.takeApprovals() {
+		entry.Result = resultNoResult
+		s.appendAudit(sess, entry)
+	}
 }
 
 func toolRequest(ev ProcessEvent) domain.ToolRequest {

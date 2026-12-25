@@ -302,3 +302,11 @@ func TestGetAgentReadsACompactedAgentOnlyWhenMessagesAreNeeded(t *testing.T) {
 		})
 	}
 }
+
+func TestAlignSeqIgnoresALineTheTailerHasNotReadYet(t *testing.T) {
+	loaded := []domain.Message{{Seq: 1}, {Seq: 2}, {Seq: 3, Unterminated: true}}
+
+	if got := seqs(alignSeq(loaded, 12)); !slices.Equal(got, []int64{11, 12, 13}) {
+		t.Fatalf("seqs = %v", got)
+	}
+}

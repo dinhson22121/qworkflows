@@ -6,7 +6,7 @@ import (
 	"strings"
 )
 
-var releaseDate = regexp.MustCompile(`-\d{8}$`)
+var modelSuffixes = regexp.MustCompile(`(?:-(?:low|medium|high|xhigh|max|\d{8})|\[[^\[\]]*\])+$`)
 
 type PriceList map[string]ModelPrice
 
@@ -48,20 +48,26 @@ func (l PriceList) With(overrides map[string]Price) PriceList {
 	merged := make(PriceList, len(l)+len(overrides))
 	maps.Copy(merged, l)
 	for model, price := range overrides {
-		merged[canonicalModel(model)] = ModelPrice{Standard: price}
+		merged[strings.ToLower(model)] = ModelPrice{Standard: price}
 	}
 	return merged
 }
 
 func (l PriceList) Find(model string) ModelPrice {
-	return l[canonicalModel(model)]
+	price, _ := l.lookup(model)
+	return price
 }
 
 func (l PriceList) Has(model string) bool {
-	_, ok := l[canonicalModel(model)]
+	_, ok := l.lookup(model)
 	return ok
 }
 
-func canonicalModel(model string) string {
-	return releaseDate.ReplaceAllString(strings.ToLower(model), "")
+func (l PriceList) lookup(model string) (ModelPrice, bool) {
+	exact := strings.ToLower(model)
+	if price, ok := l[exact]; ok {
+		return price, true
+	}
+	price, ok := l[modelSuffixes.ReplaceAllString(exact, "")]
+	return price, ok
 }

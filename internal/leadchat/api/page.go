@@ -24,7 +24,7 @@ const (
 )
 
 var (
-	chatScripts  = []string{"typing.js", "terminal.js", "patch.js", "chat.js", "companion3d.js", "chat_page.js", "companion.js"}
+	chatScripts  = []string{"session.js", "typing.js", "terminal.js", "patch.js", "chat.js", "companion-motion.js", "companion-pose.js", "companion-clips.js", "companion-director.js", "companion3d.js", "chat_page.js", "companion.js"}
 	agentIDRegex = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 )
 

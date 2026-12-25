@@ -13,6 +13,7 @@ const (
 	agentTemplate  = "agent.html"
 	agentTitleKey  = "agent.title"
 	agentBodyClass = "agent-body"
+	sessionScript  = "session.js"
 	streamScript   = "stream.js"
 	typingScript   = "typing.js"
 	terminalScript = "terminal.js"
@@ -48,7 +49,7 @@ func (h handler) agentPage(w http.ResponseWriter, r *http.Request) {
 		web.RenderNotFound(h.deps.Renderer, h.deps.Bundle, w, r)
 		return
 	}
-	page := web.NewPage(h.deps.Bundle, r, agentTitleKey, agentBodyClass, streamScript, typingScript, terminalScript)
+	page := web.NewPage(h.deps.Bundle, r, agentTitleKey, agentBodyClass, sessionScript, streamScript, typingScript, terminalScript).WithNav("")
 	h.deps.Renderer.Render(w, http.StatusOK, agentTemplate, newAgentPageView(page, detail.Summary))
 }
 
@@ -70,7 +71,7 @@ func newAgentPageView(page web.Page, s application.Summary) agentPageView {
 		FamilyClass:   familyClass(s.ModelFamily),
 		Heading:       model + " · " + headingType(s),
 		HeadingID:     s.Model,
-		Subtitle:      joinNonEmpty(domain.Redact(s.Description), s.Project),
+		Subtitle:      joinNonEmpty(s.Description, s.Project),
 		Status:        s.Status,
 		StatusLabel:   translate(agentStatusKey(s.Status)),
 		LabelRunning:  translate(keyStatusRunning),

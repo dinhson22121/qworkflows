@@ -6,6 +6,8 @@
   const LINK_KEY_ATTR = 'href';
   const ELEMENT_NODE = 1;
   const NOT_MATCHED = -1;
+  const RESTYLE_KEY = 'qw_restyled';
+  const RESTYLE_RETRY_MS = 1000;
   const SKIPPED_ATTRS = Object.freeze({
     DETAILS: Object.freeze(['open']),
     INPUT: Object.freeze(['value', 'checked']),
@@ -127,11 +129,74 @@
     return ops;
   }
 
+  function styleOf(doc) {
+    const root = doc.documentElement;
+    return root ? `${root.getAttribute('lang')}|${root.getAttribute('data-theme')}` : '';
+  }
+
+  function hasUnsentInput(doc) {
+    const fields = doc.querySelectorAll('textarea, input[type="text"], input[type="search"]');
+    return Array.from(fields).some((field) => field.value !== field.defaultValue) ||
+      doc.querySelector('.chat-question-card [aria-checked="true"], dialog[open], [aria-modal="true"]') !== null;
+  }
+
+  function sessionStore(win) {
+    try {
+      return win.sessionStorage ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  let restyle = null;
+
+  function cancelRestyle(win) {
+    if (restyle?.timer) win.clearTimeout(restyle.timer);
+    restyle = null;
+  }
+
+  function reloadForRestyle(doc, win, store) {
+    if (hasUnsentInput(doc)) {
+      restyle.timer = win.setTimeout(() => reloadForRestyle(doc, win, store), RESTYLE_RETRY_MS);
+      return true;
+    }
+    store.setItem(RESTYLE_KEY, restyle.step);
+    win.location.reload();
+    return true;
+  }
+
+  function reloadWhenRestyled(doc, nextDoc, win) {
+    const current = styleOf(doc);
+    const next = styleOf(nextDoc);
+    const store = sessionStore(win);
+    if (!store || next === current) {
+      cancelRestyle(win);
+      store?.removeItem(RESTYLE_KEY);
+      return false;
+    }
+    const step = `${current}>${next}`;
+    if (store.getItem(RESTYLE_KEY) === step) return false;
+    if (restyle) {
+      restyle.step = step;
+      return true;
+    }
+    restyle = { step, timer: null };
+    return reloadForRestyle(doc, win, store);
+  }
+
+  function forgetFinishedRestyle(doc, win) {
+    const store = sessionStore(win);
+    const step = store?.getItem(RESTYLE_KEY);
+    if (step && !step.startsWith(`${styleOf(doc)}>`)) store.removeItem(RESTYLE_KEY);
+  }
+
+  if (root.document) forgetFinishedRestyle(root.document, root);
+
   function announceRefresh(doc, EventType = globalThis.CustomEvent) {
     doc.dispatchEvent(new EventType(REFRESHED_EVENT));
   }
 
-  const api = { REFRESHED_EVENT, patchChildren, announceRefresh };
+  const api = { REFRESHED_EVENT, patchChildren, syncAttributes, announceRefresh, reloadWhenRestyled };
   root.QWPatch = api;
   if (typeof module !== 'undefined') {
     module.exports = api;

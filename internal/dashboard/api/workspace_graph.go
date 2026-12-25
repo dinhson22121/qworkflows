@@ -18,6 +18,7 @@ const (
 	graphTagChar       = 6.4
 	graphTagPadding    = 12.0
 	graphTagHeight     = 16.0
+	graphTagMargin     = 4.0
 	graphTextCentre    = 4.0
 )
 
@@ -145,15 +146,24 @@ func nodeStateClass(running bool) string {
 
 func delegatingTag(text string, point graphPoint) graphTagView {
 	width := float64(utf8.RuneCountInString(text))*graphTagChar + graphTagPadding
+	centre := columnCentre(point.X, width)
 	return graphTagView{
 		Text:  text,
-		RectX: formatCoord(point.X - width/2),
+		RectX: formatCoord(centre - width/2),
 		RectY: formatCoord(point.Y - graphTagHeight/2),
 		RectW: formatCoord(width),
 		H:     formatCoord(graphTagHeight),
-		X:     formatCoord(point.X),
+		X:     formatCoord(centre),
 		Y:     formatCoord(point.Y + graphTagHeight/4),
 	}
+}
+
+func columnCentre(x, width float64) float64 {
+	low, high := graphTagMargin, graphGutterX-graphTagMargin
+	if x > graphGutterX {
+		low, high = graphGutterX+graphTagMargin, graphCanvasWidth-graphTagMargin
+	}
+	return min(max(x, low+width/2), high-width/2)
 }
 
 func rectView(rect graphRect) graphRectView {

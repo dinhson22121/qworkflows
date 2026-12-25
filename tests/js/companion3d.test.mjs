@@ -11,10 +11,6 @@ const {
   stepZoom,
   clampOrbit,
   createFrameLimiter,
-  computeIdlePose,
-  computeBlinkWeight,
-  computeWavePose,
-  computeTalkingWeight,
   validateLabels,
   mountCompanion,
 } = companion3d;
@@ -66,40 +62,6 @@ describe('companion3d frame limiter', () => {
     assert.equal(limiter.shouldRender(50), false);
     limiter.reset();
     assert.equal(limiter.shouldRender(50), true);
-  });
-});
-
-describe('companion3d idle, blink, wave, and talking poses', () => {
-  test('computeIdlePose returns bounded breathing, sway, lowered arms, and slight elbow bend', () => {
-    const p0 = computeIdlePose(0);
-    const p1 = computeIdlePose(0.8);
-    assert.ok(p0.leftArmZ < -1.0 && p0.rightArmZ > 1.0);
-    assert.ok(p0.leftLowerArmY < 0 && p0.rightLowerArmY > 0);
-    assert.notEqual(p0.breathY, p1.breathY);
-    assert.ok(Math.abs(p1.headYaw) <= 0.061);
-  });
-
-  test('computeBlinkWeight stays zero outside blink window and peaks near 1 inside it', () => {
-    assert.equal(computeBlinkWeight(0.5, 4.0, 0.2), 0);
-    assert.equal(computeBlinkWeight(3.7, 4.0, 0.2), 0);
-    const peak = computeBlinkWeight(3.9, 4.0, 0.2);
-    assert.ok(peak > 0.99 && peak <= 1.0);
-    assert.equal(computeBlinkWeight(4.1, 4.0, 0.2), 0);
-  });
-
-  test('computeWavePose activates smoothly, raises right forearm beside shoulder, and ends after duration', () => {
-    assert.equal(computeWavePose(-0.1).active, false);
-    const mid = computeWavePose(0.7, 1.4);
-    assert.equal(mid.active, true);
-    assert.equal(mid.blend, 1);
-    assert.ok(mid.lowerArmZ < -1.5 && mid.lowerArmY > 1.0);
-    assert.equal(computeWavePose(1.5, 1.4).active, false);
-  });
-
-  test('computeTalkingWeight is zero when silent and bounded when talking', () => {
-    assert.equal(computeTalkingWeight(1.0, false), 0);
-    const w = computeTalkingWeight(0.1, true);
-    assert.ok(w >= 0 && w <= 0.55);
   });
 });
 
@@ -176,5 +138,115 @@ describe('companion3d frame rate tiers and resize gate', () => {
 
   test('renders at most 1.5 device pixels per CSS pixel', () => {
     assert.equal(DEFAULTS.maxDpr, 1.5);
+  });
+});
+
+describe('companion3d centred framing', () => {
+  const fov = DEFAULTS.cameraFov;
+  const visibleHeight = (framing) => 2 * framing.baseDistance * Math.tan((fov * Math.PI) / 360);
+
+  test('frames the character on the horizontal centre of the stage by default', () => {
+    assert.equal(DEFAULTS.alignX, 0);
+  });
+
+  test('frames from the hips up: head in the upper part, hips at the bottom edge', () => {
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0.1, centerZ: -0.2, fov, viewHeightPx: 300 });
+    const visibleH = visibleHeight(framing);
+    const topY = framing.targetY + visibleH / 2;
+    const bottomY = framing.targetY - visibleH / 2;
+    assert.ok(Math.abs((topY - 1.6) / visibleH - DEFAULTS.frameHeadTopRatio) < 0.005);
+    assert.ok(Math.abs(bottomY - 0.95) < 0.005);
+    assert.equal(framing.targetX, 0.1);
+    assert.equal(framing.targetZ, -0.2);
+  });
+
+  test('keeps the requested pixel reserve free below the hips, without changing the head position', () => {
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300, reservePx: 44 });
+    const visibleH = visibleHeight(framing);
+    const bottomY = framing.targetY - visibleH / 2;
+    assert.ok(Math.abs((0.95 - bottomY) / visibleH - 44 / 300) < 0.005);
+    assert.ok(Math.abs((framing.targetY + visibleH / 2 - 1.6) / visibleH - DEFAULTS.frameHeadTopRatio) < 0.005);
+  });
+
+  test('makes the character bigger than the old mid-thigh framing', () => {
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300 });
+    assert.ok(visibleHeight(framing) < 1.5);
+  });
+});
+
+describe('companion3d pointer look frame rate', () => {
+  test('raises the frame rate only while the head is still turning', () => {
+    assert.equal(companion3d.frameRateFor(false, false, 20), 20);
+    assert.equal(companion3d.frameRateFor(false, false, 12), 12);
+    assert.equal(companion3d.frameRateFor(true, false, 12), 30);
+    assert.equal(companion3d.frameRateFor(false, true, 12), 20);
+  });
+});
+
+describe('companion3d head clearance', () => {
+  test('places the head top at the requested pixel distance below the top of the stage', () => {
+    const fov = DEFAULTS.cameraFov;
+    const framing = companion3d.frameForBody({ headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, viewHeightPx: 300, headTopPx: 60, reservePx: 44 });
+    const visibleH = 2 * framing.baseDistance * Math.tan((fov * Math.PI) / 360);
+    assert.ok(Math.abs((framing.targetY + visibleH / 2 - 1.6) / visibleH - 60 / 300) < 0.005);
+  });
+});
+
+describe('companion3d context and click', () => {
+  test('keeps a lost context restorable and reports both events', () => {
+    const listeners = {};
+    const canvas = { addEventListener: (type, fn) => { listeners[type] = fn; } };
+    const seen = [];
+    companion3d.watchContext(canvas, { onLost: () => seen.push('lost'), onRestored: () => seen.push('restored') });
+    let prevented = false;
+    listeners.webglcontextlost({ preventDefault: () => { prevented = true; } });
+    listeners.webglcontextrestored({});
+    assert.equal(prevented, true);
+    assert.deepEqual(seen, ['lost', 'restored']);
+  });
+
+  test('takes a press on her as a click, not a drag or a press beside her', () => {
+    const box = { left: 100, width: 300 };
+    assert.equal(companion3d.isClickOnCharacter({ x: 250, y: 90 }, { x: 252, y: 91 }, box), true);
+    assert.equal(companion3d.isClickOnCharacter({ x: 250, y: 90 }, { x: 290, y: 90 }, box), false);
+    assert.equal(companion3d.isClickOnCharacter({ x: 120, y: 90 }, { x: 120, y: 90 }, box), false);
+  });
+});
+
+describe('companion3d Space on something focused inside the stage', () => {
+  function press(target) {
+    const calls = [];
+    const s = { stage: {}, paused: false, controller: { pause: () => calls.push('pause'), play: () => calls.push('play') } };
+    let prevented = false;
+    companion3d.createInput(s, {}, {}).onKeyDown({ key: ' ', target: target ?? s.stage, preventDefault: () => { prevented = true; } });
+    return { calls, prevented };
+  }
+
+  test('pauses when the stage itself has focus', () => {
+    assert.deepEqual(press(), { calls: ['pause'], prevented: true });
+  });
+
+  test('is left to the focused button or link', () => {
+    assert.deepEqual(press({ tagName: 'BUTTON' }), { calls: [], prevented: false });
+    assert.deepEqual(press({ tagName: 'A' }), { calls: [], prevented: false });
+  });
+});
+
+describe('companion3d small and hidden stages', () => {
+  const fov = DEFAULTS.cameraFov;
+  const body = { headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, reservePx: 58, headTopPx: 80 };
+
+  test('never gives the camera an invalid number', () => {
+    for (const viewHeightPx of [0, 1, 60, 133, 134, 150]) {
+      const framing = companion3d.frameForBody({ ...body, viewHeightPx });
+      assert.ok(Number.isFinite(framing.targetY), `targetY at ${viewHeightPx}`);
+      assert.ok(Number.isFinite(framing.baseDistance) && framing.baseDistance > 0, `distance at ${viewHeightPx}`);
+    }
+  });
+
+  test('keeps the framing of a normal stage', () => {
+    const framing = companion3d.frameForBody({ ...body, viewHeightPx: 300 });
+    const visibleH = 2 * framing.baseDistance * Math.tan((fov * Math.PI) / 360);
+    assert.ok(Math.abs(visibleH - 0.65 / (1 - 80 / 300 - 58 / 300)) < 0.005);
   });
 });

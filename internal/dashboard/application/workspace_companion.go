@@ -31,26 +31,35 @@ type Companion struct {
 	Variant   int
 	Watching  int
 	Agent     WorkspaceAgent
+	Work      string
+	FailedAt  time.Time
 }
 
 func buildCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	companion := pickCompanion(running, all, now)
-	companion.Watching = len(running)
+	companion.Watching = len(filterAgents(running, isAtWork))
+	companion.FailedAt = recentFailure(companion.FailedAt, now)
+	if companion.Situation == SituationWorking {
+		companion.Work = companion.Agent.Activity.Kind
+	}
 	return companion
 }
 
 func pickCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	cutoff := now.Add(-companionRecentSpan)
-	finished := filterAgents(all, func(agent agentsapp.Summary) bool {
-		return isFinished(agent) && !agent.LastActivity.Before(cutoff)
-	})
+	recent := func(agent agentsapp.Summary) bool { return !agent.LastActivity.Before(cutoff) }
+	finished := append(filterAgents(all, func(agent agentsapp.Summary) bool {
+		return isFinished(agent) && recent(agent)
+	}), filterAgents(running, func(agent agentsapp.Summary) bool {
+		return hasReplied(agent) && recent(agent)
+	})...)
 	if agent, ok := latestAgent(running, isWaitingAgent); ok {
 		return companionFor(CompanionNeeds, SituationWaiting, agent)
 	}
 	if agent, ok := latestAgent(running, isExecutingAgent); ok {
 		return companionFor(CompanionBusy, SituationWorking, agent)
 	}
-	if agent, ok := latestAgent(running, func(agentsapp.Summary) bool { return true }); ok {
+	if agent, ok := latestAgent(running, isAtWork); ok {
 		return companionFor(CompanionWatching, SituationWorking, agent)
 	}
 	if agent, ok := latestAgent(finished, func(agentsapp.Summary) bool { return true }); ok {
@@ -59,10 +68,18 @@ func pickCompanion(running, all []agentsapp.Summary, now time.Time) Companion {
 	return companionFor(CompanionResting, SituationIdle, agentsapp.Summary{})
 }
 
+func recentFailure(at, now time.Time) time.Time {
+	if at.IsZero() || now.Sub(at) > companionFailureSpan {
+		return time.Time{}
+	}
+	return at
+}
+
 func companionFor(state CompanionState, situation CompanionSituation, agent agentsapp.Summary) Companion {
 	return Companion{
 		State:     state,
 		Situation: situation,
+		FailedAt:  agent.LastFailureAt,
 		Variant:   companionVariant(agent.ID, situation),
 		Agent: WorkspaceAgent{
 			ID:       agent.ID,
@@ -97,6 +114,14 @@ func latestAgent(agents []agentsapp.Summary, keep func(agentsapp.Summary) bool) 
 
 func isWaitingAgent(agent agentsapp.Summary) bool {
 	return agent.Activity.Kind == agentsapp.ActivityWaiting
+}
+
+func hasReplied(agent agentsapp.Summary) bool {
+	return agent.Activity.Kind == agentsapp.ActivityReplied
+}
+
+func isAtWork(agent agentsapp.Summary) bool {
+	return !hasReplied(agent)
 }
 
 func isExecutingAgent(agent agentsapp.Summary) bool {

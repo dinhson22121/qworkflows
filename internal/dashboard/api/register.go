@@ -14,11 +14,12 @@ const (
 	overviewTemplate  = "overview.html"
 	overviewTitleKey  = "overview.title"
 	overviewBodyClass = "overview-body"
+	sessionScript     = "session.js"
 	patchScript       = "patch.js"
 	liveScript        = "live.js"
 )
 
-var overviewScripts = []string{"patch.js", "live.js", "companion3d.js", "companion.js"}
+var overviewScripts = []string{"session.js", "patch.js", "live.js", "companion-motion.js", "companion-pose.js", "companion-clips.js", "companion-director.js", "companion3d.js", "companion.js"}
 
 type OverviewUseCase interface {
 	Execute(now time.Time) application.Overview

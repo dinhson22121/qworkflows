@@ -36,14 +36,16 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 	var created, changed bool
 	var batch appliedBatch
 	var summary Summary
+	workspace := uc.workspaceOf(id)
+	entries := parseLines(in.Lines)
 	uc.Repo.Mutate(id,
 		func() *domain.Agent {
 			created = true
 			return domain.NewAgent(in.Source)
 		},
 		func(agent *domain.Agent) {
-			uc.locateProject(agent)
-			batch = applyInput(agent, in)
+			uc.locateProject(agent, workspace)
+			batch = applyInput(agent, in, entries)
 			changed = created || in.Reset || batch.parsed > 0
 			if !in.More && uc.shouldCompact(agent) {
 				agent.CompactMessages()
@@ -57,9 +59,16 @@ func (uc IngestTranscript) Execute(in IngestInput) {
 	publishTranscript(uc.Publisher, id, changed, batch, summary)
 }
 
-func (uc IngestTranscript) locateProject(agent *domain.Agent) {
+func (uc IngestTranscript) workspaceOf(id string) string {
+	if uc.Workspaces == nil {
+		return ""
+	}
+	return uc.Workspaces.Workspace(id)
+}
+
+func (uc IngestTranscript) locateProject(agent *domain.Agent, workspace string) {
 	if uc.Workspaces != nil && !agent.KnowsProject() {
-		agent.AdoptWorkspace(uc.Workspaces.Workspace(agent.ID))
+		agent.AdoptWorkspace(workspace)
 	}
 }
 
@@ -74,7 +83,7 @@ func transcriptAgentID(source domain.Source) string {
 	return source.AgentID
 }
 
-func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {
+func applyInput(agent *domain.Agent, in IngestInput, entries []domain.Entry) appliedBatch {
 	if in.Path != "" {
 		agent.TranscriptPath = in.Path
 	}
@@ -82,7 +91,7 @@ func applyInput(agent *domain.Agent, in IngestInput) appliedBatch {
 	if in.Reset {
 		agent.ResetTranscript()
 	}
-	batch := applyLines(agent, in.Lines)
+	batch := applyEntries(agent, entries)
 	batch.tokensChanged = agent.TotalTokens() != before
 	return batch
 }
@@ -95,14 +104,19 @@ func (uc IngestTranscript) shouldCompact(agent *domain.Agent) bool {
 	return agent.Status(now) == domain.StatusFinished && now.Sub(agent.LastActivity) > uc.CompactAfter
 }
 
-func applyLines(agent *domain.Agent, lines [][]byte) appliedBatch {
-	var batch appliedBatch
+func parseLines(lines [][]byte) []domain.Entry {
+	entries := make([]domain.Entry, 0, len(lines))
 	for _, line := range lines {
-		entry, ok := domain.ParseEntry(line)
-		if !ok {
-			continue
+		if entry, ok := domain.ParseEntry(line); ok {
+			entries = append(entries, entry)
 		}
-		batch.parsed++
+	}
+	return entries
+}
+
+func applyEntries(agent *domain.Agent, entries []domain.Entry) appliedBatch {
+	batch := appliedBatch{parsed: len(entries)}
+	for _, entry := range entries {
 		batch.messages = append(batch.messages, agent.ApplyEntry(entry)...)
 	}
 	return batch

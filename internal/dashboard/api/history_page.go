@@ -1,7 +1,6 @@
 package api
 
 import (
-	"bytes"
 	"io"
 	"log"
 	"net/http"
@@ -36,6 +35,7 @@ type HistoryDeps struct {
 	History  HistoryUseCase
 	Renderer *web.Renderer
 	Bundle   *i18n.Bundle
+	HomeDir  string
 	Now      func() time.Time
 }
 
@@ -53,25 +53,22 @@ func RegisterHistory(mux *http.ServeMux, deps HistoryDeps) {
 }
 
 func (h historyHandler) history(w http.ResponseWriter, r *http.Request) {
+	now := h.deps.Now()
 	filter := parseHistoryFilter(r.URL.Query())
-	result := h.deps.History.Execute(filter, h.deps.Now())
-	page := web.NewPage(h.deps.Bundle, r, historyTitleKey, historyBodyClass, patchScript, liveScript, historyScript).WithNav("history")
-	h.deps.Renderer.Render(w, http.StatusOK, historyTemplate, newHistoryView(page, result))
+	result := h.deps.History.Execute(filter, now)
+	page := web.NewPage(h.deps.Bundle, r, historyTitleKey, historyBodyClass, sessionScript, patchScript, liveScript, historyScript).WithNav("history")
+	h.deps.Renderer.Render(w, http.StatusOK, historyTemplate, newHistoryView(page, result, h.deps.HomeDir, now))
 }
 
 func (h historyHandler) exportCSV(w http.ResponseWriter, r *http.Request) {
 	filter := parseHistoryFilter(r.URL.Query())
-	var buf bytes.Buffer
-	if err := h.deps.History.ExportCSV(&buf, filter, h.deps.Now()); err != nil {
-		log.Printf("history export csv: %v", err)
-		http.Error(w, "export failed", http.StatusInternalServerError)
-		return
-	}
 	w.Header().Set("Content-Type", "text/csv; charset=utf-8")
 	w.Header().Set("Content-Disposition", `attachment; filename="`+historyCSVFilename+`"`)
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(http.StatusOK)
-	_, _ = w.Write(buf.Bytes())
+	if err := h.deps.History.ExportCSV(w, filter, h.deps.Now()); err != nil {
+		log.Printf("history export csv: %v", err)
+	}
 }
 
 func parseHistoryFilter(q url.Values) application.HistoryFilter {
@@ -138,15 +135,16 @@ func historyHref(f application.HistoryFilter, selected string, limit int, open [
 	return historyPath + "?" + encoded
 }
 
-func toggleOpenID(open []string, id string) []string {
+func ownOpen(open []string, id string) []string {
 	if slices.Contains(open, id) {
-		out := make([]string, 0, len(open)-1)
-		for _, item := range open {
-			if item != id {
-				out = append(out, item)
-			}
-		}
-		return out
+		return []string{id}
 	}
-	return append(slices.Clone(open), id)
+	return nil
+}
+
+func toggledOpen(open []string, id string) []string {
+	if slices.Contains(open, id) {
+		return nil
+	}
+	return []string{id}
 }

@@ -6,6 +6,9 @@
   const CHANNEL_NAME = 'qw_stream';
   const EVENT_TYPES = ['open', 'error', 'agent_changed', 'message', 'tokens', 'leads_changed'];
   const CLIENT_ID_RADIX = 36;
+  const SOURCE_CLOSED = 2;
+  const RETRY_MIN_MS = 1000;
+  const RETRY_MAX_MS = 30000;
 
   function addListener(listeners, type, fn) {
     if (typeof fn !== 'function') return;
@@ -22,17 +25,62 @@
     }
   }
 
-  function connectFallback(EventSourceCtor, url) {
-    const listeners = {};
+  function createRetry(cfg) {
+    const timers = typeof cfg.setTimeout === 'function' ? cfg : root;
+    let delay = RETRY_MIN_MS;
+    let timer = null;
+    const cancel = () => {
+      if (timer !== null) timers.clearTimeout(timer);
+      timer = null;
+    };
+    return {
+      cancel,
+      reset() {
+        delay = RETRY_MIN_MS;
+      },
+      schedule(task) {
+        cancel();
+        timer = timers.setTimeout(() => {
+          timer = null;
+          task();
+        }, delay);
+        delay = Math.min(delay * 2, RETRY_MAX_MS);
+      },
+    };
+  }
+
+  function openSource(EventSourceCtor, url, onEvent, onRefused) {
     const source = new EventSourceCtor(url);
     for (const type of EVENT_TYPES) {
-      source.addEventListener(type, (ev) => emitLocal(listeners, type, ev?.data ?? ''));
+      source.addEventListener(type, (ev) => {
+        onEvent(type, ev?.data ?? '');
+        if (type === 'error' && source.readyState === SOURCE_CLOSED) onRefused();
+      });
     }
+    return source;
+  }
+
+  function connectFallback(cfg, url) {
+    const listeners = {};
+    const retry = createRetry(cfg);
+    let source = null;
+    const onEvent = (type, data) => {
+      if (type === 'open') retry.reset();
+      emitLocal(listeners, type, data);
+    };
+    const open = () => {
+      source = openSource(cfg.EventSource, url, onEvent, () => {
+        source.close();
+        retry.schedule(open);
+      });
+    };
+    open();
     return {
       addEventListener(type, fn) {
         addListener(listeners, type, fn);
       },
       close() {
+        retry.cancel();
         source.close();
         for (const key of Object.keys(listeners)) {
           listeners[key].clear();
@@ -51,7 +99,7 @@
     const doc = cfg.document;
 
     if (!locks || typeof locks.request !== 'function' || typeof BroadcastChannelCtor !== 'function') {
-      return connectFallback(EventSourceCtor, url);
+      return connectFallback(cfg, url);
     }
 
     const clientId = Math.random().toString(CLIENT_ID_RADIX).slice(2);
@@ -64,6 +112,7 @@
     let ownerState = null;
     let source = null;
     let releaseLock = null;
+    const retry = createRetry(cfg);
 
     function closeSource() {
       if (source) {
@@ -73,6 +122,7 @@
     }
 
     function relay(type, data) {
+      if (type === 'open') retry.reset();
       const payload = data ?? '';
       emitLocal(listeners, type, payload);
       if (!closed) {
@@ -84,6 +134,20 @@
       if (!closed && !suspended && !isOwner) {
         channel.postMessage({ kind: 'hello', from: clientId });
       }
+    }
+
+    function onSourceEvent(type, data) {
+      if (!isOwner || closed || suspended) return;
+      if (type === 'open' || type === 'error') {
+        ownerState = type;
+      }
+      relay(type, data);
+    }
+
+    function onRefused() {
+      if (!releaseLock) return;
+      releaseLock();
+      retry.schedule(acquireLock);
     }
 
     function acquireLock() {
@@ -104,16 +168,7 @@
           closeSource();
           done();
         };
-        source = new EventSourceCtor(url);
-        for (const type of EVENT_TYPES) {
-          source.addEventListener(type, (ev) => {
-            if (!isOwner || closed || suspended) return;
-            if (type === 'open' || type === 'error') {
-              ownerState = type;
-            }
-            relay(type, ev?.data ?? '');
-          });
-        }
+        source = openSource(EventSourceCtor, url, onSourceEvent, onRefused);
       }))).catch(() => {
         requestingLock = false;
       });
@@ -122,6 +177,7 @@
     function onSuspend() {
       if (closed || suspended) return;
       suspended = true;
+      retry.cancel();
       if (releaseLock) {
         releaseLock();
       }
@@ -138,6 +194,7 @@
       const msg = ev?.data;
       if (!msg || closed || suspended) return;
       if (msg.kind === 'event' && !isOwner) {
+        if (msg.type === 'open') retry.reset();
         emitLocal(listeners, msg.type, msg.data);
         return;
       }
@@ -169,6 +226,7 @@
       close() {
         if (closed) return;
         closed = true;
+        retry.cancel();
         if (win && typeof win.removeEventListener === 'function') {
           win.removeEventListener('pagehide', onSuspend);
           win.removeEventListener('pageshow', onResume);
@@ -194,8 +252,10 @@
   function shared(env) {
     if (!sharedHub) {
       const listeners = {};
-      const conn = connect(env || root);
+      const cfg = env || root;
+      const conn = connect(cfg);
       let lastStatus = null;
+      conn.addEventListener('error', () => (cfg.QWSession ?? root.QWSession)?.probeSession(cfg.fetch ?? root.fetch, cfg));
       for (const type of EVENT_TYPES) {
         conn.addEventListener(type, (ev) => {
           if (type === 'open' || type === 'error') {

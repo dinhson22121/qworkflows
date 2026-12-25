@@ -22,6 +22,11 @@ type sessionDetailJSON struct {
 	Dir string `json:"dir"`
 }
 
+type streamInfoJSON struct {
+	sessionDetailJSON
+	Missed bool `json:"missed"`
+}
+
 type terminalJSON struct {
 	ID              string `json:"id"`
 	Project         string `json:"project"`
@@ -60,18 +65,31 @@ type auditResponse struct {
 }
 
 type chatEventJSON struct {
-	Seq             int64  `json:"seq"`
-	Kind            string `json:"kind"`
-	Text            string `json:"text"`
-	ToolName        string `json:"toolName"`
-	ToolUseID       string `json:"toolUseId"`
-	RequestID       string `json:"requestId"`
-	Summary         string `json:"summary"`
-	Detail          string `json:"detail"`
-	DetailTruncated bool   `json:"detailTruncated"`
-	Decision        string `json:"decision"`
-	IsError         bool   `json:"isError"`
-	State           string `json:"state"`
+	Seq             int64          `json:"seq"`
+	Kind            string         `json:"kind"`
+	Text            string         `json:"text"`
+	ToolName        string         `json:"toolName"`
+	ToolUseID       string         `json:"toolUseId"`
+	RequestID       string         `json:"requestId"`
+	Summary         string         `json:"summary"`
+	Detail          string         `json:"detail"`
+	DetailTruncated bool           `json:"detailTruncated"`
+	Decision        string         `json:"decision"`
+	IsError         bool           `json:"isError"`
+	State           string         `json:"state"`
+	Questions       []questionJSON `json:"questions,omitempty"`
+}
+
+type questionJSON struct {
+	Question    string       `json:"question"`
+	Header      string       `json:"header,omitempty"`
+	Options     []optionJSON `json:"options"`
+	MultiSelect bool         `json:"multiSelect"`
+}
+
+type optionJSON struct {
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
 }
 
 func newSessionJSON(info application.SessionInfo) sessionJSON {

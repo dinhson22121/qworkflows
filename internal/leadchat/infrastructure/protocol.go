@@ -71,7 +71,7 @@ type wireControl struct {
 	ToolUseID string         `json:"tool_use_id"`
 }
 
-func parseLine(line []byte, seen map[string]struct{}) []application.ProcessEvent {
+func parseLine(line []byte, seen *dedupeWindow) []application.ProcessEvent {
 	var w wireLine
 	if err := json.Unmarshal(line, &w); err != nil {
 		return nil
@@ -119,7 +119,7 @@ func parseStreamEvent(raw json.RawMessage) (application.ProcessEvent, bool) {
 	return application.ProcessEvent{Kind: application.ProcTextDelta, Text: ev.Delta.Text}, true
 }
 
-func parseMessage(lineType string, raw json.RawMessage, seen map[string]struct{}) []application.ProcessEvent {
+func parseMessage(lineType string, raw json.RawMessage, seen *dedupeWindow) []application.ProcessEvent {
 	var msg wireMessage
 	if err := json.Unmarshal(raw, &msg); err != nil {
 		return nil
@@ -136,23 +136,12 @@ func parseMessage(lineType string, raw json.RawMessage, seen map[string]struct{}
 	return events
 }
 
-func isDuplicateText(lineType, messageID string, index int, block wireBlock, seen map[string]struct{}) bool {
+func isDuplicateText(lineType, messageID string, index int, block wireBlock, seen *dedupeWindow) bool {
 	if lineType != lineAssistant || block.Type != blockText {
 		return false
 	}
 	blockID := strings.Join([]string{textKeyPrefix, messageID, strconv.Itoa(index), block.Text}, keySeparator)
-	return markSeen(seen, blockID)
-}
-
-func markSeen(seen map[string]struct{}, key string) bool {
-	if seen == nil {
-		return false
-	}
-	if _, dup := seen[key]; dup {
-		return true
-	}
-	seen[key] = struct{}{}
-	return false
+	return seen.markSeen(blockID)
 }
 
 func blockEvent(lineType string, block wireBlock) (application.ProcessEvent, bool) {

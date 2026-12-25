@@ -60,35 +60,33 @@ func TestSecretSplitAcrossDeltasIsNeverEmittedRaw(t *testing.T) {
 
 func TestDeltaReleasedAtWhitespaceBoundaryKeepingHoldBack(t *testing.T) {
 	h := newHarness(t)
-	info, _ := h.startAndInit()
+	_, sub := h.startAndInit()
 	head := strings.Repeat("a", 30) + " "
 	rest := strings.Repeat("b", 100)
 
 	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: head + rest})
 	h.proc.emit(ProcessEvent{Kind: ProcResult})
-	waitFor(t, "flushed deltas", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 2 })
 
-	deltas := deltaEvents(h.replayLen(info.ID))
-	if deltas[0].Text != head {
-		t.Fatalf("first release = %q, want %q", deltas[0].Text, head)
+	if first := nextKind(t, sub.Live, domain.EventAssistantDelta); first.Text != head {
+		t.Fatalf("first release = %q, want %q", first.Text, head)
 	}
-	if deltas[1].Text != rest {
-		t.Fatalf("flushed remainder = %q, want %q", deltas[1].Text, rest)
+	if second := nextKind(t, sub.Live, domain.EventAssistantDelta); second.Text != rest {
+		t.Fatalf("flushed remainder = %q, want %q", second.Text, rest)
 	}
 }
 
 func TestUnbrokenDeltaKeepsTailHeldOnceHoldCapIsExceeded(t *testing.T) {
 	h := newHarness(t)
-	info, _ := h.startAndInit()
+	_, sub := h.startAndInit()
 	text := strings.Repeat("c", maxHoldRunes+10)
 
 	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: text})
 	h.proc.emit(ProcessEvent{Kind: ProcResult})
-	waitFor(t, "forced and flushed deltas", func() bool { return len(deltaEvents(h.replayLen(info.ID))) == 2 })
 
-	deltas := deltaEvents(h.replayLen(info.ID))
-	if len(deltas[1].Text) != holdBackRunes || len(deltas[0].Text) != len(text)-holdBackRunes {
-		t.Fatalf("forced release = %d, flushed tail = %d, want %d and %d", len(deltas[0].Text), len(deltas[1].Text), len(text)-holdBackRunes, holdBackRunes)
+	forced := nextKind(t, sub.Live, domain.EventAssistantDelta)
+	flushed := nextKind(t, sub.Live, domain.EventAssistantDelta)
+	if len(flushed.Text) != holdBackRunes || len(forced.Text) != len(text)-holdBackRunes {
+		t.Fatalf("forced release = %d, flushed tail = %d, want %d and %d", len(forced.Text), len(flushed.Text), len(text)-holdBackRunes, holdBackRunes)
 	}
 }
 
@@ -97,7 +95,7 @@ func TestForcedReleaseNeverEmitsPartialSecretStraddlingTheCut(t *testing.T) {
 	redact := func(text string) string { return strings.ReplaceAll(text, secret, "[REDACTED]") }
 	head := strings.Repeat("a", maxHoldRunes-16)
 	first := head + secret[:20]
-	release, keep := splitHeld(first+strings.Repeat("b", 60), redact)
+	release, keep := splitHeld(first+strings.Repeat("b", 60), plainLine(redact))
 	if strings.Contains(redact(release), secret[:20]) {
 		t.Fatalf("release %q leaks a partial secret prefix", release[len(release)-30:])
 	}
@@ -111,9 +109,9 @@ func TestSecretStartingNearCapAndCompletedByNextDeltaIsNeverEmittedRaw(t *testin
 	redact := func(text string) string { return strings.ReplaceAll(text, secret, "[REDACTED]") }
 	head := strings.Repeat("a", maxHoldRunes-20)
 	held := head + secret[:25]
-	release, keep := splitHeld(held, redact)
+	release, keep := splitHeld(held, plainLine(redact))
 	held = keep + secret[25:] + strings.Repeat("c", 100)
-	second, rest := splitHeld(held, redact)
+	second, rest := splitHeld(held, plainLine(redact))
 	emitted := redact(release) + redact(second) + redact(rest)
 	if strings.Contains(emitted, secret[:20]) {
 		t.Fatalf("secret emitted raw")
@@ -125,21 +123,15 @@ func TestSecretStartingNearCapAndCompletedByNextDeltaIsNeverEmittedRaw(t *testin
 
 func TestHeldDeltaIsFlushedBeforeNextNonDeltaEvent(t *testing.T) {
 	h := newHarness(t)
-	info, _ := h.startAndInit()
+	_, sub := h.startAndInit()
 
 	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "partial"})
 	h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "full"})
-	waitFor(t, "assistant text", func() bool {
-		return countEvents(h.replayLen(info.ID), domain.EventAssistant, "full") == 1
-	})
 
-	events := h.replayLen(info.ID)
-	if deltas := deltaEvents(events); len(deltas) != 1 || deltas[0].Text != "partial" {
-		t.Fatalf("deltas = %+v, want single flushed partial", deltas)
+	if delta := nextKind(t, sub.Live, domain.EventAssistantDelta); delta.Text != "partial" {
+		t.Fatalf("delta = %q, want flushed partial", delta.Text)
 	}
-	if deltaIndex, assistantIndex := indexOfKind(events, domain.EventAssistantDelta), indexOfKind(events, domain.EventAssistant); deltaIndex > assistantIndex {
-		t.Fatalf("flushed delta at %d after assistant text at %d", deltaIndex, assistantIndex)
-	}
+	nextKind(t, sub.Live, domain.EventAssistant)
 }
 
 func TestStopFlushesHeldDeltaBeforeStoppedStatus(t *testing.T) {

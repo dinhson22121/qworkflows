@@ -9,13 +9,42 @@ import (
 
 const (
 	maxSummaryRunes = 300
+	redactSpanRunes = 4096
 	truncationMark  = "…"
 	urlInputKey     = "url"
 	commandInputKey = "command"
 )
 
 func Summarize(req ToolRequest) string {
-	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(summaryText(req)), " ")), maxSummaryRunes)
+	return SummarizeText(summaryText(req))
+}
+
+func SummarizeText(text string) string {
+	return SummarizeTextRedacted(text, keepText)
+}
+
+func SummarizeRedacted(req ToolRequest, redact func(string) string) string {
+	return SummarizeTextRedacted(summaryText(req), redact)
+}
+
+func SummarizeTextRedacted(text string, redact func(string) string) string {
+	redacted := redact(prefixRunes(text, maxSummaryRunes+redactSpanRunes))
+	return Truncate(escapeHiddenChars(strings.Join(strings.Fields(redacted), " ")), maxSummaryRunes)
+}
+
+func keepText(text string) string {
+	return text
+}
+
+func prefixRunes(text string, limit int) string {
+	count := 0
+	for index := range text {
+		if count == limit {
+			return text[:index]
+		}
+		count++
+	}
+	return text
 }
 
 func Truncate(text string, limit int) string {
@@ -37,6 +66,8 @@ func summaryText(req ToolRequest) string {
 		return targetPath(req.ToolName, req.Input)
 	case "WebFetch":
 		return stringInput(req.Input, urlInputKey)
+	case QuestionTool:
+		return firstQuestionText(req)
 	default:
 		return genericSummary(req)
 	}
@@ -65,4 +96,12 @@ func shareableKeys(input map[string]any) []string {
 func stringInput(input map[string]any, key string) string {
 	value, _ := input[key].(string)
 	return value
+}
+
+func firstQuestionText(req ToolRequest) string {
+	questions, ok := ParseQuestions(req.Input)
+	if !ok {
+		return genericSummary(req)
+	}
+	return questions[0].Text
 }

@@ -28,6 +28,8 @@ type streamFake struct {
 	owner     string
 	replay    []domain.ChatEvent
 	live      chan domain.ChatEvent
+	finished  bool
+	missed    bool
 	after     chan int64
 	users     chan string
 	cancelled chan struct{}
@@ -56,10 +58,12 @@ func (f *streamFake) Execute(user, _ string, afterSeq int64) (application.Subscr
 		return application.Subscription{}, application.ErrNotFound
 	}
 	return application.Subscription{
-		Info:   f.info,
-		Replay: f.replay,
-		Live:   f.live,
-		Cancel: func() { close(f.cancelled) },
+		Info:     f.info,
+		Missed:   f.missed,
+		Replay:   f.replay,
+		Live:     f.live,
+		Finished: f.finished,
+		Cancel:   func() { close(f.cancelled) },
 	}, nil
 }
 
@@ -121,6 +125,17 @@ func TestEventsStartWithInfoFrameWithoutID(t *testing.T) {
 	}
 	if !strings.Contains(frame, `"dir":"/secret/projects/thiepmoi-wt"`) {
 		t.Fatalf("selected session dir missing from info: %q", frame)
+	}
+}
+
+func TestEventsInfoFrameSaysWhetherEventsWereLost(t *testing.T) {
+	stream := newStreamFake()
+	stream.missed = true
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	frame := c.frame(t)
+	if !strings.Contains(frame, `"missed":true`) {
+		t.Fatalf("info frame does not report lost events: %q", frame)
 	}
 }
 
@@ -361,5 +376,62 @@ func TestEventsTextAndSummaryStillRedactedWhenDetailIsNot(t *testing.T) {
 	}
 	if payload["detail"] != content {
 		t.Fatalf("detail = %v want verbatim", payload["detail"])
+	}
+}
+
+func TestEventsPermissionCarriesQuestionsOfQuestionCard(t *testing.T) {
+	ev := chatEvent(1, domain.EventPermission, "")
+	ev.ToolName = domain.QuestionTool
+	ev.Questions = []domain.Question{{
+		Text:        "Deploy to prod?",
+		Header:      "Deploy",
+		Options:     []domain.QuestionOption{{Label: "Yes", Description: "ship it"}, {Label: "No"}},
+		MultiSelect: true,
+	}}
+	stream := newStreamFake(ev)
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+
+	data := frameData(t, c.frame(t))
+
+	questions, _ := data["questions"].([]any)
+	if len(questions) != 1 {
+		t.Fatalf("questions = %v", data["questions"])
+	}
+	question := questions[0].(map[string]any)
+	options := question["options"].([]any)
+	if question["question"] != "Deploy to prod?" || question["multiSelect"] != true || len(options) != 2 {
+		t.Fatalf("question = %v", question)
+	}
+}
+
+func TestEventsFinishedSubscriptionEndsWithEndFrame(t *testing.T) {
+	stream := newStreamFake(chatEvent(1, domain.EventStatus, "stopped"))
+	stream.finished = true
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	c.frame(t)
+
+	if end := c.frame(t); !strings.HasPrefix(end, "event: end\n") {
+		t.Fatalf("frame after replay = %q, want end", end)
+	}
+}
+
+func TestEventsLiveEndEventWritesEndFrameAndStops(t *testing.T) {
+	stream := newStreamFake()
+	env := newEnv(t, func(d *Deps) { d.Subscribe = stream })
+	c := openSSE(t, env, "/api/leads/"+testLeadID+"/events", nil)
+	c.frame(t)
+	stream.live <- domain.ChatEvent{Kind: domain.EventEnd}
+
+	if end := c.frame(t); !strings.HasPrefix(end, "event: end\n") {
+		t.Fatalf("live frame = %q, want end", end)
+	}
+	select {
+	case <-stream.cancelled:
+	case <-time.After(streamTimeout):
+		t.Fatal("subscription was not cancelled after end")
 	}
 }

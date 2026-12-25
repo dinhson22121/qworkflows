@@ -25,16 +25,6 @@ func ParseRange(raw string) Range {
 	}
 }
 
-type StageState string
-
-const (
-	StageDone    StageState = "done"
-	StageNow     StageState = "now"
-	StageTodo    StageState = "todo"
-	StageFailed  StageState = "failed"
-	StageSkipped StageState = "skipped"
-)
-
 type Overview struct {
 	RunningCount    int
 	LeadCount       int
@@ -71,49 +61,6 @@ type ModelUsage struct {
 	Agents  int
 	Percent int
 	Cost    float64
-}
-
-type Stage struct {
-	Key   string
-	State StageState
-}
-
-type Segment struct {
-	Family  string
-	Tokens  int64
-	Percent int
-	Cost    float64
-}
-
-type Role struct {
-	IsLead    bool
-	Family    string
-	Model     string
-	AgentType string
-	Tokens    int64
-	Cost      float64
-	Duration  time.Duration
-	Partial   bool
-}
-
-type WorkCard struct {
-	Key        string
-	Project    string
-	Sources    []string
-	Title      string
-	Branch     string
-	Running    bool
-	Stages     []Stage
-	Place      string
-	Path       string
-	PRNumber   int
-	Tokens     int64
-	Cost       float64
-	AgentCount int
-	Duration   time.Duration
-	Partial    bool
-	Segments   []Segment
-	Roles      []Role
 }
 
 type Activity = agentsapp.Activity

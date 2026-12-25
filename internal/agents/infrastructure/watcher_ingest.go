@@ -33,9 +33,21 @@ func (w *Watcher) skipStale(paths []string) {
 		if !ok || source.Kind == domain.SourceSubagentMeta {
 			continue
 		}
-		if err := w.Tailer.SeekToEnd(path); err != nil {
+		w.seekStale(path)
+	}
+}
+
+func (w *Watcher) seekStale(path string) {
+	file, err := w.open(path)
+	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
 			w.logf("skip stale transcript %s: %v", path, err)
 		}
+		return
+	}
+	defer file.Close()
+	if err := w.Tailer.SeekToEnd(path, file); err != nil {
+		w.logf("skip stale transcript %s: %v", path, err)
 	}
 }
 
@@ -89,7 +101,7 @@ func (w *Watcher) handle(path string) {
 
 func (w *Watcher) open(path string) (*os.File, error) {
 	if w.Sandbox == "" {
-		return os.Open(path)
+		return openRegularFile(path)
 	}
 	return openInside(w.Root, path)
 }
@@ -128,4 +140,16 @@ func readMeta(file *os.File) ([]byte, error) {
 func isDir(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && info.IsDir()
+}
+
+func (w *Watcher) isDirEntry(path string) bool {
+	info, err := w.statEntry(path)
+	return err == nil && info.IsDir()
+}
+
+func (w *Watcher) statEntry(path string) (fs.FileInfo, error) {
+	if w.Sandbox == "" {
+		return os.Stat(path)
+	}
+	return os.Lstat(path)
 }

@@ -26,10 +26,21 @@ const (
 	reasonAmbiguousPaths = "ambiguous path inputs"
 	reasonPathMissing    = "target path missing"
 	reasonHiddenChars    = "input contains hidden or control characters requires approval"
+	reasonUnknownParam   = "input has parameters outside the known set requires approval"
 )
 
 var (
-	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch", "AskUserQuestion")
+	autoAllowParams = map[string]map[string]bool{
+		"Read":         toSet("file_path", "offset", "limit"),
+		"Glob":         toSet("pattern", "path"),
+		"Grep":         toSet("pattern", "path", "glob", "type", "output_mode", "-i", "-n", "-A", "-B", "-C", "multiline", "head_limit"),
+		"LS":           toSet("path"),
+		"NotebookRead": toSet("notebook_path"),
+		"TodoWrite":    toSet("todos"),
+		"ToolSearch":   toSet("query", "max_results"),
+		bashTool:       toSet(commandInputKey, "description", "timeout"),
+	}
+	readOnlyTools     = toSet("Read", "Glob", "Grep", "LS", "NotebookRead", "TodoWrite", "ToolSearch")
 	writeTools        = toSet("Write", "Edit", "MultiEdit", "NotebookEdit")
 	externalTools     = toSet("WebFetch", "WebSearch")
 	searchPatternKeys = []string{"pattern", "glob"}
@@ -50,10 +61,26 @@ var (
 
 func Classify(req ToolRequest, projectDir string) Verdict {
 	verdict := classifyByTool(req, projectDir)
-	if verdict.Decision == DecisionAllow && containsHiddenChars(req.Input) {
+	if verdict.Decision != DecisionAllow {
+		return verdict
+	}
+	if containsHiddenChars(req.Input) {
 		return ask(reasonHiddenChars)
 	}
+	if hasUnknownParam(req) {
+		return ask(reasonUnknownParam)
+	}
 	return verdict
+}
+
+func hasUnknownParam(req ToolRequest) bool {
+	known := autoAllowParams[req.ToolName]
+	for key := range req.Input {
+		if !known[key] {
+			return true
+		}
+	}
+	return false
 }
 
 func classifyByTool(req ToolRequest, projectDir string) Verdict {
@@ -62,6 +89,8 @@ func classifyByTool(req ToolRequest, projectDir string) Verdict {
 		return classifyReadTool(req.ToolName, req.Input, projectDir)
 	case writeTools[req.ToolName]:
 		return classifyWrite(req.ToolName, req.Input, projectDir)
+	case req.ToolName == QuestionTool:
+		return ask(reasonQuestion)
 	case req.ToolName == bashTool:
 		return classifyBash(req.Input, projectDir)
 	case externalTools[req.ToolName] || strings.HasPrefix(req.ToolName, mcpToolPrefix):

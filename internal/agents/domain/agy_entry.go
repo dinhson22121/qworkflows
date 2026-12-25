@@ -112,7 +112,7 @@ func agyResult(entry Entry, step agyStep) Entry {
 	entry.Blocks = []Block{{
 		Kind:      BlockToolResult,
 		ToolUseID: entry.MessageID,
-		Text:      truncateRunes(text, MaxContentRunes),
+		Text:      truncateRedacted(text, MaxContentRunes),
 		IsError:   step.Status == agyStatusError || step.ExitCode != 0,
 	}}
 	return entry
@@ -179,7 +179,7 @@ func agyText(text string) []Block {
 	if text == "" {
 		return nil
 	}
-	return []Block{{Kind: BlockText, Text: truncateRunes(text, MaxContentRunes)}}
+	return []Block{{Kind: BlockText, Text: truncateRedacted(text, MaxContentRunes)}}
 }
 
 func agyStepID(index int) string { return agyStepPrefix + strconv.Itoa(index) }

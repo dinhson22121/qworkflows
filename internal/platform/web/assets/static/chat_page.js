@@ -88,14 +88,15 @@
   }
 
   async function refreshThreads(doc, win) {
-    if (doc.hidden || !win.fetch || !win.DOMParser) return;
+    if (!win.fetch || !win.DOMParser) return;
     const response = await win.fetch(win.location.href, {
       credentials: 'same-origin',
       headers: { Accept: HTML_ACCEPT },
       signal: AbortSignal.timeout(root.QWChat.REFRESH_TIMEOUT_MS),
     });
-    if (!response.ok) return;
+    if (root.QWSession.redirectIfSignedOut(response, win) || !response.ok) return;
     const nextDoc = new win.DOMParser().parseFromString(await response.text(), HTML_ACCEPT);
+    if (root.QWPatch.reloadWhenRestyled(doc, nextDoc, win)) return;
     const changes = [
       replaceRecent(doc, nextDoc),
       replaceContextIfAgent(doc, nextDoc),
@@ -106,39 +107,55 @@
     }
   }
 
+  function mountCompanion(doc, win, card) {
+    if (card.hasAttribute(COMPANION_CARD_ATTR)) return;
+    card.setAttribute(COMPANION_CARD_ATTR, '');
+    root.QWCompanion?.mountCard({
+      document: doc,
+      get localStorage() {
+        return win.localStorage;
+      },
+      matchMedia: win.matchMedia.bind(win),
+      addEventListener: win.addEventListener.bind(win),
+      QWCompanion3D: win.QWCompanion3D,
+    }, card);
+  }
+
   function gateCompanion(doc, win) {
     const card = doc.querySelector(`[${COMPANION_CARD_ATTR}]`);
     const media = typeof win.matchMedia === 'function' ? win.matchMedia(WIDE_QUERY) : null;
-    if (!card || !media || media.matches) return;
+    if (!card || !media || media.matches) return () => {};
     card.removeAttribute(COMPANION_CARD_ATTR);
+    const mount = () => mountCompanion(doc, win, card);
     media.addEventListener?.('change', () => {
-      if (!media.matches || card.hasAttribute(COMPANION_CARD_ATTR)) return;
-      card.setAttribute(COMPANION_CARD_ATTR, '');
-      root.QWCompanion?.mountCard({
-        document: doc,
-        localStorage: win.localStorage,
-        matchMedia: win.matchMedia.bind(win),
-        addEventListener: win.addEventListener.bind(win),
-        QWCompanion3D: win.QWCompanion3D,
-      }, card);
+      if (media.matches) mount();
     });
+    return mount;
   }
 
   function bindRefresh(doc, win) {
     const stream = typeof win.QWStream?.shared === 'function' ? win.QWStream.shared() : null;
     if (!stream) return;
-    const gated = root.QWChat.createRequestGate(() => refreshThreads(doc, win));
+    let missed = false;
+    const gated = root.QWChat.createRequestGate(() => {
+      missed = doc.hidden === true;
+      return missed ? undefined : refreshThreads(doc, win);
+    });
+    doc.addEventListener?.('visibilitychange', () => {
+      if (!doc.hidden && missed) gated();
+    });
     const schedule = createThrottle(gated, win);
     REFRESH_EVENTS.forEach((type) => stream.addEventListener(type, schedule));
   }
 
-  function bindContextToggle(doc) {
+  function bindContextToggle(doc, onOpen) {
     const toggle = doc.getElementById(TOGGLE_ID);
     const shell = doc.querySelector(SHELL_SELECTOR);
     if (!toggle || !shell) return;
     const setOpen = (open) => {
       shell.classList.toggle(OPEN_CLASS, open);
       toggle.setAttribute('aria-expanded', String(open));
+      if (open) onOpen();
     };
     toggle.addEventListener('click', () => setOpen(!shell.classList.contains(OPEN_CLASS)));
     doc.addEventListener('keydown', (event) => {
@@ -160,12 +177,11 @@
 
   function boot(doc, win) {
     bindSearch(doc);
-    bindContextToggle(doc);
+    bindContextToggle(doc, gateCompanion(doc, win));
     bindRefresh(doc, win);
-    gateCompanion(doc, win);
   }
 
-  const api = { normalize, matchesThread, applySearch, createThrottle };
+  const api = { normalize, matchesThread, applySearch, createThrottle, gateCompanion, bindContextToggle, bindRefresh };
   root.QWChatPage = api;
   if (typeof module !== 'undefined') {
     module.exports = api;

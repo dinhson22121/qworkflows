@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/application"
+	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 )
 
@@ -44,6 +45,21 @@ func TestHygieneRejectsOversizedBody(t *testing.T) {
 	big := `{"text":"` + strings.Repeat("a", maxBodyBytes) + `"}`
 	rec := env.postJSON(t, pathMessages, big)
 	assertStatus(t, rec, http.StatusRequestEntityTooLarge, codeBodyTooLarge)
+}
+
+func TestHygieneAcceptsMaxLengthEscapedMessage(t *testing.T) {
+	env := newEnv(t, nil)
+	escapedRune := `\ud83d\ude00`
+	body := `{"text":"` + strings.Repeat(escapedRune, application.MaxMessageRunes) + `"}`
+	rec := env.postJSON(t, pathMessages, body)
+	assertStatus(t, rec, http.StatusNoContent, "")
+}
+
+func TestHygieneAcceptsMaxLengthVietnameseMessage(t *testing.T) {
+	env := newEnv(t, nil)
+	body := `{"text":"` + strings.Repeat("ệ", 6000) + `"}`
+	rec := env.postJSON(t, pathMessages, body)
+	assertStatus(t, rec, http.StatusNoContent, "")
 }
 
 func TestHygieneRejectsUnknownField(t *testing.T) {
@@ -167,6 +183,37 @@ func TestDecideMapsUnknownRequestToConflict(t *testing.T) {
 	})
 	rec := env.postJSON(t, pathPermission, jsonAllowBody)
 	assertStatus(t, rec, http.StatusConflict, codeUnknownRequest)
+}
+
+func TestDecideMapsAllowOnAQuestionToBadRequest(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Decide = fakeDecide{calls: &fakeCalls{}, err: application.ErrInvalidDecision}
+	})
+	rec := env.postJSON(t, pathPermission, jsonAllowBody)
+	assertStatus(t, rec, http.StatusBadRequest, codeInvalidDecision)
+}
+
+func TestDecideAnswerForwardsAnswers(t *testing.T) {
+	answers := []domain.QuestionAnswer{}
+	env := newEnv(t, func(d *Deps) {
+		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &answers}
+	})
+
+	assertStatus(t, env.postJSON(t, pathPermission, `{"decision":"answer","answers":[{"selected":[1,2],"text":"staging"}]}`), http.StatusNoContent, "")
+
+	if len(answers) != 1 || len(answers[0].Selected) != 2 || answers[0].Selected[1] != 2 || answers[0].Text != "staging" {
+		t.Fatalf("answers forwarded = %+v", answers)
+	}
+}
+
+func TestDecideAnswerMapsInvalidAnswersToBadRequest(t *testing.T) {
+	env := newEnv(t, func(d *Deps) {
+		d.Answer = fakeAnswer{calls: &fakeCalls{}, answers: &[]domain.QuestionAnswer{}, err: application.ErrInvalidAnswers}
+	})
+
+	rec := env.postJSON(t, pathPermission, `{"decision":"answer","answers":[]}`)
+
+	assertStatus(t, rec, http.StatusBadRequest, codeInvalidAnswers)
 }
 
 func TestStopForwardsUser(t *testing.T) {

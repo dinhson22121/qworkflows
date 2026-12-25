@@ -161,7 +161,7 @@ func agentDTO(s application.Summary) agentJSON {
 		Kind:         s.Kind,
 		Project:      s.Project,
 		AgentType:    s.AgentType,
-		Description:  domain.Redact(s.Description),
+		Description:  s.Description,
 		Model:        s.Model,
 		ModelFamily:  s.ModelFamily,
 		Activity:     s.Activity.Kind,

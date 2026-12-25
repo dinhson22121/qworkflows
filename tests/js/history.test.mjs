@@ -166,3 +166,81 @@ test('an open group stays open when a refresh re-renders its rows', () => {
   assert.equal(btn.getAttribute('aria-expanded'), 'true');
   assert.equal(child.hidden, false);
 });
+
+test('onClick navigates agent select links in place', () => {
+  const pushed = [];
+  const link = {
+    getAttribute(k) { return k === 'href' ? '/history?selected=ag-2' : null; },
+    closest(sel) { return sel.includes('a.hist-agent-select') ? link : null; },
+  };
+  const ctrl = createHistoryController({
+    document: { getElementById() { return null; }, addEventListener() {} },
+    history: { pushState(_s, _t, url) { pushed.push(url); } },
+    QWLive: { refreshLive() { return Promise.resolve(); } },
+  });
+
+  let prevented = false;
+  ctrl.onClick({ target: link, button: 0, preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.deepEqual(pushed, ['/history?selected=ag-2']);
+});
+
+function closeFixture({ rowSurvives = true, rowHidden = false, focusLeft = false, key = 'row:g1' } = {}) {
+  const focused = [];
+  const listeners = {};
+  const focusable = (name, extra = {}) => ({ name, focus() { focused.push(name); }, closest: () => null, ...extra });
+  const row = focusable('row', { getAttribute: () => key, closest: () => ({ hidden: rowHidden }) });
+  const search = focusable('search');
+  const inspector = fakeElement({ 'data-close-href': '/history?selected=none' });
+  const body = { tagName: 'BODY' };
+  let open = true;
+  const doc = {
+    body,
+    activeElement: body,
+    getElementById: () => null,
+    querySelectorAll: (sel) => (sel === '[data-focus-key]' && rowSurvives ? [row] : []),
+    addEventListener: (type, fn) => { listeners[type] = fn; },
+    querySelector(sel) {
+      if (sel === '.hist-inspector[data-close-href]' || sel === '.hist-inspector') return open ? inspector : null;
+      if (sel === 'tr.is-selected a.hist-row-link') return open ? row : null;
+      if (sel.startsWith('[data-focus-key="')) throw new SyntaxError(`bad selector ${sel}`);
+      if (sel === '.hist-search-input') return search;
+      return null;
+    },
+  };
+  const ctrl = createHistoryController({
+    document: doc,
+    history: { pushState() {} },
+    QWLive: { refreshLive: async () => true },
+  });
+  ctrl.start();
+  ctrl.onKeyDown({ key: 'Escape', target: body });
+  return {
+    focused,
+    refreshed() {
+      open = false;
+      if (focusLeft) doc.activeElement = { tagName: 'A' };
+      listeners['qw:refreshed']();
+      listeners['qw:refreshed']();
+    },
+    staleRefresh() { listeners['qw:refreshed'](); },
+  };
+}
+
+for (const [name, options, expected] of [
+  ['returns focus to the row of the closed selection, once', {}, ['row']],
+  ['falls back to the search field when the row is gone', { rowSurvives: false }, ['search']],
+  ['falls back to the search field when the row is collapsed away', { rowHidden: true }, ['search']],
+  ['returns focus to a row named with quotes and backslashes', { key: 'row:group:branch:my"proj\\x' }, ['row']],
+  ['leaves focus where the user put it', { focusLeft: true }, []],
+]) {
+  test(`closing the inspector ${name}`, () => {
+    const h = closeFixture(options);
+    h.staleRefresh();
+    assert.deepEqual(h.focused, []);
+
+    h.refreshed();
+
+    assert.deepEqual(h.focused, expected);
+  });
+}

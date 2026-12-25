@@ -40,12 +40,13 @@ func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher
 		logf("lead project skipped: %s", dir)
 	}
 	root, cancel := context.WithCancel(context.Background())
-	sessions := leadchatapp.NewSessions(root, &leadchatinfra.CLILauncher{Bin: cfg.ClaudeBin}, catalog, audit, agentsdomain.Redact, newLeadID, time.Now)
+	sessions := leadchatapp.NewSessions(root, &leadchatinfra.CLILauncher{Bin: cfg.ClaudeBin}, catalog, audit, agentsdomain.Redact, commandLine{}, newLeadID, time.Now)
 	sessions.SetNotifier(leadsNotifier{publisher: publisher})
 	deps := leadchatapi.Deps{
 		Start:     leadchatapp.StartLead{Sessions: sessions},
 		Send:      leadchatapp.SendMessage{Sessions: sessions},
 		Decide:    leadchatapp.DecidePermission{Sessions: sessions},
+		Answer:    leadchatapp.AnswerQuestion{Sessions: sessions},
 		Stop:      leadchatapp.StopLead{Sessions: sessions},
 		List:      leadchatapp.ListLeads{Sessions: sessions},
 		Subscribe: leadchatapp.SubscribeLead{Sessions: sessions},
@@ -66,6 +67,18 @@ func (m leadchatModule) run(ctx context.Context) {
 	<-ctx.Done()
 	m.sessions.StopAll()
 	m.cancel()
+}
+
+type commandLine struct {
+	state agentsdomain.LineState
+}
+
+func (c commandLine) Redact(text string) string { return c.state.Redact(text) }
+
+func (c commandLine) Open(text string) (int, bool) { return c.state.Open(text) }
+
+func (c commandLine) After(released string) leadchatapp.CommandLine {
+	return commandLine{c.state.After(released)}
 }
 
 type leadsNotifier struct {
@@ -143,7 +156,7 @@ func recordedAgentOf(s agentsapp.Summary) leadchatapp.RecordedAgent {
 		Ticket:       dashboarddomain.TicketKey(s.Branch),
 		Source:       sourceOf(s.Tool),
 		AgentType:    s.AgentType,
-		Description:  agentsdomain.Redact(s.Description),
+		Description:  s.Description,
 		Model:        agentsdomain.ModelDisplayName(s.Model),
 		Status:       s.Status,
 		Tokens:       s.Tokens.Total(),

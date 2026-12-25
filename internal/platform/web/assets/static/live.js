@@ -1,4 +1,5 @@
 (function (root) {
+  const session = root.QWSession ?? (typeof require === 'function' ? require('./session.js') : null);
   const THROTTLE_MS = 1000;
   const TICKER_MS = 1000;
   const REFRESH_TIMEOUT_MS = 10000;
@@ -8,7 +9,6 @@
   const SYNCED_REGION_IDS = ['ws-head-live', 'ov-state-wrap', 'ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
   const OFFLINE_CLASS = 'is-offline';
   const HTML_ACCEPT = 'text/html';
-  const LOGIN_PATH = '/login';
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];
   const patch = root.QWPatch ?? (typeof require === 'function' ? require('./patch.js') : null);
 
@@ -182,7 +182,8 @@
       return false;
     }
     const focus = captureFocus(currentDoc, current);
-    const operations = patch.patchChildren(current, next);
+    const attributes = current.attributes ? patch.syncAttributes(current, next) : 0;
+    const operations = attributes + patch.patchChildren(current, next);
     restoreFocus(currentDoc, focus);
     return operations > 0;
   }
@@ -213,19 +214,39 @@
     }
   }
 
+  let latestRefresh = 0;
+
   async function refreshLive(env) {
+    const seq = ++latestRefresh;
+    const isCurrent = () => seq === latestRefresh;
+    try {
+      return await applyRefresh(env, isCurrent);
+    } catch (error) {
+      if (!isCurrent()) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async function applyRefresh(env, isCurrent) {
     const [url, init] = refreshRequest(env.location.href);
     const response = await env.fetch(url, init);
     if (!response.ok) {
       throw new Error(`refresh failed: ${response.status}`);
     }
-    if (isLoginRedirect(response)) {
-      env.location.assign(LOGIN_PATH);
+    if (session.redirectIfSignedOut(response, env)) {
       throw new Error('refresh redirected to login');
     }
     const nextDoc = parseHtml(new env.DOMParser(), await response.text());
     if (!nextDoc.getElementById(LIVE_ID)) {
       throw new Error('refresh response has no live region');
+    }
+    if (!isCurrent()) {
+      return false;
+    }
+    if (patch.reloadWhenRestyled(env.document, nextDoc, env)) {
+      return true;
     }
     const changed = [
       replaceLive(env.document, nextDoc),
@@ -236,18 +257,9 @@
       patch.announceRefresh(env.document, env.CustomEvent);
     }
     tickDurations(env.document, (env.nowFn ?? Date.now)());
+    return true;
   }
 
-  function isLoginRedirect(response) {
-    if (response.redirected !== true || typeof response.url !== 'string') {
-      return false;
-    }
-    try {
-      return new URL(response.url).pathname === LOGIN_PATH;
-    } catch {
-      return false;
-    }
-  }
 
   function openStream(env) {
     if (env.stream) {
@@ -267,7 +279,11 @@
     const nowFn = env.nowFn ?? Date.now;
     const indicator = () => doc.getElementById(INDICATOR_ID);
     const refresh = () => refreshLive(env).then(
-      () => setOffline(indicator(), false),
+      (applied) => {
+        if (applied) {
+          setOffline(indicator(), false);
+        }
+      },
       () => setOffline(indicator(), true),
     );
     const scheduler = createRefreshScheduler(refresh, {
@@ -286,7 +302,9 @@
       }
       hasOpened = true;
     });
-    source.addEventListener('error', () => setOffline(indicator(), true));
+    source.addEventListener('error', () => {
+      setOffline(indicator(), true);
+    });
     REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => scheduler.trigger()));
     if (typeof doc.addEventListener === 'function') {
       doc.addEventListener('visibilitychange', () => {

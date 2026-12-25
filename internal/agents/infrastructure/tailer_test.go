@@ -177,10 +177,20 @@ func TestTailerForgetOfUnknownPathDoesNotMarkReset(t *testing.T) {
 	}
 }
 
+func openForSeek(t *testing.T, path string) *os.File {
+	t.Helper()
+	file, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = file.Close() })
+	return file
+}
+
 func TestTailerSeekToEndSkipsExistingContent(t *testing.T) {
 	path := writeTemp(t, "session.jsonl", "old\n")
 	tailer := NewTailer()
-	if err := tailer.SeekToEnd(path); err != nil {
+	if err := tailer.SeekToEnd(path, openForSeek(t, path)); err != nil {
 		t.Fatalf("SeekToEnd() error = %v", err)
 	}
 
@@ -202,7 +212,7 @@ func TestTailerSeekToEndClearsPendingReset(t *testing.T) {
 	path := writeTemp(t, "session.jsonl", "old\n")
 	tailer := NewTailer()
 	tailer.Forget(path)
-	if err := tailer.SeekToEnd(path); err != nil {
+	if err := tailer.SeekToEnd(path, openForSeek(t, path)); err != nil {
 		t.Fatalf("SeekToEnd() error = %v", err)
 	}
 
@@ -214,13 +224,17 @@ func TestTailerSeekToEndClearsPendingReset(t *testing.T) {
 	}
 }
 
-func TestTailerSeekToEndReturnsErrorForMissingFile(t *testing.T) {
+func TestTailerSeekToEndUsesTheOpenedFileNotThePath(t *testing.T) {
+	path := writeTemp(t, "session.jsonl", "x\n")
+	opened := writeTemp(t, "opened.jsonl", "longer than the path\n")
 	tailer := NewTailer()
 
-	err := tailer.SeekToEnd(filepath.Join(t.TempDir(), "missing.jsonl"))
+	if err := tailer.SeekToEnd(path, openForSeek(t, opened)); err != nil {
+		t.Fatalf("SeekToEnd() error = %v", err)
+	}
 
-	if !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("SeekToEnd() error = %v, want os.ErrNotExist", err)
+	if got := tailer.states[path].offset; got != int64(len("longer than the path\n")) {
+		t.Fatalf("offset = %d, want the size of the opened file", got)
 	}
 }
 

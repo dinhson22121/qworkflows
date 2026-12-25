@@ -108,7 +108,7 @@ func TestForcedReleaseRedactsWholeRunBeforeEmitting(t *testing.T) {
 
 func TestSplitHeldReportsOpenPemHeaderOnForcedFlush(t *testing.T) {
 	held := testPemOpen + strings.Repeat("A", maxPemRunes)
-	release, keep, failedAt, openPem := splitHeldFrom(held, identityRedact, 0)
+	release, keep, failedAt, openPem := splitHeldFrom(held, plainLine(identityRedact), 0)
 	if release != held || keep != "" || failedAt != 0 || openPem != testPemOpen {
 		t.Fatalf("got release %d runes, keep %d, failedAt %d, openPem %q", len(release), len(keep), failedAt, openPem)
 	}
@@ -176,7 +176,7 @@ func TestSplitHeldPemAndForcedCases(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			release, keep := splitHeld(tc.held, identityRedact)
+			release, keep := splitHeld(tc.held, plainLine(identityRedact))
 
 			if release != tc.wantRelease || keep != tc.wantKeep {
 				t.Fatalf("splitHeld() released %d runes, kept %d runes; want release %d, keep %d", len(release), len(keep), len(tc.wantRelease), len(tc.wantKeep))

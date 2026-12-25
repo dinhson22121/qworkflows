@@ -9,15 +9,18 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"syscall"
 )
 
 const (
-	localEnvFile     = ".env"
-	homeFolder       = ".qworkflows"
-	homeEnvFile      = "env"
-	privateDirMode   = 0o700
-	privateFileMode  = 0o600
-	envFileStructure = `QW_ADDR=%s
+	localEnvFile          = ".env"
+	homeFolder            = ".qworkflows"
+	homeEnvFile           = "env"
+	privateDirMode        = 0o700
+	privateFileMode       = 0o600
+	groupAndOtherBits     = 0o077
+	groupAndOtherReadBits = 0o044
+	envFileStructure      = `QW_ADDR=%s
 QW_BASE_URL=http://%s
 QW_ALLOWED_EMAILS=
 GOOGLE_CLIENT_ID=
@@ -36,12 +39,23 @@ func HomeEnvFile(homeDir string) string {
 	return filepath.Join(homeDir, homeFolder, homeEnvFile)
 }
 
-func FindEnvFile(workDir, homeDir string) string {
-	local := filepath.Join(workDir, localEnvFile)
-	if _, err := os.Stat(local); err == nil {
-		return local
+func privateFileProblem(info fs.FileInfo) string {
+	switch {
+	case info.Mode()&fs.ModeSymlink != 0:
+		return "it is a symbolic link"
+	case !info.Mode().IsRegular():
+		return "it is not a regular file"
+	case !isOwnedByCurrentUser(info):
+		return "it belongs to another user"
+	case info.Mode().Perm()&groupAndOtherBits != 0:
+		return "group or other users can access it"
 	}
-	return HomeEnvFile(homeDir)
+	return ""
+}
+
+func isOwnedByCurrentUser(info fs.FileInfo) bool {
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	return ok && int(stat.Uid) == os.Getuid()
 }
 
 func WriteEnvFile(homeDir string) (string, error) {
