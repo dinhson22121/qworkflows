@@ -1,8 +1,9 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/overview.css">
 <link rel="stylesheet" href="/static/terminal.css">
+<link rel="stylesheet" href="/static/chat.css">
 <link rel="stylesheet" href="/static/workspace.css">
-<link rel="stylesheet" href="/static/companion3d.css">
+<link rel="stylesheet" href="/static/workspace_radar.css">
 {{template "nav" .}}
 <main class="ov-page ws-page">
   <header class="qw-page-head ws-head">
@@ -22,11 +23,6 @@
           <span class="ws-tokens-active">{{.Head.ActiveLabel}}</span>
           {{range .Head.Limits}}<span class="ws-tokens-active">{{.}}</span>{{end}}
         </div>
-        {{if .TerminalDisabled}}
-        <span class="ws-btn" aria-disabled="true"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 19h7"/></svg>{{call .T "ws.terminal.button"}}</span>
-        {{else}}
-        <a class="ws-btn" href="{{.TerminalHref}}"{{if .PanelOpen}} aria-current="true"{{end}}><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7l5 5-5 5M12 19h7"/></svg>{{call .T "ws.terminal.button"}}</a>
-        {{end}}
       </div>
       <div class="ws-filter">
         <button id="ws-filter-toggle" type="button" class="ws-btn" aria-expanded="false" aria-controls="ws-filter-menu"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>{{call .T "ws.filter.button"}}<span id="ws-filter-badge" class="ws-filter-badge" hidden></span></button>
@@ -52,132 +48,12 @@
     </div>
   </header>
 
-  <div class="ws-body{{if .PanelOpen}} is-panel{{end}}">
+  <div id="ws-main" class="ws-main">
     <div id="live" class="ws-region">
-      <section data-enlarge-card="agents" class="ws-card ws-agents" aria-labelledby="h-agents">
-        <header class="ws-panel-head">
-          <h2 id="h-agents" class="ws-card-title">{{call .T "ws.agents.title"}}</h2>
-          <p class="ws-card-sub ws-muted">{{.RunningNote}}</p>
-          {{template "ws-enlarge" (call $.T "ws.enlarge")}}
-        </header>
-        <div class="ws-agents-list">
-          {{range .Agents}}
-          <a class="ws-agent{{if .Selected}} is-selected{{end}}" href="{{.Href}}" data-search="{{.Search}}" data-tone="{{.Tone}}" data-family="{{.Family}}"{{if .Selected}} aria-current="true"{{end}}>
-            <span class="ws-agent-top">
-              <span class="ws-agent-name"><strong class="ws-agent-type">{{.Type}}</strong> <span class="ws-agent-model" title="{{.ModelID}}">{{.ModelLabel}}</span></span>
-              <span class="ws-chip ws-chip-{{.Tone}}">{{.Activity.Label}}</span>
-            </span>
-            <span class="ws-agent-task" title="{{.Task}}">{{.Task}}</span>
-            <span class="ws-agent-meta ws-mono" title="{{.TokensTitle}}">{{.Tokens}}</span>
-            <span class="ws-cmd ws-mono" title="{{.Activity.Detail}}">{{.Activity.Detail}}</span>
-          </a>
-          {{else}}
-          <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
-          {{end}}
-        </div>
-      </section>
-
-      <section data-enlarge-card="graph" class="ws-card ws-graph" aria-labelledby="h-topo">
-        <header class="ws-panel-head">
-          <h2 id="h-topo" class="ws-card-title">{{call .T "ws.graph.title"}}</h2>
-          <p class="ws-card-sub ws-muted">{{call .T "ws.graph.sub"}}</p>
-          {{template "ws-enlarge" (call $.T "ws.enlarge")}}
-        </header>
-        {{if .Graph.Empty}}
-        <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
-        {{else}}
-        <div class="ws-graph-scroll">
-          <svg class="ws-graph-svg" viewBox="0 0 {{.Graph.Width}} {{.Graph.Height}}" role="img" aria-label="{{call .T "ws.graph.label"}}" focusable="false">
-            <g class="ws-edges">{{range .Graph.Paths}}<path class="ws-edge" d="{{.}}"></path>{{end}}</g>
-            <rect class="ws-node ws-node-root" x="{{.Graph.Root.X}}" y="{{.Graph.Root.Y}}" width="{{.Graph.Root.W}}" height="{{.Graph.Root.H}}" rx="8"></rect>
-            <text class="ws-node-name" x="{{.Graph.Root.CX}}" y="{{.Graph.RootTextY}}" text-anchor="middle">{{.Graph.RootLabel}}</text>
-            {{range .Graph.Tags}}
-            <rect class="ws-tag-bg" x="{{.RectX}}" y="{{.RectY}}" width="{{.RectW}}" height="{{.H}}" rx="8"></rect>
-            <text class="ws-tag" x="{{.X}}" y="{{.Y}}" text-anchor="middle">{{.Text}}</text>
-            {{end}}
-            {{range .Graph.Leads}}
-            <a class="ws-node-link" href="{{.Href}}">
-              <title>{{.Title}}</title>
-              <rect class="ws-node ws-node-lead {{.Class}}" x="{{.Rect.X}}" y="{{.Rect.Y}}" width="{{.Rect.W}}" height="{{.Rect.H}}" rx="8"></rect>
-              <text class="ws-node-name" x="{{.Rect.CX}}" y="{{.NameY}}" text-anchor="middle">{{.Name}}</text>
-              <text class="ws-node-model" x="{{.Rect.CX}}" y="{{.ModelY}}" text-anchor="middle">{{.Model}}</text>
-              <text class="ws-node-meta" x="{{.Rect.CX}}" y="{{.MetaY}}" text-anchor="middle">{{.Meta}}</text>
-              <text class="ws-node-state" x="{{.Rect.CX}}" y="{{.StateY}}" text-anchor="middle">{{.State}}</text>
-            </a>
-            {{range .Subagents}}
-            <a class="ws-node-link" href="{{.Href}}">
-              <title>{{.Title}}</title>
-              <rect class="ws-node {{.Class}}" x="{{.Rect.X}}" y="{{.Rect.Y}}" width="{{.Rect.W}}" height="{{.Rect.H}}" rx="8"></rect>
-              <text class="ws-node-name" x="{{.Rect.CX}}" y="{{.NameY}}" text-anchor="middle">{{.Name}}</text>
-              <text class="ws-node-model" x="{{.Rect.CX}}" y="{{.ModelY}}" text-anchor="middle">{{.Model}}</text>
-              <text class="ws-node-meta" x="{{.Rect.CX}}" y="{{.MetaY}}" text-anchor="middle">{{.Meta}}</text>
-              <text class="ws-node-state" x="{{.Rect.CX}}" y="{{.StateY}}" text-anchor="middle">{{.State}}</text>
-            </a>
-            {{end}}
-            {{end}}
-          </svg>
-        </div>
-        {{if .Graph.HasHidden}}<p class="ws-muted ws-small ws-graph-note">{{.Graph.HiddenLeads}} {{.Graph.HiddenSubagents}}</p>{{end}}
-        {{end}}
-      </section>
-
-      {{if .ShowSide}}
-      <section class="ws-card ws-side" aria-label="{{call .T "ws.feed.title"}}">
-        <section data-enlarge-card="feed" class="ws-side-part" aria-labelledby="h-feed">
-          <header class="ws-panel-head">
-            <h2 id="h-feed" class="ws-card-title">{{call .T "ws.feed.title"}}</h2>
-            <p class="ws-card-sub ws-muted">{{call .T "ws.feed.sub"}}</p>
-            {{template "ws-enlarge" (call $.T "ws.enlarge")}}
-          </header>
-          <ol class="ws-timeline">
-            {{range .Feed}}
-            <li class="ws-timeline-item">
-              <span class="ws-mono ws-muted ws-small">{{.Time}}</span>
-              <span class="ws-dot" aria-hidden="true"></span>
-              <span class="ws-timeline-body">
-                <span class="ws-strong ws-small">{{.Type}}</span>
-                <span class="ws-soft ws-small">{{.Text}}</span>
-              </span>
-            </li>
-            {{else}}
-            <li class="ws-empty">{{call .T "ws.feed.empty"}}</li>
-            {{end}}
-          </ol>
-        </section>
-        <section data-enlarge-card="console" class="ws-side-part" aria-labelledby="h-console">
-          <header class="ws-panel-head">
-            <h2 id="h-console" class="ws-card-title">{{call .T "ws.console.title"}}</h2>
-            {{template "ws-enlarge" (call $.T "ws.enlarge")}}
-          </header>
-          <ol class="ws-console-lines">
-            {{range .Console}}<li class="ws-console-line">{{.Text}}</li>{{else}}<li class="ws-empty">{{call .T "ws.console.empty"}}</li>{{end}}
-          </ol>
-        </section>
-      </section>
-
-      {{end}}
+      {{template "workspace-radar" .}}
     </div>
 
-    {{if .ShowSide}}
-    {{template "companion-card" .Companion}}
-    {{end}}
-
-    {{if .PanelOpen}}
-    <section class="ws-card ws-conversation" aria-labelledby="h-chat">
-      <a class="ws-panel-close" href="/workspace" aria-label="{{call .T "ws.panel.close"}}" title="{{call .T "ws.panel.close"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
-      <div class="ws-conv-body">
-        <div class="ws-terminal-wrap">
-          <div class="ws-panel-head ws-chat-head">
-            <h2 id="h-chat" class="ws-card-title">{{.Terminal.Title}}</h2>
-            <span class="ws-mono ws-muted ws-small" title="{{.Terminal.ModelID}}">{{.Terminal.Family}}</span>
-            <span class="ws-mono ws-muted ws-small ws-push-end" title="{{.Terminal.ID}}">{{.Terminal.ShortID}}</span>
-          </div>
-          <div id="terminal" class="terminal ws-terminal" role="log" aria-live="polite" data-agent-id="{{.Terminal.ID}}" data-messages-url="{{.Terminal.MessagesURL}}" data-stream-url="{{.Terminal.StreamURL}}" data-label-lines="{{.Terminal.LabelLines}}" data-label-running="{{.Terminal.LabelRunning}}" data-label-result-error="{{.Terminal.LabelResultError}}"></div>
-          <button id="terminal-jump-latest" class="terminal-jump" type="button" hidden>{{call .T "terminal.jump_latest"}}</button>
-        </div>
-      </div>
-    </section>
-    {{end}}
+    {{template "ws-panel" .}}
   </div>
 </main>
 {{end}}

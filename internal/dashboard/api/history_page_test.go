@@ -123,7 +123,7 @@ func TestHistoryPageRendersGroupsInspectorAndUnpricedTooltip(t *testing.T) {
 		`href="/history/export.csv?q=auth&amp;status=running"`,
 		`review &lt;script&gt;auth&lt;/script&gt;`,
 		`Priced part: $1.25`,
-		`href="/chat?agent=lead-1"`,
+		`href="/workspace?agent=lead-1"`,
 		`data-copy-id="lead-1"`,
 		`Show more`,
 		`Work Group Inspector`,

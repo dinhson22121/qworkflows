@@ -30,7 +30,7 @@ function setup({ side = { width: 220, right: 220, bottom: 900 }, overlay = null 
   const doc = {
     addEventListener: (type, fn) => { listeners[type] = fn; },
     querySelector: (selector) => {
-      if (selector === '.ws-body') return body;
+      if (selector === '.ws-main') return body;
       if (selector === '.qw-side') return { getBoundingClientRect: () => side };
       return overlay?.open ? {} : null;
     },

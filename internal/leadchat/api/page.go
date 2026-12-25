@@ -19,7 +19,7 @@ const (
 	chatTemplate  = "chat.html"
 	chatBodyClass = "chat-body"
 	chatTitleKey  = "chat.page.title"
-	navChat       = "chat"
+	navChat       = "workspace"
 	recentLimit   = 30
 )
 

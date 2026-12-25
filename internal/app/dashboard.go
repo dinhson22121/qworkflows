@@ -88,6 +88,15 @@ func (a leadIndexAdapter) Index(r *http.Request) dashboardapi.ChatPanelResult {
 	return dashboardapi.ChatPanelResult{LeadByCLISession: byCLI, WaitingCLI: waiting}
 }
 
+type panelAdapter struct {
+	panel leadchatapi.Panel
+}
+
+func (a panelAdapter) Panel(r *http.Request, page web.Page, q dashboardapi.PanelRequest) dashboardapi.PanelResult {
+	content := a.panel.Content(r, page, leadchatapi.PanelQuery(q))
+	return dashboardapi.PanelResult(content)
+}
+
 type companionCardAdapter struct {
 	workspace dashboardapp.BuildWorkspace
 	leads     dashboardapi.ChatPanel

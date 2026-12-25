@@ -1,5 +1,5 @@
 (function (root) {
-  const BODY_SELECTOR = '.ws-body';
+  const BODY_SELECTOR = '.ws-main';
   const PAGE_SELECTOR = '.ws-page';
   const NAV_SELECTOR = '.qw-side';
   const BUTTON_SELECTOR = '[data-enlarge]';

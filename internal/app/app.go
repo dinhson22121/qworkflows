@@ -87,7 +87,7 @@ func New(cfg config.Config) (*App, error) {
 	overviewDeps.Character = look
 	dashboardapi.Register(mux, overviewDeps)
 	workspaceDeps := newWorkspaceDeps(cfg, agents.list, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)})
-	workspaceDeps.Character = look
+	workspaceDeps.Panel = panelAdapter{panel: leadchatapi.NewPanel(chat.deps)}
 	dashboardapi.RegisterWorkspace(mux, workspaceDeps)
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))

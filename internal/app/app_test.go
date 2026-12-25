@@ -274,7 +274,7 @@ func TestLeadChatRoutesRequireAuthenticationAndRenderForUser(t *testing.T) {
 	}
 	legacy := httptest.NewRecorder()
 	handler.ServeHTTP(legacy, authedRequest(t, "/workspace?panel=chat&new=1"))
-	if legacy.Code != http.StatusSeeOther || legacy.Header().Get("Location") != "/chat?new=1" {
+	if legacy.Code != http.StatusSeeOther || legacy.Header().Get("Location") != "/workspace?new=1" {
 		t.Fatalf("legacy chat link status=%d loc=%q", legacy.Code, legacy.Header().Get("Location"))
 	}
 }

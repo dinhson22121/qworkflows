@@ -1,0 +1,86 @@
+{{define "workspace-radar"}}
+      <section data-enlarge-card="graph" class="ws-card ws-graph" aria-labelledby="h-topo">
+        <header class="ws-panel-head">
+          <h2 id="h-topo" class="ws-card-title">{{call .T "ws.graph.title"}}</h2>
+          <p class="ws-card-sub ws-muted">{{call .T "ws.graph.sub"}}</p>
+          <div class="radar-switch" role="group" aria-label="{{call .T "ws.radar.view"}}">
+            <button type="button" class="radar-choice" data-graph-choice="radar" aria-pressed="true">{{call .T "ws.radar.radar"}}</button>
+            <button type="button" class="radar-choice" data-graph-choice="tree" aria-pressed="false">{{call .T "ws.radar.tree"}}</button>
+          </div>
+          {{template "ws-enlarge" (call $.T "ws.enlarge")}}
+        </header>
+        <div class="radar-view">
+          {{if .Radar.Empty}}
+          <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
+          {{else}}
+          {{range .Radar.Canvases}}{{template "radar-canvas" .}}{{end}}
+          {{if .Graph.HiddenLeads}}<p class="ws-muted ws-small ws-graph-note">{{.Graph.HiddenLeads}}</p>{{end}}
+          {{end}}
+        </div>
+        <div class="tree-view">
+        {{if .Graph.Empty}}
+        <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
+        {{else}}
+        <div class="ws-graph-scroll">
+          <svg class="ws-graph-svg" viewBox="0 0 {{.Graph.Width}} {{.Graph.Height}}" role="img" aria-label="{{call .T "ws.graph.label"}}" focusable="false">
+            <g class="ws-edges">{{range .Graph.Paths}}<path class="ws-edge" d="{{.}}"></path>{{end}}</g>
+            <rect class="ws-node ws-node-root" x="{{.Graph.Root.X}}" y="{{.Graph.Root.Y}}" width="{{.Graph.Root.W}}" height="{{.Graph.Root.H}}" rx="8"></rect>
+            <text class="ws-node-name" x="{{.Graph.Root.CX}}" y="{{.Graph.RootTextY}}" text-anchor="middle">{{.Graph.RootLabel}}</text>
+            {{range .Graph.Tags}}
+            <rect class="ws-tag-bg" x="{{.RectX}}" y="{{.RectY}}" width="{{.RectW}}" height="{{.H}}" rx="8"></rect>
+            <text class="ws-tag" x="{{.X}}" y="{{.Y}}" text-anchor="middle">{{.Text}}</text>
+            {{end}}
+            {{range .Graph.Leads}}
+            <a class="ws-node-link" href="{{.Href}}" data-agent-id="{{.ID}}" data-search="{{.Search}}" data-tone="{{.Tone}}" data-family="{{.Family}}">
+              <title>{{.Title}}</title>
+              <rect class="ws-node ws-node-lead {{.Class}}" x="{{.Rect.X}}" y="{{.Rect.Y}}" width="{{.Rect.W}}" height="{{.Rect.H}}" rx="8"></rect>
+              <text class="ws-node-name" x="{{.Rect.CX}}" y="{{.NameY}}" text-anchor="middle">{{.Name}}</text>
+              <text class="ws-node-model" x="{{.Rect.CX}}" y="{{.ModelY}}" text-anchor="middle">{{.Model}}</text>
+              <text class="ws-node-meta" x="{{.Rect.CX}}" y="{{.MetaY}}" text-anchor="middle">{{.Meta}}</text>
+              <text class="ws-node-state" x="{{.Rect.CX}}" y="{{.StateY}}" text-anchor="middle">{{.State}}</text>
+            </a>
+            {{range .Subagents}}
+            <a class="ws-node-link" href="{{.Href}}" data-agent-id="{{.ID}}" data-search="{{.Search}}" data-tone="{{.Tone}}" data-family="{{.Family}}">
+              <title>{{.Title}}</title>
+              <rect class="ws-node {{.Class}}" x="{{.Rect.X}}" y="{{.Rect.Y}}" width="{{.Rect.W}}" height="{{.Rect.H}}" rx="8"></rect>
+              <text class="ws-node-name" x="{{.Rect.CX}}" y="{{.NameY}}" text-anchor="middle">{{.Name}}</text>
+              <text class="ws-node-model" x="{{.Rect.CX}}" y="{{.ModelY}}" text-anchor="middle">{{.Model}}</text>
+              <text class="ws-node-meta" x="{{.Rect.CX}}" y="{{.MetaY}}" text-anchor="middle">{{.Meta}}</text>
+              <text class="ws-node-state" x="{{.Rect.CX}}" y="{{.StateY}}" text-anchor="middle">{{.State}}</text>
+            </a>
+            {{end}}
+            {{end}}
+          </svg>
+        </div>
+        {{if .Graph.HasHidden}}<p class="ws-muted ws-small ws-graph-note">{{.Graph.HiddenLeads}} {{.Graph.HiddenSubagents}}</p>{{end}}
+        {{end}}
+        </div>
+      </section>
+{{end}}
+
+{{define "radar-canvas"}}
+          <svg class="radar-canvas {{.Class}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="{{.Label}}" focusable="false">
+            <g aria-hidden="true">
+              {{$x := .OwnerX}}{{$y := .OwnerY}}
+              {{range .Rings}}<circle class="radar-ring" cx="{{$x}}" cy="{{$y}}" r="{{.}}"></circle>{{end}}
+              {{range .Lines}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"></line>{{end}}
+              <circle class="radar-owner" cx="{{.OwnerX}}" cy="{{.OwnerY}}" r="{{.OwnerR}}"></circle>
+              <text class="radar-owner-name" x="{{.OwnerX}}" y="{{.OwnerTextY}}" text-anchor="middle">{{.Owner}}</text>
+            </g>
+            {{range .Cards}}
+            <foreignObject id="{{.Key}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}">
+              {{if .More}}
+              <span class="radar-card radar-more{{.Group}}">{{.More}}</span>
+              {{else}}{{$group := .Group}}{{with .Agent}}
+              <a class="radar-card is-{{.Tone}}{{$group}}" data-search="{{.Search}}" data-tone="{{.Filter}}" data-family="{{.Family}}" data-agent-id="{{.ID}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}} title="{{.Type}} · {{.Model}} · {{.State}} · {{.Tokens}}{{with .Tool}} · {{.}}{{end}}">
+                <span class="radar-top"><span class="radar-mark radar-mark-{{.Provider}}" aria-hidden="true">{{.Mark}}</span><span class="radar-type">{{.Type}}</span></span>
+                <span class="radar-model">{{.Model}}</span>
+                <span class="radar-state">{{.State}}</span>
+                <span class="radar-meta">{{.Tokens}}</span>
+                <span class="radar-tool">{{.Tool}}</span>
+              </a>
+              {{end}}{{end}}
+            </foreignObject>
+            {{end}}
+          </svg>
+{{end}}

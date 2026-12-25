@@ -59,6 +59,7 @@
   const CHIP_SELECTOR = '.chat-lead[data-lead-id]';
   const CHIP_SELECTED_CLASS = 'is-selected';
   const CHAT_HREF = '/chat?lead=';
+  const DRAFT_PREFIX = 'qw_draft:';
   const EMPTY_CLASS = 'chat-empty';
   const STATE_WAITING = 'waiting_approval';
   const REFRESH_TIMEOUT_MS = 10000;
@@ -1041,6 +1042,33 @@
     };
   }
 
+  function leadHref(doc) {
+    return doc.getElementById('chat-root')?.dataset?.leadHref || CHAT_HREF;
+  }
+
+  function draftStore(win, leadId) {
+    const key = `${DRAFT_PREFIX}${leadId}`;
+    const attempt = (task) => {
+      try {
+        return task(win.sessionStorage);
+      } catch {
+        return null;
+      }
+    };
+    return {
+      read: () => attempt((storage) => storage.getItem(key)) ?? '',
+      write: (text) => attempt((storage) => (text ? storage.setItem(key, text) : storage.removeItem(key))),
+    };
+  }
+
+  function restoreDraft(doc, input, draft) {
+    input.addEventListener('input', () => draft.write(input.value));
+    const saved = draft.read();
+    if (!saved || input.value) return;
+    input.value = saved;
+    fitComposer(doc, input);
+  }
+
   function bindStart(doc, win, labels) {
     const form = doc.getElementById('chat-start');
     const banner = doc.getElementById('chat-start-error');
@@ -1058,7 +1086,7 @@
       setBusy(submit, true);
       const body = { project: form.elements.project.value, model: form.elements.model.value };
       postJson(form.getAttribute('action'), body)
-        .then((session) => win.location.assign(`${CHAT_HREF}${encodeURIComponent(session.id)}`))
+        .then((session) => win.location.assign(`${leadHref(doc)}${encodeURIComponent(session.id)}`))
         .catch((error) => {
           starting = false;
           setBusy(submit, false);
@@ -1114,6 +1142,8 @@
     if (!input || !send) {
       return;
     }
+    const draft = draftStore(ctx.win, ctx.leadId);
+    restoreDraft(ctx.doc, input, draft);
     const submit = () => {
       if (send.disabled) {
         return;
@@ -1129,6 +1159,7 @@
       postJson(config.messagesUrl, { text: check.text })
         .then(() => {
           input.value = '';
+          draft.write('');
           fitComposer(ctx.doc, input);
           hideBanner(ctx.banner);
         })
