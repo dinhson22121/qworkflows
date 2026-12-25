@@ -554,6 +554,7 @@
     settlePending,
     bindCompose,
     bindLead,
+    refreshContext,
     REFRESH_TIMEOUT_MS,
     buildLeadChip,
     refreshExistingChip,
@@ -1369,7 +1370,7 @@
         headers: { Accept: 'text/html' },
         signal: AbortSignal.timeout(REFRESH_TIMEOUT_MS),
       });
-      if (!response.ok) {
+      if (QWSession.redirectIfSignedOut(response, win) || !response.ok) {
         return;
       }
       const nextDoc = new win.DOMParser().parseFromString(await response.text(), 'text/html');
