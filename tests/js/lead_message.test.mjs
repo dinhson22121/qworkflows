@@ -7,9 +7,9 @@ const message = require('../../internal/platform/web/assets/static/lead_message.
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 const lead = (id, state = 'idle', extra = {}) => ({ id, state, title: '', project: `p-${id}`, model: 'opus', startedAt: `2026-12-25T0${id.length}:00:00Z`, ...extra });
-const labels = Object.fromEntries(['network', 'generic', 'lead_busy', 'lead_not_ready', 'session_stopped', 'not_found', 'text_too_long', 'unauthorized', 'companion_busy', 'companion_off']
+const labels = Object.fromEntries(['network', 'generic', 'lead_busy', 'lead_not_ready', 'session_stopped', 'not_found', 'text_too_long', 'unauthorized', 'companion_busy', 'companion_off', 'companion_text_too_long']
   .map((code) => [`chat.error.${code}`, code]));
-Object.assign(labels, { 'ws.message.waiting': 'waiting', 'ws.message.sent': 'sent', 'ws.message.kept': 'kept' });
+Object.assign(labels, { 'ws.talk.leads': 'Leads', 'ws.message.waiting': 'waiting', 'ws.message.sent': 'sent', 'ws.message.kept': 'kept' });
 
 function element(extra = {}) {
   const listeners = {};
@@ -195,14 +195,14 @@ describe('message box sending', () => {
 describe('the companion as a receiver', () => {
   const companion = (extra = {}) => {
     const asked = [];
-    return { asked, key: 'companion', name: 'Haiku-chan', hint: 'she only suggests', placeholder: 'ask her', inputLabel: 'to her', limit: 2000, background: true, blocked: '', send: async (text) => { asked.push(text); }, ...extra };
+    return { asked, key: 'companion', name: 'Haiku-chan', hint: 'she only suggests', placeholder: 'ask her', inputLabel: 'to her', limit: 2000, tooLong: 'companion_text_too_long', background: true, blocked: '', send: async (text) => { asked.push(text); }, ...extra };
   };
 
   test('comes first, with the leads grouped after her, and changes the hint', (t) => {
     const h = setup(t, { leads: [lead('a'), lead('bb')] });
     h.api.setCompanion(companion());
     assert.equal(h.nodes.select.value, 'companion');
-    assert.deepEqual(h.nodes.select.children.map((node) => node.value || node.label), ['companion', 'Lead']);
+    assert.deepEqual(h.nodes.select.children.map((node) => node.value || node.label), ['companion', 'Leads']);
     assert.equal(h.nodes.hint.textContent, 'she only suggests');
     assert.equal(h.nodes.input.placeholder, 'ask her');
     h.nodes.select.value = 'lead:a';
@@ -254,6 +254,42 @@ describe('the companion as a receiver', () => {
     assert.deepEqual([h.nodes.send.disabled, h.nodes.status.hidden], [true, true]);
   });
 
+  const failing = () => {
+    let fail;
+    const her = companion({ send: () => new Promise((resolve, reject) => { fail = () => reject(Object.assign(new Error('busy'), { code: 'companion_busy' })); }) });
+    return { her, fail: async () => { fail(); await flush(); } };
+  };
+
+  test('gives her question back to her, not to the lead picked meanwhile', async (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    const turn = failing();
+    h.api.setCompanion(turn.her);
+    h.type('private');
+    await h.send();
+    h.nodes.select.value = 'lead:a';
+    h.nodes.select.fire('change');
+    await turn.fail();
+    assert.deepEqual([h.nodes.input.value, h.nodes.select.value], ['private', 'companion']);
+    assert.equal(h.sent.length, 0);
+  });
+
+  test('keeps her question until the box is free when something else is being written', async (t) => {
+    const h = setup(t, { leads: [lead('a')] });
+    const turn = failing();
+    h.api.setCompanion(turn.her);
+    h.type('private');
+    await h.send();
+    h.nodes.select.value = 'lead:a';
+    h.nodes.select.fire('change');
+    h.type('ship it');
+    await turn.fail();
+    assert.deepEqual([h.nodes.input.value, h.nodes.select.value], ['ship it', 'lead:a']);
+    h.type('');
+    h.nodes.select.value = 'companion';
+    h.nodes.select.fire('change');
+    assert.equal(h.nodes.input.value, 'private');
+  });
+
   test('holds a shorter message limit than a lead', async (t) => {
     const h = setup(t, { leads: [] });
     const her = companion();
@@ -261,7 +297,7 @@ describe('the companion as a receiver', () => {
     h.type('x'.repeat(2001));
     await h.send();
     assert.equal(her.asked.length, 0);
-    assert.equal(h.nodes.status.textContent, 'text_too_long');
+    assert.equal(h.nodes.status.textContent, 'companion_text_too_long');
   });
 
   test('keeps the lead a message was being written for when she appears', (t) => {

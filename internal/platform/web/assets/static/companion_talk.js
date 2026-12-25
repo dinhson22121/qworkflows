@@ -16,6 +16,7 @@
   const FRESH_NOTICE_MS = 600000;
   const MAX_MESSAGE_RUNES = 2000;
   const TALKING_CLASS = 'is-talking';
+  const TOO_LONG = 'companion_text_too_long';
 
   function failure(code) {
     return Object.assign(new Error(code), { code });
@@ -30,7 +31,7 @@
     }
     if (session.redirectIfSignedOut(response, env)) throw failure('signed_out');
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw failure(body.error ?? 'generic');
+    if (!response.ok) throw failure(body.error === 'text_too_long' ? TOO_LONG : body.error ?? 'generic');
     return body;
   }
 
@@ -57,6 +58,7 @@
 
   function closeBubble(ctx) {
     stopTimers(ctx);
+    ctx.state.held = false;
     emit(ctx, 'qw:companion-talk', false);
     showBubble(ctx, false);
     showNotice(ctx);
@@ -113,6 +115,7 @@
     parts.question.textContent = question;
     parts.question.hidden = false;
     parts.answer.textContent = '';
+    parts.announce.textContent = '';
     parts.quiet.hidden = false;
     showBubble(ctx, true);
     setThinking(ctx, true);
@@ -128,12 +131,16 @@
     } catch (error) {
       setThinking(ctx, false);
       closeBubble(ctx);
+      poll(ctx);
       throw error;
     }
     setThinking(ctx, false);
     say(ctx, text, reply.text ?? '');
     gesture(ctx, reply.gesture, reply.mood);
-    if (reply.draft) offerDraft(ctx, reply.draft);
+    if (reply.draft) {
+      ctx.env.localStorage.setItem(DISMISSED_KEY, '');
+      offerDraft(ctx, reply.draft);
+    }
     poll(ctx);
   }
 
@@ -147,6 +154,7 @@
       placeholder: labels['ws.talk.placeholder'],
       inputLabel: labels['ws.talk.input'],
       limit: MAX_MESSAGE_RUNES,
+      tooLong: TOO_LONG,
       background: true,
       isBusyShown: state.thinking,
       blocked: state.thinking ? 'companion_busy' : '',
@@ -236,9 +244,12 @@
     const { state, box, env, labels, parts } = ctx;
     const { draft } = state;
     if (!box.leadName(draft.lead_id)) {
-      await env.navigator.clipboard?.writeText(draft.text).catch(() => {
+      try {
+        await env.navigator.clipboard.writeText(draft.text);
+        parts['draft-use'].textContent = labels['ws.talk.copied'];
+      } catch {
         parts['draft-use'].textContent = labels['ws.talk.copy'];
-      });
+      }
       return;
     }
     const unsent = box.unsentText();

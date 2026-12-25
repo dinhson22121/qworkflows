@@ -6,7 +6,7 @@ const require = createRequire(import.meta.url);
 const talk = require('../../internal/platform/web/assets/static/companion_talk.js');
 
 const flush = async () => { for (let i = 0; i < 6; i += 1) await new Promise((resolve) => setImmediate(resolve)); };
-const labels = { 'ws.talk.name': 'Haiku-chan', 'ws.talk.hint': 'she only suggests', 'ws.talk.placeholder': 'ask', 'ws.talk.input': 'to her', 'ws.talk.thinking': 'thinking', 'ws.talk.tokens': 'Tokens', 'ws.talk.use': 'Use', 'ws.talk.replace': 'Replace?', 'ws.talk.copy': 'Copy', 'ws.talk.unknown_lead': 'Unknown lead', 'ws.talk.you': 'You', 'ws.talk.notice': 'Notice' };
+const labels = { 'ws.talk.name': 'Haiku-chan', 'ws.talk.hint': 'she only suggests', 'ws.talk.placeholder': 'ask', 'ws.talk.input': 'to her', 'ws.talk.thinking': 'thinking', 'ws.talk.tokens': 'Tokens', 'ws.talk.use': 'Use', 'ws.talk.replace': 'Replace?', 'ws.talk.copy': 'Copy', 'ws.talk.copied': 'Copied', 'ws.talk.unknown_lead': 'Unknown lead', 'ws.talk.you': 'You', 'ws.talk.notice': 'Notice' };
 
 function element(extra = {}) {
   const listeners = {};
@@ -151,9 +151,9 @@ describe('talking to her', () => {
     });
   }
 
-  for (const [status, code] of [[409, 'companion_busy'], [404, 'companion_off'], [413, 'text_too_long']]) {
+  for (const [status, code] of [[409, 'companion_busy'], [404, 'companion_off'], [413, 'companion_text_too_long']]) {
     test(`reports ${code} and takes the bubble away`, async (t) => {
-      const h = setup(t, { reply: { status, body: { error: code } } });
+      const h = setup(t, { reply: { status, body: { error: code.replace('companion_text', 'text') } } });
       await flush();
       await assert.rejects(h.her().send('?'), { code });
       assert.equal(h.nodes.bubble.hidden, true);
@@ -165,6 +165,56 @@ describe('talking to her', () => {
     await flush();
     await assert.rejects(h.her().send('?'), { code: 'signed_out' });
     assert.ok(h.events.some(([type, url]) => type === 'assign' && url === '/login'));
+  });
+});
+
+describe('after a turn', () => {
+  const draft = { lead_id: 'a1', text: 'run the tests' };
+
+  test('shows a draft again when she writes it again', async (t) => {
+    const store = new Map([['qw_companion_dismissed', 'a1\nrun the tests']]);
+    const h = setup(t, { store, reply: { status: 200, body: { text: 'Here.', draft } } });
+    await flush();
+    await h.her().send('draft it');
+    assert.equal(h.nodes.draft.hidden, false);
+  });
+
+  test('closes the next answer on time after a failed turn under the pointer', async (t) => {
+    let answer = { status: 409, body: { error: 'companion_busy' } };
+    const h = setup(t, { reply: { get status() { return answer.status; }, get body() { return answer.body; } } });
+    await flush();
+    const first = h.her().send('?');
+    h.nodes.bubble.fire('mouseenter');
+    await assert.rejects(first);
+    answer = { status: 200, body: { text: 'Two agents.' } };
+    await h.her().send('?');
+    h.run(6000);
+    assert.equal(h.nodes.bubble.hidden, true);
+  });
+
+  test('announces the same answer again for a new question', async (t) => {
+    const h = setup(t, { reply: { status: 200, body: { text: 'Two agents.' } } });
+    await flush();
+    await h.her().send('?');
+    const second = h.her().send('?');
+    assert.equal(h.nodes.announce.textContent, '');
+    await second;
+  });
+
+  test('asks for the state at once when she turns out to be off', async (t) => {
+    const h = setup(t, { states: [state(), { on: false }], reply: { status: 404, body: { error: 'companion_off' } } });
+    await flush();
+    await assert.rejects(h.her().send('?'));
+    await flush();
+    assert.equal(h.her(), null);
+  });
+
+  test('says that a draft was copied', async (t) => {
+    const h = setup(t, { states: [state({ lines: [{ role: 'companion', text: 'x', at: at(1), draft }] })], known: {} });
+    await flush();
+    h.nodes['draft-use'].fire('click');
+    await flush();
+    assert.equal(h.nodes['draft-use'].textContent, 'Copied');
   });
 });
 

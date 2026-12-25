@@ -44,6 +44,7 @@ var messageLabelKeys = []string{
 	"chat.error.internal_error",
 	"chat.error.companion_busy",
 	"chat.error.companion_off",
+	"chat.error.companion_text_too_long",
 	"ws.talk.hint",
 	"ws.talk.placeholder",
 	"ws.talk.input",
@@ -54,6 +55,8 @@ var messageLabelKeys = []string{
 	"ws.talk.unknown_lead",
 	"ws.talk.you",
 	"ws.talk.notice",
+	"ws.talk.copied",
+	"ws.talk.leads",
 }
 
 func newMessageView(page web.Page) *messageView {

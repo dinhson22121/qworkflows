@@ -74,9 +74,9 @@
 {{end}}
 
 {{define "talk-bubble"}}
-    <div class="qw-companion-bubble ws-talk" data-talk-bubble hidden tabindex="0">
+    <div class="qw-companion-bubble ws-talk" data-talk-bubble hidden tabindex="0" role="group" aria-label="{{.Conversation}}">
       <p class="ws-talk-question" data-talk-question></p>
-      <p class="ws-talk-answer" data-talk-answer aria-hidden="true"></p>
+      <p class="ws-talk-answer" data-talk-answer></p>
       <p class="ws-talk-quiet" data-talk-quiet hidden>{{.Thinking}}</p>
     </div>
     <p class="ws-sr-only" data-talk-announce aria-live="polite"></p>

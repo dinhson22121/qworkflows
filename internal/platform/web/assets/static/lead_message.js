@@ -13,7 +13,6 @@
   const STOPPED = 'stopped';
   const COMPANION = 'companion';
   const LEAD_PREFIX = 'lead:';
-  const LEAD_GROUP = 'Lead';
   const WAITING = 'waiting';
   const BLOCKED_BY_STATE = Object.freeze({
     starting: 'lead_not_ready',
@@ -88,18 +87,18 @@
     return option;
   }
 
-  function optionsOf(doc, receivers) {
+  function optionsOf(doc, receivers, groupLabel) {
     const isLead = (receiver) => receiver.key.startsWith(LEAD_PREFIX);
     const leads = receivers.filter(isLead).map((receiver) => optionOf(doc, receiver));
     const others = receivers.filter((receiver) => !isLead(receiver)).map((receiver) => optionOf(doc, receiver));
     if (others.length === 0 || leads.length === 0) return [...others, ...leads];
     const group = doc.createElement('optgroup');
-    group.label = LEAD_GROUP;
+    group.label = groupLabel;
     group.append(...leads);
     return [...others, group];
   }
 
-  function renderPicker(doc, parts, receivers, current) {
+  function renderPicker(doc, parts, receivers, current, groupLabel) {
     const several = receivers.length > 1;
     parts.name.hidden = several;
     parts.name.textContent = current?.name ?? '';
@@ -107,7 +106,7 @@
     const listed = JSON.stringify(receivers.map((receiver) => [receiver.key, receiver.name]));
     if (parts.listed !== listed) {
       parts.listed = listed;
-      parts.select.replaceChildren(...optionsOf(doc, receivers));
+      parts.select.replaceChildren(...optionsOf(doc, receivers, groupLabel));
     }
     parts.select.value = current?.key ?? '';
   }
@@ -127,7 +126,7 @@
     parts.form.hidden = !current;
     parts.empty.hidden = !known || hasLead || state.projects === 0;
     parts.noprojects.hidden = !known || hasLead || state.projects > 0;
-    renderPicker(ctx.doc, parts, state.receivers, current);
+    renderPicker(ctx.doc, parts, state.receivers, current, ctx.labels['ws.talk.leads']);
     renderWording(ctx, current);
     parts.send.disabled = state.sending || !current || current.blocked !== '';
     parts.select.disabled = state.sending;
@@ -174,17 +173,26 @@
     try {
       await receiver.send(text);
     } catch (error) {
-      if (ctx.parts.input.value === '') fill(ctx, { text });
+      ctx.state.returned = text;
+      giveBack(ctx);
       ctx.state.error = error.code ?? 'generic';
       render(ctx);
     }
+  }
+
+  function giveBack(ctx) {
+    const { state, parts } = ctx;
+    if (!state.returned || parts.input.value !== '') return;
+    const text = state.returned;
+    state.returned = '';
+    fill(ctx, { receiver: COMPANION, text });
   }
 
   function checked(ctx, receiver) {
     const check = chat.validateDraft(ctx.parts.input.value);
     const isTooLong = check.reason === 'too_long' || (check.ok && Array.from(check.text).length > (receiver.limit ?? Infinity));
     if (check.ok && !isTooLong) return check.text;
-    ctx.state.error = isTooLong ? 'text_too_long' : '';
+    ctx.state.error = isTooLong ? (receiver.tooLong ?? 'text_too_long') : '';
     render(ctx);
     return null;
   }
@@ -249,6 +257,7 @@
     parts.send.addEventListener('click', () => deliver(ctx));
     parts.select.addEventListener('change', () => {
       select(ctx, parts.select.value);
+      if (parts.select.value === COMPANION) giveBack(ctx);
       render(ctx);
     });
     parts.input.addEventListener('input', () => {
@@ -263,7 +272,7 @@
     const parts = Object.fromEntries(PARTS.map((part) => [part, box.querySelector(`[data-message-${part}]`)]));
     const storage = companion.safeStorage(() => env.sessionStorage);
     const stored = storage.getItem(RECEIVER_KEY);
-    const state = { receivers: [], leads: [], companion: undefined, selected: stored ?? '', isChosen: Boolean(stored), projects: null, sending: false, error: '', note: '', sentHref: '' };
+    const state = { receivers: [], leads: [], companion: undefined, selected: stored ?? '', isChosen: Boolean(stored), projects: null, sending: false, returned: '', error: '', note: '', sentHref: '' };
     const wording = { hint: parts.hint.textContent, placeholder: parts.input.placeholder, inputLabel: parts.input.getAttribute('aria-label') };
     const ctx = { box, parts, storage, state, wording, doc: env.document, CustomEvent: env.CustomEvent, labels: JSON.parse(box.dataset.labels) };
     parts.input.value = storage.getItem(DRAFT_KEY) ?? '';
