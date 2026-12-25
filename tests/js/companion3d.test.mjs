@@ -231,3 +231,22 @@ describe('companion3d Space on something focused inside the stage', () => {
     assert.deepEqual(press({ tagName: 'A' }), { calls: [], prevented: false });
   });
 });
+
+describe('companion3d small and hidden stages', () => {
+  const fov = DEFAULTS.cameraFov;
+  const body = { headTopY: 1.6, hipsY: 0.95, centerX: 0, centerZ: 0, fov, reservePx: 58, headTopPx: 80 };
+
+  test('never gives the camera an invalid number', () => {
+    for (const viewHeightPx of [0, 1, 60, 133, 134, 150]) {
+      const framing = companion3d.frameForBody({ ...body, viewHeightPx });
+      assert.ok(Number.isFinite(framing.targetY), `targetY at ${viewHeightPx}`);
+      assert.ok(Number.isFinite(framing.baseDistance) && framing.baseDistance > 0, `distance at ${viewHeightPx}`);
+    }
+  });
+
+  test('keeps the framing of a normal stage', () => {
+    const framing = companion3d.frameForBody({ ...body, viewHeightPx: 300 });
+    const visibleH = 2 * framing.baseDistance * Math.tan((fov * Math.PI) / 360);
+    assert.ok(Math.abs(visibleH - 0.65 / (1 - 80 / 300 - 58 / 300)) < 0.005);
+  });
+});
