@@ -85,6 +85,7 @@
     play() {},
     pause() {},
     wave() {},
+    gesture() {},
     setTalking() {},
     setState() {},
     resetView() {},
@@ -713,6 +714,10 @@
     wave() {
       if (s.disposed || loop.motionStill()) return;
       s.director.wave(s.clock());
+    },
+    gesture(name, mood) {
+      if (s.disposed || loop.motionStill()) return;
+      s.director.gesture(name, mood, s.clock());
     },
     setTalking(active) {
       s.talking = Boolean(active);

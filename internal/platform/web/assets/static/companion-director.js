@@ -13,6 +13,8 @@
   const CLICK_CLIPS = Object.freeze(['byeWave', 'giggle', 'surprised', 'shy']);
   const WORRIED_CLIPS = Object.freeze(['worriedClasp', 'worriedMouth']);
   const FIDGET_CLIPS = Object.freeze(['lookAround', 'stretch']);
+  const GESTURE_CLIPS = Object.freeze({ nod: 'nod', wave: 'byeWave', think: 'think', type: 'typing', happy: 'giggle', worried: 'worriedClasp', stretch: 'stretch', sleep: 'dozeOff' });
+  const MOOD_CLIPS = Object.freeze({ happy: 'giggle', worried: 'worriedClasp', focused: 'think', sleepy: 'yawn' });
   const BORED_AFTER_SEC = 180;
   const DOZE_AFTER_SEC = 600;
   const FIDGET_GAP_SEC = Object.freeze({ min: 30, max: 60 });
@@ -199,6 +201,12 @@
       },
       poke(nowSec) {
         if (state.input?.situation !== 'waiting') request(env, state, pick(CLICK_CLIPS, random), nowSec);
+      },
+      gesture(name, mood, nowSec) {
+        const found = [[GESTURE_CLIPS, name], [MOOD_CLIPS, mood]].find(([clips, key]) => Object.hasOwn(clips, key));
+        if (!found || !state.input) return;
+        const [clips, key] = found;
+        request(env, state, clips[key], nowSec);
       },
       wave(nowSec) {
         request(env, state, 'byeWave', nowSec);
