@@ -136,3 +136,14 @@ describe('lead stream reconnect', () => {
     assert.equal(h.created.length, 1);
   });
 });
+
+test('a context refresh that was redirected to the login page follows it', async () => {
+  const assigned = [];
+  const win = {
+    fetch: async () => ({ ok: true, status: 200, redirected: true, url: 'http://x/login', text: async () => '' }),
+    DOMParser: class { parseFromString() { throw new Error('the login page was read as a chat page'); } },
+    location: { href: '/chat?lead=l', assign: (url) => assigned.push(url) },
+  };
+  await chat.refreshContext({}, win);
+  assert.deepEqual(assigned, ['/login']);
+});

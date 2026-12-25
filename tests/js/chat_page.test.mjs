@@ -167,3 +167,37 @@ describe('chat page session', () => {
     assert.deepEqual(s.assigned, ['/login']);
   });
 });
+
+describe('chat page hidden and shown', () => {
+  function setup({ hidden }) {
+    const listeners = {};
+    const fetched = [];
+    const shown = [];
+    const doc = { hidden, addEventListener: (type, fn) => { if (type === 'visibilitychange') shown.push(fn); } };
+    const win = {
+      QWStream: { shared: () => ({ addEventListener: (type, fn) => { listeners[type] = fn; } }) },
+      fetch: async (url) => { fetched.push(url); return { ok: false, status: 500 }; },
+      location: { href: '/chat' },
+      DOMParser: class {},
+      setTimeout: (fn) => fn(),
+    };
+    page.bindRefresh(doc, win);
+    const show = async () => { doc.hidden = false; shown.forEach((fn) => fn()); await settle(); };
+    return { doc, listeners, fetched, show };
+  }
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+  test('a hidden tab catches up with one refresh when shown, however many events it missed', async () => {
+    const s = setup({ hidden: true });
+    for (let i = 0; i < 3; i += 1) {
+      s.listeners.leads_changed();
+      await settle();
+    }
+    assert.equal(s.fetched.length, 0);
+    await s.show();
+    assert.equal(s.fetched.length, 1);
+    await s.show();
+    assert.equal(s.fetched.length, 1);
+  });
+
+});

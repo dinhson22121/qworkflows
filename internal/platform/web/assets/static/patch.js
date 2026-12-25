@@ -184,6 +184,14 @@
     return reloadForRestyle(doc, win, store);
   }
 
+  function forgetFinishedRestyle(doc, win) {
+    const store = sessionStore(win);
+    const step = store?.getItem(RESTYLE_KEY);
+    if (step && !step.startsWith(`${styleOf(doc)}>`)) store.removeItem(RESTYLE_KEY);
+  }
+
+  if (root.document) forgetFinishedRestyle(root.document, root);
+
   function announceRefresh(doc, EventType = globalThis.CustomEvent) {
     doc.dispatchEvent(new EventType(REFRESHED_EVENT));
   }

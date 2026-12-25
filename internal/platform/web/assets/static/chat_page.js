@@ -88,7 +88,7 @@
   }
 
   async function refreshThreads(doc, win) {
-    if (doc.hidden || !win.fetch || !win.DOMParser) return;
+    if (!win.fetch || !win.DOMParser) return;
     const response = await win.fetch(win.location.href, {
       credentials: 'same-origin',
       headers: { Accept: HTML_ACCEPT },
@@ -136,7 +136,14 @@
   function bindRefresh(doc, win) {
     const stream = typeof win.QWStream?.shared === 'function' ? win.QWStream.shared() : null;
     if (!stream) return;
-    const gated = root.QWChat.createRequestGate(() => refreshThreads(doc, win));
+    let missed = false;
+    const gated = root.QWChat.createRequestGate(() => {
+      missed = doc.hidden === true;
+      return missed ? undefined : refreshThreads(doc, win);
+    });
+    doc.addEventListener?.('visibilitychange', () => {
+      if (!doc.hidden && missed) gated();
+    });
     const schedule = createThrottle(gated, win);
     REFRESH_EVENTS.forEach((type) => stream.addEventListener(type, schedule));
   }
