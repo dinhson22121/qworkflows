@@ -3,6 +3,7 @@ package api
 import (
 	"go/parser"
 	"go/token"
+	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -46,35 +48,6 @@ func getWorkspaceWithHeaders(t *testing.T, ws application.Workspace, target stri
 
 var englishHeaders = map[string]string{"Accept-Language": "en"}
 
-func TestWorkspaceRendersMockupLayoutWithoutChatByDefault(t *testing.T) {
-	body := getWorkspaceWith(t, richWorkspace(), "/workspace", nil)
-
-	for _, want := range []string{`class="ws-card ws-agents"`, `class="ws-graph-svg"`, `class="ws-card ws-companion qw-companion"`, `class="ws-console-lines"`, `id="ws-head-live"`} {
-		if !strings.Contains(body, want) {
-			t.Errorf("body missing %s", want)
-		}
-	}
-	if strings.Contains(body, `class="ws-card ws-conversation"`) {
-		t.Error("chat panel rendered without a choice")
-	}
-	if !strings.Contains(body, `href="/workspace" aria-current="page"`) || strings.Contains(body, `href="/chat" aria-current`) {
-		t.Error("workspace nav must be current by default")
-	}
-}
-
-func TestWorkspaceAgentCardsShowModelChipAndCommand(t *testing.T) {
-	ws := richWorkspace()
-	ws.Agents[0].Activity = application.Activity{Kind: "testing", Detail: "go test ./..."}
-
-	body := getWorkspaceWith(t, ws, "/workspace", nil)
-
-	for _, want := range []string{`class="ws-chip ws-chip-working"`, `class="ws-cmd ws-mono"`, `data-tone="working"`, `data-family="haiku"`} {
-		if !strings.Contains(body, want) {
-			t.Errorf("body missing %s", want)
-		}
-	}
-}
-
 func TestWorkspaceGraphRendersLeadsSubagentsAndHiddenCount(t *testing.T) {
 	ws := richWorkspace()
 	ws.Graph.HiddenSubagents = 4
@@ -103,70 +76,6 @@ func TestWorkspaceGraphEmptyStateWithoutLeads(t *testing.T) {
 	}
 }
 
-func TestWorkspaceCompanionShowsStateAndLinksWaitingLead(t *testing.T) {
-	ws := richWorkspace()
-	ws.Companion = application.Companion{State: application.CompanionNeeds, Situation: application.SituationWaiting, Agent: application.WorkspaceAgent{ID: "agent-1", Type: "lead", Model: "claude-opus-4-6", Family: "opus"}}
-	chat := &fakeChatPanel{result: ChatPanelResult{LeadByCLISession: map[string]string{"agent-1": "lead-9"}}}
-
-	body := getWorkspaceWithHeaders(t, ws, "/workspace", chat, englishHeaders)
-
-	if !regexp.MustCompile(`<p title="[^"]*is waiting for your approval\.">`).MatchString(body) {
-		t.Error("companion bubble text must carry the full text in title")
-	}
-	for _, want := range []string{"Needs you", "is waiting for your approval.", `class="qw-companion-link" href="/chat?lead=lead-9"`} {
-		if !strings.Contains(body, want) {
-			t.Errorf("body missing %q", want)
-		}
-	}
-}
-
-func TestWorkspaceChatQueriesRedirectToChatPage(t *testing.T) {
-	cases := map[string]string{
-		"/workspace?panel=chat":                    "/chat",
-		"/workspace?panel=chat&new=1":              "/chat?new=1",
-		"/workspace?panel=chat&lead=lead-1":        "/chat?lead=lead-1",
-		"/workspace?lead=lead-1":                   "/chat?lead=lead-1",
-		"/workspace?new=1":                         "/chat?new=1",
-		"/workspace?panel=chat&agent=agent-1":      "/chat?agent=agent-1",
-		"/workspace?panel=chat&lead=x%20y&agent=a": "/chat?lead=x+y",
-	}
-	for target, want := range cases {
-		rec := httptest.NewRecorder()
-		mux := http.NewServeMux()
-		RegisterWorkspace(mux, WorkspaceDeps{Workspace: &fakeWorkspace{ws: richWorkspace()}, Renderer: mustRenderer(t), Bundle: mustBundle(t), Now: func() time.Time { return testNow }})
-		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
-		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
-			t.Errorf("%s -> %d %q, want 303 %q", target, rec.Code, rec.Header().Get("Location"), want)
-		}
-	}
-}
-
-func TestWorkspaceAgentQueryOpensReadOnlyTerminal(t *testing.T) {
-	body := getWorkspaceWith(t, richWorkspace(), "/workspace?agent=agent-1", &fakeChatPanel{})
-
-	if !strings.Contains(body, `id="terminal"`) || !strings.Contains(body, `class="ws-card ws-conversation"`) {
-		t.Fatal("agent query must open the terminal panel")
-	}
-	if strings.Contains(body, `data-companion-card`) {
-		t.Error("terminal panel must replace the companion column")
-	}
-}
-
-func TestWorkspaceTerminalButtonClosesPanelWhenOpen(t *testing.T) {
-	ws := richWorkspace()
-	ws.TerminalID = "lead-1"
-
-	closed := getWorkspaceWith(t, ws, "/workspace", nil)
-	open := getWorkspaceWith(t, ws, "/workspace?agent=lead-1", &fakeChatPanel{})
-
-	if !strings.Contains(closed, `href="/workspace?agent=lead-1"`) {
-		t.Error("closed panel: Terminal must open the latest lead terminal")
-	}
-	if !strings.Contains(open, `class="ws-btn" href="/workspace"`) {
-		t.Error("open panel: Terminal must close the panel")
-	}
-}
-
 func TestWorkspaceInvalidAgentParamIsIgnored(t *testing.T) {
 	fake := &fakeWorkspace{ws: richWorkspace()}
 	mux := http.NewServeMux()
@@ -176,17 +85,6 @@ func TestWorkspaceInvalidAgentParamIsIgnored(t *testing.T) {
 
 	if fake.gotID != "" {
 		t.Fatalf("invalid agent reached the use case: %q", fake.gotID)
-	}
-}
-
-func TestWorkspaceEscapesUntrustedText(t *testing.T) {
-	ws := richWorkspace()
-	ws.Console = []application.ConsoleLine{{At: testNow, Type: "x", Kind: "tool", Detail: wsXSSPayload}}
-
-	body := getWorkspaceWith(t, ws, "/workspace", nil)
-
-	if strings.Contains(body, wsXSSPayload) {
-		t.Fatal("untrusted text rendered unescaped")
 	}
 }
 
@@ -207,7 +105,7 @@ func TestWorkspaceRendersEnglishFromAcceptLanguage(t *testing.T) {
 	handler := newWorkspaceTestHandler(t, &fakeWorkspace{ws: richWorkspace()})
 	body := get(t, handler, "/workspace", map[string]string{"Accept-Language": "en"}).Body.String()
 
-	if !strings.Contains(body, "AI Companion") || !strings.Contains(body, "Tokens today:") {
+	if !strings.Contains(body, "Open several") || !strings.Contains(body, "Tokens today:") {
 		t.Error("english labels missing")
 	}
 }
@@ -268,6 +166,92 @@ func wsKeySet(bundle *i18n.Bundle, lang i18n.Lang) map[string]bool {
 		}
 	}
 	return keys
+}
+
+func radarWorkspace() application.Workspace {
+	ws := richWorkspace()
+	ws.TerminalID = "lead-1"
+	ws.Recent = []agentsapp.Summary{
+		{ID: "lead-1", Kind: agentsapp.KindLead, Status: agentsapp.StatusRunning, FirstSeen: testNow, LastActivity: testNow, Activity: agentsapp.Activity{Kind: "tool", Detail: wsXSSPayload}},
+		{ID: "agent-1", ParentID: "lead-1", Kind: agentsapp.KindSubagent, AgentType: "tdd-guide", Description: "Check the totals", Status: agentsapp.StatusRunning, FirstSeen: testNow, LastActivity: testNow},
+		{ID: "stranger", Kind: agentsapp.KindLead, Description: "Another lead's work", Status: agentsapp.StatusRunning, FirstSeen: testNow, LastActivity: testNow},
+	}
+	return ws
+}
+
+func TestWorkspaceShowsTheGraphAndThePanelOfTheLatestAgent(t *testing.T) {
+	body := getWorkspaceWithHeaders(t, radarWorkspace(), "/workspace", nil, englishHeaders)
+
+	for _, want := range []string{`class="ws-graph-svg"`, `data-agent-id="lead-1"`, `href="/workspace?agent=agent-1"`, `data-address="/workspace?agent=lead-1"`, `data-tab-choice="activity"`, `id="ws-panel-count" class="ws-count">2<`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %s", want)
+		}
+	}
+	for _, gone := range []string{"data-companion-card", "data-message-box", "ws-agents-list", "companion_talk.js", "companion3d.js"} {
+		if strings.Contains(body, gone) {
+			t.Errorf("workspace still has %s", gone)
+		}
+	}
+	if !strings.Contains(body, `href="/workspace" aria-current="page"`) || strings.Contains(body, `href="/chat"><`) {
+		t.Error("menu must show Workspace as current and no Chat entry")
+	}
+}
+
+func TestPanelActivityAndConsoleBelongToTheChosenAgentOnly(t *testing.T) {
+	body := getWorkspaceWithHeaders(t, radarWorkspace(), "/workspace?agent=lead-1", nil, englishHeaders)
+
+	if !strings.Contains(body, "Check the totals") || strings.Contains(body, "Another lead&#39;s work") {
+		t.Error("activity must hold this agent and its subagents only")
+	}
+	if strings.Contains(body, wsXSSPayload) {
+		t.Fatal("untrusted text rendered unescaped")
+	}
+}
+
+type fakePanel struct {
+	got    PanelRequest
+	result PanelResult
+}
+
+func (f *fakePanel) Panel(_ *http.Request, _ web.Page, request PanelRequest) PanelResult {
+	f.got = request
+	return f.result
+}
+
+func TestWorkspacePanelGetsTheChoiceAndTheLastConsoleLine(t *testing.T) {
+	panel := &fakePanel{result: PanelResult{Mode: panelModeLead, Title: "Lead · Opus", LeadID: "lead-9", AgentID: "lead-1", Body: func(footer template.HTML) template.HTML { return "<div id=\"the-chat\">" + footer + "</div>" }}}
+	mux := http.NewServeMux()
+	ws := radarWorkspace()
+	RegisterWorkspace(mux, WorkspaceDeps{Workspace: &fakeWorkspace{ws: ws}, Panel: panel, Renderer: mustRenderer(t), Bundle: mustBundle(t), Now: func() time.Time { return testNow }})
+
+	body := get(t, mux, "/workspace?lead=lead-9", englishHeaders).Body.String()
+
+	if panel.got != (PanelRequest{Lead: "lead-9", Fallback: "lead-1"}) {
+		t.Errorf("panel asked with %+v", panel.got)
+	}
+	for _, want := range []string{`data-address="/workspace?lead=lead-9"`, `href="/chat?lead=lead-9"`, `id="the-chat"`, `id="ws-panel-last"`, "Expand console"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %s", want)
+		}
+	}
+}
+
+func TestOldPanelLinksOpenTheWorkspaceWithThatConversation(t *testing.T) {
+	cases := map[string]string{
+		"/workspace?panel=chat":                    "/workspace",
+		"/workspace?panel=chat&new=1":              "/workspace?new=1",
+		"/workspace?panel=chat&lead=lead-1":        "/workspace?lead=lead-1",
+		"/workspace?panel=chat&agent=agent-1":      "/workspace?agent=agent-1",
+		"/workspace?panel=chat&lead=x%20y&agent=a": "/workspace?lead=x+y",
+	}
+	handler := newWorkspaceTestHandler(t, &fakeWorkspace{ws: richWorkspace()})
+	for target, want := range cases {
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, target, nil))
+		if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != want {
+			t.Errorf("%s -> %d %q, want 303 %q", target, rec.Code, rec.Header().Get("Location"), want)
+		}
+	}
 }
 
 type fakeChatPanel struct {

@@ -48,6 +48,10 @@ type graphLeadView struct {
 }
 
 type graphNodeView struct {
+	ID     string
+	Tone   string
+	Family string
+	Search string
 	Href   string
 	Title  string
 	Name   string
@@ -92,10 +96,13 @@ func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelR
 		if chat.WaitingCLI[lead.ID] {
 			leadActivity.Kind = activityWait
 		}
-		leadNode := graphNodeFor(page, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index], workspaceHref(lead.ID, chat.LeadByCLISession))
+		leadNode := graphNodeFor(page, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index], agentSelectHref(lead.ID))
+		leadNode.ID = lead.ID
 		group := graphLeadView{graphNodeView: leadNode}
 		for position, child := range lead.Subagents {
-			group.Subagents = append(group.Subagents, graphNodeFor(page, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position], agentSelectHref(child.ID)))
+			node := graphNodeFor(page, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position], agentSelectHref(child.ID))
+			node.ID = child.ID
+			group.Subagents = append(group.Subagents, node)
 		}
 		view.Leads = append(view.Leads, group)
 	}
@@ -120,8 +127,15 @@ func graphNodeFor(page web.Page, agentType, model, family string, tokens int64, 
 		state = page.T(keyActivityPrefix + activity.Kind)
 	}
 	meta := page.T(wsKeyAgentTokens, page.Compact(tokens))
+	tone := toneReplied
+	if running {
+		tone = activityTone(activity.Kind)
+	}
 	top := rect.Y
 	return graphNodeView{
+		Tone:   tone,
+		Family: family,
+		Search: joinNonEmpty(" ", state, agentType, model, modelLabel),
 		Href:   href,
 		Title:  name + " · " + modelLabel + " · " + meta,
 		Name:   truncateRunes(name, graphMaxNameRunes),

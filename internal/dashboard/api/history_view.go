@@ -324,9 +324,9 @@ func historyStartedLabel(page web.Page, firstSeen, lastActivity time.Time) strin
 
 func chatAgentHref(id string) string {
 	if id == "" {
-		return "/chat"
+		return workspacePath
 	}
-	return "/chat?agent=" + url.QueryEscape(id)
+	return workspacePath + "?agent=" + url.QueryEscape(id)
 }
 
 func historySourceLabels(page web.Page, sources []string) string {

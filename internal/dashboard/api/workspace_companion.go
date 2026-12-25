@@ -146,7 +146,7 @@ func waitingLead(chat ChatPanelResult) (string, bool) {
 }
 
 func leadHref(leadID string) string {
-	return chatPath + "?" + queryLead + "=" + url.QueryEscape(leadID)
+	return workspacePath + "?" + queryLead + "=" + url.QueryEscape(leadID)
 }
 
 const companionCardFragment = "companion-card"

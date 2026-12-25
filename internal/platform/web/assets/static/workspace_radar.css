@@ -1,0 +1,281 @@
+.ws-graph {
+  container-type: inline-size;
+}
+
+.ws-graph .ws-panel-head {
+  position: relative;
+}
+
+.radar-switch {
+  position: absolute;
+  top: 10px;
+  right: 48px;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--ws-control-radius);
+}
+
+.radar-choice {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ink-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.radar-choice[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.radar-choice:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+
+.tree-view,
+:root[data-graph-view="tree"] .radar-view {
+  display: none;
+}
+
+:root[data-graph-view="tree"] .tree-view {
+  display: contents;
+}
+
+.radar-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+}
+
+.radar-canvas {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  margin: 0 auto;
+}
+
+.radar-narrow {
+  display: none;
+}
+
+@container (max-width: 399px) {
+  .radar-wide {
+    display: none;
+  }
+
+  .radar-narrow {
+    display: block;
+    flex: none;
+    max-width: 420px;
+  }
+}
+
+@media (max-width: 600px) {
+  .ws-body .ws-graph {
+    height: auto;
+  }
+}
+
+.radar-ring {
+  fill: none;
+  stroke: var(--border);
+}
+
+.radar-g0 {
+  --radar-group: var(--accent);
+}
+
+.radar-g1 {
+  --radar-group: var(--fam-gemini);
+}
+
+.radar-g2 {
+  --radar-group: var(--fam-mythos);
+}
+
+.radar-g3 {
+  --radar-group: var(--fam-sonnet);
+}
+
+.radar-line {
+  stroke: var(--radar-group);
+  stroke-width: 2.5;
+}
+
+.radar-line.is-owner-line {
+  stroke: var(--control-border);
+  stroke-width: 1.5;
+}
+
+.radar-line.is-working {
+  stroke-dasharray: 5 4;
+}
+
+.radar-line.is-owner-line.is-working {
+  stroke: var(--radar-group);
+}
+
+.radar-owner {
+  fill: var(--surface-2);
+  stroke: var(--control-border);
+}
+
+.radar-owner-name {
+  fill: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.radar-card {
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  padding: 0 7px 0 5px;
+  border: 1px solid var(--border-strong);
+  border-left: 4px solid var(--radar-group);
+  border-radius: var(--ws-card-radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 11px;
+  line-height: 14px;
+  overflow: hidden;
+  text-decoration: none;
+}
+
+a.radar-card,
+a.radar-card:visited {
+  color: var(--ink);
+}
+
+.radar-type {
+  color: var(--ink);
+}
+
+a.radar-card:hover {
+  background: var(--surface-hover);
+}
+
+a.radar-card:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -4px;
+}
+
+a.radar-card[aria-current="true"] {
+  border: 2px solid var(--accent);
+  border-left: 4px solid var(--radar-group);
+  padding: 0 6px 0 5px;
+  background: var(--accent-soft);
+}
+
+.radar-more {
+  align-items: center;
+  justify-content: center;
+  border-style: dashed;
+  color: var(--ink-muted);
+}
+
+.radar-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.radar-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--fam-other);
+  color: var(--fam-other-ink);
+  font-size: 10px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.radar-mark-claude {
+  background: var(--fam-opus);
+  color: var(--fam-opus-ink);
+}
+
+.radar-mark-gemini {
+  background: var(--fam-gemini);
+  color: var(--fam-gemini-ink);
+}
+
+.radar-type,
+.radar-model,
+.radar-state,
+.radar-meta,
+.radar-tool {
+  overflow: hidden;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.radar-type {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.radar-model,
+.radar-meta,
+.radar-tool {
+  color: var(--ink-muted);
+}
+
+.radar-tool {
+  font-family: var(--mono);
+  font-size: 10px;
+}
+
+.radar-state::before {
+  content: "● ";
+}
+
+.is-working .radar-state {
+  color: var(--ok);
+}
+
+.is-waiting .radar-state {
+  color: var(--warn);
+}
+
+.is-idle .radar-state {
+  color: var(--ink-muted);
+}
+
+.is-idle .radar-state::before {
+  content: "○ ";
+}
+
+a.radar-card.is-waiting:not([aria-current="true"]) {
+  border-top-color: var(--warn);
+  border-right-color: var(--warn);
+  border-bottom-color: var(--warn);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .radar-line.is-working {
+    animation: radar-flow 1.6s linear infinite;
+  }
+}
+
+@keyframes radar-flow {
+  to {
+    stroke-dashoffset: -18;
+  }
+}

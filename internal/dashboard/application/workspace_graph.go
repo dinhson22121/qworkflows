@@ -16,13 +16,19 @@ func buildGraph(all, running []agentsapp.Summary, now time.Time) Graph {
 	visible := visibleSubagents(candidates, shownLeads)
 	var groups []GraphLead
 	for _, lead := range shownLeads {
-		groups = append(groups, graphLead(lead, visible))
+		group := graphLead(lead, visible)
+		group.Hidden = childCount(candidates, lead.ID) - len(group.Subagents)
+		groups = append(groups, group)
 	}
 	return Graph{
 		Leads:           groups,
 		HiddenLeads:     len(leads) - len(shownLeads),
 		HiddenSubagents: len(candidates) - len(visible),
 	}
+}
+
+func childCount(candidates []agentsapp.Summary, leadID string) int {
+	return len(filterAgents(candidates, func(agent agentsapp.Summary) bool { return agent.ParentID == leadID }))
 }
 
 func graphCandidates(all, leads []agentsapp.Summary, now time.Time) []agentsapp.Summary {
@@ -60,6 +66,8 @@ func graphLead(lead agentsapp.Summary, visible []agentsapp.Summary) GraphLead {
 		Model:    lead.Model,
 		Activity: lead.Activity,
 		Tokens:   lead.Tokens.Total(),
+
+		FirstSeen: lead.FirstSeen,
 	}
 	for _, child := range visible {
 		if child.ParentID != lead.ID {
@@ -80,6 +88,8 @@ func graphNode(agent agentsapp.Summary) GraphNode {
 		Family:   agent.ModelFamily,
 		Model:    agent.Model,
 		Tokens:   agent.Tokens.Total(),
+
+		FirstSeen: agent.FirstSeen,
 	}
 }
 

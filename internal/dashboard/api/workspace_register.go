@@ -22,7 +22,7 @@ const (
 	navWorkspace       = "workspace"
 )
 
-var workspaceScripts = []string{"session.js", "typing.js", "terminal.js", "patch.js", "live.js", "companion-motion.js", "companion-retarget.js", "companion-player.js", "companion-presence.js", "companion3d.js", "companion.js", "enlarge.js", "workspace.js"}
+var workspaceScripts = []string{"session.js", "typing.js", "terminal.js", "patch.js", "live.js", "chat.js", "enlarge.js", "workspace.js", "workspace_radar.js"}
 
 type ChatPanelResult struct {
 	LeadByCLISession map[string]string
@@ -40,11 +40,10 @@ type WorkspaceUseCase interface {
 type WorkspaceDeps struct {
 	Workspace WorkspaceUseCase
 	Chat      ChatPanel
+	Panel     PanelSource
 	Renderer  *web.Renderer
 	Bundle    *i18n.Bundle
 	Now       func() time.Time
-
-	Character CompanionCharacter
 }
 
 type workspaceHandler struct {

@@ -1,6 +1,10 @@
 package application
 
-import "time"
+import (
+	"time"
+
+	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+)
 
 type Workspace struct {
 	KPIs        WorkspaceKPIs
@@ -15,6 +19,7 @@ type Workspace struct {
 	TotalCost   float64
 	SelectedID  string
 	TerminalID  string
+	Recent      []agentsapp.Summary
 }
 
 type WorkspaceKPIs struct {
@@ -63,6 +68,8 @@ type GraphLead struct {
 	Tokens     int64
 	Delegating bool
 	Subagents  []GraphNode
+	Hidden     int
+	FirstSeen  time.Time
 }
 
 type GraphNode struct {
@@ -73,6 +80,8 @@ type GraphNode struct {
 	Family   string
 	Model    string
 	Tokens   int64
+
+	FirstSeen time.Time
 }
 
 type FeedKind string
