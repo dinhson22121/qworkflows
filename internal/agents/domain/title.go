@@ -2,6 +2,7 @@ package domain
 
 import (
 	"cmp"
+	"encoding/json"
 	"regexp"
 	"slices"
 	"strings"
@@ -9,14 +10,17 @@ import (
 )
 
 const (
-	MaxTitleRunes  = 80
-	minTitleWords  = 3
-	minTitleRunes  = 12
-	humanOrigin    = "human"
-	systemPrompt   = "system"
-	rawTypeAITitle = "ai-title"
-	rawTypeRenamed = "custom-title"
-	titleCut       = "…"
+	MaxTitleRunes     = 80
+	minTitleWords     = 3
+	minTitleRunes     = 12
+	humanOrigin       = "human"
+	systemPrompt      = "system"
+	rawTypeAITitle    = "ai-title"
+	rawTypeRenamed    = "custom-title"
+	rawTypeAttachment = "attachment"
+	queuedCommand     = "queued_command"
+	promptMode        = "prompt"
+	titleCut          = "…"
 )
 
 var (
@@ -33,6 +37,26 @@ type rawOrigin struct {
 func typedByOwner(raw rawLine) bool {
 	return !raw.IsMeta && !raw.IsCompactSummary && !raw.IsSidechain && raw.PromptSource != systemPrompt &&
 		(raw.Origin == nil || raw.Origin.Kind == humanOrigin)
+}
+
+type rawAttachment struct {
+	Type        string          `json:"type"`
+	CommandMode string          `json:"commandMode"`
+	Prompt      json.RawMessage `json:"prompt"`
+	Origin      *rawOrigin      `json:"origin"`
+	IsMeta      bool            `json:"isMeta"`
+}
+
+func queuedRequest(raw rawLine) string {
+	queued := raw.Attachment
+	if queued == nil || queued.Type != queuedCommand || queued.CommandMode != promptMode {
+		return ""
+	}
+	raw.Origin, raw.IsMeta = queued.Origin, queued.IsMeta
+	if !typedByOwner(raw) {
+		return ""
+	}
+	return requestTitle(parseContent(queued.Prompt))
 }
 
 func requestTitle(blocks []Block) string {

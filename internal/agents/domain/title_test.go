@@ -145,3 +145,64 @@ func TestAgyRequestsNameTheLeadAndItsSystemMessagesDoNot(t *testing.T) {
 		t.Fatalf("title = %q", got)
 	}
 }
+
+func queuedLine(t *testing.T, prompt any, extra map[string]any) []byte {
+	t.Helper()
+	attachment := map[string]any{"type": "queued_command", "commandMode": "prompt", "prompt": prompt}
+	for key, value := range extra {
+		attachment[key] = value
+	}
+	raw, err := json.Marshal(map[string]any{"type": "attachment", "attachment": attachment})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+func TestWhatTheOwnerTypesWhileTheLeadIsBusyCounts(t *testing.T) {
+	human := map[string]any{"origin": map[string]any{"kind": "human"}}
+	blocks := []map[string]any{{"type": "text", "text": "Make the header sticky"}, {"type": "image"}}
+	for name, line := range map[string][]byte{
+		"human": queuedLine(t, "Make the header sticky", human),
+		"plain": queuedLine(t, "Make the header sticky", nil),
+		"list":  queuedLine(t, blocks, human),
+	} {
+		agent := leadAfter(t, userLine(t, "Fix the checkout rounding", nil), line)
+		if got := agent.Title(); got != "Make the header sticky" {
+			t.Errorf("%s: %q", name, got)
+		}
+		if !agent.LastActivity.IsZero() {
+			t.Errorf("%s moved the activity", name)
+		}
+	}
+}
+
+func TestQueuedThingsThatAreNotTheOwnersStayOut(t *testing.T) {
+	said := "Please rename everything now"
+	for name, extra := range map[string]map[string]any{
+		"notification": {"commandMode": "task-notification"},
+		"peer":         {"origin": map[string]any{"kind": "peer"}},
+		"meta":         {"isMeta": true},
+		"other kind":   {"type": "hook_output"},
+	} {
+		if got := leadAfter(t, queuedLine(t, said, extra)).Title(); got != "" {
+			t.Errorf("%s named the lead %q", name, got)
+		}
+	}
+	if got := leadAfter(t, queuedLine(t, "<system-reminder>do not stop</system-reminder>", nil)).Title(); got != "" {
+		t.Errorf("a system line named the lead %q", got)
+	}
+}
+
+func TestARequestSeenQueuedAndThenAsAnEntryNamesTheLeadOnce(t *testing.T) {
+	agent := leadAfter(t,
+		queuedLine(t, "Make the header sticky", nil),
+		userLine(t, "Make the header sticky", nil),
+		queuedLine(t, "ok", nil),
+		userLine(t, "ok", nil),
+	)
+
+	if got := agent.Title(); got != "Make the header sticky" {
+		t.Fatalf("title = %q", got)
+	}
+}

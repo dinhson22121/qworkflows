@@ -17,19 +17,20 @@ const (
 )
 
 type rawLine struct {
-	StepIndex        *int        `json:"step_index"`
-	Type             string      `json:"type"`
-	IsMeta           bool        `json:"isMeta"`
-	IsCompactSummary bool        `json:"isCompactSummary"`
-	IsSidechain      bool        `json:"isSidechain"`
-	PromptSource     string      `json:"promptSource"`
-	Origin           *rawOrigin  `json:"origin"`
-	AITitle          string      `json:"aiTitle"`
-	CustomTitle      string      `json:"customTitle"`
-	Timestamp        string      `json:"timestamp"`
-	Cwd              string      `json:"cwd"`
-	GitBranch        string      `json:"gitBranch"`
-	Message          *rawMessage `json:"message"`
+	StepIndex        *int           `json:"step_index"`
+	Type             string         `json:"type"`
+	IsMeta           bool           `json:"isMeta"`
+	IsCompactSummary bool           `json:"isCompactSummary"`
+	IsSidechain      bool           `json:"isSidechain"`
+	PromptSource     string         `json:"promptSource"`
+	Origin           *rawOrigin     `json:"origin"`
+	AITitle          string         `json:"aiTitle"`
+	CustomTitle      string         `json:"customTitle"`
+	Timestamp        string         `json:"timestamp"`
+	Cwd              string         `json:"cwd"`
+	GitBranch        string         `json:"gitBranch"`
+	Message          *rawMessage    `json:"message"`
+	Attachment       *rawAttachment `json:"attachment"`
 }
 
 type rawMessage struct {
@@ -62,6 +63,9 @@ func ParseEntry(line []byte) (Entry, bool) {
 		return parseAgyEntry(line)
 	}
 	switch raw.Type {
+	case rawTypeAttachment:
+		request := queuedRequest(raw)
+		return Entry{Request: request}, request != ""
 	case rawTypeAITitle:
 		return Entry{SessionTitle: titleLine(raw.AITitle)}, true
 	case rawTypeRenamed:
