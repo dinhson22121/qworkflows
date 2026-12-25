@@ -38,6 +38,7 @@
       <select class="hist-select" name="project" aria-label="{{call .T "history.filter.project_prefix"}}">
         {{range .Projects}}<option value="{{.Value}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}
       </select>
+      <input class="hist-select hist-day" type="date" name="day" value="{{.Day}}" aria-label="{{call .T "usage.history_day"}}" title="{{call .T "usage.history_day"}}">
       <button type="submit" class="qw-nav-btn hist-apply-btn">{{call .T "history.filter.apply"}}</button>
       {{if .HasFilters}}<a class="hist-clear-link" href="/history">{{call .T "history.filter.clear"}}</a>{{end}}
     </div>

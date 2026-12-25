@@ -27,7 +27,6 @@ const (
 	keyModelsSub       = "overview.models.sub"
 	keyModelsSubToday  = "overview.models.sub.today"
 	keyModelsSubWeek   = "overview.models.sub.week"
-	keyModelsAgents    = "overview.models.agents"
 	keyWorkSummary     = "overview.work.summary"
 	keyWorkMoreOne     = "overview.work.more_roles.one"
 	keyWorkMoreOther   = "overview.work.more_roles.other"

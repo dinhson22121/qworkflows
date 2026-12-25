@@ -80,6 +80,7 @@ func parseHistoryFilter(q url.Values) application.HistoryFilter {
 		Model:    q.Get("model"),
 		Source:   q.Get("source"),
 		Project:  q.Get("project"),
+		Day:      q.Get("day"),
 		Limit:    limit,
 		Selected: q.Get("selected"),
 		Open:     q["open"],
@@ -105,6 +106,9 @@ func historyQueryValues(f application.HistoryFilter) url.Values {
 	}
 	if f.Project != "" {
 		v.Set("project", f.Project)
+	}
+	if f.Day != "" {
+		v.Set("day", f.Day)
 	}
 	return v
 }

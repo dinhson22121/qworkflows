@@ -1,138 +1,128 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/overview.css">
+<link rel="stylesheet" href="/static/overview_v2.css">
+<link rel="stylesheet" href="/static/usage.css">
 {{template "nav" .}}
-<main class="ov-page">
-  <header class="qw-page-head">
-    <div>
-      <h1 class="qw-page-title">{{call .T "usage.heading"}}</h1>
-      <p class="qw-page-sub">{{call .T "usage.subtitle"}}</p>
-      <p class="qw-page-note">{{call .T "usage.estimate_note"}}</p>
-      {{if .UnpricedNote}}<p class="qw-page-note" role="note">{{.UnpricedNote}}</p>{{end}}
-    </div>
-    <nav class="ov-segment" aria-label="{{call .T "usage.range.label"}}">
-      {{range .Ranges}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
-    </nav>
-  </header>
-
-  <section class="ov-kpis" aria-label="{{call .T "usage.heading"}}">
-    <div class="ov-card ov-kpi">
-      <div class="ov-kpi-note">{{call .T "usage.kpi.tokens"}}</div>
-      <div class="ov-kpi-value" title="{{.TotalTokensTitle}}">{{.TotalTokens}}</div>
-    </div>
-    <div class="ov-card ov-kpi">
-      <div class="ov-kpi-note">{{call .T "usage.kpi.cost"}}</div>
-      <div class="ov-kpi-value">{{.TotalCost}}</div>
-    </div>
-    <div class="ov-card ov-kpi">
-      <div class="ov-kpi-note">{{call .T "usage.kpi.agents"}}</div>
-      <div class="ov-kpi-value">{{.TotalAgents}}</div>
-    </div>
-    <div class="ov-card ov-kpi">
-      <div class="ov-kpi-note">{{call .T "usage.kpi.avg_day"}}</div>
-      <div class="ov-kpi-value" title="{{.AvgTokensTitle}}">{{.AvgTokens}}</div>
-      <div class="ov-muted ov-small">{{.AvgCost}}</div>
-    </div>
-  </section>
-
-  <section class="ov-panel" aria-labelledby="usage-daily-h">
-    <h2 id="usage-daily-h" class="qw-panel-title">{{call .T "usage.daily.heading"}}</h2>
-    <table class="usage-daily-table">
-      <thead>
-        <tr>
-          <th scope="col" class="usage-day-date">{{call .T "usage.daily.col.date"}}</th>
-          <th scope="col" class="usage-daily-bar-col">{{call .T "usage.daily.col.bar"}}</th>
-          <th scope="col" class="ov-num">{{call .T "usage.daily.col.tokens"}}</th>
-          <th scope="col" class="ov-num">{{call .T "usage.daily.col.cost"}}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {{range .Daily}}
-        <tr>
-          <th scope="row" class="usage-day-date" title="{{.FullDate}}">{{.Label}}</th>
-          <td class="usage-daily-bar-col">
-            <div class="ov-bar" aria-hidden="true"><div class="{{.BarClass}}"></div></div>
-          </td>
-          <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>
-          <td class="ov-num">{{.Cost}}</td>
-        </tr>
-        {{end}}
-      </tbody>
-    </table>
-  </section>
-
-  {{if .HasUsage}}
-  <div class="usage-grid">
-    <section class="ov-panel" aria-labelledby="usage-models-h">
-      <h2 id="usage-models-h" class="qw-panel-title">{{call .T "usage.models.heading"}}</h2>
-      {{range .Models}}
-        <div class="ov-model">
-          <div class="ov-model-head">
-            <span class="ov-strong">{{.Name}}</span>
-            <span class="ov-muted ov-small" title="{{.TotalTitle}}">{{.Total}} · {{.Agents}}</span>
-          </div>
-          <div class="ov-bar"><div class="{{.Bar}}"></div></div>
-        </div>
-        {{end}}
-    </section>
-
-    <section class="ov-panel" aria-labelledby="usage-projects-h">
-      <h2 id="usage-projects-h" class="qw-panel-title">{{call .T "usage.projects.heading"}}</h2>
-      <div class="table-scroll">
-        <table class="ov-table">
-          <thead>
-            <tr>
-              <th scope="col">{{call .T "history.col.project"}}</th>
-              <th scope="col" class="ov-num">{{call .T "usage.kpi.agents"}}</th>
-              <th scope="col" class="ov-num">{{call .T "usage.daily.col.tokens"}}</th>
-              <th scope="col" class="ov-num">{{call .T "usage.daily.col.cost"}}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {{range .Projects}}
-            <tr>
-              <td class="ov-strong">{{.Name}}</td>
-              <td class="ov-num">{{.Agents}}</td>
-              <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>
-              <td class="ov-num">{{.Cost}}</td>
-            </tr>
-            {{end}}
-          </tbody>
-        </table>
+<main class="ov-page usage-page">
+  <div id="live" class="usage-live">
+    <header class="usage-head">
+      <div class="usage-head-main">
+        <h1 class="qw-page-title">{{call .T "usage.heading"}}</h1>
+        <p class="qw-page-sub">{{call .T "usage.subtitle"}}</p>
       </div>
-    </section>
-  </div>
+      <div class="usage-controls">
+        <nav class="ov-segment" aria-label="{{call .T "usage.range.label"}}">
+          {{range .Ranges}}<a href="{{.Href}}"{{if .Active}} aria-current="true"{{end}}>{{.Label}}</a>{{end}}
+        </nav>
+        {{if .ChipLabel}}
+        <details class="usage-chip" data-details-key="usage-unpriced">
+          <summary title="{{range $i, $m := .UnpricedModels}}{{if $i}}, {{end}}{{$m}}{{end}}">{{.ChipLabel}}</summary>
+          <div class="usage-chip-pop">
+            <p>{{call .T "usage.chip.note"}}</p>
+            <ul>{{range .UnpricedModels}}<li>{{.}}</li>{{end}}</ul>
+          </div>
+        </details>
+        {{end}}
+      </div>
+    </header>
 
-  <section class="ov-panel" aria-labelledby="usage-agents-h">
-    <h2 id="usage-agents-h" class="qw-panel-title">{{call .T "usage.agents.heading"}}</h2>
-    <div class="table-scroll">
-      <table class="ov-table usage-agents">
-        <thead>
-          <tr>
-            <th scope="col">{{call .T "history.col.agent"}}</th>
-            <th scope="col" class="usage-wide">{{call .T "history.col.model"}}</th>
-            <th scope="col">{{call .T "history.col.project"}}</th>
-            <th scope="col" class="ov-num">{{call .T "usage.daily.col.tokens"}}</th>
-            <th scope="col" class="ov-num">{{call .T "usage.daily.col.cost"}}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{range .TopAgents}}
-          <tr>
-            <td class="ov-strong">{{if .Href}}<a class="ov-table-link" href="{{.Href}}">{{.Type}}</a>{{else}}{{.Type}}{{end}}</td>
-            <td class="usage-wide" title="{{.ModelID}}">{{.Model}}</td>
-            <td>{{.Project}}</td>
-            <td class="ov-num" title="{{.TokensTitle}}">{{.Tokens}}</td>
-            <td class="ov-num">{{.Cost}}</td>
-          </tr>
+    <ul class="ov-card usage-strip" aria-label="{{call .T "usage.strip.label"}}">
+      <li><strong title="{{.TotalTokensTitle}}">{{.TotalTokens}}</strong> {{call .T "usage.strip.tokens"}}</li>
+      <li>{{if .TotalCost.Money}}<strong>{{.TotalCost.Money}}</strong> {{if .TotalCost.Unpriced}}{{call .T "usage.strip.without"}}{{else}}{{call .T "usage.strip.est"}}{{end}}{{else}}<span class="usage-unpriced">{{call .T "usage.unpriced"}}</span>{{end}}</li>
+      <li><strong>{{.TotalAgents}}</strong> {{.AgentsUnit}}</li>
+      <li><strong title="{{.AvgTokensTitle}}">{{.AvgTokens}}</strong> {{.PerDay}}</li>
+    </ul>
+
+    <div class="usage-columns">
+      <section class="ov-card usage-card" aria-labelledby="usage-ledger-h">
+        <h2 id="usage-ledger-h" class="ov-card-title">{{call .T "usage.ledger.heading"}}</h2>
+        <div class="usage-ledger">
+          <div class="usage-row usage-row-head" aria-hidden="true">
+            <span>{{call .T "usage.ledger.date"}}</span>
+            <span>{{call .T "usage.ledger.share"}}</span>
+            <span class="usage-num">{{call .T "usage.ledger.tokens"}}</span>
+            <span class="usage-num">{{call .T "usage.ledger.cost"}}</span>
+          </div>
+          <div class="usage-days{{if .LongRange}} is-long{{end}}">
+          <ul>
+            {{range .Daily}}
+            <li id="day-{{.Key}}">
+              <a class="usage-row usage-day{{if .IsChosen}} is-chosen{{end}}" href="{{.Href}}" data-usage-day data-focus-key="day:{{.Key}}" aria-label="{{.Aria}}"{{if .IsChosen}} aria-current="date"{{end}}>
+                <span class="usage-date">{{.Label}}{{if .IsToday}} · {{call $.T "usage.ledger.today"}}{{end}}</span>
+                <span class="usage-track"><span class="{{.BarClass}}"></span></span>
+                <span class="usage-num" title="{{.TokensTitle}}">{{.Tokens}}</span>
+                <span class="usage-num">{{template "usage_cost" .Cost}}{{if and .Cost.Unpriced .Cost.Money}}<span class="usage-plus">+ {{call $.T "usage.unpriced"}}</span>{{else if .Cost.Unpriced}}<span class="usage-unpriced">{{call $.T "usage.unpriced"}}</span>{{end}}</span>
+              </a>
+            </li>
+            {{end}}
+          </ul>
+          </div>
+        </div>
+
+        <div class="usage-families">
+          <h3 class="usage-subhead">{{call .T "usage.families.heading"}}</h3>
+          {{if .HasUsage}}
+          <ul class="usage-family-list">
+            {{range .Families}}
+            <li>
+              <span class="usage-family-head"><span>{{.Name}}</span><span class="usage-muted" title="{{.TokensTitle}}">{{.Line}}</span></span>
+              <span class="usage-track" aria-hidden="true"><span class="{{.BarClass}}"></span></span>
+            </li>
+            {{end}}
+          </ul>
+          {{else}}
+          <p class="usage-empty">{{call .T "usage.empty"}}</p>
           {{end}}
-        </tbody>
-      </table>
+        </div>
+      </section>
+
+      <section id="usage-day" class="ov-card usage-card usage-detail" aria-labelledby="usage-day-h">
+        <h2 id="usage-day-h" class="ov-card-title" aria-live="polite">{{.Day.Heading}}</h2>
+        {{with .Day}}
+        {{if .Empty}}
+        <p class="usage-empty">{{.Empty}}</p>
+        {{else}}
+        <p class="usage-total">
+          {{if .Cost.Money}}<strong>{{.Cost.Money}}</strong>{{else}}<span class="usage-unpriced">{{call $.T "usage.unpriced"}}</span>{{end}}
+          <span class="usage-muted">{{.Totals}}</span>
+          {{if and .Cost.Unpriced .Cost.Money}}<span class="usage-without">{{call $.T "usage.day.without"}}</span>{{end}}
+        </p>
+
+        <h3 class="usage-subhead">{{.ModelsTitle}}</h3>
+        <ul class="usage-models">
+          {{range .Models}}
+          <li>
+            <span class="usage-model-head">
+              <span class="usage-name">{{.Name}}</span>
+              <span class="usage-figures"><span title="{{.TokensTitle}}">{{.Line}}</span>
+                {{if not .Cost.Money}} · <span class="usage-unpriced">{{call $.T "usage.unpriced"}}</span>{{else if .Cost.Unpriced}} <span class="usage-plus">+ {{call $.T "usage.unpriced"}}</span>{{end}}
+                <span class="usage-muted">{{.Share}}</span></span>
+            </span>
+            <span class="usage-track" aria-hidden="true"><span class="{{.BarClass}}"></span></span>
+          </li>
+          {{end}}
+        </ul>
+
+        <h3 class="usage-subhead">{{.RunsTitle}}</h3>
+        <ul class="usage-runs">
+          {{range .Runs}}
+          <li>
+            <a class="usage-run " href="{{.Href}}" data-focus-key="run:{{.Href}}">
+              <span class="usage-name"><strong>{{.Name}}</strong> · <span class="usage-muted">{{.Model}}</span></span>
+              <span class="usage-num" title="{{.TokensTitle}}">{{.Tokens}}</span>
+              <span class="usage-num">{{template "usage_cost" .Cost}}{{if and .Cost.Unpriced .Cost.Money}}<span class="usage-plus">+ {{call $.T "usage.unpriced"}}</span>{{else if .Cost.Unpriced}}<span class="usage-unpriced">{{call $.T "usage.unpriced"}}</span>{{end}}</span>
+            </a>
+          </li>
+          {{end}}
+        </ul>
+
+        <a class="usage-all" href="{{.AllHref}}">{{.AllLabel}} →</a>
+        {{end}}
+        {{end}}
+      </section>
     </div>
-  </section>
-  {{else}}
-  <section class="ov-panel">
-    <div class="qw-empty">{{template "empty_icon"}}<p>{{call .T "usage.empty"}}</p></div>
-  </section>
-  {{end}}
+  </div>
 </main>
 {{end}}
+
+{{define "usage_cost"}}{{.Money}}{{end}}

@@ -323,7 +323,7 @@ func TestTheContractScannerFindsKnownCalls(t *testing.T) {
 	sites, _ := collectGoCalls(t)
 	found := false
 	for _, site := range sites {
-		if site.key == "overview.models.agents" && site.args == 2 {
+		if site.key == "usage.day.model" && site.args == 2 {
 			found = true
 		}
 	}

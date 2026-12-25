@@ -12,7 +12,7 @@ qworkflows reads the transcripts that Claude Code and agy already write. It send
 | Workspace | Running agents, a delegation graph, recent activity and a 3D companion that says what needs you. Terminal opens the conversation of an agent beside them |
 | Chat | Opens in Workspace. Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
-| Usage | Daily tokens and estimated cost by model, project and agent |
+| Usage | Daily tokens and estimated cost; pick a day to see its models and most expensive runs |
 
 Costs are estimates at the API list price. On a claude.ai plan you do not pay these amounts.
 
