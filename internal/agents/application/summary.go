@@ -32,6 +32,8 @@ type Summary struct {
 	UsageToday    map[domain.UsageRate]domain.TokenUsage
 	UsageWeek     map[domain.UsageRate]domain.TokenUsage
 	UsageByDay    map[string]map[domain.UsageRate]domain.TokenUsage
+	UsageByHour   map[int]map[domain.UsageRate]domain.TokenUsage
+	RecentTokens  int64
 	Partial       bool
 }
 
@@ -46,10 +48,13 @@ func activityOf(a *domain.Agent) Activity {
 	return Activity{Kind: string(current.Kind), Detail: current.Detail, Since: current.Since}
 }
 
-const weekWindow = 7 * 24 * time.Hour
+const (
+	weekWindow   = 7 * 24 * time.Hour
+	RecentWindow = 15 * time.Minute
+)
 
 func Summarize(a *domain.Agent, now time.Time) Summary {
-	return Summary{
+	summary := Summary{
 		ID:            a.ID,
 		ParentID:      a.ParentID,
 		Kind:          string(a.Kind),
@@ -77,6 +82,21 @@ func Summarize(a *domain.Agent, now time.Time) Summary {
 		UsageByDay:    a.UsageByLocalDay(now.Location()),
 		Partial:       a.IsPartial(),
 	}
+	if today := startOfDay(now); !a.LastActivity.Before(today) {
+		summary.UsageByHour = a.UsageByHourSince(today)
+	}
+	if since := now.Add(-RecentWindow); !a.LastActivity.Before(since) {
+		summary.RecentTokens = totalTokens(a.UsageByRateSince(since))
+	}
+	return summary
+}
+
+func totalTokens(byRate map[domain.UsageRate]domain.TokenUsage) int64 {
+	var sum domain.TokenUsage
+	for _, usage := range byRate {
+		sum = sum.Add(usage)
+	}
+	return sum.Total()
 }
 
 func nowFrom(clock func() time.Time) time.Time {

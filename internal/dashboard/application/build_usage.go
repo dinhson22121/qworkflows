@@ -54,6 +54,7 @@ type UsageReport struct {
 	AvgCostPerDay   float64
 	Daily           []UsageDay
 	Families        []UsageShare
+	Models          []UsageShare
 	UnpricedModels  []string
 	Chosen          UsageDayDetail
 }
@@ -70,6 +71,7 @@ type usageAccum struct {
 	chosenKey string
 	families  map[string]UsageTally
 	models    map[string]UsageTally
+	allModels map[string]UsageTally
 	unpriced  map[string]struct{}
 }
 
@@ -92,11 +94,12 @@ func (b BuildUsage) newAccum(query UsageQuery, now time.Time) usageAccum {
 	available := availableUsageRanges(historyDays)
 	days := normalizeUsageDays(query.Days, available)
 	acc := usageAccum{
-		report:   UsageReport{Days: days, AvailableRanges: available},
-		dayIndex: map[string]int{},
-		families: map[string]UsageTally{},
-		models:   map[string]UsageTally{},
-		unpriced: map[string]struct{}{},
+		report:    UsageReport{Days: days, AvailableRanges: available},
+		dayIndex:  map[string]int{},
+		families:  map[string]UsageTally{},
+		models:    map[string]UsageTally{},
+		allModels: map[string]UsageTally{},
+		unpriced:  map[string]struct{}{},
 	}
 	for i, date := range domain.LastDays(now, days) {
 		acc.report.Daily = append(acc.report.Daily, UsageDay{Date: date})
@@ -153,6 +156,7 @@ func (b BuildUsage) addAgent(acc *usageAccum, agent agentsapp.Summary) {
 			acc.addRate(rate.Model, one)
 			acc.report.Daily[index].add(one)
 			own.add(one)
+			addTo(acc.allModels, agentsapp.ModelDisplayName(rate.Model), one)
 			if day == acc.chosenKey {
 				addTo(acc.models, agentsapp.ModelDisplayName(rate.Model), one)
 				onChosen += one.Tokens
@@ -211,6 +215,7 @@ func (acc *usageAccum) finish() {
 	report.AvgCostPerDay = report.Total.Cost / float64(report.Days)
 	report.Families = familyShares(acc.families)
 	report.Chosen.Models = modelShares(acc.models)
+	report.Models = modelShares(acc.allModels)
 	report.UnpricedModels = slices.Sorted(maps.Keys(acc.unpriced))
 }
 

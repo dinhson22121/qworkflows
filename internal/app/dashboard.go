@@ -18,9 +18,13 @@ import (
 )
 
 func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, leads leadchatapi.ListUseCase) dashboardapi.Deps {
+	budgets := dashboardinfra.BudgetFile{Path: cfg.BudgetFile}
 	overview := dashboardapp.BuildOverview{
-		Agents: agents,
-		Prices: pricesFrom(cfg),
+		Agents:      agents,
+		Prices:      pricesFrom(cfg),
+		Limits:      dashboardinfra.LimitsFile{Path: cfg.LimitsFile},
+		Budgets:     budgets,
+		HistoryDays: historyDays(cfg),
 		Sources: dashboardinfra.SourceInspector{
 			TranscriptsDir: cfg.TranscriptsDir,
 			AgyDir:         cfg.AgyDir,
@@ -29,11 +33,20 @@ func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *
 	}
 	return dashboardapi.Deps{
 		Overview: overview,
+		Budget:   dashboardapp.SetBudget{Store: budgets},
+		Check:    dashboardapp.CheckBudget{Agents: agents, Prices: pricesFrom(cfg), Budgets: budgets},
 		Leads:    waitingLeadAdapter{list: leads},
 		Renderer: renderer,
 		Bundle:   bundle,
 		Now:      time.Now,
 	}
+}
+
+func historyDays(cfg config.Config) int {
+	if cfg.HistoryDays <= 0 {
+		return config.DefaultHistoryDays
+	}
+	return cfg.HistoryDays
 }
 
 type waitingLeadAdapter struct {
@@ -115,14 +128,10 @@ func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *we
 }
 
 func newUsageDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.UsageDeps {
-	days := cfg.HistoryDays
-	if days <= 0 {
-		days = config.DefaultHistoryDays
-	}
 	usage := dashboardapp.BuildUsage{
 		Agents:      agents,
 		Prices:      pricesFrom(cfg),
-		HistoryDays: days,
+		HistoryDays: historyDays(cfg),
 	}
 	return dashboardapi.UsageDeps{Usage: usage, Renderer: renderer, Bundle: bundle, Now: time.Now}
 }

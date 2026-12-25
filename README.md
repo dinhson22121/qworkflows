@@ -8,7 +8,7 @@ qworkflows reads the transcripts that Claude Code and agy already write. It send
 
 | Page | What it is for |
 | --- | --- |
-| Overview | An assistant hub for the work in hand (lead and subagents, latest steps and console lines), the companion, recent projects and data sources |
+| Overview | Agents at work, the usage and cost report of today, 7 or 30 days with a daily budget, and the companion |
 | Workspace | Running agents, a delegation graph, recent activity and a 3D companion that says what needs you. Terminal opens the conversation of an agent beside them |
 | Chat | Opens in Workspace. Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
@@ -57,6 +57,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_AGY_DIR` | Data folder of agy. Skipped when it does not exist | `~/.gemini/antigravity-cli` |
 | `QW_HISTORY_DAYS` | Days of transcript history to load (`1`–`365`) | `30` |
 | `QW_SANDBOXES_DIR` | See [Sandboxes](#sandboxes) | `~/.qworkflows/sandboxes` |
+| `QW_BUDGET_FILE` | The daily budget set on the Overview | `~/.qworkflows/budget.json` |
 | `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |
 | `QW_PRICES` | Extra or changed prices in USD per million tokens: `model=input/output/cacheRead` | API list price |
 | `QW_AUDIT_LOG` | Log of every approval and denial | `data/leadchat-audit.jsonl` |
