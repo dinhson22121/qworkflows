@@ -67,6 +67,7 @@ type historyGroupView struct {
 type historyView struct {
 	web.Page
 	Query              string
+	Day                string
 	HasFilters         bool
 	ExportHref         string
 	TotalSessionsLabel string
@@ -95,6 +96,7 @@ func newHistoryView(page web.Page, data application.HistoryPage, homeDir string,
 	return historyView{
 		Page:               page,
 		Query:              f.Query,
+		Day:                f.Day,
 		HasFilters:         hasHistoryFilters(f),
 		ExportHref:         historyExportHref(f),
 		TotalSessionsLabel: page.Count(data.TotalSessions, "history.sessions.one", "history.sessions.other"),
@@ -115,7 +117,7 @@ func newHistoryView(page web.Page, data application.HistoryPage, homeDir string,
 }
 
 func hasHistoryFilters(f application.HistoryFilter) bool {
-	return f.Query != "" || f.Status != "" || f.Type != "" || f.Model != "" || f.Source != "" || f.Project != ""
+	return f.Query != "" || f.Status != "" || f.Type != "" || f.Model != "" || f.Source != "" || f.Project != "" || f.Day != ""
 }
 
 func selectedIDOf(sel *application.HistorySelection) string {

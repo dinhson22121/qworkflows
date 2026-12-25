@@ -242,3 +242,12 @@ func TestHistoryPageShowsStartedWhenSublineMatchesTitleAndViWording(t *testing.T
 		}
 	}
 }
+
+func TestHistoryDayFilterStaysInTheFormAndTheExportLink(t *testing.T) {
+	uc := &fakeHistory{page: application.HistoryPage{Filter: application.HistoryFilter{Day: "2026-12-25", Limit: 50}}}
+	rec := get(t, newHistoryHandler(t, uc), "/history?day=2026-12-25", map[string]string{"Accept-Language": "en"})
+	if uc.gotFilter.Day != "2026-12-25" {
+		t.Fatalf("filter = %+v", uc.gotFilter)
+	}
+	expect(t, rec.Body.String(), `name="day" value="2026-12-25"`, `href="/history/export.csv?day=2026-12-25"`, `class="hist-clear-link"`)
+}
