@@ -29,7 +29,7 @@ func buildFeed(all []agentsapp.Summary, now time.Time) []FeedEntry {
 }
 
 func appendAgentEvents(events []feedEvent, agent agentsapp.Summary) []feedEvent {
-	text := firstNonEmpty(agent.Description, agent.AgentType, agent.Branch, agent.Project)
+	text := firstNonEmpty(agent.Description, agent.Title, agent.AgentType, agent.Branch, agent.Project)
 	events = append(events, feedEvent{
 		id:    agent.ID,
 		entry: FeedEntry{At: agent.FirstSeen, Type: agentType(agent), Kind: FeedStarted, Text: text},

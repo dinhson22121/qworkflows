@@ -18,6 +18,7 @@ type Summary struct {
 	Cwd           string
 	AgentType     string
 	Description   string
+	Title         string
 	Model         string
 	ModelFamily   string
 	Activity      Activity
@@ -65,6 +66,7 @@ func Summarize(a *domain.Agent, now time.Time) Summary {
 		Cwd:           a.Cwd,
 		AgentType:     a.AgentType,
 		Description:   a.Description,
+		Title:         a.Title(),
 		Model:         a.Model,
 		ModelFamily:   domain.ModelFamily(a.Model),
 		Activity:      activityOf(a),

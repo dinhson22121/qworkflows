@@ -156,3 +156,18 @@ func TestUsageShowsNoAmountPerDayWhenNothingHasAPrice(t *testing.T) {
 	}
 	expect(t, usageBody(t, report, "/usage", "en"), "/ day ($0.64)")
 }
+
+func TestUsageRunKeepsItsProjectOnceWhenTheNameIsTheTask(t *testing.T) {
+	report := usageReport()
+	report.Chosen.Runs = []application.UsageRun{
+		{ID: "a", Task: "Round the totals", Project: "shop", Type: "lead", Model: "claude-opus-5-6", Family: "opus"},
+		{ID: "b", Project: "depot", Type: "lead", Model: "claude-opus-5-6", Family: "opus"},
+	}
+
+	body := usageBody(t, report, "/usage", "en")
+
+	expect(t, body, "<strong>Round the totals</strong>", "Lead Opus 5.6 · shop<", "<strong>depot</strong>", "Lead Opus 5.6<")
+	if strings.Count(body, "depot") != 1 {
+		t.Errorf("depot shown %d times", strings.Count(body, "depot"))
+	}
+}

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"math"
 	"net/http"
 
@@ -71,7 +72,7 @@ func newAgentPageView(page web.Page, s application.Summary) agentPageView {
 		FamilyClass:   familyClass(s.ModelFamily),
 		Heading:       model + " · " + headingType(s),
 		HeadingID:     s.Model,
-		Subtitle:      joinNonEmpty(s.Description, s.Project),
+		Subtitle:      joinNonEmpty(cmp.Or(s.Description, s.Title), s.Project),
 		Status:        s.Status,
 		StatusLabel:   translate(agentStatusKey(s.Status)),
 		LabelRunning:  translate(keyStatusRunning),
