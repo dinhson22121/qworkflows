@@ -118,7 +118,7 @@ func TestOverviewMarksAWaitingLead(t *testing.T) {
 
 	body := overviewPage(t, ov, "/", "en", WaitingLead{LeadID: "lead-9", CLISessionID: "cli-1"})
 
-	mustContain(t, body, `href="/chat?lead=lead-9"`, "Waiting for you", "1 lead is waiting for you.")
+	mustContain(t, body, `href="/workspace?lead=lead-9"`, "Waiting for you", "1 lead is waiting for you.")
 }
 
 func TestOverviewSpeaksVietnamese(t *testing.T) {

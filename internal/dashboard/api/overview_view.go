@@ -217,7 +217,7 @@ func waitingSummary(waitingAgentIDs []string, waitingLeads []WaitingLead) (int, 
 	}
 	switch {
 	case len(leadIDs) > 0:
-		return len(seen), chatPath + "?lead=" + url.QueryEscape(slices.Min(leadIDs))
+		return len(seen), workspacePath + "?lead=" + url.QueryEscape(slices.Min(leadIDs))
 	case len(seen) > 0:
 		return len(seen), workspacePath
 	}
