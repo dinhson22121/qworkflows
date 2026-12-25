@@ -1,20 +1,15 @@
 package app
 
 import (
-	"context"
 	"math/rand"
 	"strings"
 	"testing"
-	"time"
 
 	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
-	leadchatapp "github.com/dinhson22121/qworkflows/internal/leadchat/application"
-	leadchatdomain "github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 )
 
 const (
 	streamCommandSecret = "Stream" + "Cmd" + "Pass" + "77x"
-	streamStreamWait    = 5 * time.Second
 	streamRandomSeed    = 166
 	streamRandomSplits  = 40
 )
@@ -71,47 +66,9 @@ func TestLeadStreamCommandSecretAtRandomThreeWaySplits(t *testing.T) {
 func assertCommandStream(t *testing.T, text string, pieces []string) {
 	t.Helper()
 	want := agentsdomain.Redact(text)
-	events := streamPieces(t, pieces, want)
+	events := streamPieces(t, pieces)
 	if got := joinedDeltas(events); got != want {
 		t.Fatalf("pieces %q: streamed %q, want %q", pieces, got, want)
 	}
 	assertNoSecretInEvents(t, events, []string{streamCommandSecret})
-}
-
-func streamPieces(t *testing.T, pieces []string, want string) []leadchatdomain.ChatEvent {
-	t.Helper()
-	proc := &streamProcess{events: make(chan leadchatapp.ProcessEvent, 4096)}
-	sessions := newStreamSessions(t, proc)
-	info, err := leadchatapp.StartLead{Sessions: sessions}.Execute(context.Background(), streamUser, streamProject, "sonnet")
-	if err != nil {
-		t.Fatal(err)
-	}
-	sub, err := leadchatapp.SubscribeLead{Sessions: sessions}.Execute(streamUser, info.ID, 0)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(sub.Cancel)
-	proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcInit, SessionID: "cli-1"}
-	for _, piece := range pieces {
-		proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcTextDelta, Text: piece}
-	}
-	proc.events <- leadchatapp.ProcessEvent{Kind: leadchatapp.ProcResult}
-	return collectUntilDeltas(sub.Replay, sub.Live, want)
-}
-
-func collectUntilDeltas(replay []leadchatdomain.ChatEvent, live <-chan leadchatdomain.ChatEvent, want string) []leadchatdomain.ChatEvent {
-	events := append([]leadchatdomain.ChatEvent(nil), replay...)
-	deadline := time.After(streamStreamWait)
-	for joinedDeltas(events) != want {
-		select {
-		case ev, ok := <-live:
-			if !ok {
-				return events
-			}
-			events = append(events, ev)
-		case <-deadline:
-			return events
-		}
-	}
-	return events
 }

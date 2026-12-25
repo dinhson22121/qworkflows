@@ -39,12 +39,13 @@ func (t *Talk) Execute(ctx context.Context, in TalkInput) TalkOutput {
 		return TalkOutput{Busy: true}
 	}
 	defer h.release()
-	h.transcript.add(in.User, Line{Role: LineOwner, Text: msg, At: h.clock.Now()})
-	messages := make([]domain.Turn, 0, 2)
+	var messages []domain.Turn
 	if noteTurn, ok := h.loadNotesTurn(ctx); ok {
 		messages = append(messages, noteTurn)
 	}
+	messages = append(messages, h.historyTurns(in.User)...)
 	messages = append(messages, domain.Turn{Role: domain.RoleUser, Content: msg})
+	h.transcript.add(in.User, Line{Role: LineOwner, Text: msg, At: h.clock.Now()})
 	reply, meter, fb := h.runLoop(WithUser(ctx, in.User), in.Lang, messages)
 	h.record(in.User, "talk", LineCompanion, reply, meter)
 	return TalkOutput{Reply: reply, Meter: meter, Fallback: fb}

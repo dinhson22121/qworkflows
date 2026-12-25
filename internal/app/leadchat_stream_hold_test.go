@@ -22,7 +22,15 @@ const (
 	longValueStreams    = 100
 	longValuePiece      = 120
 	generatedStreamSeed = 167
+	raceSampleDivisor   = 4
 )
+
+func underRace(samples int) int {
+	if raceEnabled {
+		return samples / raceSampleDivisor
+	}
+	return samples
+}
 
 func longestStreamHold(t *testing.T, text string) int {
 	t.Helper()
@@ -103,7 +111,7 @@ func TestGeneratedStreamsMatchCompleteRedaction(t *testing.T) {
 
 func TestGeneratedLongValueStreamsNeverEmitTheSecret(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
-	for range longValueStreams {
+	for range underRace(longValueStreams) {
 		text, _ := commandgen.Fill(commandgen.Long(rng), streamCommandSecret)
 		assertCommandStream(t, text, chunks(text, holdPiece+rng.Intn(longValuePiece)))
 		if t.Failed() {
@@ -147,7 +155,7 @@ func randomPieces(rng *rand.Rand, text string) []string {
 func TestLeadStreamSecretInsideLongEncodedScriptIsNeverEmittedRaw(t *testing.T) {
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
 	text := `{"command":"` + strings.Repeat(`echo step one\n`, 400) + `docker login\t-p\t` + streamCommandSecret + ` ghcr.io"}`
-	for range longScriptSplits {
+	for range underRace(longScriptSplits) {
 		assertCommandStream(t, text, randomPieces(rng, text))
 	}
 }
@@ -163,7 +171,7 @@ func TestLeadStreamProseRecipeAndLabelSecretsAreNeverEmittedRaw(t *testing.T) {
 		for k := 1; k < len(text); k++ {
 			pieces := []string{text[:k], text[k:]}
 			want := agentsdomain.Redact(text)
-			events := streamPieces(t, pieces, want)
+			events := streamPieces(t, pieces)
 			if got := joinedDeltas(events); got != want || strings.Contains(got, "StreamCmd") {
 				t.Fatalf("pieces %q: streamed %q, want %q", pieces, got, want)
 			}

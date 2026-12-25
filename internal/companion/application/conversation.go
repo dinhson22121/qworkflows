@@ -4,11 +4,16 @@ import (
 	"slices"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/dinhson22121/qworkflows/internal/companion/domain"
 )
 
-const maxLines = 20
+const (
+	maxLines        = 20
+	maxHistoryLines = 6
+	maxHistoryRunes = 1200
+)
 
 type LineRole string
 
@@ -46,6 +51,35 @@ func (t *transcript) of(user string) []Line {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	return slices.Clone(t.lines[user])
+}
+
+func (h *Harness) historyTurns(user string) []domain.Turn {
+	lines := h.transcript.of(user)
+	lines = lines[max(len(lines)-maxHistoryLines, 0):]
+	var turns []domain.Turn
+	left := maxHistoryRunes
+	for _, line := range slices.Backward(lines) {
+		text := h.redact(line.Text)
+		size := utf8.RuneCountInString(text)
+		if size > left {
+			break
+		}
+		turns = append(turns, historyTurn(line.Role, text))
+		left -= size
+	}
+	slices.Reverse(turns)
+	return turns
+}
+
+func historyTurn(role LineRole, text string) domain.Turn {
+	switch role {
+	case LineOwner:
+		return domain.Turn{Role: domain.RoleUser, Content: text}
+	case LineNotice:
+		return domain.Turn{Role: domain.RoleAssistant, Content: WrapUntrustedData("earlier notice", text, maxHistoryRunes)}
+	default:
+		return domain.Turn{Role: domain.RoleAssistant, Content: text}
+	}
 }
 
 type Status struct {
