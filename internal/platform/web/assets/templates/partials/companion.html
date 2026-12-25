@@ -1,8 +1,9 @@
 {{define "companion-card"}}
-<section class="{{if .SectionClass}}{{.SectionClass}} {{end}}qw-companion{{if .Compact}} is-compact{{end}}" data-companion-card aria-labelledby="{{.HeadingID}}">
+<section class="{{if .SectionClass}}{{.SectionClass}} {{end}}qw-companion{{if .Compact}} is-compact{{end}}" data-companion-card{{if .Message}} data-enlarge-card="companion"{{end}} aria-labelledby="{{.HeadingID}}">
   <header class="qw-companion-head">
     <h2 id="{{.HeadingID}}" class="qw-companion-title">{{.Title}}</h2>
     <p{{if .SubtitleID}} id="{{.SubtitleID}}"{{end}} class="qw-companion-sub" data-companion-subtitle><span data-situation="{{.Situation}}" data-activity="{{.Work}}" data-failed="{{.FailedAt}}">{{.StateLabel}}</span></p>
+    {{with .Message}}{{template "ws-enlarge" .Enlarge}}{{end}}
   </header>
   <div class="qw-companion-stage" data-companion-stage>
     <div class="qw-companion-floor" aria-hidden="true"></div>
@@ -48,4 +49,11 @@
     <p class="ws-message-start" data-message-empty hidden><a class="qw-companion-link" href="/chat?new=1">{{.Start}}</a></p>
     <p class="ws-message-start" data-message-noprojects hidden>{{.NoProjects}}</p>
   </div>
+{{end}}
+
+{{define "ws-enlarge"}}
+  <button type="button" class="ws-enlarge" data-live-keep data-enlarge aria-pressed="false" aria-label="{{.}}" title="{{.}}">
+    <svg class="ws-enlarge-open" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg>
+    <svg class="ws-enlarge-close" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5"/></svg>
+  </button>
 {{end}}

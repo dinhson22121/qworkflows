@@ -50,3 +50,19 @@ func TestWorkspacePageRendersTheMessageBoxAndItsScripts(t *testing.T) {
 		}
 	}
 }
+
+func TestEveryWorkspaceCardCanBeEnlarged(t *testing.T) {
+	body := getWorkspaceWith(t, application.Workspace{}, workspacePath, nil)
+
+	for _, name := range []string{"agents", "graph", "feed", "console", "companion"} {
+		if !strings.Contains(body, `data-enlarge-card="`+name+`"`) {
+			t.Errorf("card %s cannot be enlarged", name)
+		}
+	}
+	if got := strings.Count(body, "data-enlarge aria-pressed"); got != 5 {
+		t.Errorf("enlarge buttons = %d, want 5", got)
+	}
+	if script := strings.Index(body, "/static/enlarge.js"); script < 0 || script > strings.Index(body, "/static/workspace.js") {
+		t.Error("enlarge.js must load before workspace.js so Escape sees an open menu")
+	}
+}

@@ -318,6 +318,7 @@
   "ws.companion.play": "Play animation",
   "ws.companion.pause": "Pause animation",
   "ws.companion.open": "Open the chat",
+  "ws.enlarge": "Enlarge or restore this card",
   "ws.message.to": "To",
   "ws.message.input": "Message to the lead",
   "ws.message.placeholder": "Write to the lead…",

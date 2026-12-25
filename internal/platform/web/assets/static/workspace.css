@@ -8,6 +8,8 @@
   --ws-companion-width: 340px;
   --ws-companion-stage: 300px;
   --ws-companion-stage-wide: 315px;
+  --ws-enlarge-top: 0px;
+  --ws-enlarge-left: 0px;
 }
 
 .workspace-body {
@@ -448,6 +450,98 @@
     min-height: var(--ws-row-top);
     contain: size;
   }
+}
+
+.ws-enlarge {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ws-control-radius);
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.ws-enlarge:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.ws-enlarge svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ws-enlarge .ws-enlarge-close,
+.ws-enlarge[aria-pressed="true"] .ws-enlarge-open {
+  display: none;
+}
+
+.ws-enlarge[aria-pressed="true"] .ws-enlarge-close {
+  display: block;
+}
+
+.ws-panel-head {
+  position: relative;
+  padding-right: 48px;
+}
+
+.ws-panel-head > .ws-enlarge {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.ws-companion .qw-companion-head {
+  align-items: center;
+  padding-right: 10px;
+}
+
+.ws-companion .qw-companion-sub {
+  margin-left: auto;
+}
+
+.ws-body[data-enlarged="agents"] [data-enlarge-card="agents"],
+.ws-body[data-enlarged="graph"] [data-enlarge-card="graph"],
+.ws-body[data-enlarged="feed"] [data-enlarge-card="feed"],
+.ws-body[data-enlarged="console"] [data-enlarge-card="console"],
+.ws-body[data-enlarged="companion"] [data-enlarge-card="companion"] {
+  position: fixed;
+  top: calc(var(--ws-enlarge-top) + 8px);
+  right: 8px;
+  bottom: 8px;
+  left: calc(var(--ws-enlarge-left) + 8px);
+  z-index: 30;
+  box-sizing: border-box;
+  height: auto;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--ws-card-radius);
+  box-shadow: 0 0 0 8px var(--bg);
+}
+
+.ws-body[data-enlarged="companion"] .ws-companion .qw-companion-stage {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 220px;
+}
+
+.ws-body[data-enlarged="console"] [data-enlarge-card="console"] .ws-console-lines {
+  flex: 1 1 0;
+  height: auto;
+  min-height: 0;
 }
 
 @media (min-width: 1100px) {

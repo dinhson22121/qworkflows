@@ -54,10 +54,11 @@
 
   <div class="ws-body{{if .PanelOpen}} is-panel{{end}}">
     <div id="live" class="ws-region">
-      <section class="ws-card ws-agents" aria-labelledby="h-agents">
+      <section data-enlarge-card="agents" class="ws-card ws-agents" aria-labelledby="h-agents">
         <header class="ws-panel-head">
           <h2 id="h-agents" class="ws-card-title">{{call .T "ws.agents.title"}}</h2>
           <p class="ws-card-sub ws-muted">{{.RunningNote}}</p>
+          {{template "ws-enlarge" (call $.T "ws.enlarge")}}
         </header>
         <div class="ws-agents-list">
           {{range .Agents}}
@@ -76,10 +77,11 @@
         </div>
       </section>
 
-      <section class="ws-card ws-graph" aria-labelledby="h-topo">
+      <section data-enlarge-card="graph" class="ws-card ws-graph" aria-labelledby="h-topo">
         <header class="ws-panel-head">
           <h2 id="h-topo" class="ws-card-title">{{call .T "ws.graph.title"}}</h2>
           <p class="ws-card-sub ws-muted">{{call .T "ws.graph.sub"}}</p>
+          {{template "ws-enlarge" (call $.T "ws.enlarge")}}
         </header>
         {{if .Graph.Empty}}
         <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
@@ -121,10 +123,11 @@
 
       {{if .ShowSide}}
       <section class="ws-card ws-side" aria-label="{{call .T "ws.feed.title"}}">
-        <section class="ws-side-part" aria-labelledby="h-feed">
+        <section data-enlarge-card="feed" class="ws-side-part" aria-labelledby="h-feed">
           <header class="ws-panel-head">
             <h2 id="h-feed" class="ws-card-title">{{call .T "ws.feed.title"}}</h2>
             <p class="ws-card-sub ws-muted">{{call .T "ws.feed.sub"}}</p>
+            {{template "ws-enlarge" (call $.T "ws.enlarge")}}
           </header>
           <ol class="ws-timeline">
             {{range .Feed}}
@@ -141,9 +144,10 @@
             {{end}}
           </ol>
         </section>
-        <section class="ws-side-part" aria-labelledby="h-console">
+        <section data-enlarge-card="console" class="ws-side-part" aria-labelledby="h-console">
           <header class="ws-panel-head">
             <h2 id="h-console" class="ws-card-title">{{call .T "ws.console.title"}}</h2>
+            {{template "ws-enlarge" (call $.T "ws.enlarge")}}
           </header>
           <ol class="ws-console-lines">
             {{range .Console}}<li class="ws-console-line">{{.Text}}</li>{{else}}<li class="ws-empty">{{call .T "ws.console.empty"}}</li>{{end}}

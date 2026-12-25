@@ -16,6 +16,7 @@ type messageView struct {
 	Open        string
 	Start       string
 	NoProjects  string
+	Enlarge     string
 }
 
 var messageLabelKeys = []string{
@@ -53,5 +54,6 @@ func newMessageView(page web.Page) *messageView {
 		Open:        page.T("ws.message.open"),
 		Start:       page.T("ws.message.start"),
 		NoProjects:  page.T("ws.message.no_projects"),
+		Enlarge:     page.T("ws.enlarge"),
 	}
 }
