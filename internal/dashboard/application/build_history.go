@@ -29,6 +29,7 @@ type HistoryFilter struct {
 	Model    string
 	Source   string
 	Project  string
+	Day      string
 	Limit    int
 	Selected string
 	Open     []string
@@ -146,7 +147,7 @@ type BuildHistory struct {
 }
 
 func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
-	all := b.Agents.Execute(now)
+	all := onDay(b.Agents.Execute(now), domain.ValidDay(raw.Day))
 	buckets := groupHistoryAgents(all)
 	opts := collectHistoryOptions(all, buckets)
 	filter := normalizeHistoryFilter(raw, opts)
@@ -175,6 +176,22 @@ func (b BuildHistory) Execute(raw HistoryFilter, now time.Time) HistoryPage {
 		Sources:       opts.sources,
 		Projects:      opts.projects,
 	}
+}
+
+func onDay(all []agentsapp.Summary, day string) []agentsapp.Summary {
+	if day == "" {
+		return all
+	}
+	scoped := slices.Clone(all)
+	for i := range scoped {
+		scoped[i].Usage = scoped[i].UsageByDay[day]
+		var total agentsapp.TokenUsage
+		for _, usage := range scoped[i].Usage {
+			total = total.Add(usage)
+		}
+		scoped[i].Tokens = total
+	}
+	return scoped
 }
 
 func collectHistoryOptions(all []agentsapp.Summary, buckets []historyBucket) historyOptions {
@@ -225,6 +242,7 @@ func normalizeHistoryFilter(raw HistoryFilter, opts historyOptions) HistoryFilte
 		Model:    allowOption(raw.Model, opts.models),
 		Source:   allowOption(raw.Source, opts.sources),
 		Project:  allowOption(raw.Project, opts.projects),
+		Day:      domain.ValidDay(raw.Day),
 		Limit:    limit,
 		Selected: knownSelection(strings.TrimSpace(raw.Selected), opts.selectableIDs),
 		Open:     cleanOpenList(raw.Open, opts.groupIDs),
@@ -537,7 +555,7 @@ func compareHistoryAgents(a, b agentsapp.Summary) int {
 }
 
 func hasActiveHistoryFilter(f HistoryFilter) bool {
-	return f.Query != "" || f.Status != "" || f.Type != "" || f.Model != "" || f.Source != "" || f.Project != ""
+	return f.Query != "" || f.Status != "" || f.Type != "" || f.Model != "" || f.Source != "" || f.Project != "" || f.Day != ""
 }
 
 func matchesHistoryAgent(a agentsapp.Summary, groupTicket, groupBranch string, f HistoryFilter, query string) bool {
@@ -556,10 +574,22 @@ func matchesHistoryAgent(a agentsapp.Summary, groupTicket, groupBranch string, f
 	if f.Project != "" && strings.TrimSpace(a.Project) != f.Project {
 		return false
 	}
+	if f.Day != "" && !usedTokensOn(a, f.Day) {
+		return false
+	}
 	if query == "" {
 		return true
 	}
 	return matchesHistoryQuery(a, groupTicket, groupBranch, query)
+}
+
+func usedTokensOn(a agentsapp.Summary, day string) bool {
+	for _, usage := range a.UsageByDay[day] {
+		if usage.Total() > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func matchesHistoryQuery(a agentsapp.Summary, groupTicket, groupBranch, query string) bool {

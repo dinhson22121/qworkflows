@@ -7,6 +7,7 @@
   const LOADING_DELAY_MS = 150;
   const MAX_OPEN_GROUPS = 50;
   const IME_KEY_CODE = 229;
+  const TYPING_KEYS = /^(\d|ArrowUp|ArrowDown|Backspace|Delete)$/;
 
   function isModifiedClick(event) {
     return Boolean(
@@ -303,14 +304,37 @@
     function bindFilters() {
       const form = doc.getElementById(FORM_ID);
       if (!form || typeof form.addEventListener !== 'function') return;
-      form.addEventListener('change', (event) => {
-        if (event.target && event.target.tagName === 'SELECT') {
-          if (typeof form.requestSubmit === 'function') {
-            form.requestSubmit();
-          } else if (typeof form.submit === 'function') {
-            form.submit();
-          }
+      const submit = () => {
+        if (typeof form.requestSubmit === 'function') {
+          form.requestSubmit();
+        } else if (typeof form.submit === 'function') {
+          form.submit();
         }
+      };
+      form.addEventListener('change', (event) => {
+        if (event.target && event.target.tagName === 'SELECT') submit();
+      });
+      bindDayField(form, submit);
+    }
+
+    function bindDayField(form, submit) {
+      let typed = false;
+      const on = (type, handle) => form.addEventListener(type, (event) => {
+        if (event.target?.type === 'date') handle(event.target, event);
+      });
+      on('keydown', (_, event) => {
+        if (!event.altKey && TYPING_KEYS.test(event.key)) typed = true;
+      });
+      on('pointerdown', () => {
+        typed = false;
+      });
+      on('change', () => {
+        if (!typed) submit();
+      });
+      on('focusout', (field) => {
+        const changed = typed && !field.validity?.badInput && field.value !== field.defaultValue;
+        typed = false;
+        if (changed) submit();
       });
     }
 

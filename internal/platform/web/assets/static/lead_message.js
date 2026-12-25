@@ -123,6 +123,7 @@
     const current = currentOf(state);
     const known = state.projects !== null;
     const hasLead = state.receivers.some((receiver) => receiver.key.startsWith(LEAD_PREFIX));
+    const appeared = parts.form.hidden && Boolean(current);
     parts.form.hidden = !current;
     parts.empty.hidden = !known || hasLead || state.projects === 0;
     parts.noprojects.hidden = !known || hasLead || state.projects > 0;
@@ -137,6 +138,7 @@
     const link = current?.blocked === WAITING ? current.href : state.sentHref;
     parts.chat.hidden = !link;
     parts.chat.href = link;
+    if (appeared && parts.input.value !== '') chat.fitComposer(ctx.doc, parts.input);
   }
 
   function clearOutcome(state) {
@@ -162,6 +164,7 @@
     chat.fitComposer(ctx.doc, ctx.parts.input);
     ctx.state.note = 'sent';
     ctx.state.sentHref = receiver.href;
+    ctx.state.sentKey = receiver.key;
     ctx.box.dispatchEvent(new ctx.CustomEvent(SENT_EVENT, { bubbles: true }));
   }
 
@@ -223,13 +226,14 @@
     const { state, parts } = ctx;
     state.receivers = offered(state, ctx.doc.documentElement.lang, parts.input.value !== '');
     state.selected = currentOf(state)?.key ?? state.selected;
+    if (state.note === 'sent' && state.selected !== state.sentKey) clearOutcome(state);
     render(ctx);
   }
 
   function setLeads(ctx, leads, projects) {
     const { state } = ctx;
     state.leads = leads;
-    state.projects = projects ?? state.projects ?? 1;
+    state.projects = projects ?? state.projects;
     if (state.error === 'network') state.error = '';
     rebuild(ctx);
     state.onLeads?.();

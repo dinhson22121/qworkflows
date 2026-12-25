@@ -109,11 +109,11 @@
     offer(ctx);
   }
 
-  function think(ctx, question) {
+  function think(ctx) {
     const { parts } = ctx;
     stopTimers(ctx);
-    parts.question.textContent = question;
-    parts.question.hidden = false;
+    parts.question.textContent = '';
+    parts.question.hidden = true;
     parts.answer.textContent = '';
     parts.announce.textContent = '';
     parts.quiet.hidden = false;
@@ -123,7 +123,7 @@
   }
 
   async function ask(ctx, text) {
-    think(ctx, text);
+    think(ctx);
     let reply;
     try {
       const body = JSON.stringify({ message: text });
@@ -135,7 +135,7 @@
       throw error;
     }
     setThinking(ctx, false);
-    say(ctx, text, reply.text ?? '');
+    say(ctx, reply.question ?? '', reply.text ?? '');
     gesture(ctx, reply.gesture, reply.mood);
     if (reply.draft) {
       ctx.env.localStorage.setItem(DISMISSED_KEY, '');

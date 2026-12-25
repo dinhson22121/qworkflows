@@ -143,3 +143,13 @@ func TestOffSaysSo(t *testing.T) {
 		t.Fatalf("reply = %d %s", reply.Code, reply.Body)
 	}
 }
+
+func TestTheReplyCarriesTheQuestionAsItWasKept(t *testing.T) {
+	mux := companion(t, stubModel{}, context.Background())
+
+	rec := talk(mux, `{"message":"  how many?  "}`)
+
+	if !strings.Contains(rec.Body.String(), `"question":"how many?"`) {
+		t.Fatalf("reply = %s", rec.Body)
+	}
+}
