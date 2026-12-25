@@ -6,6 +6,7 @@
   const INDICATOR_ID = 'live-indicator';
   const LOADING_DELAY_MS = 150;
   const MAX_OPEN_GROUPS = 50;
+  const IME_KEY_CODE = 229;
 
   function isModifiedClick(event) {
     return Boolean(
@@ -280,6 +281,10 @@
     }
 
     function onKeyDown(event) {
+      if (event.key === 'Enter' && (event.isComposing || event.keyCode === IME_KEY_CODE)) {
+        event.preventDefault();
+        return;
+      }
       if (event.key !== 'Escape') return;
       if (isTextInput(event.target) || isTextInput(doc.activeElement)) return;
       const inspector = doc.querySelector('.hist-inspector[data-close-href]');

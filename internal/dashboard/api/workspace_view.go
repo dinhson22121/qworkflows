@@ -54,6 +54,7 @@ func newWorkspaceView(page web.Page, ws application.Workspace, now time.Time, le
 	var terminal workspaceTerminalView
 	if terminalOpen {
 		terminal = workspaceTerminalFor(page, ws)
+		terminalOpen = terminal.Active
 	}
 	view := workspaceView{
 		Page:        page,

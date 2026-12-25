@@ -245,6 +245,9 @@
     if (!isCurrent()) {
       return false;
     }
+    if (patch.reloadWhenRestyled(env.document, nextDoc, env)) {
+      return true;
+    }
     const changed = [
       replaceLive(env.document, nextDoc),
       syncIndicator(env.document, nextDoc),
@@ -301,7 +304,6 @@
     });
     source.addEventListener('error', () => {
       setOffline(indicator(), true);
-      session.probeSession(env.fetch ?? globalThis.fetch, env);
     });
     REFRESH_EVENTS.forEach((type) => source.addEventListener(type, () => scheduler.trigger()));
     if (typeof doc.addEventListener === 'function') {

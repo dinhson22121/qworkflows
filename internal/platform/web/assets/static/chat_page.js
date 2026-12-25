@@ -96,6 +96,7 @@
     });
     if (root.QWSession.redirectIfSignedOut(response, win) || !response.ok) return;
     const nextDoc = new win.DOMParser().parseFromString(await response.text(), HTML_ACCEPT);
+    if (root.QWPatch.reloadWhenRestyled(doc, nextDoc, win)) return;
     const changes = [
       replaceRecent(doc, nextDoc),
       replaceContextIfAgent(doc, nextDoc),
@@ -138,7 +139,6 @@
     const gated = root.QWChat.createRequestGate(() => refreshThreads(doc, win));
     const schedule = createThrottle(gated, win);
     REFRESH_EVENTS.forEach((type) => stream.addEventListener(type, schedule));
-    stream.addEventListener('error', () => root.QWSession.probeSession(win.fetch, win));
   }
 
   function bindContextToggle(doc, onOpen) {
