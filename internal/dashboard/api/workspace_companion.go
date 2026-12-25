@@ -35,6 +35,8 @@ type companionView struct {
 	ToggleID     string
 	Compact      bool
 	Message      *messageView
+
+	MessageOutside bool
 }
 
 func companionViewFor(page web.Page, companion application.Companion, chat ChatPanelResult) companionView {

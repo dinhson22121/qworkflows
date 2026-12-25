@@ -10,12 +10,8 @@ import (
 )
 
 const (
-	maxFloorDesks     = 6
-	studioDeskCount   = 2
 	minFullRowProject = 3
 	maxRecentProjects = 6
-	zoneLeadStudio    = "studio"
-	zoneSubagentBay   = "bay"
 )
 
 type BuildOverview struct {
@@ -28,15 +24,15 @@ func (b BuildOverview) Execute(now time.Time) Overview {
 	all := b.Agents.Execute(now)
 	running := filterAgents(all, isRunning)
 	leads, subs, waitingIDs := countRunningKinds(running)
-	desks, overflow := assignFloorDesks(running)
 	return Overview{
 		RunningCount:    len(running),
 		LeadCount:       leads,
 		SubagentCount:   subs,
 		WaitingAgentIDs: waitingIDs,
 		UnpricedModels:  findUnpricedModels(all, b.Prices),
-		Desks:           desks,
-		OverflowAgents:  overflow,
+		Hub:             b.hub(all, now),
+		Watched:         watchedProjects(running),
+		Latest:          latestEvent(all, now),
 		Sources:         buildSourceStatuses(b.Sources, all),
 		Companion:       buildCompanion(running, all, now),
 		Projects:        buildRecentProjects(all),
@@ -70,62 +66,6 @@ func findUnpricedModels(all []agentsapp.Summary, prices domain.PriceList) []stri
 	}
 	sort.Strings(out)
 	return out
-}
-
-func assignFloorDesks(running []agentsapp.Summary) ([]FloorDesk, int) {
-	var leads, subs []agentsapp.Summary
-	for _, agent := range running {
-		if agent.Kind == agentsapp.KindLead {
-			leads = append(leads, agent)
-		} else {
-			subs = append(subs, agent)
-		}
-	}
-	slots := make([]*agentsapp.Summary, maxFloorDesks)
-	var extra []agentsapp.Summary
-	for i := range leads {
-		if i < studioDeskCount {
-			slots[i] = &leads[i]
-		} else {
-			extra = append(extra, leads[i])
-		}
-	}
-	for i := range subs {
-		if idx := studioDeskCount + i; idx < maxFloorDesks {
-			slots[idx] = &subs[i]
-		} else {
-			extra = append(extra, subs[i])
-		}
-	}
-	for i := range extra {
-		for s := range slots {
-			if slots[s] == nil {
-				slots[s] = &extra[i]
-				break
-			}
-		}
-	}
-	desks := make([]FloorDesk, 0, min(len(running), maxFloorDesks))
-	for slot, agent := range slots {
-		if agent == nil {
-			continue
-		}
-		zone := zoneSubagentBay
-		if slot < studioDeskCount {
-			zone = zoneLeadStudio
-		}
-		desks = append(desks, FloorDesk{
-			Slot:     slot,
-			Zone:     zone,
-			ID:       agent.ID,
-			Type:     agentType(*agent),
-			IsLead:   agent.Kind == agentsapp.KindLead,
-			Family:   agent.ModelFamily,
-			Model:    agent.Model,
-			Activity: agent.Activity,
-		})
-	}
-	return desks, max(len(running)-maxFloorDesks, 0)
 }
 
 func buildSourceStatuses(inspector SourceInspector, all []agentsapp.Summary) []DataSource {
