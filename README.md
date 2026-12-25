@@ -8,7 +8,7 @@ qworkflows reads the transcripts that Claude Code and agy already write. It send
 
 | Page | What it is for |
 | --- | --- |
-| Overview | One room per piece of work with what each agent is doing now, tokens and cost by model, work grouped by ticket or branch |
+| Overview | An assistant hub for the work in hand (lead and subagents, latest steps and console lines, a message box), the companion, recent projects and data sources |
 | Workspace | Running agents, a delegation graph, recent activity and a 3D companion that says what needs you. Terminal opens the conversation of an agent beside them |
 | Chat | Opens in Workspace. Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |

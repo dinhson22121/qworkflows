@@ -81,6 +81,7 @@ var reviewedDynamicCalls = map[string]int{
 	"internal/app/companion.go":                     1,
 	"internal/dashboard/api/format.go":              2,
 	"internal/dashboard/api/history_inspector.go":   1,
+	"internal/dashboard/api/overview_hub_view.go":   2,
 	"internal/dashboard/api/view.go":                1,
 	"internal/dashboard/api/workspace_agents.go":    1,
 	"internal/dashboard/api/workspace_companion.go": 7,

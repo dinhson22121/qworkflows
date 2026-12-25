@@ -23,46 +23,24 @@ func TestBuildOverviewEmptyState(t *testing.T) {
 		Prices: domain.APIListPrices(),
 	}.Execute(testNow)
 
-	if ov.RunningCount != 0 || len(ov.WaitingAgentIDs) != 0 || ov.OverflowAgents != 0 {
+	if ov.RunningCount != 0 || len(ov.WaitingAgentIDs) != 0 {
 		t.Fatalf("counts = %+v, want all zero", ov)
 	}
-	if len(ov.UnpricedModels) != 0 || len(ov.Desks) != 0 || len(ov.Sources) != 0 || len(ov.Projects) != 0 {
+	if len(ov.UnpricedModels) != 0 || len(ov.Sources) != 0 || len(ov.Projects) != 0 {
 		t.Fatalf("slices should be empty: %+v", ov)
 	}
 }
 
-func TestBuildOverviewDesksPlacementAndOverflow(t *testing.T) {
-	agents := []agentsapp.Summary{
-		runningAgent("lead-1", "lead"),
-		runningAgent("lead-2", "lead"),
-		runningAgent("sub-1", "general-purpose"),
-		runningAgent("sub-2", "code-reviewer"),
-		runningAgent("sub-3", "security-reviewer"),
-		runningAgent("sub-4", "general-purpose"),
-		runningAgent("sub-5", "general-purpose"),
-	}
-	for i := range agents {
-		if i < 2 {
-			agents[i].Kind = agentsapp.KindLead
-		} else {
-			agents[i].Kind = agentsapp.KindSubagent
-		}
-	}
-	agents[0].Activity = Activity{Kind: agentsapp.ActivityWaiting}
+func TestBuildOverviewCountsRunningAndWaitingAgents(t *testing.T) {
+	lead := runningAgent("lead-1", "lead")
+	lead.Kind = agentsapp.KindLead
+	lead.Activity = Activity{Kind: agentsapp.ActivityWaiting}
+	agents := []agentsapp.Summary{lead, runningAgent("sub-1", "general-purpose")}
 
 	ov := BuildOverview{Agents: fakeAgents{agents: agents}, Prices: domain.APIListPrices()}.Execute(testNow)
 
-	if ov.RunningCount != 7 || ov.LeadCount != 2 || ov.SubagentCount != 5 || len(ov.WaitingAgentIDs) != 1 || ov.WaitingAgentIDs[0] != "lead-1" {
+	if ov.RunningCount != 2 || ov.LeadCount != 1 || ov.SubagentCount != 1 || len(ov.WaitingAgentIDs) != 1 || ov.WaitingAgentIDs[0] != "lead-1" {
 		t.Fatalf("counts = running:%d leads:%d subs:%d waiting:%v", ov.RunningCount, ov.LeadCount, ov.SubagentCount, ov.WaitingAgentIDs)
-	}
-	if len(ov.Desks) != 6 || ov.OverflowAgents != 1 {
-		t.Fatalf("desks=%d overflow=%d, want 6 and 1", len(ov.Desks), ov.OverflowAgents)
-	}
-	if ov.Desks[0].Zone != zoneLeadStudio || !ov.Desks[0].IsLead || ov.Desks[1].Zone != zoneLeadStudio || !ov.Desks[1].IsLead {
-		t.Fatalf("first two desks must be leads in studio: %+v", ov.Desks[:2])
-	}
-	if ov.Desks[2].Zone != zoneSubagentBay || ov.Desks[2].IsLead {
-		t.Fatalf("desk 2 must be subagent bay: %+v", ov.Desks[2])
 	}
 }
 

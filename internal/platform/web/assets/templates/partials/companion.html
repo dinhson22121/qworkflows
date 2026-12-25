@@ -1,9 +1,9 @@
 {{define "companion-card"}}
-<section class="{{if .SectionClass}}{{.SectionClass}} {{end}}qw-companion{{if .Compact}} is-compact{{end}}" data-companion-card{{if .Message}} data-enlarge-card="companion"{{end}} aria-labelledby="{{.HeadingID}}">
+<section class="{{if .SectionClass}}{{.SectionClass}} {{end}}qw-companion{{if .Compact}} is-compact{{end}}" data-companion-card{{if and .Message (not .MessageOutside)}} data-enlarge-card="companion"{{end}} aria-labelledby="{{.HeadingID}}">
   <header class="qw-companion-head">
     <h2 id="{{.HeadingID}}" class="qw-companion-title">{{.Title}}</h2>
     <p{{if .SubtitleID}} id="{{.SubtitleID}}"{{end}} class="qw-companion-sub" data-companion-subtitle><span data-situation="{{.Situation}}" data-activity="{{.Work}}" data-failed="{{.FailedAt}}">{{.StateLabel}}</span></p>
-    {{with .Message}}{{template "ws-enlarge" .Enlarge}}{{end}}
+    {{if not .MessageOutside}}{{with .Message}}{{template "ws-enlarge" .Enlarge}}{{end}}{{end}}
   </header>
   <div class="qw-companion-stage" data-companion-stage{{if .Message}} data-talk-stage{{end}}>
     <div class="qw-companion-floor" aria-hidden="true"></div>
@@ -21,7 +21,7 @@
       <svg class="qw-icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5v14l12-7z"/></svg>
     </button>
   </div>
-  {{with .Message}}{{template "lead-message" .}}{{end}}
+  {{if not .MessageOutside}}{{with .Message}}{{template "lead-message" .}}{{end}}{{end}}
   {{if or .Name .Watching .Character.Credit}}
   <footer class="qw-companion-footer">
     <span class="qw-companion-name">{{.Name}}</span>

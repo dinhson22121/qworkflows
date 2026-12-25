@@ -34,11 +34,6 @@ func richOverview() application.Overview {
 		SubagentCount:   5,
 		WaitingAgentIDs: []string{"agent-1"},
 		UnpricedModels:  []string{"gemini-4-neon", "custom-model"},
-		Desks: []application.FloorDesk{
-			{Slot: 0, Zone: "studio", ID: "agent-1", Type: "lead", IsLead: true, Family: "opus", Model: "claude-opus-4-6", Activity: application.Activity{Kind: "waiting", Since: testNow}},
-			{Slot: 2, Zone: "bay", ID: "agent-2", Type: "general-purpose", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing", Since: testNow.Add(-20 * time.Second)}},
-		},
-		OverflowAgents: 1,
 		Sources: []application.DataSource{
 			{Name: "Claude Code", Kind: application.SourceKindClaude, Path: "~/.claude/projects", Available: true, LastActivity: testNow.Add(-5 * time.Second)},
 			{Name: "agy", Kind: application.SourceKindAgy, Path: "~/.gemini/antigravity-cli", Available: false},

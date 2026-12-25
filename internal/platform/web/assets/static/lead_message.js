@@ -3,6 +3,7 @@
   const session = root.QWSession ?? require('./session.js');
   const companion = root.QWCompanion ?? require('./companion.js');
   const BOX_SELECTOR = '[data-message-box]';
+  const CARD_SELECTOR = '[data-companion-card]';
   const PARTS = ['form', 'name', 'select', 'input', 'send', 'status', 'chat', 'empty', 'noprojects', 'hint'];
   const LEADS_URL = '/api/leads';
   const LEADS_EVENT = 'qw:leads';
@@ -158,6 +159,11 @@
     ctx.storage.setItem(DRAFT_KEY, ctx.parts.input.value);
   }
 
+  function listenerOf({ box, doc }) {
+    if (box.closest?.(CARD_SELECTOR)) return box;
+    return doc.querySelector?.(CARD_SELECTOR) ?? box;
+  }
+
   function accept(ctx, receiver) {
     ctx.parts.input.value = '';
     keepDraft(ctx);
@@ -165,7 +171,7 @@
     ctx.state.note = 'sent';
     ctx.state.sentHref = receiver.href;
     ctx.state.sentKey = receiver.key;
-    ctx.box.dispatchEvent(new ctx.CustomEvent(SENT_EVENT, { bubbles: true }));
+    listenerOf(ctx).dispatchEvent(new ctx.CustomEvent(SENT_EVENT, { bubbles: true }));
   }
 
   async function handOver(ctx, receiver, text) {

@@ -31,22 +31,12 @@ type Overview struct {
 	SubagentCount   int
 	WaitingAgentIDs []string
 	UnpricedModels  []string
-	Desks           []FloorDesk
-	OverflowAgents  int
+	Hub             Hub
+	Watched         []string
+	Latest          *FeedEntry
 	Sources         []DataSource
 	Companion       Companion
 	Projects        []RecentProject
-}
-
-type FloorDesk struct {
-	Slot     int
-	Zone     string
-	ID       string
-	Type     string
-	IsLead   bool
-	Family   string
-	Model    string
-	Activity Activity
 }
 
 type RecentProject struct {
@@ -65,4 +55,7 @@ type ModelUsage struct {
 
 type Activity = agentsapp.Activity
 
-const SourceClaudeCode = agentsapp.ToolClaudeCode
+const (
+	SourceClaudeCode = agentsapp.ToolClaudeCode
+	ActivityReplied  = agentsapp.ActivityReplied
+)

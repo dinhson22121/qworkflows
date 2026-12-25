@@ -28,24 +28,12 @@ type overviewView struct {
 	UnpricedValue string
 	UnpricedWarn  bool
 	UnpricedNote  string
-	FloorBadge    string
-	FloorOverflow string
-	Desks         []floorDeskView
+	Hub           hubView
+	Status        hubStatusView
 	Sources       []sourceStatusView
 	LastSync      string
 	Companion     companionView
 	Projects      []recentProjectView
-}
-
-type floorDeskView struct {
-	SlotClass   string
-	Href        string
-	Title       string
-	Type        string
-	Model       string
-	ModelID     string
-	FamilyClass string
-	Activity    activityView
 }
 
 type sourceStatusView struct {
@@ -63,11 +51,15 @@ type recentProjectView struct {
 	HistoryHref string
 }
 
-func newOverviewView(page web.Page, ov application.Overview, waitingLeads []WaitingLead, now time.Time) overviewView {
+func newOverviewView(page web.Page, ov application.Overview, waitingLeads []WaitingLead, workKey string, now time.Time) overviewView {
 	chat := chatResultFromWaitingLeads(waitingLeads)
 	waitingCount, waitingHref := waitingSummary(ov.WaitingAgentIDs, waitingLeads)
 	unpricedVal, unpricedNote, unpricedWarn := unpricedSummary(page, ov.UnpricedModels)
 	sources, lastSync := sourceStatusViews(page, ov.Sources, now)
+	companion := newCompanionCard(page, ov.Companion, chat, "ov-card ov-companion ws-companion", false)
+	hub := newHubView(page, ov.Hub, workKey, chat, now)
+	hub.Links = hubLinks(page, waitingCount, waitingHref)
+	companion.Message, companion.MessageOutside = hub.Box, true
 	return overviewView{
 		Page:          page,
 		HasRunning:    ov.RunningCount > 0,
@@ -81,12 +73,11 @@ func newOverviewView(page web.Page, ov application.Overview, waitingLeads []Wait
 		UnpricedValue: unpricedVal,
 		UnpricedWarn:  unpricedWarn,
 		UnpricedNote:  unpricedNote,
-		FloorBadge:    floorBadgeLabel(page, len(ov.Desks)),
-		FloorOverflow: floorOverflowLabel(page, ov.OverflowAgents),
-		Desks:         floorDeskViews(page, ov.Desks, now),
+		Hub:           hub,
+		Status:        hubStatus(page, ov, companion.StateLabel, now),
 		Sources:       sources,
 		LastSync:      lastSync,
-		Companion:     newCompanionCard(page, ov.Companion, chat, "ov-card ov-companion", true),
+		Companion:     companion,
 		Projects:      recentProjectViews(page, ov.Projects),
 	}
 }
@@ -173,43 +164,9 @@ func unpricedSummary(page web.Page, models []string) (value, note string, warn b
 	}
 	note = strings.Join(shown, ", ")
 	if extra := len(models) - len(shown); extra > 0 {
-		note += " " + page.T("overview.v2.floor.more", extra)
+		note += " " + page.T("overview.v2.unpriced.more", extra)
 	}
 	return page.Count(len(models), "overview.v2.unpriced.one", "overview.v2.unpriced.other"), note, true
-}
-
-func floorBadgeLabel(page web.Page, occupied int) string {
-	if occupied == 0 {
-		return page.T("overview.v2.floor.standby")
-	}
-	return page.T("overview.v2.floor.desks", occupied)
-}
-
-func floorOverflowLabel(page web.Page, overflow int) string {
-	if overflow <= 0 {
-		return ""
-	}
-	return page.T("overview.v2.floor.more", overflow)
-}
-
-func floorDeskViews(page web.Page, desks []application.FloorDesk, now time.Time) []floorDeskView {
-	out := make([]floorDeskView, 0, len(desks))
-	for _, d := range desks {
-		role := typeLabel(page, d.Type)
-		model := agentModelLabel(page, d.Model, d.Family)
-		act := activityOf(page, d.Activity, now)
-		out = append(out, floorDeskView{
-			SlotClass:   "ov-desk-" + string(rune('0'+d.Slot)),
-			Href:        chatPath + "?agent=" + url.QueryEscape(d.ID),
-			Title:       strings.TrimSpace(role + " " + model + " · " + act.Label),
-			Type:        role,
-			Model:       model,
-			ModelID:     d.Model,
-			FamilyClass: familyClass(d.Family),
-			Activity:    act,
-		})
-	}
-	return out
 }
 
 func sourceStatusViews(page web.Page, sources []application.DataSource, now time.Time) ([]sourceStatusView, string) {

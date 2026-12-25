@@ -15,7 +15,7 @@ func TestOverviewViewWaitingAndUnpricedSummaries(t *testing.T) {
 		RunningCount:   0,
 		UnpricedModels: []string{"m1", "m2", "m3", "m4"},
 	}
-	view := newOverviewView(page, ov, nil, testNow)
+	view := newOverviewView(page, ov, nil, "", testNow)
 
 	if view.StateChip != "Idle" || view.HasRunning {
 		t.Errorf("idle state = %+v", view)
@@ -38,7 +38,7 @@ func TestOverviewViewWaitingDeduplicatesSameLeadAcrossBothSources(t *testing.T) 
 		{LeadID: "lead-a", CLISessionID: "cli-1"},
 		{LeadID: "lead-b", CLISessionID: ""},
 	}
-	view := newOverviewView(page, ov, leads, testNow)
+	view := newOverviewView(page, ov, leads, "", testNow)
 
 	if view.WaitingValue != "3 waiting" {
 		t.Fatalf("WaitingValue = %q, want 3 waiting (cli-1 counted once)", view.WaitingValue)
@@ -48,12 +48,9 @@ func TestOverviewViewWaitingDeduplicatesSameLeadAcrossBothSources(t *testing.T) 
 	}
 }
 
-func TestOverviewViewSourceLastSyncProjectDatesAndEmptySubagentType(t *testing.T) {
+func TestOverviewViewSourceLastSyncAndProjectDates(t *testing.T) {
 	viPage := testPage(t, i18n.VI)
 	ov := application.Overview{
-		Desks: []application.FloorDesk{
-			{Slot: 2, ID: "sub-1", Type: "", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing"}},
-		},
 		Sources: []application.DataSource{
 			{Name: "Claude Code", Kind: application.SourceKindClaude, Path: "~/.claude/projects", Available: true, LastActivity: testNow.Add(-12 * time.Second)},
 			{Name: "agy", Kind: application.SourceKindAgy, Path: "~/.gemini/antigravity-cli", Available: false},
@@ -62,11 +59,8 @@ func TestOverviewViewSourceLastSyncProjectDatesAndEmptySubagentType(t *testing.T
 			{Name: "my repo", LastActivity: testNow, LatestLeadID: "lead-7"},
 		},
 	}
-	view := newOverviewView(viPage, ov, nil, testNow)
+	view := newOverviewView(viPage, ov, nil, "", testNow)
 
-	if len(view.Desks) != 1 || view.Desks[0].Type != "Đa năng" {
-		t.Errorf("empty subagent type = %+v, want Đa năng", view.Desks)
-	}
 	if !strings.Contains(view.Projects[0].LastActive, viPage.DateTime(testNow)) {
 		t.Errorf("VI project date = %q, want locale datetime %q", view.Projects[0].LastActive, viPage.DateTime(testNow))
 	}

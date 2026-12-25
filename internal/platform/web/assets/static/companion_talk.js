@@ -334,8 +334,9 @@
     });
   }
 
-  function bind(env, box, card, labels) {
-    const parts = Object.fromEntries(PARTS.map((part) => [part, card.querySelector(`[data-talk-${part}]`)]));
+  function bind(env, box, card, labels, panel = card) {
+    const find = (selector) => card.querySelector(selector) ?? panel.querySelector(selector);
+    const parts = Object.fromEntries(PARTS.map((part) => [part, find(`[data-talk-${part}]`)]));
     const state = { on: false, thinking: false, lines: [], listed: '', draft: null, confirming: false, held: false, expired: false };
     const ctx = { env, box, card, labels, parts, state };
     bindBubble(ctx);
@@ -368,6 +369,7 @@
   } else if (typeof document !== 'undefined') {
     const box = root.QWLeadMessage?.box;
     const node = document.querySelector('[data-message-box]');
-    if (box && node) bind(pageEnv(root), box, node.closest('[data-companion-card]'), JSON.parse(node.dataset.labels));
+    const card = node?.closest('[data-companion-card]') ?? document.querySelector('[data-companion-card]');
+    if (box && card) bind(pageEnv(root), box, card, JSON.parse(node.dataset.labels), node);
   }
 })(globalThis);
