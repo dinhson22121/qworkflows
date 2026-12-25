@@ -154,7 +154,7 @@ describe('createController', () => {
       storage,
       NotificationCtor: FakeNotification,
       nowFn: () => 5000,
-      fetchFn: async () => ({ ok: true, json: async () => responses[idx++] }),
+      fetchFn: async (url) => (url === '/api/budget' ? { ok: false } : { ok: true, json: async () => responses[idx++] }),
     });
 
     ctrl.renderButton();
@@ -215,7 +215,7 @@ describe('createController', () => {
         NotificationCtor: FakeNotification,
         nowFn: () => 5000,
         locks: fakeLocks,
-        fetchFn: async () => ({ ok: true, json: async () => responses[idx++] }),
+        fetchFn: async (url) => (url === '/api/budget' ? { ok: false } : { ok: true, json: async () => responses[idx++] }),
       });
     }
 
@@ -260,7 +260,7 @@ describe('createController', () => {
       NotificationCtor: FakeNotification,
       nowFn: () => 5000,
       locks: undefined,
-      fetchFn: async () => ({ ok: true, json: async () => responses[idx++] }),
+      fetchFn: async (url) => (url === '/api/budget' ? { ok: false } : { ok: true, json: async () => responses[idx++] }),
     });
 
     await ctrl.poll();
@@ -449,5 +449,76 @@ describe('leads_changed and stream reconnect polling', () => {
     assert.equal(fetches, 2);
 
     ctrl.stop();
+  });
+});
+
+describe('budget notes', () => {
+  function setup({ notes, permission = 'granted', stored = '1', fail = false, clock = { now: 1_000_000 } } = {}) {
+    const storage = makeStorage();
+    storage.setItem('qw_alerts_enabled', stored);
+    const shown = [];
+    const asked = [];
+    function Note(title, opts) { shown.push({ title, ...opts }); }
+    Note.permission = permission;
+    const env = {
+      win: { setInterval: () => 1, clearInterval() {}, addEventListener() {}, location: { href: '' }, focus() {} },
+      doc: {
+        title: 'qw', hidden: false, addEventListener() {},
+        getElementById: (id) => (id === 'qw-alerts-btn' ? { dataset: {}, addEventListener() {}, setAttribute() {} } : null),
+      },
+      fetchFn: async (url, init) => {
+        asked.push({ url, init });
+        if (url !== '/api/budget') return { ok: true, json: async () => ({ leads: [] }) };
+        if (fail) throw new Error('offline');
+        return { ok: true, json: async () => ({ notes: notes.current }) };
+      },
+      storage,
+      NotificationCtor: Note,
+      nowFn: () => clock.now,
+    };
+    return { controller: createController(env), shown, asked, clock };
+  }
+
+  const note = (day, level) => ({ key: `${day}:${level}`, title: `t${level}`, body: 'b' });
+  const later = async (ctx) => { ctx.clock.now += POLL_MS; await ctx.controller.poll(); };
+
+  it('shows each threshold once a day', async () => {
+    const notes = { current: [note('d1', 80)] };
+    const ctx = setup({ notes });
+    await ctx.controller.poll();
+    ctx.clock.now += 11 * 60 * 1000;
+    await ctx.controller.poll();
+    notes.current = [note('d1', 80), note('d1', 100)];
+    await later(ctx);
+    notes.current = [note('d2', 80)];
+    await later(ctx);
+
+    assert.deepEqual(ctx.shown.map((item) => item.title), ['t80', 't100', 't80']);
+    assert.equal(ctx.shown[0].body, 'b');
+  });
+
+  it('asks at most once per interval and with a time limit', async () => {
+    const ctx = setup({ notes: { current: [] } });
+    await ctx.controller.poll();
+    await ctx.controller.poll();
+
+    const budget = ctx.asked.filter((call) => call.url === '/api/budget');
+    assert.equal(budget.length, 1);
+    assert.ok(budget[0].init.signal);
+  });
+
+  it('asks nothing while alerts are off', async () => {
+    const ctx = setup({ notes: { current: [note('d1', 80)] }, stored: '0' });
+    await ctx.controller.poll();
+
+    assert.equal(ctx.asked.filter((call) => call.url === '/api/budget').length, 0);
+    assert.equal(ctx.shown.length, 0);
+  });
+
+  it('stays quiet when the budget cannot be read', async () => {
+    const ctx = setup({ notes: { current: [] }, fail: true });
+    await ctx.controller.poll();
+
+    assert.equal(ctx.shown.length, 0);
   });
 });

@@ -112,13 +112,17 @@ func (f LimitsFile) Save(limits domain.UsageLimits) error {
 	if err != nil {
 		return fmt.Errorf("encode limits: %w", err)
 	}
-	dir := filepath.Dir(f.Path)
+	return replaceFile(f.Path, limitsTempNames, data)
+}
+
+func replaceFile(path, tempNames string, data []byte) error {
+	dir := filepath.Dir(path)
 	if err := os.MkdirAll(dir, limitsDirMode); err != nil {
-		return fmt.Errorf("create limits folder: %w", err)
+		return fmt.Errorf("create folder: %w", err)
 	}
-	temp, err := os.CreateTemp(dir, limitsTempNames)
+	temp, err := os.CreateTemp(dir, tempNames)
 	if err != nil {
-		return fmt.Errorf("create limits file: %w", err)
+		return fmt.Errorf("create file: %w", err)
 	}
 	defer os.Remove(temp.Name())
 	_, writeErr := temp.Write(data)
@@ -126,10 +130,10 @@ func (f LimitsFile) Save(limits domain.UsageLimits) error {
 		writeErr = closeErr
 	}
 	if writeErr != nil {
-		return fmt.Errorf("write limits file: %w", writeErr)
+		return fmt.Errorf("write file: %w", writeErr)
 	}
-	if err := os.Rename(temp.Name(), f.Path); err != nil {
-		return fmt.Errorf("replace limits file: %w", err)
+	if err := os.Rename(temp.Name(), path); err != nil {
+		return fmt.Errorf("replace file: %w", err)
 	}
 	return nil
 }

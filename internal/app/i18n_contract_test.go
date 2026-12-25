@@ -78,20 +78,20 @@ var clientFormatted = map[string]int{
 }
 
 var reviewedDynamicCalls = map[string]int{
-	"internal/agents/api/agent_page.go":             1,
-	"internal/dashboard/api/format.go":              2,
-	"internal/dashboard/api/history_inspector.go":   1,
-	"internal/dashboard/api/overview_hub_view.go":   2,
-	"internal/dashboard/api/view.go":                1,
-	"internal/dashboard/api/workspace_agents.go":    1,
-	"internal/dashboard/api/workspace_companion.go": 7,
-	"internal/dashboard/api/workspace_console.go":   1,
-	"internal/dashboard/api/workspace_graph.go":     1,
-	"internal/dashboard/api/workspace_view.go":      3,
-	"internal/leadchat/api/page_labels.go":          1,
-	"internal/leadchat/api/page_view.go":            2,
-	"internal/platform/i18n/format.go":              5,
-	"internal/platform/web/page.go":                 3,
+	"internal/agents/api/agent_page.go":              1,
+	"internal/dashboard/api/format.go":               2,
+	"internal/dashboard/api/history_inspector.go":    1,
+	"internal/dashboard/api/overview_budget_view.go": 1,
+	"internal/dashboard/api/overview_view.go":        5,
+	"internal/dashboard/api/workspace_agents.go":     1,
+	"internal/dashboard/api/workspace_companion.go":  7,
+	"internal/dashboard/api/workspace_console.go":    1,
+	"internal/dashboard/api/workspace_graph.go":      1,
+	"internal/dashboard/api/workspace_view.go":       3,
+	"internal/leadchat/api/page_labels.go":           1,
+	"internal/leadchat/api/page_view.go":             2,
+	"internal/platform/i18n/format.go":               5,
+	"internal/platform/web/page.go":                  3,
 }
 
 func TestEveryCallPassesOneValuePerPlaceholder(t *testing.T) {
