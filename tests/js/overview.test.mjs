@@ -63,3 +63,69 @@ test('live updates refresh the totals and the insight box outside the live regio
   assert.ok(asked.includes('ov-head-totals'));
   assert.ok(asked.includes('ov-insight'));
 });
+
+test('look-at button toggles aria-pressed, persists to localStorage, and notifies companion', () => {
+  const events = [];
+  const listeners = {};
+  const store = new Map();
+  const attrs = {};
+  const labelNode = { textContent: '' };
+  const lookBtn = {
+    dataset: { labelOn: 'Look at: on', labelOff: 'Look at: off' },
+    setAttribute: (k, v) => { attrs[k] = v; },
+    getAttribute: (k) => attrs[k],
+    querySelector: () => labelNode,
+  };
+  const card = {
+    dispatchEvent: (event) => events.push(event),
+    querySelector: () => null,
+  };
+  const env = {
+    document: {
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      querySelector: (sel) => (sel === '[data-ov-look]' ? lookBtn : card),
+    },
+    localStorage: {
+      getItem: (k) => store.get(k) ?? null,
+      setItem: (k, v) => store.set(k, v),
+    },
+    matchMedia: () => ({ matches: false }),
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
+  };
+  createOverviewController(env).start();
+
+  assert.equal(attrs['aria-pressed'], 'true');
+  assert.equal(labelNode.textContent, 'Look at: on');
+
+  listeners.click({ target: { closest: (sel) => (sel === '[data-ov-look]' ? lookBtn : null) } });
+
+  assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(labelNode.textContent, 'Look at: off');
+  assert.equal(store.get('qw-companion-look'), '0');
+  assert.deepEqual(events.map((e) => [e.type, e.detail.enabled]), [['qw:companion-look', true], ['qw:companion-look', false]]);
+});
+
+test('look-at stays off when reduced motion is preferred', () => {
+  const listeners = {};
+  const attrs = {};
+  const labelNode = { textContent: '' };
+  const lookBtn = {
+    dataset: { labelOn: 'Look at: on', labelOff: 'Look at: off' },
+    setAttribute: (k, v) => { attrs[k] = v; },
+    getAttribute: (k) => attrs[k],
+    querySelector: () => labelNode,
+  };
+  const env = {
+    document: {
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+      querySelector: (sel) => (sel === '[data-ov-look]' ? lookBtn : null),
+    },
+    localStorage: { getItem: () => '1', setItem: () => {} },
+    matchMedia: () => ({ matches: true }),
+    CustomEvent: class { constructor(type, init) { this.type = type; this.detail = init.detail; } },
+  };
+  createOverviewController(env).start();
+
+  assert.equal(attrs['aria-pressed'], 'false');
+  assert.equal(labelNode.textContent, 'Look at: off');
+});

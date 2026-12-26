@@ -11,7 +11,7 @@
       <p class="qw-page-sub">{{call .T "overview.v4.subtitle"}}</p>
     </div>
     <div class="ov4-head-right">
-      <span id="live-indicator" class="ov-live">{{call .T "overview.live"}}</span>
+      <span class="ws-live"><span class="ws-pulse" aria-hidden="true"></span><span id="live-indicator" class="ws-live-text">{{call .T "ws.live"}}</span></span>
       <dl id="ov-head-totals" class="ov4-totals">
         <div><dt>{{.SpendLabel}}</dt><dd class="ov4-spend">{{.Spend}}</dd></div>
         <div><dt>{{call .T "overview.v4.tokens.short"}}</dt><dd title="{{.TokensTitle}}">{{.Tokens}}</dd></div>
@@ -33,9 +33,8 @@
           <a class="ov4-agent {{.StateClass}}" href="{{.Href}}" data-focus-key="{{.Key}}">
             <span class="ov4-agent-name"><span class="ov4-dot {{.Family}}" aria-hidden="true"></span>{{.Title}}</span>
             <span class="ov4-agent-meta"><strong class="ov4-state">{{.State}}</strong> • {{.Usage}}</span>
-            <span class="ov4-agent-task">{{.Task}}</span>
-            <span class="ov4-agent-meta">{{.When}}{{if .Age}} <span data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>
-            {{if .Tool}}<span class="ov4-agent-tool" title="{{.Tool}}">{{.Tool}}</span>{{end}}
+            <span class="ov4-agent-task">{{.Task}}{{if .When}} <span class="ov4-agent-when">• {{.When}}{{if .Age}} <span data-since="{{.Since}}">{{.Age}}</span>{{end}}</span>{{end}}</span>
+            {{if .Tool}}<span class="ov4-agent-tool" title="{{.Tool}}"><svg class="ov4-wrench" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>{{.Tool}}</span>{{end}}
           </a>
           {{end}}
         </div>
@@ -53,9 +52,12 @@
           {{range .Tiles}}
           <div class="ov4-tile">
             <span class="ov4-tile-label">{{.Label}}</span>
-            <strong class="ov4-tile-value"{{if .Title}} title="{{.Title}}"{{end}}>{{.Value}}</strong>
-            {{if .Note}}<span class="ov4-tile-label">{{.Note}}</span>{{end}}
-            {{with .Bar}}<div class="ov4-budget-bar">{{template "ov4-meter" .}}</div>{{end}}
+            <div class="ov4-tile-row">
+              <strong class="ov4-tile-value"{{if .Title}} title="{{.Title}}"{{end}}>{{.Value}}</strong>
+              {{if .Note}}<span class="ov4-tile-label">{{.Note}}</span>{{end}}
+              {{with .Bar}}<span class="ov4-meter-inline"><span class="ov4-meter-limit">{{.Label}}</span><span class="ov4-meter-pct">{{.Value}}</span></span>{{end}}
+            </div>
+            {{with .Bar}}<div class="ov4-budget-bar"><span class="ov4-track" aria-hidden="true"><span class="ov4-fill {{.Class}}"></span></span></div>{{end}}
           </div>
           {{end}}
         </div>
@@ -86,21 +88,22 @@
     </div>
 
     <aside class="ov4-card ov4-side">
-      {{template "companion-card" .Companion}}
-      <div class="ov4-actions"><button type="button" class="ov4-btn ov4-pat" data-ov-pat>{{call .T "overview.hub.pat"}}</button></div>
+      <div class="ov4-companion-wrap">
+        {{template "companion-card" .Companion}}
+        <div class="ov4-actions">
+          <button type="button" class="ov4-pill ov4-pat" data-ov-pat><svg class="ov4-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>{{call .T "overview.hub.pat"}}</button>
+          <button type="button" class="ov4-pill ov4-look" data-ov-look aria-pressed="true" data-label-on="{{call .T "overview.v4.look.on"}}" data-label-off="{{call .T "overview.v4.look.off"}}"><svg class="ov4-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span class="ov4-pill-label">{{call .T "overview.v4.look.on"}}</span></button>
+        </div>
+      </div>
       <div id="ov-insight" class="ov4-insight">
         {{with .Insight}}
         <h2 class="ov4-box-title">{{call $.T "overview.v4.insight"}}</h2>
-        {{if .State}}
         <dl class="ov4-insight-grid">
           <div><dt>{{call $.T "overview.v4.budget.title"}}</dt><dd class="ov4-budget-state {{.StateClass}}">{{.State}}</dd></div>
           <div><dt>{{call $.T "overview.v4.alerts"}}</dt><dd>{{.Alerts}}</dd></div>
           <div><dt>{{call $.T "overview.v4.budget.left"}}</dt><dd>{{.Left}}</dd></div>
         </dl>
-        {{else}}
         {{range .Limits}}<p class="ov4-muted">{{.Label}}: {{.Value}}</p>{{end}}
-        <p class="ov4-muted">{{.Offer}}</p>
-        {{end}}
         {{if .Unpriced}}<p class="ov4-muted">{{.Unpriced}}</p>{{end}}
         {{if .Saved}}<p class="ov4-saved" role="status">{{.Saved}}</p>{{end}}
         <div class="ov4-insight-foot">
@@ -134,19 +137,26 @@
     <span class="ov4-key is-tokens">{{.TokenAxis}} {{.TokenMax}}</span>
     <span class="ov4-key is-cost">{{.CostAxis}} {{.CostMax}}</span>
   </figcaption>
-  <div class="ov4-plot">
-    <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
-      <path class="ov4-grid" d="M0 6H600M0 60H600M0 114H600"/>
-      <path class="ov4-line is-tokens" d="{{.TokenPath}}"/>
-      <path class="ov4-line is-cost" d="{{.CostPath}}"/>
-      <path class="ov4-dots is-tokens" d="{{.TokenDots}}"/>
-      <path class="ov4-dots is-cost" d="{{.CostDots}}"/>
-    </svg>
-    <div class="ov4-cols">
-      {{range .Columns}}<span class="ov4-col {{.Side}}" tabindex="0" role="img" aria-label="{{.Aria}}" data-focus-key="{{.Key}}"><span class="ov4-tip" aria-hidden="true"><strong>{{.Label}}</strong><span>{{.Tokens}}</span><span>{{.Cost}}</span></span></span>{{end}}
+  <div class="ov4-plot-wrap">
+    <div class="ov4-yaxis" aria-hidden="true"><span>{{.TokenMax}}</span><span>{{.TokenMid}}</span><span>0</span></div>
+    <div class="ov4-plot-main">
+      <div class="ov4-plot">
+        <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path class="ov4-grid" d="M0 6H600M0 60H600M0 114H600"/>
+          <path class="ov4-area is-tokens" d="{{.TokenArea}}"/>
+          <path class="ov4-area is-cost" d="{{.CostArea}}"/>
+          <path class="ov4-line is-tokens" d="{{.TokenPath}}"/>
+          <path class="ov4-line is-cost" d="{{.CostPath}}"/>
+          <path class="ov4-dots is-tokens" d="{{.TokenDots}}"/>
+          <path class="ov4-dots is-cost" d="{{.CostDots}}"/>
+        </svg>
+        <div class="ov4-cols">
+          {{range .Columns}}<span class="ov4-col {{.Side}}" tabindex="0" role="img" aria-label="{{.Aria}}" data-focus-key="{{.Key}}"><span class="ov4-tip" aria-hidden="true"><strong>{{.Label}}</strong><span>{{.Tokens}}</span><span>{{.Cost}}</span></span></span>{{end}}
+        </div>
+      </div>
+      <div class="ov4-ticks" aria-hidden="true">{{range .Ticks}}<span>{{.}}</span>{{end}}</div>
     </div>
   </div>
-  <div class="ov4-ticks" aria-hidden="true"><span>{{.TickStart}}</span><span>{{.TickMiddle}}</span><span>{{.TickEnd}}</span></div>
   <div class="ws-sr-only">
     <table>
       <thead><tr><th scope="col">{{.TimeHead}}</th><th scope="col">{{.TokenAxis}}</th><th scope="col">{{.CostAxis}}</th></tr></thead>

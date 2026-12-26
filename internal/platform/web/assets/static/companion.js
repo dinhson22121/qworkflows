@@ -9,11 +9,14 @@
   const SUBTITLE_SELECTOR = '[data-companion-subtitle]';
   const BUBBLE_SELECTOR = '[data-companion-bubble]';
   const PAUSED_KEY = 'qw-companion-paused';
+  const LOOK_KEY = 'qw-companion-look';
   const PAUSED_CLASS = 'is-paused';
   const MOUNTED_CLASS = 'is-mounted';
   const TALK_MS = 1800;
   const REFRESHED_EVENT = 'qw:refreshed';
   const GESTURE_EVENT = 'qw:companion-gesture';
+  const LOOK_EVENT = 'qw:companion-look';
+  const PAUSED_EVENT = 'qw:companion-paused';
 
   function nextPaused(stored, reduced) {
     if (stored === '1') return true;
@@ -71,7 +74,7 @@
     };
   }
 
-  function createMount(env, figure, toggle, source, labels, reduced, isPaused, setPaused) {
+  function createMount(env, figure, toggle, source, labels, reduced, isPaused, isLookAt, setPaused) {
     let controller = null;
     let state = stateOf(null);
     let remounted = false;
@@ -87,6 +90,7 @@
         labels,
         reducedMotion: reduced,
         paused: isPaused(),
+        lookAt: isLookAt(),
         state,
         onPausedChange: setPaused,
         onContextLost() {
@@ -101,6 +105,7 @@
         onReady(ready) {
           controller = ready;
           controller.setState?.(state);
+          controller.setLookAt?.(isLookAt());
           figure.classList.add(MOUNTED_CLASS);
           if (toggle) toggle.hidden = true;
         },
@@ -125,6 +130,7 @@
         state = next;
         controller?.setState?.(next);
       },
+      setLookAt: (enabled) => controller?.setLookAt?.(enabled),
       talk: (active) => controller?.setTalking(active),
       gesture: (name, mood) => controller?.gesture?.(name, mood),
     };
@@ -157,6 +163,7 @@
     const storage = safeStorage(() => env.localStorage);
     const reduced = env.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     let paused = nextPaused(storage.getItem(PAUSED_KEY), reduced);
+    let lookAt = storage.getItem(LOOK_KEY) !== '0' && !reduced && !paused;
     const render = () => {
       stage.classList.toggle(PAUSED_CLASS, paused);
       if (toggle) {
@@ -168,16 +175,23 @@
       paused = next;
       storage.setItem(PAUSED_KEY, paused ? '1' : '0');
       render();
+      if (typeof env.CustomEvent === 'function') {
+        card.dispatchEvent?.(new env.CustomEvent(PAUSED_EVENT, { detail: { paused } }));
+      }
     };
     render();
     toggle?.addEventListener('click', () => setPaused(!paused));
     const labels = parseLabels(figure.dataset.labels);
     const companion = env.QWCompanion3D && labels
-      ? createMount(env, figure, toggle, modelSource(figure, card.querySelector(CREDIT_SELECTOR)), labels, reduced, () => paused, setPaused)
+      ? createMount(env, figure, toggle, modelSource(figure, card.querySelector(CREDIT_SELECTOR)), labels, reduced, () => paused, () => lookAt, setPaused)
       : null;
     companion?.setState(stateOf(card.querySelector(SUBTITLE_SELECTOR)));
     companion?.mount();
     card.addEventListener?.(GESTURE_EVENT, (event) => companion?.gesture(event.detail.gesture, event.detail.mood));
+    card.addEventListener?.(LOOK_EVENT, (event) => {
+      lookAt = Boolean(event.detail?.enabled) && !reduced && !paused;
+      companion?.setLookAt(lookAt);
+    });
     const watcher = watchCard(env, card, companion);
     return { companion, watcher };
   }

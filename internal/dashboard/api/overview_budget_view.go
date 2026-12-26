@@ -50,8 +50,11 @@ func newInsightView(page web.Page, ov application.Overview, waiting int, waiting
 		view.Approvals, view.ApprovalHref = page.T("overview.hub.approvals", waiting), waitingHref
 	}
 	if budget.Level == domain.BudgetNone {
+		view.StateClass = "is-none"
+		view.State = page.T("overview.v4.budget.not_set")
+		view.Alerts = page.T("overview.v4.budget.alerts", 0)
+		view.Left = "–"
 		view.Limits = limitMeters(page, ov.Limits)
-		view.Offer = page.T("overview.v4.budget.none")
 		return view
 	}
 	view.StateClass = "is-" + levelName(budget.Level)

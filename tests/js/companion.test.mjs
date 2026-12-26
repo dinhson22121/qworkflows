@@ -183,13 +183,14 @@ describe('companion follows the page', () => {
       addEventListener: (type, fn) => { listeners[type] = fn; },
       querySelector: (selector) => ({ '[data-companion-stage]': stage, '[data-companion-figure]': figure })[selector] ?? null,
     };
-    const controller = { gesture: (...args) => calls.push(args), setTalking: (on) => calls.push(on), setState() {}, dispose() {} };
+    const controller = { gesture: (...args) => calls.push(args), setLookAt: (on) => calls.push(['look', on]), setTalking: (on) => calls.push(on), setState() {}, dispose() {} };
     companion.mountCard({ QWCompanion3D: { mountCompanion: () => controller } }, card);
 
     listeners['qw:companion-gesture']({ detail: { gesture: 'nod', mood: 'happy' } });
+    listeners['qw:companion-look']({ detail: { enabled: false } });
 
-    assert.deepEqual(calls, [['nod', 'happy']]);
-    assert.deepEqual(Object.keys(listeners), ['qw:companion-gesture']);
+    assert.deepEqual(calls, [['nod', 'happy'], ['look', false]]);
+    assert.deepEqual(Object.keys(listeners), ['qw:companion-gesture', 'qw:companion-look']);
   });
 });
 

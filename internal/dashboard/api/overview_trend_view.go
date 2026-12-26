@@ -20,12 +20,16 @@ type trendView struct {
 	CostAxis   string
 	TimeHead   string
 	TokenMax   string
+	TokenMid   string
 	CostMax    string
 	TokenPath  string
 	CostPath   string
+	TokenArea  string
+	CostArea   string
 	TokenDots  string
 	CostDots   string
 	Columns    []trendColumn
+	Ticks      []string
 	TickStart  string
 	TickMiddle string
 	TickEnd    string
@@ -61,17 +65,25 @@ func newTrendView(page web.Page, ov application.Overview) trendView {
 		CostAxis:  page.T("overview.v4.trend.cost"),
 		TimeHead:  page.T("overview.v4.trend.time"),
 		TokenMax:  page.Compact(int64(maxTokens)),
+		TokenMid:  page.Compact(int64(maxTokens / 2)),
 		CostMax:   page.Money(maxCost),
 	}
 	var tokens, cost, tokenDots, costDots strings.Builder
+	var firstX, lastX float64
 	for i, point := range ov.Trend {
 		x := (float64(i) + 0.5) * trendWidth / float64(len(ov.Trend))
+		if i == 0 {
+			firstX = x
+		}
+		lastX = x
 		plot(&tokens, &tokenDots, i, x, trendY(float64(point.Tokens), maxTokens))
 		plot(&cost, &costDots, i, x, trendY(point.Cost, maxCost))
 		view.Columns = append(view.Columns, trendColumnOf(page, ov, i, point))
 	}
 	view.TokenPath, view.CostPath = tokens.String(), cost.String()
+	view.TokenArea, view.CostArea = areaPath(view.TokenPath, firstX, lastX), areaPath(view.CostPath, firstX, lastX)
 	view.TokenDots, view.CostDots = tokenDots.String(), costDots.String()
+	view.Ticks = trendTicks(view.Columns)
 	view.TickStart = view.Columns[0].Label
 	if last := len(view.Columns) - 1; last > 0 {
 		view.TickEnd = view.Columns[last].Label
@@ -80,6 +92,35 @@ func newTrendView(page web.Page, ov application.Overview) trendView {
 		}
 	}
 	return view
+}
+
+func areaPath(line string, firstX, lastX float64) string {
+	if line == "" {
+		return ""
+	}
+	baseY := trendHeight - trendInset
+	return fmt.Sprintf("%sL%.1f %.1fL%.1f %.1fZ", line, lastX, baseY, firstX, baseY)
+}
+
+func trendTicks(columns []trendColumn) []string {
+	n := len(columns)
+	if n == 0 {
+		return nil
+	}
+	if n <= 5 {
+		ticks := make([]string, n)
+		for i, col := range columns {
+			ticks[i] = col.Label
+		}
+		return ticks
+	}
+	last := n - 1
+	indices := []int{0, last / 4, last / 2, (3 * last) / 4, last}
+	ticks := make([]string, 0, len(indices))
+	for _, idx := range indices {
+		ticks = append(ticks, columns[idx].Label)
+	}
+	return ticks
 }
 
 func trendColumnOf(page web.Page, ov application.Overview, i int, point application.TrendPoint) trendColumn {
