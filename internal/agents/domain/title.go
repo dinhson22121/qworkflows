@@ -22,6 +22,7 @@ const (
 	queuedCommand     = "queued_command"
 	promptMode        = "prompt"
 	titleCut          = "…"
+	escapeCode        = "\x1b"
 )
 
 var (
@@ -108,12 +109,15 @@ func titleLine(text string) string {
 }
 
 func plainText(text string) string {
+	if strings.Contains(text, escapeCode) {
+		text = terminalCode.ReplaceAllString(text, "")
+	}
 	return strings.Map(func(r rune) rune {
 		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
 			return -1
 		}
 		return r
-	}, terminalCode.ReplaceAllString(text, ""))
+	}, text)
 }
 
 func saysEnough(title string) bool {

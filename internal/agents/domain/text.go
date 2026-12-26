@@ -60,7 +60,7 @@ func describeInput(tool string, raw json.RawMessage) string {
 
 func truncateRedacted(s string, limit int) string {
 	window := truncateRunes(s, limit+redactSpanRunes)
-	return truncateRunes(Redact(window), limit)
+	return truncateRunes(Redact(plainText(window)), limit)
 }
 
 func firstSummaryField(fields map[string]json.RawMessage) string {
