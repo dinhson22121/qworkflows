@@ -47,7 +47,11 @@ func (h handler) storeBudget(r *http.Request) string {
 	if !usdOK || !tokensOK {
 		return outcomeInvalid
 	}
-	err := h.deps.Budget.Execute(usd, int64(math.Round(millions*tokensPerMillion)))
+	tokens := int64(math.Round(millions * tokensPerMillion))
+	if millions > 0 && tokens == 0 {
+		return outcomeInvalid
+	}
+	err := h.deps.Budget.Execute(usd, tokens)
 	switch {
 	case errors.Is(err, domain.ErrInvalidBudget):
 		return outcomeInvalid

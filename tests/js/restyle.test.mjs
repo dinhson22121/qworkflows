@@ -20,7 +20,7 @@ function loadPatch(style, sessionStorage) {
   return patch;
 }
 
-function tab({ stored = {}, fields = [], marked = null, storage = true, style = ['en', 'light'] } = {}) {
+function tab({ stored = {}, fields = [], selects = [], marked = null, storage = true, style = ['en', 'light'] } = {}) {
   const session = storage ? {
     getItem: (key) => stored[key] ?? null,
     setItem: (key, value) => { stored[key] = value; },
@@ -28,10 +28,10 @@ function tab({ stored = {}, fields = [], marked = null, storage = true, style = 
   } : undefined;
   const patch = loadPatch(style, session);
   const timers = [];
-  const h = { patch, timers, reloads: 0, stored, fields, marked };
+  const h = { patch, timers, reloads: 0, stored, fields, selects, marked };
   h.doc = {
     ...styled(...style),
-    querySelectorAll: (selector) => h.fields.filter((field) => !field.kind || selector.includes(field.kind)),
+    querySelectorAll: (selector) => (selector === 'select' ? h.selects : h.fields).filter((field) => !field.kind || selector.includes(field.kind)),
     querySelector: () => h.marked,
   };
   h.win = {
@@ -59,9 +59,16 @@ for (const [name, lang, theme] of [['language', 'vi', 'light'], ['theme', 'en', 
   });
 }
 
+test('a filter that the page came with does not hold up the reload', () => {
+  const h = tab({ selects: [{ selectedIndex: 1, options: [{}, { defaultSelected: true }] }] });
+  assert.equal(h.fetched('vi', 'light'), true);
+  assert.equal(h.reloads, 1);
+});
+
 for (const [name, options, clear] of [
   ['a typed draft', { fields: [{ value: 'half a sen', defaultValue: '' }] }, (h) => { h.fields[0].value = ''; }],
   ['a typed budget', { fields: [{ kind: 'input[type="number"]', value: '99.5', defaultValue: '' }] }, (h) => { h.fields[0].value = ''; }],
+  ['another project picked', { selects: [{ selectedIndex: 1, options: [{}, {}] }] }, (h) => { h.selects[0].selectedIndex = 0; }],
   ['a picked answer or an open dialog', { marked: {} }, (h) => { h.marked = null; }],
 ]) {
   test(`with ${name} the reload waits until it is gone`, () => {

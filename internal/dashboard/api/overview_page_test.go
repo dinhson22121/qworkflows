@@ -153,7 +153,7 @@ func TestPostBudgetSavesAndReturnsToTheSameRange(t *testing.T) {
 }
 
 func TestPostBudgetRefusesWhatIsNoNumber(t *testing.T) {
-	for _, form := range []url.Values{{"usd": {"abc"}}, {"tokens_millions": {"1e999"}}, {"tokens_millions": {"NaN"}}, {"tokens_millions": {"-1"}}} {
+	for _, form := range []url.Values{{"usd": {"abc"}}, {"tokens_millions": {"1e999"}}, {"tokens_millions": {"NaN"}}, {"tokens_millions": {"-1"}}, {"tokens_millions": {"0.0000004"}}, {"tokens_millions": {"1e-22"}}} {
 		set := &fakeSetBudget{}
 		rec := postBudget(t, set, form)
 		if rec.Header().Get("Location") != "/?budget=invalid" || set.calls != 0 {

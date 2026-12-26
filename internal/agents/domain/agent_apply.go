@@ -12,8 +12,8 @@ const (
 )
 
 func (a *Agent) ApplyMeta(meta SubagentMeta) {
-	a.AgentType = Redact(meta.AgentType)
-	a.Description = Redact(meta.Description)
+	a.AgentType = Redact(plainText(meta.AgentType))
+	a.Description = Redact(plainText(meta.Description))
 	a.Finished = meta.Finished
 	a.AdoptWorkspace(meta.Workspace)
 	if meta.Model == "" {
@@ -62,7 +62,7 @@ func (a *Agent) observeContext(entry Entry) {
 
 func (a *Agent) applyBranch(branch string) {
 	if branch != a.Branch {
-		a.Branch = Redact(branch)
+		a.Branch = Redact(plainText(branch))
 	}
 }
 
@@ -83,7 +83,7 @@ func (a *Agent) AdoptWorkspace(dir string) {
 	if a.Cwd == "" {
 		a.Cwd = dir
 	}
-	a.Project = path.Base(dir)
+	a.Project = plainText(path.Base(dir))
 	a.projectFromCwd = true
 }
 
@@ -96,7 +96,7 @@ func (a *Agent) adoptProjectFromCwd(cwd string) {
 	if a.projectFromCwd {
 		return
 	}
-	a.Project = path.Base(cwd)
+	a.Project = plainText(path.Base(cwd))
 	a.projectFromCwd = true
 }
 

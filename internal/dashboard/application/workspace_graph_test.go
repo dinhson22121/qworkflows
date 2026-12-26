@@ -159,3 +159,21 @@ func TestBuildGraphEmptyWithoutRunningLead(t *testing.T) {
 		t.Fatalf("graph = %+v, want empty", graph)
 	}
 }
+
+func TestBuildGraphKeepsTheOrderOfRunningSubagentsWhateverTheyDo(t *testing.T) {
+	order := func(activity ...int) []string {
+		lead := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
+		all := []agentsapp.Summary{lead}
+		for index, seconds := range activity {
+			first := testNow.Add(time.Duration(index) * time.Second)
+			all = append(all, demoSub("sub-"+strconv.Itoa(index), lead.ID, agentsdomain.StatusRunning, first, testNow.Add(time.Duration(seconds)*time.Second)))
+		}
+		return subIDs(buildGraphFrom(all).Leads[0])
+	}
+
+	before, after := order(10, 20, 30), order(50, 20, 40, 60)
+
+	if !reflect.DeepEqual(after[:3], before) || after[3] != "sub-3" {
+		t.Fatalf("before %v, after %v", before, after)
+	}
+}
