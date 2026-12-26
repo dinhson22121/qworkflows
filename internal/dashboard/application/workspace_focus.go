@@ -64,12 +64,8 @@ func delegatedWork(family []agentsapp.Summary, parentID string) []DelegatedWork 
 }
 
 func compareDelegatedNewest(a, b agentsapp.Summary) int {
-	aRunning, bRunning := isRunning(a), isRunning(b)
-	if aRunning != bRunning {
-		if aRunning {
-			return -1
-		}
-		return 1
+	if isRunning(a) && isRunning(b) {
+		return compareByFirstSeen(b, a)
 	}
-	return compareByActivity(a, b)
+	return compareByRelevance(a, b)
 }
