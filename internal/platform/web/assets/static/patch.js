@@ -134,10 +134,16 @@
     return root ? `${root.getAttribute('lang')}|${root.getAttribute('data-theme')}` : '';
   }
 
+  function hasOtherChoice(select) {
+    const options = Array.from(select.options);
+    return select.selectedIndex !== Math.max(0, options.findIndex((option) => option.defaultSelected));
+  }
+
   function hasUnsentInput(doc) {
     const fields = doc.querySelectorAll('textarea, input[type="text"], input[type="search"], input[type="number"]');
     return Array.from(fields).some((field) => field.value !== field.defaultValue) ||
-      doc.querySelector('.chat-question-card [aria-checked="true"], dialog[open], [aria-modal="true"]') !== null;
+      Array.from(doc.querySelectorAll('select')).some(hasOtherChoice) ||
+      doc.querySelector('.chat-question-card [aria-checked="true"], dialog[open], [popover]:is(:popover-open), [aria-modal="true"]') !== null;
   }
 
   function sessionStore(win) {
