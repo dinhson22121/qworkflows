@@ -77,8 +77,8 @@
   grid-template-columns: minmax(0, 1fr) clamp(340px, 34%, 430px);
   grid-template-rows: auto 1fr auto;
   grid-template-areas:
-    "agents side"
     "report side"
+    "agents side"
     "sources sources";
   align-items: start;
   gap: 12px;
@@ -801,9 +801,9 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-template-areas:
+      "report"
       "agents"
       "side"
-      "report"
       "sources";
   }
 }
