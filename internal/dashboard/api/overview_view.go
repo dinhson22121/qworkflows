@@ -111,7 +111,7 @@ func agentCardViewOf(page web.Page, card application.AgentCard, chat ChatPanelRe
 		Href:   workspaceHref(card.ID, chat.LeadByCLISession),
 		Title:  typeLabel(page, card.Type) + dotSeparator + agentModelLabel(page, card.Model, card.Family),
 		Family: familyClass(card.Family),
-		Usage:  page.T("overview.agent.tokens", page.Compact(card.Tokens)) + dotSeparator + cost,
+		Usage:  page.T("overview.agent.tokens", page.Compact(card.Tokens)) + " (" + cost + ")",
 		Task:   firstNonEmpty(card.Task, card.Project),
 	}
 	view.State, view.StateClass = cardState(page, card, chat.WaitingCLI[card.ID])

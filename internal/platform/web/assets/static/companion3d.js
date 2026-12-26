@@ -87,6 +87,7 @@
     pause() {},
     wave() {},
     gesture() {},
+    setLookAt() {},
     setTalking() {},
     setState() {},
     resetView() {},
@@ -353,6 +354,7 @@
     stage: createStage(doc, labels),
     disposed: false,
     paused: typeof options.paused === 'boolean' ? options.paused : reducedMotion,
+    lookAt: options.lookAt !== false,
     visible: !doc.hidden,
     inView: true,
     talking: false,
@@ -614,7 +616,7 @@
 
   function createInput(s, camera, loop) {
   function onDocPointerMove(ev) {
-    if (s.disposed || !s.visible || !s.inView || loop.motionStill()) {
+    if (s.disposed || !s.visible || !s.inView || !s.lookAt || loop.motionStill()) {
       return;
     }
     s.pendingPoint = { x: ev.clientX, y: ev.clientY };
@@ -778,6 +780,14 @@
       if (s.disposed || loop.motionStill()) return;
       if (name === 'glance' || name === 'lost' || name === 'thinking' || name === 'headpat' || name === 'idle') {
         s.presence?.trigger(name);
+      }
+    },
+    setLookAt(enabled) {
+      if (s.disposed) return;
+      s.lookAt = Boolean(enabled);
+      if (!s.lookAt) {
+        s.look = root.QWCompanionMotion.initialLook();
+        s.pendingPoint = null;
       }
     },
     setTalking() {},

@@ -183,13 +183,14 @@ describe('companion follows the page', () => {
       addEventListener: (type, fn) => { listeners[type] = fn; },
       querySelector: (selector) => ({ '[data-companion-stage]': stage, '[data-companion-figure]': figure })[selector] ?? null,
     };
-    const controller = { gesture: (...args) => calls.push(args), setTalking: (on) => calls.push(on), setState() {}, dispose() {} };
+    const controller = { gesture: (...args) => calls.push(args), setLookAt: (on) => calls.push(['look', on]), setTalking: (on) => calls.push(on), setState() {}, dispose() {} };
     companion.mountCard({ QWCompanion3D: { mountCompanion: () => controller } }, card);
 
     listeners['qw:companion-gesture']({ detail: { gesture: 'nod', mood: 'happy' } });
+    listeners['qw:companion-look']({ detail: { enabled: false } });
 
-    assert.deepEqual(calls, [['nod', 'happy']]);
-    assert.deepEqual(Object.keys(listeners), ['qw:companion-gesture']);
+    assert.deepEqual(calls, [['nod', 'happy'], ['look', false]]);
+    assert.deepEqual(Object.keys(listeners), ['qw:companion-gesture', 'qw:companion-look']);
   });
 });
 
@@ -258,5 +259,19 @@ describe('companion with her own character', () => {
     mounts[0].onError(new Error('broken'));
 
     assert.equal(mounts.length, 1);
+  });
+});
+
+describe('companion pause event', () => {
+  test('tells the card when the figure is paused, with only what the page hands over', () => {
+    const viewer = fakeViewer();
+    const { element } = card();
+    const events = [];
+    element.dispatchEvent = (event) => events.push([event.type, event.detail.paused]);
+    companion.mountCard({ QWCompanion3D: viewer }, element);
+
+    viewer.mounts[0].onPausedChange(true);
+
+    assert.deepEqual(events, [['qw:companion-paused', true]]);
   });
 });

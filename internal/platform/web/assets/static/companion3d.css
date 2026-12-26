@@ -330,6 +330,20 @@
   flex-direction: column;
   gap: 4px;
   z-index: 2;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+
+.c3d-stage:hover .c3d-controls,
+.c3d-stage:focus-within .c3d-controls,
+.c3d-controls:focus-within {
+  opacity: 1;
+}
+
+@media (hover: none), (pointer: coarse) {
+  .c3d-controls {
+    opacity: 1;
+  }
 }
 
 .c3d-controls-top {

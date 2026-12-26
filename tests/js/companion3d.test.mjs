@@ -90,6 +90,7 @@ describe('companion3d required labels and graceful fallback', () => {
       ctrl.pause();
       ctrl.wave();
       ctrl.setTalking(true);
+      ctrl.setLookAt(false);
       ctrl.resetView();
       ctrl.dispose();
     });

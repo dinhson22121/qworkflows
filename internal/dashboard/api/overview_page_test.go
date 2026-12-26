@@ -85,7 +85,7 @@ func TestOverviewAsksForTheRangeInTheAddress(t *testing.T) {
 func TestOverviewBudgetBarsOnlyWithABudget(t *testing.T) {
 	ov := richOverview()
 	without := overviewPage(t, ov, "/", "en")
-	mustContain(t, without, "No daily budget yet")
+	mustContain(t, without, "Not set", "<dd>0 today</dd>", "<dd>–</dd>", `class="ov4-insight-grid"`, `class="ws-live"`, `data-ov-look`, `class="ov4-wrench"`, `class="ov4-area is-tokens"`, `class="ov4-area is-cost"`, `class="ov4-yaxis"`)
 	mustLack(t, without, "ov4-budget-bar")
 
 	ov.Budget = application.BudgetStatus{Budget: domain.Budget{DailyUSD: 2000, DailyTokens: 1_000_000_000}, Level: domain.BudgetWarn, Spent: 1700, Tokens: 100}
