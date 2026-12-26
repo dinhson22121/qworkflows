@@ -6,10 +6,12 @@ import (
 )
 
 const (
+	MinDailyUSD    = 0.01
 	MaxDailyUSD    = 1e9
 	MaxDailyTokens = int64(1e15)
 
-	warnShare = 0.8
+	warnShare  = 0.8
+	maxPercent = 9999
 )
 
 var ErrInvalidBudget = errors.New("invalid daily budget")
@@ -29,7 +31,8 @@ const (
 )
 
 func NewBudget(usd float64, tokens int64) (Budget, error) {
-	if math.IsNaN(usd) || usd < 0 || usd > MaxDailyUSD || tokens < 0 || tokens > MaxDailyTokens {
+	tooSmall := usd > 0 && usd < MinDailyUSD
+	if math.IsNaN(usd) || usd < 0 || tooSmall || usd > MaxDailyUSD || tokens < 0 || tokens > MaxDailyTokens {
 		return Budget{}, ErrInvalidBudget
 	}
 	return Budget{DailyUSD: usd, DailyTokens: tokens}, nil
@@ -54,11 +57,15 @@ func (b Budget) Level(spentUSD float64, tokens int64) BudgetLevel {
 }
 
 func (b Budget) USDPercent(spentUSD float64) int {
-	return int(shareOf(spentUSD, b.DailyUSD) * percentScale)
+	return percentOf(spentUSD, b.DailyUSD)
 }
 
 func (b Budget) TokenPercent(tokens int64) int {
-	return int(shareOf(float64(tokens), float64(b.DailyTokens)) * percentScale)
+	return percentOf(float64(tokens), float64(b.DailyTokens))
+}
+
+func percentOf(used, limit float64) int {
+	return int(min(shareOf(used, limit)*percentScale, maxPercent))
 }
 
 func shareOf(used, limit float64) float64 {

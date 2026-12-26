@@ -539,7 +539,7 @@
   "overview.v4.budget.close": "Đóng",
   "overview.v4.budget.save": "Lưu",
   "overview.v4.budget.saved": "Đã lưu ngân sách.",
-  "overview.v4.budget.invalid": "Chưa lưu: hãy nhập số từ 0 trở lên.",
+  "overview.v4.budget.invalid": "Chưa lưu: nhập 0 để bỏ giới hạn, hoặc từ 0,01 USD trở lên.",
   "overview.v4.budget.failed": "Chưa lưu: không ghi được tệp.",
   "overview.v4.note.title": "Ngân sách ngày: đã chạm %d%%",
   "overview.v4.note.body": "Hôm nay đã dùng %s. Agent vẫn chạy tiếp; thông báo này không dừng gì cả.",
