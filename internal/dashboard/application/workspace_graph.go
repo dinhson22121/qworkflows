@@ -10,7 +10,7 @@ import (
 
 func buildGraph(all, running []agentsapp.Summary, now time.Time) Graph {
 	leads := filterAgents(running, isLead)
-	slices.SortStableFunc(leads, compareLeadsByActivity)
+	slices.SortStableFunc(leads, compareByActivity)
 	shownLeads := leads[:min(len(leads), maxGraphLeads)]
 	candidates := graphCandidates(all, leads, now)
 	visible := visibleSubagents(candidates, shownLeads)
@@ -100,7 +100,7 @@ func isGraphVisible(agent agentsapp.Summary, cutoff time.Time) bool {
 	return isFinished(agent) && !agent.LastActivity.Before(cutoff)
 }
 
-func compareLeadsByActivity(a, b agentsapp.Summary) int {
+func compareByActivity(a, b agentsapp.Summary) int {
 	if order := b.LastActivity.Compare(a.LastActivity); order != 0 {
 		return order
 	}
@@ -108,16 +108,16 @@ func compareLeadsByActivity(a, b agentsapp.Summary) int {
 }
 
 func compareByRelevance(a, b agentsapp.Summary) int {
-	if aRunning, bRunning := isRunning(a), isRunning(b); aRunning != bRunning {
-		if aRunning {
-			return -1
-		}
+	aRunning, bRunning := isRunning(a), isRunning(b)
+	switch {
+	case aRunning && bRunning:
+		return compareByFirstSeen(a, b)
+	case aRunning:
+		return -1
+	case bRunning:
 		return 1
 	}
-	if order := b.LastActivity.Compare(a.LastActivity); order != 0 {
-		return order
-	}
-	return compareByFirstSeen(a, b)
+	return compareByActivity(a, b)
 }
 
 func compareByFirstSeen(a, b agentsapp.Summary) int {
