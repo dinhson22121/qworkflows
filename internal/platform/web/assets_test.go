@@ -16,9 +16,9 @@ func serveStatic(t *testing.T, path string) *httptest.ResponseRecorder {
 	return recorder
 }
 
-func TestStaticHandlerServesStylesheetWithoutCacheHeader(t *testing.T) {
+func TestStaticHandlerAsksForAFreshStylesheet(t *testing.T) {
 	css := serveStatic(t, "/static/app.css")
-	if css.Code != http.StatusOK || css.Header().Get("Cache-Control") != "" {
+	if css.Code != http.StatusOK || css.Header().Get("Cache-Control") != assetCacheControl {
 		t.Fatalf("css: code %d, cache %q", css.Code, css.Header().Get("Cache-Control"))
 	}
 }

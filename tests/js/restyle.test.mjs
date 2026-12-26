@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const path = '../../internal/platform/web/assets/static/patch.js';
 
-const styled = (lang, theme) => ({ documentElement: { getAttribute: (name) => (name === 'lang' ? lang : theme) } });
+const styled = (lang, theme, version = 'v1') => ({ documentElement: { getAttribute: (name) => ({ lang, 'data-theme': theme, 'data-version': version })[name] ?? null } });
 
 function loadPatch(style, sessionStorage) {
   const before = ['document', 'sessionStorage'].map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
@@ -40,7 +40,7 @@ function tab({ stored = {}, fields = [], selects = [], marked = null, storage = 
     clearTimeout: (id) => { timers[id - 1] = null; },
   };
   if (session) h.win.sessionStorage = session;
-  h.fetched = (lang, theme) => patch.reloadWhenRestyled(h.doc, styled(lang, theme), h.win);
+  h.fetched = (lang, theme, version) => patch.reloadWhenRestyled(h.doc, styled(lang, theme, version), h.win);
   h.tick = () => timers.splice(0).forEach((fn) => fn?.());
   return h;
 }
@@ -58,6 +58,22 @@ for (const [name, lang, theme] of [['language', 'vi', 'light'], ['theme', 'en', 
     assert.equal(h.reloads, 1);
   });
 }
+
+test('a newer version of the app reloads the tab once', () => {
+  const h = tab();
+  assert.equal(h.fetched('en', 'light', 'v2'), true);
+  assert.equal(h.fetched('en', 'light', 'v2'), false);
+  assert.equal(h.reloads, 1);
+});
+
+test('a newer version waits until the typed draft is gone', () => {
+  const h = tab({ fields: [{ value: 'half a sen', defaultValue: '' }] });
+  assert.equal(h.fetched('en', 'light', 'v2'), true);
+  assert.equal(h.reloads, 0);
+  h.fields[0].value = '';
+  h.tick();
+  assert.equal(h.reloads, 1);
+});
 
 test('a filter that the page came with does not hold up the reload', () => {
   const h = tab({ selects: [{ selectedIndex: 1, options: [{}, { defaultSelected: true }] }] });
