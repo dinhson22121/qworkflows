@@ -81,7 +81,7 @@
 }
 
 @media (max-width: 600px) {
-  .ws-body .ws-graph {
+  .workspace-body .ws-graph {
     height: auto;
   }
 }

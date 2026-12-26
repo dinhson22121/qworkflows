@@ -135,7 +135,7 @@
   }
 
   function hasUnsentInput(doc) {
-    const fields = doc.querySelectorAll('textarea, input[type="text"], input[type="search"]');
+    const fields = doc.querySelectorAll('textarea, input[type="text"], input[type="search"], input[type="number"]');
     return Array.from(fields).some((field) => field.value !== field.defaultValue) ||
       doc.querySelector('.chat-question-card [aria-checked="true"], dialog[open], [aria-modal="true"]') !== null;
   }

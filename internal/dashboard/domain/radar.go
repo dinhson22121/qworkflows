@@ -1,7 +1,6 @@
 package domain
 
 import (
-	"cmp"
 	"hash/fnv"
 	"math"
 	"slices"
@@ -19,7 +18,6 @@ const (
 const (
 	RadarOwnerRadius = 38.0
 	radarMaxCards    = 12
-	radarNearChoices = 3
 )
 
 type RadarAgent struct {
@@ -53,13 +51,14 @@ type radarGrid struct {
 	ownerCols                []int
 	homes                    []radarCell
 	cardW, cardH, gapX, gapY float64
+	balance                  float64
 }
 
 var radarGrids = map[RadarShape]radarGrid{
 	RadarWide: {
 		cols: 3, rows: 7, ownerRow: 3, ownerCols: []int{1},
 		homes: []radarCell{{0, 2}, {2, 2}, {2, 4}, {0, 4}},
-		cardW: 136, cardH: 72, gapX: 22, gapY: 10,
+		cardW: 136, cardH: 72, gapX: 22, gapY: 10, balance: 0.5,
 	},
 	RadarNarrow: {
 		cols: 2, rows: 9, ownerRow: 4, ownerCols: []int{0, 1},
@@ -102,7 +101,7 @@ func LayoutRadar(shape RadarShape, leads []RadarLead) RadarLayout {
 	for index, lead := range ordered {
 		if more := lead.Hidden + len(lead.Subagents) - shown[index]; more > 0 {
 			card := RadarCard{ID: lead.ID, LeadID: lead.ID, More: more}
-			board.put(card, board.near(homes[lead.ID], 0))
+			board.put(card, board.near(homes[lead.ID], board.cells))
 		}
 	}
 	return board.layout(shape)
@@ -149,34 +148,35 @@ func (b *radarBoard) placeSubagents(leads []RadarLead, shown []int, homes map[st
 		}
 	}
 	slices.SortStableFunc(pending, func(a, b radarPending) int { return compareRadarAgents(a.agent, b.agent) })
+	var placed []radarCell
 	for _, next := range pending {
-		cell := b.near(homes[next.leadID], radarHash(next.agent.ID)%radarNearChoices)
+		around := slices.Clone(placed)
+		for _, lead := range leads {
+			if compareRadarAgents(lead.RadarAgent, next.agent) < 0 {
+				around = append(around, homes[lead.ID])
+			}
+		}
+		cell := b.near(homes[next.leadID], around)
 		b.put(RadarCard{ID: next.agent.ID, LeadID: next.leadID}, cell)
+		placed = append(placed, cell)
 	}
 }
 
-func (b *radarBoard) near(home radarCell, start int) radarCell {
-	var cells []radarCell
+func (b *radarBoard) near(home radarCell, around []radarCell) radarCell {
+	best, lowest := home, math.Inf(1)
 	for row := range b.grid.rows {
 		for col := range b.grid.cols {
 			cell := radarCell{col, row}
-			if !slices.Contains(b.grid.homes, cell) && !(row == b.grid.ownerRow && slices.Contains(b.grid.ownerCols, col)) {
-				cells = append(cells, cell)
+			if b.taken[cell] || b.grid.isReserved(cell) {
+				continue
+			}
+			cost := b.grid.distance(cell, home) + b.grid.balance*b.grid.offset(append(slices.Clone(around), cell))
+			if cost < lowest {
+				best, lowest = cell, cost
 			}
 		}
 	}
-	slices.SortStableFunc(cells, func(a, c radarCell) int {
-		if order := cmp.Compare(b.grid.distance(a, home), b.grid.distance(c, home)); order != 0 {
-			return order
-		}
-		return cmp.Compare(b.grid.fromCentre(c), b.grid.fromCentre(a))
-	})
-	for step := range cells {
-		if cell := cells[(start+step)%len(cells)]; !b.taken[cell] {
-			return cell
-		}
-	}
-	return home
+	return best
 }
 
 func (b *radarBoard) put(card RadarCard, cell radarCell) {
@@ -214,9 +214,17 @@ func (g radarGrid) distance(a, b radarCell) float64 {
 	return math.Hypot(float64(a.col-b.col)*(g.cardW+g.gapX), float64(a.row-b.row)*(g.cardH+g.gapY))
 }
 
-func (g radarGrid) fromCentre(cell radarCell) float64 {
-	x := (float64(cell.col) - float64(g.cols-1)/2) * (g.cardW + g.gapX)
-	return math.Hypot(x, float64(cell.row-g.ownerRow)*(g.cardH+g.gapY))
+func (g radarGrid) isReserved(cell radarCell) bool {
+	return slices.Contains(g.homes, cell) || (cell.row == g.ownerRow && slices.Contains(g.ownerCols, cell.col))
+}
+
+func (g radarGrid) offset(cells []radarCell) float64 {
+	var x, y float64
+	for _, cell := range cells {
+		x += (float64(cell.col) - float64(g.cols-1)/2) * (g.cardW + g.gapX)
+		y += float64(cell.row-g.ownerRow) * (g.cardH + g.gapY)
+	}
+	return math.Hypot(x, y)
 }
 
 func compareRadarAgents(a, b RadarAgent) int {
