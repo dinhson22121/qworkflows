@@ -24,6 +24,7 @@ const (
 	radarSpokeCount   = 8
 	radarGroups       = 4
 	radarGlowRadius   = 170.0
+	radarSparkLength  = 36.0
 	radarOwnerIconY   = -20.0
 	radarOwnerTextY   = 19.0
 	radarOwnerIconBox = 24.0
@@ -227,7 +228,7 @@ func radarAddEdge(canvas *radarCanvasView, layout domain.RadarLayout, card domai
 		X1: formatCoord(start.X), Y1: formatCoord(start.Y), X2: formatCoord(end.X), Y2: formatCoord(end.Y),
 		Class: class, Marker: fmt.Sprintf("%s-arrow%d", canvas.Class, index),
 	})
-	if working {
+	if working && math.Hypot(end.X-start.X, end.Y-start.Y) >= radarSparkLength {
 		mid := radarPoint{(start.X + end.X) / 2, (start.Y + end.Y) / 2}
 		canvas.Sparks = append(canvas.Sparks, radarSparkView{X: formatCoord(mid.X), Y: formatCoord(mid.Y), Group: group})
 	}
