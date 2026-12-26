@@ -16,7 +16,7 @@ const (
 )
 
 const (
-	RadarOwnerRadius = 38.0
+	RadarOwnerRadius = 40.0
 	radarMaxCards    = 12
 )
 
@@ -41,6 +41,7 @@ type RadarCard struct {
 type RadarLayout struct {
 	Width, Height  float64
 	OwnerX, OwnerY float64
+	Large          bool
 	Cards          []RadarCard
 }
 
@@ -58,20 +59,20 @@ var radarGrids = map[RadarShape]radarGrid{
 	RadarWide: {
 		cols: 3, rows: 7, ownerRow: 3, ownerCols: []int{1},
 		homes: []radarCell{{0, 2}, {2, 2}, {2, 4}, {0, 4}},
-		cardW: 136, cardH: 72, gapX: 22, gapY: 10, balance: 0.5,
+		cardW: 136, cardH: 78, gapX: 22, gapY: 8, balance: 0.5,
 	},
 	RadarNarrow: {
 		cols: 2, rows: 9, ownerRow: 4, ownerCols: []int{0, 1},
 		homes: []radarCell{{0, 3}, {1, 3}, {1, 5}, {0, 5}},
-		cardW: 170, cardH: 72, gapX: 18, gapY: 10,
+		cardW: 170, cardH: 78, gapX: 18, gapY: 8,
 	},
 }
 
 type radarRoom struct{ width, height, cardW, cardH float64 }
 
 var radarRooms = map[RadarShape]radarRoom{
-	RadarWide:   {width: 452, height: 500, cardW: 200, cardH: 94},
-	RadarNarrow: {width: 358, height: 390, cardW: 168, cardH: 84},
+	RadarWide:   {width: 480, height: 500, cardW: 228, cardH: 104},
+	RadarNarrow: {width: 358, height: 390, cardW: 168, cardH: 104},
 }
 
 type radarBoard struct {
@@ -251,7 +252,7 @@ func radarIsSmall(leads []RadarLead) bool {
 }
 
 func radarSmall(room radarRoom, leads []RadarLead) RadarLayout {
-	layout := RadarLayout{Width: room.width, Height: room.height, OwnerX: room.width / 2, OwnerY: room.height / 2}
+	layout := RadarLayout{Width: room.width, Height: room.height, OwnerX: room.width / 2, OwnerY: room.height / 2, Large: true}
 	right, bottom := room.width-room.cardW, room.height-room.cardH
 	columns := []float64{0, right}
 	for index, lead := range leads {

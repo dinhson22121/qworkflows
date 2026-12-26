@@ -161,3 +161,18 @@ func TestRadarSpreadsCardsAroundTheOwner(t *testing.T) {
 		}
 	}
 }
+
+func TestRadarSmallTeamGetsLargeCardsAndDenseTeamGetsDense(t *testing.T) {
+	const largeHeight, denseHeight = 104, 78
+	for _, shape := range []RadarShape{RadarWide, RadarNarrow} {
+		small := LayoutRadar(shape, radarTeam(1, 0))
+		dense := LayoutRadar(shape, radarTeam(3, 4))
+
+		if !small.Large || small.Cards[0].H != largeHeight {
+			t.Errorf("shape %d small team: large=%v height=%v", shape, small.Large, small.Cards[0].H)
+		}
+		if dense.Large || dense.Cards[0].H != denseHeight {
+			t.Errorf("shape %d dense team: large=%v height=%v", shape, dense.Large, dense.Cards[0].H)
+		}
+	}
+}

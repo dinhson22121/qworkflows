@@ -64,6 +64,7 @@ func graphLead(lead agentsapp.Summary, visible []agentsapp.Summary) GraphLead {
 		Type:     agentType(lead),
 		Family:   lead.ModelFamily,
 		Model:    lead.Model,
+		Task:     agentTask(lead),
 		Activity: lead.Activity,
 		Tokens:   lead.Tokens.Total(),
 
@@ -87,6 +88,7 @@ func graphNode(agent agentsapp.Summary) GraphNode {
 		Type:     agentType(agent),
 		Family:   agent.ModelFamily,
 		Model:    agent.Model,
+		Task:     agentTask(agent),
 		Tokens:   agent.Tokens.Total(),
 
 		FirstSeen: agent.FirstSeen,

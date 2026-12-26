@@ -64,6 +64,7 @@ type GraphLead struct {
 	Type       string
 	Family     string
 	Model      string
+	Task       string
 	Activity   Activity
 	Tokens     int64
 	Delegating bool
@@ -79,6 +80,7 @@ type GraphNode struct {
 	Type     string
 	Family   string
 	Model    string
+	Task     string
 	Tokens   int64
 
 	FirstSeen time.Time

@@ -31,12 +31,25 @@ func TestRadarLinksEveryAgentForThePanel(t *testing.T) {
 func TestRadarShowsStateToolAndBothViewsWithoutInlineStyle(t *testing.T) {
 	body := radarPage(t, "/workspace", "vi")
 
-	for _, want := range []string{"Đang nghĩ", "Chạy test", `data-graph-choice="tree"`, `class="ws-graph-svg"`, "radar-wide", "radar-narrow", "radar-line is-working radar-g0"} {
+	for _, want := range []string{"Đang nghĩ", "Chạy test", `data-graph-choice="tree"`, `class="ws-graph-svg"`, "radar-wide", "radar-narrow", "radar-line is-working radar-g0", `marker-end="url(#radar-wide-arrow0)"`, `class="radar-spark radar-g0"`} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("missing %q", want)
 		}
 	}
 	if strings.Contains(body, "style=") {
 		t.Fatal("inline style breaks the content policy")
+	}
+}
+
+func TestRadarCardsShowTheTaskOfEachAgent(t *testing.T) {
+	ws := richWorkspace()
+	ws.Graph.Leads[0].Task = "Fix the coupon rounding"
+	ws.Graph.Leads[0].Subagents[0].Task = "Check the totals"
+	body := getWorkspaceWithHeaders(t, ws, "/workspace", nil, englishHeaders)
+
+	for _, want := range []string{`<span class="radar-task">Fix the coupon rounding</span>`, `<span class="radar-task">Check the totals</span>`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("radar missing %s", want)
+		}
 	}
 }
