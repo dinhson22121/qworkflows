@@ -539,7 +539,7 @@
   "overview.v4.budget.close": "Close",
   "overview.v4.budget.save": "Save",
   "overview.v4.budget.saved": "Budget saved.",
-  "overview.v4.budget.invalid": "Not saved: enter numbers from 0 up.",
+  "overview.v4.budget.invalid": "Not saved: enter 0 for no limit, or at least 0.01 USD.",
   "overview.v4.budget.failed": "Not saved: the file could not be written.",
   "overview.v4.note.title": "Daily budget: %d%% reached",
   "overview.v4.note.body": "%s used today. Agents keep running; this note stops nothing.",

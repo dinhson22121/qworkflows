@@ -64,3 +64,16 @@ func TestBudgetShares(t *testing.T) {
 		t.Error("only a budget without limits is empty")
 	}
 }
+
+func TestTinyBudgetIsRefusedAndPercentIsCapped(t *testing.T) {
+	if _, err := NewBudget(1e-22, 0); !errors.Is(err, ErrInvalidBudget) {
+		t.Errorf("tiny budget: err = %v, want ErrInvalidBudget", err)
+	}
+	if _, err := NewBudget(MinDailyUSD, 0); err != nil {
+		t.Errorf("smallest budget: err = %v", err)
+	}
+	tiny := Budget{DailyUSD: 1e-22, DailyTokens: 1}
+	if usd, tokens := tiny.USDPercent(5.86), tiny.TokenPercent(MaxDailyTokens); usd != maxPercent || tokens != maxPercent {
+		t.Errorf("percent = %d, %d, want both %d", usd, tokens, maxPercent)
+	}
+}

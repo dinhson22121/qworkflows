@@ -2,7 +2,7 @@
   const PAT_BUTTON = '[data-ov-pat]';
   const CARD = '[data-companion-card]';
   const GESTURE_EVENT = 'qw:companion-gesture';
-  const PAT_GESTURE = 'happy';
+  const PAT_GESTURE = 'headpat';
 
   function createOverviewController(env) {
     function onClick(event) {

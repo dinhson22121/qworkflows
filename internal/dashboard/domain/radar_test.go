@@ -141,3 +141,23 @@ func TestRadarDrawsSmallTeamsWithLargeCardsAroundTheOwner(t *testing.T) {
 		}
 	}
 }
+
+func radarOffset(layout RadarLayout) float64 {
+	var x, y float64
+	for _, card := range layout.Cards {
+		x += card.X + card.W/2 - layout.OwnerX
+		y += card.Y + card.H/2 - layout.OwnerY
+	}
+	return math.Hypot(x, y) / float64(len(layout.Cards))
+}
+
+func TestRadarSpreadsCardsAroundTheOwner(t *testing.T) {
+	const allowed = 125.0
+	for leads := 1; leads <= 4; leads++ {
+		for subagents := 4; subagents <= 12; subagents++ {
+			if offset := radarOffset(LayoutRadar(RadarWide, radarTeam(leads, subagents))); offset > allowed {
+				t.Errorf("%d leads, %d subagents: cards sit %.0f from the owner on average, want at most %.0f", leads, subagents, offset, allowed)
+			}
+		}
+	}
+}

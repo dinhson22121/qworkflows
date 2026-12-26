@@ -31,7 +31,7 @@ function tab({ stored = {}, fields = [], marked = null, storage = true, style = 
   const h = { patch, timers, reloads: 0, stored, fields, marked };
   h.doc = {
     ...styled(...style),
-    querySelectorAll: () => h.fields,
+    querySelectorAll: (selector) => h.fields.filter((field) => !field.kind || selector.includes(field.kind)),
     querySelector: () => h.marked,
   };
   h.win = {
@@ -61,6 +61,7 @@ for (const [name, lang, theme] of [['language', 'vi', 'light'], ['theme', 'en', 
 
 for (const [name, options, clear] of [
   ['a typed draft', { fields: [{ value: 'half a sen', defaultValue: '' }] }, (h) => { h.fields[0].value = ''; }],
+  ['a typed budget', { fields: [{ kind: 'input[type="number"]', value: '99.5', defaultValue: '' }] }, (h) => { h.fields[0].value = ''; }],
   ['a picked answer or an open dialog', { marked: {} }, (h) => { h.marked = null; }],
 ]) {
   test(`with ${name} the reload waits until it is gone`, () => {

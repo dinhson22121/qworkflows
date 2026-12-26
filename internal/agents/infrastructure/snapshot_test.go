@@ -297,3 +297,28 @@ func TestSnapshotCoordinatorSavesOnCleanStop(t *testing.T) {
 		t.Fatalf("expected snapshot saved on clean stop: %v", err)
 	}
 }
+
+func TestSnapshotForgetsDeletedFilesEvenWhenNothingIsLeftToRead(t *testing.T) {
+	dir := t.TempDir()
+	transcript := filepath.Join(dir, "s1.jsonl")
+	if err := os.WriteFile(transcript, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := &FileSnapshotStore{Path: filepath.Join(dir, "snapshot.json")}
+	first := NewSnapshotCoordinator(store, nil, time.Hour, time.Now, nil)
+	first.RecordSnapshot(transcript, 3, 3, "h", "t", domain.NewLead("s1", "-p").Snapshot())
+	if err := first.SaveNow(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(transcript); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := NewSnapshotCoordinator(store, nil, time.Hour, time.Now, nil).SaveNow(); err != nil {
+		t.Fatal(err)
+	}
+
+	if saved, _ := store.Load(); len(saved.Files) != 0 {
+		t.Fatalf("deleted transcript is still in the snapshot: %v", saved.Files)
+	}
+}
