@@ -129,9 +129,11 @@
     return ops;
   }
 
+  const STYLE_ATTRIBUTES = ['lang', 'data-theme', 'data-version'];
+
   function styleOf(doc) {
     const root = doc.documentElement;
-    return root ? `${root.getAttribute('lang')}|${root.getAttribute('data-theme')}` : '';
+    return root ? STYLE_ATTRIBUTES.map((name) => root.getAttribute(name) ?? '').join('|') : '';
   }
 
   function hasOtherChoice(select) {

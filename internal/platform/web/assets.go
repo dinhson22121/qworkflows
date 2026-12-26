@@ -11,6 +11,7 @@ import (
 const (
 	modelPathPrefix   = "/static/models/"
 	modelCacheControl = "public, max-age=604800"
+	assetCacheControl = "no-cache"
 )
 
 func init() {
@@ -28,9 +29,11 @@ func StaticHandler() http.Handler {
 	}
 	files := http.StripPrefix("/static/", http.FileServerFS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cacheControl := assetCacheControl
 		if strings.HasPrefix(r.URL.Path, modelPathPrefix) {
-			w.Header().Set("Cache-Control", modelCacheControl)
+			cacheControl = modelCacheControl
 		}
+		w.Header().Set("Cache-Control", cacheControl)
 		files.ServeHTTP(w, r)
 	})
 }
