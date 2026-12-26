@@ -99,7 +99,7 @@ func TestUsagePageShowsTheStripLedgerAndTheChosenDay(t *testing.T) {
 	}
 	day := domain.Today(testNow).Format(domain.DayLayout)
 	expect(t, rec.Body.String(),
-		`href="/usage" aria-current="page"`, `href="/usage?days=30"`, `href="/usage?days=7" aria-current="true"`,
+		`class="qw-nav-link" href="/" aria-current="page"`, `href="/usage?days=30"`, `href="/usage?days=7" aria-current="true"`,
 		`QW_PRICES: 1 unpriced`, `<li>claude-new-9</li>`,
 		`title="123,456"`, `est., without unpriced models`, `>3</strong> agents`, `/ day ($0.64)`,
 		`href="/usage?day=`+day+`&amp;days=7"`, `aria-current="date"`, `Today`, `usage-fill pct-100`,

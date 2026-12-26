@@ -201,3 +201,14 @@ func TestBudgetNotesNameEveryThresholdReachedToday(t *testing.T) {
 		}
 	}
 }
+
+func TestOverviewShowsTheReportAboveTheAgentsAndNoUsageMenu(t *testing.T) {
+	body := overviewPage(t, application.Overview{}, "/", "en")
+	report, agents := strings.Index(body, `id="ov4-report-h"`), strings.Index(body, `id="ov4-agents-h"`)
+	if report < 0 || agents < 0 || report > agents {
+		t.Fatalf("report at %d, agents at %d", report, agents)
+	}
+	if strings.Contains(body, `class="qw-nav-link" href="/usage"`) {
+		t.Fatal("the menu still lists the usage page")
+	}
+}
