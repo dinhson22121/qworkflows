@@ -19,6 +19,9 @@ type Focus struct {
 type DelegatedWork struct {
 	ID      string
 	Type    string
+	Model   string
+	Family  string
+	Tokens  int64
 	Text    string
 	Running bool
 }
@@ -44,10 +47,29 @@ func (w Workspace) Focus(agentID string, now time.Time) Focus {
 
 func delegatedWork(family []agentsapp.Summary, parentID string) []DelegatedWork {
 	children := filterAgents(family, func(agent agentsapp.Summary) bool { return agent.ParentID == parentID })
-	slices.SortStableFunc(children, compareByRelevance)
+	slices.SortStableFunc(children, compareDelegatedNewest)
 	work := make([]DelegatedWork, 0, len(children))
 	for _, child := range children[:min(len(children), maxFeedEntries)] {
-		work = append(work, DelegatedWork{ID: child.ID, Type: agentType(child), Text: agentTask(child), Running: isRunning(child)})
+		work = append(work, DelegatedWork{
+			ID:      child.ID,
+			Type:    agentType(child),
+			Model:   child.Model,
+			Family:  child.ModelFamily,
+			Tokens:  child.Tokens.Total(),
+			Text:    agentTask(child),
+			Running: isRunning(child),
+		})
 	}
 	return work
+}
+
+func compareDelegatedNewest(a, b agentsapp.Summary) int {
+	aRunning, bRunning := isRunning(a), isRunning(b)
+	if aRunning != bRunning {
+		if aRunning {
+			return -1
+		}
+		return 1
+	}
+	return compareByActivity(a, b)
 }

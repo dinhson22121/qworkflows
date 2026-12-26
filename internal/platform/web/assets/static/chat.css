@@ -675,18 +675,17 @@
 }
 
 .chat-compose-wrap {
-  padding: 10px 14px 8px;
-  border-top: 1px solid var(--border);
-  background: var(--surface);
+  padding: 6px 16px 10px;
+  background: transparent;
 }
 
 .chat-compose {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--control-border);
-  border-radius: 8px;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
   background: var(--surface-2);
 }
 
@@ -694,15 +693,9 @@
   border-color: var(--accent);
 }
 
-.chat-prompt {
-  padding-bottom: 6px;
-  font-family: var(--mono);
-  font-weight: 700;
-  color: var(--accent);
-}
-
 .chat-input {
   flex: 1;
+  min-width: 0;
   min-height: 22px;
   max-height: 140px;
   border: 0;
@@ -713,16 +706,44 @@
   outline: none;
 }
 
+.chat-model-chip {
+  flex: none;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
 .chat-btn-send {
-  height: 34px;
-  padding: 0 14px;
-  border: 1px solid var(--accent);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
   border-radius: 7px;
   background: var(--accent);
-  color: var(--surface);
-  font: inherit;
-  font-weight: 600;
+  color: var(--ink-on-strong);
   cursor: pointer;
+}
+
+.chat-send-icon {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .chat-btn-send:disabled {
@@ -732,9 +753,11 @@
 
 .chat-hint {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 4px 12px;
   margin-top: 6px;
+  padding-inline: 2px;
   font-size: 11px;
   color: var(--ink-muted);
 }
@@ -838,10 +861,14 @@
 
 .chat-log .tm-user .tm-text {
   padding: 10px 14px;
-  border: 1px solid var(--control-border);
-  border-radius: 12px;
-  background: var(--surface);
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface-2);
   color: var(--ink);
+}
+
+.chat-log .tm-assistant .tm-mark {
+  display: none;
 }
 
 .chat-perm {
