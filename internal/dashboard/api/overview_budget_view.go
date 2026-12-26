@@ -16,7 +16,6 @@ type insightView struct {
 	Alerts       string
 	Left         string
 	Limits       []meterView
-	Offer        string
 	Unpriced     string
 	Approvals    string
 	ApprovalHref string

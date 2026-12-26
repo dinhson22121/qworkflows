@@ -827,3 +827,9 @@
     height: 400px;
   }
 }
+
+@media (min-width: 901px) and (max-width: 1280px) {
+  .ov4-agent-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

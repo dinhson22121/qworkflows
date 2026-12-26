@@ -60,12 +60,9 @@
         return;
       }
       if (!event.target?.closest?.(LOOK_BUTTON)) return;
-      if (isReduced(env) || isStagePaused(env.document.querySelector(CARD))) {
-        wantLook = false;
-      } else {
-        wantLook = !wantLook;
-        writeStore(env, LOOK_KEY, wantLook ? '1' : '0');
-      }
+      if (isReduced(env) || isStagePaused(env.document.querySelector(CARD))) return;
+      wantLook = !wantLook;
+      writeStore(env, LOOK_KEY, wantLook ? '1' : '0');
       paintLook();
     }
 

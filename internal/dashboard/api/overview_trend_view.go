@@ -15,24 +15,21 @@ const (
 )
 
 type trendView struct {
-	Empty      string
-	TokenAxis  string
-	CostAxis   string
-	TimeHead   string
-	TokenMax   string
-	TokenMid   string
-	CostMax    string
-	TokenPath  string
-	CostPath   string
-	TokenArea  string
-	CostArea   string
-	TokenDots  string
-	CostDots   string
-	Columns    []trendColumn
-	Ticks      []string
-	TickStart  string
-	TickMiddle string
-	TickEnd    string
+	Empty     string
+	TokenAxis string
+	CostAxis  string
+	TimeHead  string
+	TokenMax  string
+	TokenMid  string
+	CostMax   string
+	TokenPath string
+	CostPath  string
+	TokenArea string
+	CostArea  string
+	TokenDots string
+	CostDots  string
+	Columns   []trendColumn
+	Ticks     []string
 }
 
 type trendColumn struct {
@@ -84,13 +81,6 @@ func newTrendView(page web.Page, ov application.Overview) trendView {
 	view.TokenArea, view.CostArea = areaPath(view.TokenPath, firstX, lastX), areaPath(view.CostPath, firstX, lastX)
 	view.TokenDots, view.CostDots = tokenDots.String(), costDots.String()
 	view.Ticks = trendTicks(view.Columns)
-	view.TickStart = view.Columns[0].Label
-	if last := len(view.Columns) - 1; last > 0 {
-		view.TickEnd = view.Columns[last].Label
-		if last > 1 {
-			view.TickMiddle = view.Columns[last/2].Label
-		}
-	}
 	return view
 }
 

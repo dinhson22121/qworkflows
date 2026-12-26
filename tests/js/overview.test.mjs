@@ -129,3 +129,26 @@ test('look-at stays off when reduced motion is preferred', () => {
   assert.equal(attrs['aria-pressed'], 'false');
   assert.equal(labelNode.textContent, 'Look at: off');
 });
+
+test('a click on look-at while the figure is paused keeps the stored choice', () => {
+  const store = new Map();
+  const listeners = {};
+  const card = {
+    querySelector: () => ({ classList: { contains: () => true } }),
+    addEventListener() {},
+    dispatchEvent() {},
+  };
+  const lookBtn = { dataset: {}, setAttribute() {}, querySelector: () => null };
+  createOverviewController({
+    CustomEvent: class {},
+    localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+    document: {
+      querySelector: (sel) => (sel === '[data-ov-look]' ? lookBtn : card),
+      addEventListener: (type, fn) => { listeners[type] = fn; },
+    },
+  }).start();
+
+  listeners.click({ target: { closest: (sel) => (sel === '[data-ov-look]' ? lookBtn : null) } });
+
+  assert.equal(store.size, 0);
+});

@@ -87,14 +87,7 @@
     pause() {},
     wave() {},
     gesture() {},
-    setLookAt(enabled) {
-      if (s.disposed) return;
-      s.lookAt = Boolean(enabled);
-      if (!s.lookAt) {
-        s.look = root.QWCompanionMotion.initialLook();
-        s.pendingPoint = null;
-      }
-    },
+    setLookAt() {},
     setTalking() {},
     setState() {},
     resetView() {},
