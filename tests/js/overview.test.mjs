@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { createOverviewController } = require('../../internal/platform/web/assets/static/overview.js');
+const { createPresenceDirector } = require('../../internal/platform/web/assets/static/companion-presence.js');
 const { syncRegions } = require('../../internal/platform/web/assets/static/live.js');
 
 function setup({ noCard = false } = {}) {
@@ -30,7 +31,19 @@ test('a headpat makes her happy', () => {
   listeners.click(press(false));
   listeners.click({ target: null });
 
-  assert.deepEqual(gestures.map((event) => [event.type, event.detail.gesture]), [['qw:companion-gesture', 'happy']]);
+  assert.deepEqual(gestures.map((event) => [event.type, event.detail.gesture]), [['qw:companion-gesture', 'headpat']]);
+});
+
+test('the gesture of the headpat button is one the figure answers with a happy face', () => {
+  const { gestures, listeners } = setup();
+  const director = createPresenceDirector({ seed: 7 });
+
+  listeners.click(press(true));
+  director.trigger(gestures[0].detail.gesture);
+  let pose;
+  for (let i = 0; i < 20; i++) pose = director.step(0.05);
+
+  assert.ok(pose.expressions.happy > 0.3);
 });
 
 test('a headpat without a card does nothing', () => {
