@@ -22,6 +22,7 @@
   "nav.new_lead": "New lead",
   "nav.account": "Signed-in account",
   "nav.logout": "Sign out",
+  "nav.reading_progress": "Still reading older conversations, %d%%",
   "theme.label": "Theme",
   "theme.system": "System",
   "theme.light": "Light",

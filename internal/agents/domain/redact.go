@@ -10,6 +10,7 @@ import (
 )
 
 const RedactedMarker = "[REDACTED]"
+const RedactVersion = 1
 
 const (
 	literalLookBehind = 256

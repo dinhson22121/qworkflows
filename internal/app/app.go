@@ -97,5 +97,5 @@ func New(cfg config.Config) (*App, error) {
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler, cfg.SecureCookies())
-	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, chat.run}}, nil
+	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, agents.runSnapshots, chat.run}}, nil
 }

@@ -99,6 +99,7 @@ const (
 	sessionScript = "session.js"
 	streamScript  = "stream.js"
 	alertsScript  = "alerts.js"
+	readingScript = "reading.js"
 )
 
 func (p Page) WithNav(active string) Page {
@@ -110,6 +111,9 @@ func (p Page) WithNav(active string) Page {
 	scripts = append([]string{sessionScript}, scripts...)
 	if !slices.Contains(scripts, alertsScript) {
 		scripts = append(scripts, alertsScript)
+	}
+	if !slices.Contains(scripts, readingScript) {
+		scripts = append(scripts, readingScript)
 	}
 	p.Scripts = scripts
 	return p

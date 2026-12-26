@@ -59,12 +59,24 @@ func (t *Tailer) SeekToEnd(path string, file *os.File) error {
 		return fmt.Errorf("stat transcript: %w", err)
 	}
 
+	t.Seed(path, info.Size(), info)
+	return nil
+}
+
+func (t *Tailer) Seed(path string, offset int64, info os.FileInfo) {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 
-	t.states[path] = tailState{offset: info.Size(), info: info}
+	t.states[path] = tailState{offset: offset, info: info}
 	delete(t.forgotten, path)
-	return nil
+}
+
+func (t *Tailer) Offset(path string) (int64, bool) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+
+	state, ok := t.states[path]
+	return state.offset, ok
 }
 
 func (t *Tailer) Forget(path string) {

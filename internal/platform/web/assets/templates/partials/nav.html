@@ -15,6 +15,7 @@
     <a class="qw-nav-link" href="/usage"{{if eq .ActiveNav "usage"}} aria-current="page"{{end}}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19V12M12 19V5M19 19v-9M3.5 19h17"/></svg><span class="qw-nav-text">{{call .T "nav.usage"}}</span></a>
   </nav>
   <div class="qw-side-foot">
+    <p id="qw-reading" class="qw-reading" role="status" aria-live="polite" data-pattern="{{call .T "nav.reading_progress"}}" hidden></p>
     <div class="qw-side-row">
       <button type="button" class="qw-alerts-btn" id="qw-alerts-btn" aria-pressed="false" data-label-on="{{call .T "alerts.on"}}" data-label-off="{{call .T "alerts.off"}}" data-label-denied="{{call .T "alerts.denied"}}" data-label-unsupported="{{call .T "alerts.unsupported"}}" data-title-approval="{{call .T "alerts.approval_title"}}" data-title-finished="{{call .T "alerts.finished_title"}}"><svg class="qw-alerts-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7"></path><path d="M10 20a2 2 0 0 0 4 0"></path></svg><span class="qw-alerts-label" id="qw-alerts-label">{{call .T "alerts.off"}}</span></button>
       <nav class="qw-lang-seg" aria-label="{{call .T "lang.label"}}">
