@@ -46,6 +46,6 @@
 </section>
 {{end}}
 {{define "ws-last-line"}}
-<div id="ws-panel-delegated" class="ws-chat-delegated">{{range .Delegated}}<div class="ws-del-row"><span class="ws-del-arrow" aria-hidden="true">▸</span><span class="ws-del-prefix">{{$.DelegatedPrefix}}</span> <span class="ws-del-who">{{.Type}}{{if .Model}} · {{.Model}}{{end}}</span><span class="ws-del-sep" aria-hidden="true">·</span><span class="ws-del-tokens">{{.Tokens}}</span><span class="ws-del-sep" aria-hidden="true">·</span><a class="ws-del-link" href="{{.Href}}">{{$.Inspect}}</a></div>{{end}}</div>
+<div id="ws-panel-delegated" class="ws-chat-delegated">{{range .Delegated}}<div class="ws-del-row" title="{{.Text}}"><span class="ws-del-arrow" aria-hidden="true">▸</span><span class="ws-del-prefix">{{$.DelegatedPrefix}}</span> <span class="ws-del-who">{{.Type}}{{if .Model}} · {{.Model}}{{end}}</span><span class="ws-del-sep" aria-hidden="true">·</span><span class="ws-del-tokens">{{.Tokens}}</span><span class="ws-del-sep" aria-hidden="true">·</span><a class="ws-del-link" href="{{.Href}}">{{$.Inspect}}</a></div>{{end}}</div>
 <div class="ws-last"><span id="ws-panel-last" class="ws-mono ws-last-text">{{.Text}}</span><button type="button" class="ws-expand" data-tab-choice="console">{{.Expand}} ↗</button></div>
 {{end}}

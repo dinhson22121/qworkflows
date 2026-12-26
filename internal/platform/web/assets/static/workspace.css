@@ -942,3 +942,7 @@ a.ws-icon-btn:hover,
     display: none;
   }
 }
+
+.ws-last:has(#ws-panel-last:empty) {
+  display: none;
+}
