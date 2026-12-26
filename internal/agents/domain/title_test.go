@@ -107,6 +107,14 @@ func TestTitlesAreShortCutAtAWordAndRedacted(t *testing.T) {
 	}
 }
 
+func TestTitlesHoldNoControlCharactersOrDirectionOverrides(t *testing.T) {
+	typed := "Fix \x1b[31mthe\x1b[0m\x00 cart\x07 \u202erounding\u2066 now 👩\u200d💻"
+
+	if got := leadAfter(t, userLine(t, typed, nil)).Title(); got != "Fix the cart rounding now 👩\u200d💻" {
+		t.Errorf("title = %q", got)
+	}
+}
+
 func TestATitleFromClaudeCodeComesFirstAndARenameBeatsIt(t *testing.T) {
 	ask := userLine(t, "Fix the checkout rounding", nil)
 	generated := []byte(`{"type":"ai-title","aiTitle":"Checkout totals","sessionId":"s"}`)

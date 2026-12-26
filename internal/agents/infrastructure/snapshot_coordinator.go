@@ -2,7 +2,11 @@ package infrastructure
 
 import (
 	"context"
+	"errors"
+	"io/fs"
 	"log"
+	"maps"
+	"os"
 	"sync"
 	"time"
 
@@ -46,7 +50,9 @@ func NewSnapshotCoordinator(
 			loaded = snap.Files
 		}
 	}
+	gone := dropMissingFiles(loaded)
 	return &SnapshotCoordinator{
+		dirty:        gone > 0,
 		store:        store,
 		repo:         repo,
 		saveInterval: saveInterval,
@@ -55,6 +61,15 @@ func NewSnapshotCoordinator(
 		loaded:       loaded,
 		tracked:      map[string]application.FileSnapshot{},
 	}
+}
+
+func dropMissingFiles(files map[string]application.FileSnapshot) int {
+	before := len(files)
+	maps.DeleteFunc(files, func(path string, _ application.FileSnapshot) bool {
+		_, err := os.Stat(path)
+		return errors.Is(err, fs.ErrNotExist)
+	})
+	return before - len(files)
 }
 
 func (c *SnapshotCoordinator) Lookup(path string) (application.FileSnapshot, bool) {

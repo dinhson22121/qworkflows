@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -27,6 +28,7 @@ var (
 	wrapperTag   = regexp.MustCompile(`<(system-reminder|pasted_content|task-notification|agent-message|teammate-message|(?:artifact|local-command|command|bash)-[a-z-]+|ide_[a-z_]+)\b[^>]*>`)
 	imageMarker  = regexp.MustCompile(`\[Image[^\]\n]*\]`)
 	slashCommand = regexp.MustCompile(`^/[a-z][\w:-]*(\s|$)`)
+	terminalCode = regexp.MustCompile(`\x1b\[[0-9;?]*[@-~]`)
 	noticeStarts = []string{interruptedPrefix, "[Usage limit", "[Earlier usage", "<", "Caveat:"}
 )
 
@@ -94,7 +96,7 @@ func withoutWrappers(text string) string {
 
 func titleLine(text string) string {
 	first, _, _ := strings.Cut(strings.TrimSpace(text), "\n")
-	line := Redact(strings.Join(strings.Fields(truncateRunes(first, redactSpanRunes)), " "))
+	line := Redact(strings.Join(strings.Fields(plainText(truncateRunes(first, redactSpanRunes))), " "))
 	if utf8.RuneCountInString(line) <= MaxTitleRunes {
 		return line
 	}
@@ -103,6 +105,15 @@ func titleLine(text string) string {
 		return cut[:space] + titleCut
 	}
 	return truncateRunes(line, MaxTitleRunes-1) + titleCut
+}
+
+func plainText(text string) string {
+	return strings.Map(func(r rune) rune {
+		if !unicode.IsSpace(r) && (unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r)) {
+			return -1
+		}
+		return r
+	}, terminalCode.ReplaceAllString(text, ""))
 }
 
 func saysEnough(title string) bool {
