@@ -229,9 +229,19 @@ func TestNamesFromTranscriptsHoldNoControlCharactersOrDirectionOverrides(t *test
 	for name, got := range map[string]string{
 		"type": agent.AgentType, "description": agent.Description, "project": agent.Project,
 		"branch": agent.Branch, "detail": describeInput("Bash", input),
+		"folder": strings.TrimPrefix(agent.Cwd, "/work/"), "summary": summarizeInput(input),
+		"message": truncateRedacted(odd, MaxContentRunes),
 	} {
 		if got != plain {
 			t.Errorf("%s = %q, want %q", name, got, plain)
 		}
+	}
+}
+
+func TestCleanedMessagesKeepTheirLines(t *testing.T) {
+	const text = "first\n\tsecond\r\nthird"
+
+	if got := truncateRedacted(text, MaxContentRunes); got != text {
+		t.Errorf("text = %q, want %q", got, text)
 	}
 }

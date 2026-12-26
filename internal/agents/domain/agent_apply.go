@@ -48,7 +48,7 @@ func (a *Agent) observeTimestamp(at time.Time) {
 
 func (a *Agent) observeContext(entry Entry) {
 	if entry.Cwd != "" {
-		a.Cwd = entry.Cwd
+		a.Cwd = plainText(entry.Cwd)
 		a.adoptProjectFromCwd(entry.Cwd)
 	}
 	if entry.GitBranch != "" {
@@ -81,7 +81,7 @@ func (a *Agent) AdoptWorkspace(dir string) {
 		return
 	}
 	if a.Cwd == "" {
-		a.Cwd = dir
+		a.Cwd = plainText(dir)
 	}
 	a.Project = plainText(path.Base(dir))
 	a.projectFromCwd = true
