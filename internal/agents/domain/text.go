@@ -54,7 +54,7 @@ func describeInput(tool string, raw json.RawMessage) string {
 	if path.IsAbs(detail) && !strings.ContainsAny(detail, " \n") {
 		detail = path.Base(detail)
 	}
-	firstLine, _, _ := strings.Cut(strings.TrimSpace(Redact(detail)), "\n")
+	firstLine, _, _ := strings.Cut(strings.TrimSpace(Redact(plainText(detail))), "\n")
 	return truncateRunes(firstLine, MaxDetailRunes)
 }
 

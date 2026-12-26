@@ -214,3 +214,24 @@ func TestARequestSeenQueuedAndThenAsAnEntryNamesTheLeadOnce(t *testing.T) {
 		t.Fatalf("title = %q", got)
 	}
 }
+
+func TestNamesFromTranscriptsHoldNoControlCharactersOrDirectionOverrides(t *testing.T) {
+	const odd, plain = "Che\x00ck \x1b[31mthe\x1b[0m \u202ecart\u2066", "Check the cart"
+	agent := NewLead("s1", "-p")
+
+	agent.ApplyMeta(SubagentMeta{AgentType: odd, Description: odd})
+	agent.ApplyEntry(Entry{Cwd: "/work/" + odd, GitBranch: odd})
+	input, err := json.Marshal(map[string]string{"description": odd})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for name, got := range map[string]string{
+		"type": agent.AgentType, "description": agent.Description, "project": agent.Project,
+		"branch": agent.Branch, "detail": describeInput("Bash", input),
+	} {
+		if got != plain {
+			t.Errorf("%s = %q, want %q", name, got, plain)
+		}
+	}
+}
