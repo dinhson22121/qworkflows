@@ -1155,3 +1155,10 @@
   opacity: 0.5;
   cursor: default;
 }
+
+.chat-stop-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
