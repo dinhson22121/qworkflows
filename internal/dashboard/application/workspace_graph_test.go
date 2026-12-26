@@ -177,3 +177,19 @@ func TestBuildGraphKeepsTheOrderOfRunningSubagentsWhateverTheyDo(t *testing.T) {
 		t.Fatalf("before %v, after %v", before, after)
 	}
 }
+
+func TestBuildGraphCarriesTheTaskOfLeadAndSubagents(t *testing.T) {
+	lead := demoLead("lead-alice", agentsdomain.StatusRunning, testNow)
+	lead.Description = "Fix the coupon rounding"
+	child := demoSub("sub-a", lead.ID, agentsdomain.StatusRunning, testNow, testNow)
+	child.Description = "Run the cart tests"
+
+	graph := buildGraphFrom([]agentsapp.Summary{lead, child})
+
+	if got := graph.Leads[0].Task; got != "Fix the coupon rounding" {
+		t.Errorf("lead task = %q", got)
+	}
+	if got := graph.Leads[0].Subagents[0].Task; got != "Run the cart tests" {
+		t.Errorf("subagent task = %q", got)
+	}
+}

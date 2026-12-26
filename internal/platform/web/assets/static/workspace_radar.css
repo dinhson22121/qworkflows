@@ -11,16 +11,16 @@
   top: 10px;
   right: 48px;
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--border);
-  border-radius: var(--ws-control-radius);
+  gap: 6px;
 }
 
 .radar-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 4px 10px;
-  border: 0;
-  border-radius: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--ws-control-radius);
   background: transparent;
   color: var(--ink-muted);
   font: inherit;
@@ -29,6 +29,7 @@
 }
 
 .radar-choice[aria-pressed="true"] {
+  border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent-ink);
 }
@@ -36,6 +37,21 @@
 .radar-choice:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
+}
+
+.radar-choice-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.radar-choice-icon circle:last-child {
+  fill: currentColor;
 }
 
 .tree-view,
@@ -62,6 +78,11 @@
   width: 100%;
   min-height: 0;
   margin: 0 auto;
+  overflow: visible;
+}
+
+.radar-canvas foreignObject {
+  overflow: visible;
 }
 
 .radar-narrow {
@@ -86,9 +107,26 @@
   }
 }
 
+.radar-glow-in {
+  stop-color: var(--accent);
+  stop-opacity: 0.12;
+}
+
+.radar-glow-out {
+  stop-color: var(--accent);
+  stop-opacity: 0;
+}
+
 .radar-ring {
   fill: none;
   stroke: var(--border);
+  stroke-opacity: 0.7;
+}
+
+.radar-spoke {
+  stroke: var(--border);
+  stroke-width: 1;
+  stroke-opacity: 0.5;
 }
 
 .radar-g0 {
@@ -108,8 +146,9 @@
 }
 
 .radar-line {
+  fill: none;
   stroke: var(--radar-group);
-  stroke-width: 2.5;
+  stroke-width: 2;
 }
 
 .radar-line.is-owner-line {
@@ -125,9 +164,26 @@
   stroke: var(--radar-group);
 }
 
+.radar-arrow path {
+  fill: var(--radar-group);
+}
+
+.radar-spark {
+  fill: var(--radar-group);
+  filter: drop-shadow(0 0 3px var(--radar-group));
+}
+
 .radar-owner {
   fill: var(--surface-2);
   stroke: var(--control-border);
+}
+
+.radar-owner-icon {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .radar-owner-name {
@@ -137,20 +193,20 @@
 }
 
 .radar-card {
+  position: relative;
   display: flex;
   box-sizing: border-box;
-  flex-direction: column;
-  justify-content: center;
+  align-items: center;
+  gap: 10px;
   width: 100%;
   height: 100%;
-  padding: 0 7px 0 5px;
+  padding: 0 10px;
   border: 1px solid var(--border-strong);
-  border-left: 4px solid var(--radar-group);
   border-radius: var(--ws-card-radius);
   background: var(--surface);
   color: var(--ink);
-  font-size: 11px;
-  line-height: 14px;
+  font-size: 12px;
+  line-height: 15px;
   overflow: hidden;
   text-decoration: none;
 }
@@ -160,90 +216,134 @@ a.radar-card:visited {
   color: var(--ink);
 }
 
-.radar-type {
-  color: var(--ink);
-}
-
 a.radar-card:hover {
   background: var(--surface-hover);
 }
 
 a.radar-card:focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -4px;
+  outline-offset: 2px;
 }
 
 a.radar-card[aria-current="true"] {
-  border: 2px solid var(--accent);
-  border-left: 4px solid var(--radar-group);
-  padding: 0 6px 0 5px;
+  border-color: var(--accent);
   background: var(--accent-soft);
+  box-shadow: 0 0 0 1px var(--accent), 0 0 16px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+a.radar-card.is-waiting:not([aria-current="true"]) {
+  border-color: var(--warn);
 }
 
 .radar-more {
-  align-items: center;
   justify-content: center;
   border-style: dashed;
   color: var(--ink-muted);
 }
 
-.radar-top {
-  display: flex;
-  align-items: center;
-  gap: 5px;
+.radar-team {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--radar-group);
 }
 
 .radar-mark {
+  display: grid;
   flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  background: var(--fam-other);
-  color: var(--fam-other-ink);
-  font-size: 10px;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 13px;
   font-weight: 700;
-  text-align: center;
 }
 
-.radar-mark-claude {
-  background: var(--fam-opus);
-  color: var(--fam-opus-ink);
+.radar-mark-opus,
+.radar-mark-fable,
+.radar-mark-mythos {
+  color: var(--fam-opus);
+}
+
+.radar-mark-sonnet {
+  color: var(--fam-sonnet);
+}
+
+.radar-mark-haiku {
+  color: var(--fam-haiku);
 }
 
 .radar-mark-gemini {
-  background: var(--fam-gemini);
-  color: var(--fam-gemini-ink);
+  color: var(--fam-gemini);
 }
 
-.radar-type,
-.radar-model,
-.radar-state,
-.radar-meta,
-.radar-tool {
-  overflow: hidden;
+.radar-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
   min-width: 0;
+}
+
+.radar-title,
+.radar-task,
+.radar-status,
+.radar-tool {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
-.radar-type {
-  font-size: 12px;
-  font-weight: 600;
+.radar-title {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 17px;
 }
 
-.radar-model,
+.radar-type,
+.radar-model {
+  color: var(--ink);
+}
+
+.radar-sep,
 .radar-meta,
-.radar-tool {
+.radar-task {
   color: var(--ink-muted);
 }
 
+.radar-task {
+  font-size: 12px;
+  line-height: 15px;
+}
+
 .radar-tool {
+  align-self: flex-start;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  color: var(--ink-muted);
   font-family: var(--mono);
   font-size: 10px;
+  line-height: 16px;
+}
+
+.radar-tool:empty {
+  display: none;
 }
 
 .radar-state::before {
   content: "● ";
+  font-size: 8px;
+  vertical-align: 2px;
 }
 
 .is-working .radar-state {
@@ -262,10 +362,69 @@ a.radar-card[aria-current="true"] {
   content: "○ ";
 }
 
-a.radar-card.is-waiting:not([aria-current="true"]) {
-  border-top-color: var(--warn);
-  border-right-color: var(--warn);
-  border-bottom-color: var(--warn);
+.radar-narrow .radar-card.is-large .radar-title {
+  display: flex;
+  flex-direction: column;
+}
+
+.radar-narrow .radar-card.is-large .radar-title .radar-sep {
+  display: none;
+}
+
+.radar-card.is-dense {
+  gap: 8px;
+  padding: 0 8px;
+}
+
+.radar-card.is-dense .radar-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  font-size: 10px;
+}
+
+.radar-card.is-dense .radar-body {
+  gap: 1px;
+}
+
+.radar-card.is-dense .radar-title {
+  display: flex;
+  flex-direction: column;
+  font-size: 12px;
+  line-height: 14px;
+}
+
+.radar-card.is-dense .radar-sep,
+.radar-card.is-dense .radar-task {
+  display: none;
+}
+
+.radar-card.is-dense .radar-model {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.radar-card.is-dense .radar-status {
+  display: flex;
+  flex-direction: column;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.radar-card.is-dense .radar-meta {
+  display: block;
+}
+
+.radar-card.is-dense:has(.radar-tool:not(:empty)) .radar-meta {
+  display: none;
+}
+
+.radar-card.is-dense .radar-tool {
+  align-self: auto;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 9px;
+  line-height: 14px;
 }
 
 @media (prefers-reduced-motion: no-preference) {

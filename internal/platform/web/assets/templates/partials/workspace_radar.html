@@ -4,8 +4,8 @@
           <h2 id="h-topo" class="ws-card-title">{{call .T "ws.graph.title"}}</h2>
           <p class="ws-card-sub ws-muted">{{call .T "ws.graph.sub"}}</p>
           <div class="radar-switch" role="group" aria-label="{{call .T "ws.radar.view"}}">
-            <button type="button" class="radar-choice" data-graph-choice="radar" aria-pressed="true">{{call .T "ws.radar.radar"}}</button>
-            <button type="button" class="radar-choice" data-graph-choice="tree" aria-pressed="false">{{call .T "ws.radar.tree"}}</button>
+            <button type="button" class="radar-choice" data-graph-choice="radar" aria-pressed="true"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"></circle><circle cx="8" cy="8" r="3.5"></circle><circle cx="8" cy="8" r="0.8"></circle></svg>{{call .T "ws.radar.radar"}}</button>
+            <button type="button" class="radar-choice" data-graph-choice="tree" aria-pressed="false"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="3" r="1.8"></circle><circle cx="3.5" cy="13" r="1.8"></circle><circle cx="12.5" cy="13" r="1.8"></circle><path d="M8 4.8V8M8 8L3.5 11.2M8 8l4.5 3.2"></path></svg>{{call .T "ws.radar.tree"}}</button>
           </div>
           {{template "ws-enlarge" (call $.T "ws.enlarge")}}
         </header>
@@ -59,25 +59,46 @@
 {{end}}
 
 {{define "radar-canvas"}}
-          <svg class="radar-canvas {{.Class}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="{{.Label}}" focusable="false">
+          <svg class="radar-canvas {{.Class}} {{.Density}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="{{.Label}}" focusable="false">
+            <defs>
+              <radialGradient id="{{.Glow}}">
+                <stop class="radar-glow-in" offset="0"></stop>
+                <stop class="radar-glow-out" offset="1"></stop>
+              </radialGradient>
+              {{range .Markers}}
+              <marker id="{{.ID}}" class="{{.Class}}" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="9" markerHeight="9" markerUnits="userSpaceOnUse" orient="auto">
+                <path d="M0,0 L10,5 L0,10 z"></path>
+              </marker>
+              {{end}}
+            </defs>
             <g aria-hidden="true">
+              <circle class="radar-glow" cx="{{.OwnerX}}" cy="{{.OwnerY}}" r="{{.GlowR}}" fill="url(#{{.Glow}})"></circle>
               {{$x := .OwnerX}}{{$y := .OwnerY}}
               {{range .Rings}}<circle class="radar-ring" cx="{{$x}}" cy="{{$y}}" r="{{.}}"></circle>{{end}}
-              {{range .Lines}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"></line>{{end}}
+              {{range .Spokes}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"></line>{{end}}
+              {{range .Lines}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" marker-end="url(#{{.Marker}})"></line>{{end}}
+              {{range .Sparks}}<circle class="radar-spark{{.Group}}" cx="{{.X}}" cy="{{.Y}}" r="3.5"></circle>{{end}}
               <circle class="radar-owner" cx="{{.OwnerX}}" cy="{{.OwnerY}}" r="{{.OwnerR}}"></circle>
+              <svg class="radar-owner-icon" x="{{.OwnerIconX}}" y="{{.OwnerIconY}}" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <circle cx="12" cy="8" r="4"></circle>
+                <path d="M4 21a8 8 0 0 1 16 0"></path>
+              </svg>
               <text class="radar-owner-name" x="{{.OwnerX}}" y="{{.OwnerTextY}}" text-anchor="middle">{{.Owner}}</text>
             </g>
             {{range .Cards}}
             <foreignObject id="{{.Key}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}">
               {{if .More}}
-              <span class="radar-card radar-more{{.Group}}">{{.More}}</span>
-              {{else}}{{$group := .Group}}{{with .Agent}}
-              <a class="radar-card is-{{.Tone}}{{$group}}" data-search="{{.Search}}" data-tone="{{.Filter}}" data-family="{{.Family}}" data-agent-id="{{.ID}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}} title="{{.Type}} · {{.Model}} · {{.State}} · {{.Tokens}}{{with .Tool}} · {{.}}{{end}}">
-                <span class="radar-top"><span class="radar-mark radar-mark-{{.Provider}}" aria-hidden="true">{{.Mark}}</span><span class="radar-type">{{.Type}}</span></span>
-                <span class="radar-model">{{.Model}}</span>
-                <span class="radar-state">{{.State}}</span>
-                <span class="radar-meta">{{.Tokens}}</span>
-                <span class="radar-tool">{{.Tool}}</span>
+              <span class="radar-card radar-more{{.Group}} {{.Density}}">{{.More}}</span>
+              {{else}}{{$group := .Group}}{{$density := .Density}}{{with .Agent}}
+              <a class="radar-card is-{{.Tone}}{{$group}} {{$density}}" data-search="{{.Search}}" data-tone="{{.Filter}}" data-family="{{.Family}}" data-agent-id="{{.ID}}" href="{{.Href}}"{{if .Selected}} aria-current="true"{{end}} title="{{.Type}} · {{.Model}} · {{.State}} · {{.Tokens}}{{with .Tool}} · {{.}}{{end}}">
+                <span class="radar-mark radar-mark-{{.Family}}" aria-hidden="true">{{.Mark}}</span>
+                <span class="radar-body">
+                  <span class="radar-title"><span class="radar-type">{{.Type}}</span><span class="radar-sep"> · </span><span class="radar-model">{{.Model}}</span></span>
+                  <span class="radar-task">{{.Task}}</span>
+                  <span class="radar-status"><span class="radar-state">{{.State}}</span><span class="radar-sep"> · </span><span class="radar-meta">{{.Tokens}}</span></span>
+                  <span class="radar-tool">{{.Tool}}</span>
+                </span>
+                <span class="radar-team" aria-hidden="true"></span>
               </a>
               {{end}}{{end}}
             </foreignObject>

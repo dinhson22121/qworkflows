@@ -17,12 +17,12 @@
           <span class="ws-pulse" aria-hidden="true"></span>
           <span id="live-indicator" class="ws-live-text">{{call .T "ws.live"}}</span>
         </span>
-        <div class="ws-tokens-block">
-          <span class="ws-tokens-label">{{.Head.TokensLabel}}</span>
-          <span class="ws-tokens-value" title="{{.Head.TokensTitle}}">{{.Head.TokensValue}}{{if .Head.TokensNote}} <span class="ws-tokens-note">{{.Head.TokensNote}}</span>{{end}}</span>
-          <span class="ws-tokens-active">{{.Head.ActiveLabel}}</span>
-          {{range .Head.Limits}}<span class="ws-tokens-active">{{.}}</span>{{end}}
-        </div>
+        <span class="ws-head-stats" title="{{.Head.TokensTitle}}{{if .Head.TokensNote}} {{.Head.TokensNote}}{{end}}">
+          <span>{{.Head.ActiveLabel}}</span>
+          <span class="ws-head-sep" aria-hidden="true">·</span>
+          <span>{{call .T "ws.agent.tokens" .Head.TokensValue}}</span>
+          {{range .Head.Limits}}<span class="ws-head-sep" aria-hidden="true">·</span><span>{{.}}</span>{{end}}
+        </span>
       </div>
       <div class="ws-filter">
         <button id="ws-filter-toggle" type="button" class="ws-btn" aria-expanded="false" aria-controls="ws-filter-menu"><svg class="ws-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg>{{call .T "ws.filter.button"}}<span id="ws-filter-badge" class="ws-filter-badge" hidden></span></button>

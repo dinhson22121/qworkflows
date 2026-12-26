@@ -22,13 +22,12 @@
         {{$.Footer}}
         <div class="chat-compose-wrap">
           <div class="chat-compose">
-            <span class="chat-prompt" aria-hidden="true">&gt;</span>
             <label class="chat-sr-only" for="chat-input">{{call $.T "chat.compose.label"}}</label>
             <textarea id="chat-input" class="chat-input" rows="1" maxlength="{{$.MaxLength}}" placeholder="{{call $.T "chat.compose.placeholder" .ModelLabel}}"></textarea>
-            <button id="chat-send" type="button" class="chat-btn-send">{{call $.T "chat.compose.send"}}</button>
+            <span class="chat-model-chip">{{.ModelLabel}}</span>
+            <button id="chat-send" type="button" class="chat-btn-send" aria-label="{{call $.T "chat.compose.send"}}" title="{{call $.T "chat.compose.send"}}"><svg class="chat-send-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
           </div>
           <div class="chat-hint">
-            <span class="chat-model-text">{{.ModelLabel}}</span>
             <span>{{call $.T "chat.compose.hint"}}</span>
             <span>{{call $.T "chat.compose.newline"}}</span>
           </div>
