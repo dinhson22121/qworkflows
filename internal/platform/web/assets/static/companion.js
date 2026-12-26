@@ -175,9 +175,7 @@
       paused = next;
       storage.setItem(PAUSED_KEY, paused ? '1' : '0');
       render();
-      if (typeof env.CustomEvent === 'function') {
-        card.dispatchEvent?.(new env.CustomEvent(PAUSED_EVENT, { detail: { paused } }));
-      }
+      card.dispatchEvent?.(new root.CustomEvent(PAUSED_EVENT, { detail: { paused } }));
     };
     render();
     toggle?.addEventListener('click', () => setPaused(!paused));

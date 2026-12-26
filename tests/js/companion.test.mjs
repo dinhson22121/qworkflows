@@ -261,3 +261,17 @@ describe('companion with her own character', () => {
     assert.equal(mounts.length, 1);
   });
 });
+
+describe('companion pause event', () => {
+  test('tells the card when the figure is paused, with only what the page hands over', () => {
+    const viewer = fakeViewer();
+    const { element } = card();
+    const events = [];
+    element.dispatchEvent = (event) => events.push([event.type, event.detail.paused]);
+    companion.mountCard({ QWCompanion3D: viewer }, element);
+
+    viewer.mounts[0].onPausedChange(true);
+
+    assert.deepEqual(events, [['qw:companion-paused', true]]);
+  });
+});
