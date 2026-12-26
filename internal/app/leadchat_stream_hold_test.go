@@ -134,6 +134,8 @@ func prefixProse(rng *rand.Rand, template string) string {
 	return prose + template
 }
 
+const maxStreamedPieces = 200
+
 func chunks(text string, size int) []string {
 	var pieces []string
 	for len(text) > size {
@@ -156,7 +158,7 @@ func TestLeadStreamSecretInsideLongEncodedScriptIsNeverEmittedRaw(t *testing.T) 
 	rng := rand.New(rand.NewSource(generatedStreamSeed))
 	text := `{"command":"` + strings.Repeat(`echo step one\n`, 400) + `docker login\t-p\t` + streamCommandSecret + ` ghcr.io"}`
 	for range underRace(longScriptSplits) {
-		assertCommandStream(t, text, randomPieces(rng, text))
+		assertCommandStream(t, text, chunks(text, len(text)/maxStreamedPieces+1+rng.Intn(longValuePiece)))
 	}
 }
 

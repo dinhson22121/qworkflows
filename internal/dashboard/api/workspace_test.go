@@ -14,6 +14,7 @@ import (
 	"time"
 
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
+	agentsdomain "github.com/dinhson22121/qworkflows/internal/agents/domain"
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -105,7 +106,7 @@ func TestWorkspaceRendersEnglishFromAcceptLanguage(t *testing.T) {
 	handler := newWorkspaceTestHandler(t, &fakeWorkspace{ws: richWorkspace()})
 	body := get(t, handler, "/workspace", map[string]string{"Accept-Language": "en"}).Body.String()
 
-	if !strings.Contains(body, "Open several") || !strings.Contains(body, "Tokens today:") {
+	if !strings.Contains(body, `aria-label="Open several"`) || !strings.Contains(body, "active") || !strings.Contains(body, "tokens") {
 		t.Error("english labels missing")
 	}
 }
@@ -229,10 +230,39 @@ func TestWorkspacePanelGetsTheChoiceAndTheLastConsoleLine(t *testing.T) {
 	if panel.got != (PanelRequest{Lead: "lead-9", Fallback: "lead-1"}) {
 		t.Errorf("panel asked with %+v", panel.got)
 	}
-	for _, want := range []string{`data-address="/workspace?lead=lead-9"`, `href="/chat?lead=lead-9"`, `id="the-chat"`, `id="ws-panel-last"`, "Expand console"} {
+	for _, want := range []string{`data-address="/workspace?lead=lead-9"`, `href="/chat?lead=lead-9"`, `id="the-chat"`, `id="ws-panel-last"`, `id="ws-panel-delegated"`, `id="ws-panel-running"`, "Expand console ↗"} {
 		if !strings.Contains(body, want) {
 			t.Errorf("body missing %s", want)
 		}
+	}
+}
+
+func TestPanelShowsAtMostTwoNewestRunningDelegatedSubagentsInChat(t *testing.T) {
+	ws := richWorkspace()
+	ws.TerminalID = "lead-1"
+	ws.Recent = []agentsapp.Summary{
+		{ID: "lead-1", Kind: agentsapp.KindLead, Status: agentsapp.StatusRunning, FirstSeen: testNow, LastActivity: testNow},
+		{ID: "sub-new-1", ParentID: "lead-1", Kind: agentsapp.KindSubagent, AgentType: "general", Model: "claude-sonnet-4-5", ModelFamily: "sonnet", Tokens: agentsdomain.TokenUsage{Input: 12000}, Status: agentsapp.StatusRunning, FirstSeen: testNow, LastActivity: testNow},
+		{ID: "sub-new-2", ParentID: "lead-1", Kind: agentsapp.KindSubagent, AgentType: "Explore", Model: "claude-haiku-4-5", ModelFamily: "haiku", Tokens: agentsdomain.TokenUsage{Input: 8000}, Status: agentsapp.StatusRunning, FirstSeen: testNow.Add(-time.Minute), LastActivity: testNow.Add(-time.Minute)},
+		{ID: "sub-old-3", ParentID: "lead-1", Kind: agentsapp.KindSubagent, AgentType: "Plan", Model: "claude-opus-4-5", ModelFamily: "opus", Tokens: agentsdomain.TokenUsage{Input: 5000}, Status: agentsapp.StatusRunning, FirstSeen: testNow.Add(-2 * time.Minute), LastActivity: testNow.Add(-2 * time.Minute)},
+		{ID: "sub-done", ParentID: "lead-1", Kind: agentsapp.KindSubagent, AgentType: "tdd-guide", Model: "claude-sonnet-4-5", ModelFamily: "sonnet", Tokens: agentsdomain.TokenUsage{Input: 4000}, Status: agentsapp.StatusFinished, FirstSeen: testNow, LastActivity: testNow},
+	}
+	panel := &fakePanel{result: PanelResult{Mode: panelModeAgent, Title: "Lead · Opus", AgentID: "lead-1", Body: func(footer template.HTML) template.HTML { return `<div id="the-chat">` + footer + `</div>` }}}
+	mux := http.NewServeMux()
+	RegisterWorkspace(mux, WorkspaceDeps{Workspace: &fakeWorkspace{ws: ws}, Panel: panel, Renderer: mustRenderer(t), Bundle: mustBundle(t), Now: func() time.Time { return testNow }})
+
+	body := get(t, mux, "/workspace?agent=lead-1", englishHeaders).Body.String()
+
+	if got := strings.Count(body, `class="ws-del-row"`); got != 2 {
+		t.Fatalf("delegated rows = %d, want 2", got)
+	}
+	for _, want := range []string{"sub-new-1", "sub-new-2", "Delegated to", "Inspect console", "ws-chip-dot", "ws-tab-dot"} {
+		if !strings.Contains(body, want) {
+			t.Errorf("body missing %q", want)
+		}
+	}
+	if strings.Contains(body, `href="/workspace?agent=sub-old-3">Inspect console`) || strings.Contains(body, `href="/workspace?agent=sub-done">Inspect console`) {
+		t.Error("third or finished subagent must not appear in the chat delegated strip")
 	}
 }
 

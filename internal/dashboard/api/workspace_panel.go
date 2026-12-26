@@ -12,14 +12,18 @@ import (
 )
 
 const (
-	panelModeLead      = "lead"
-	panelModeAgent     = "agent"
-	panelModeNew       = "new"
-	panelModeEmpty     = "empty"
-	fragmentLastLine   = "ws-last-line"
-	keyPanelReadOnly   = "ws.panel.read_only"
-	keyPanelNewTitle   = "chat.new.heading"
-	keyPanelEmptyTitle = "ws.panel.none"
+	panelModeLead          = "lead"
+	panelModeAgent         = "agent"
+	panelModeNew           = "new"
+	panelModeEmpty         = "empty"
+	fragmentLastLine       = "ws-last-line"
+	keyPanelReadOnly       = "ws.panel.read_only"
+	keyPanelNewTitle       = "chat.new.heading"
+	keyPanelEmptyTitle     = "ws.panel.none"
+	keyPanelExpandConsole  = "ws.panel.expand_console"
+	keyPanelDelegatedTo    = "ws.panel.delegated_to"
+	keyPanelInspectConsole = "ws.panel.inspect_console"
+	maxChatDelegated       = 2
 )
 
 type PanelRequest struct {
@@ -48,6 +52,7 @@ type panelView struct {
 	Address   string
 	AgentID   string
 	OpenHref  string
+	Running   bool
 	Status    activityView
 	Tone      string
 	Tools     template.HTML
@@ -60,9 +65,13 @@ type panelView struct {
 }
 
 type delegatedView struct {
-	Href string
-	Type string
-	Text string
+	Href    string
+	Type    string
+	Model   string
+	Family  string
+	Tokens  string
+	Text    string
+	Running bool
 }
 
 func panelViews(page web.Page, renderer *web.Renderer, panel PanelResult, focus application.Focus, chat ChatPanelResult, now time.Time) panelView {
@@ -72,6 +81,7 @@ func panelViews(page web.Page, renderer *web.Renderer, panel PanelResult, focus 
 		Address:   panelAddress(panel),
 		AgentID:   panel.AgentID,
 		OpenHref:  openSeveralHref(panel),
+		Running:   focus.Found && focus.Running,
 		Tools:     panel.Tools,
 		Count:     len(focus.Feed),
 		Feed:      feedViews(page, focus.Feed, now),
@@ -88,22 +98,45 @@ func panelViews(page web.Page, renderer *web.Renderer, panel PanelResult, focus 
 	if len(view.Console) > 0 {
 		view.LastLine = view.Console[len(view.Console)-1].Text
 	}
-	view.Body = panelBody(renderer, page, panel, view.LastLine)
+	view.Body = panelBody(renderer, page, panel, runningDelegated(view.Delegated), view.LastLine)
 	return view
 }
 
-func panelBody(renderer *web.Renderer, page web.Page, panel PanelResult, lastLine string) template.HTML {
+func panelBody(renderer *web.Renderer, page web.Page, panel PanelResult, delegated []delegatedView, lastLine string) template.HTML {
 	if panel.Body == nil {
 		return ""
 	}
 	footer, err := renderer.RenderFragment(fragmentLastLine, struct {
-		Text   string
-		Expand string
-	}{lastLine, page.T("ws.panel.expand_console")})
+		Delegated       []delegatedView
+		DelegatedPrefix string
+		Inspect         string
+		Text            string
+		Expand          string
+	}{
+		Delegated:       delegated,
+		DelegatedPrefix: page.T(keyPanelDelegatedTo),
+		Inspect:         page.T(keyPanelInspectConsole),
+		Text:            lastLine,
+		Expand:          page.T(keyPanelExpandConsole),
+	})
 	if err != nil {
 		log.Printf("workspace last line: %v", err)
 	}
 	return panel.Body(footer)
+}
+
+func runningDelegated(work []delegatedView) []delegatedView {
+	out := make([]delegatedView, 0, min(len(work), maxChatDelegated))
+	for _, item := range work {
+		if !item.Running {
+			continue
+		}
+		out = append(out, item)
+		if len(out) == maxChatDelegated {
+			break
+		}
+	}
+	return out
 }
 
 func panelAddress(panel PanelResult) string {
@@ -131,7 +164,15 @@ func openSeveralHref(panel PanelResult) string {
 func delegatedViews(page web.Page, work []application.DelegatedWork) []delegatedView {
 	views := make([]delegatedView, 0, len(work))
 	for _, item := range work {
-		views = append(views, delegatedView{Href: agentSelectHref(item.ID), Type: typeLabel(page, item.Type), Text: item.Text})
+		views = append(views, delegatedView{
+			Href:    agentSelectHref(item.ID),
+			Type:    typeLabel(page, item.Type),
+			Model:   agentModelLabel(page, item.Model, item.Family),
+			Family:  item.Family,
+			Tokens:  page.T(wsKeyAgentTokens, page.Compact(item.Tokens)),
+			Text:    item.Text,
+			Running: item.Running,
+		})
 	}
 	return views
 }

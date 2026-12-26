@@ -28,6 +28,8 @@
   position: relative;
   z-index: 5;
   align-items: center;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 .ws-head-title {
@@ -50,30 +52,18 @@
   gap: 10px;
 }
 
-.ws-tokens-block {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--ws-card-radius);
-  background: var(--surface);
-  font-size: 12px;
+.ws-head-stats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink-muted);
+  font-size: 13px;
   line-height: 1.35;
 }
 
-.ws-tokens-label,
-.ws-tokens-active {
-  color: var(--ink-muted);
-}
-
-.ws-tokens-value {
-  font-weight: 600;
-}
-
-.ws-tokens-note {
-  font-weight: 400;
-  color: var(--ink-muted);
+.ws-head-sep {
+  opacity: 0.6;
 }
 
 .ws-btn {
@@ -265,13 +255,13 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 10px;
-  background: var(--surface);
-  border: 1px solid var(--border);
+  padding: 4px 10px;
+  background: var(--ok-bg);
+  border: 1px solid transparent;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
-  color: var(--ink-muted);
+  color: var(--ok-strong);
 }
 
 .ws-pulse {
@@ -388,15 +378,24 @@
 }
 
 .ws-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   flex: none;
-  min-width: 96px;
-  padding: 2px 9px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 12px;
   font-weight: 500;
   line-height: 16px;
-  text-align: center;
   white-space: nowrap;
+}
+
+.ws-chip-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
 }
 
 .ws-chip-working {
@@ -610,6 +609,8 @@
 
 .ws-panel {
   height: 660px;
+  container-type: inline-size;
+  container-name: ws-panel;
 }
 
 @media (min-width: 1100px) {
@@ -655,11 +656,20 @@
 }
 
 .ws-chat-head {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 12px 0 16px;
+}
+
+.ws-chat-ident {
+  display: flex;
   align-items: center;
   gap: 8px;
-  padding-bottom: 0;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .ws-chat-head .ws-card-title {
@@ -668,38 +678,126 @@
   white-space: nowrap;
 }
 
-.ws-open-several {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
+a.ws-icon-btn,
+.ws-icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--ws-control-radius);
+  background: transparent;
+  color: var(--ink-muted);
   text-decoration: none;
+  cursor: pointer;
+}
+
+a.ws-icon-btn:hover,
+.ws-icon-btn:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.ws-icon-btn svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .ws-chat-tools {
-  display: flex;
-  flex-wrap: wrap;
+  display: inline-flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 4px;
+  flex: none;
+  margin-left: auto;
 }
 
 .ws-tabs {
   display: flex;
-  grid-column: 1 / -1;
+  align-items: stretch;
+  flex: 1 0 100%;
+  order: 3;
   gap: 4px;
 }
 
 .ws-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 40px;
-  padding: 0 12px;
+  padding: 0 10px;
+  margin-bottom: -1px;
   border-radius: 0;
   border-bottom: 2px solid transparent;
+  white-space: nowrap;
 }
 
 .ws-tab[aria-selected="true"] {
   border-bottom-color: var(--accent);
   color: var(--ink);
   font-weight: 600;
+}
+
+.ws-tab-dot-wrap:empty {
+  display: none;
+}
+
+.ws-tab-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--ok-strong);
+}
+
+.ws-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--ink-muted);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+@container ws-panel (min-width: 560px) {
+  .ws-chat-head {
+    flex-wrap: nowrap;
+    min-height: 52px;
+    padding: 0 10px 0 16px;
+    gap: 8px;
+  }
+
+  .ws-chat-ident {
+    min-width: 72px;
+  }
+
+  .ws-tabs {
+    flex: none;
+    order: 0;
+    align-self: stretch;
+    margin-left: auto;
+    gap: 2px;
+  }
+
+  .ws-tab {
+    min-height: 52px;
+  }
+
+  .ws-chat-tools {
+    margin-left: 2px;
+  }
 }
 
 .ws-panes {
@@ -741,7 +839,12 @@
 }
 
 .ws-pane .chat-readonly {
-  padding: 8px 12px;
+  padding: 6px 16px 12px;
+}
+
+.ws-pane .chat-compose-wrap {
+  max-width: none;
+  padding: 6px 16px 10px;
 }
 
 .ws-pane .chat-root {
@@ -749,12 +852,58 @@
   min-height: 0;
 }
 
+.ws-chat-delegated {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 16px 2px;
+}
+
+.ws-chat-delegated:empty {
+  display: none;
+}
+
+.ws-del-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+
+.ws-del-arrow,
+.ws-del-sep {
+  opacity: 0.7;
+}
+
+.ws-del-who {
+  color: var(--accent-ink);
+  font-weight: 500;
+}
+
+.ws-del-link {
+  color: var(--accent-ink);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.ws-del-link:hover {
+  text-decoration: underline;
+}
+
 .ws-last {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--border);
+  margin: 8px 16px 6px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   background: var(--surface-2);
   font-size: 12px;
 }
@@ -765,11 +914,15 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--ink-muted);
 }
 
 .ws-expand {
   flex: none;
+  padding: 2px 4px;
   color: var(--accent-ink);
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 @media (max-width: 700px) {
@@ -784,22 +937,12 @@
     min-height: 480px;
   }
 
-  .ws-chat-head {
-    display: contents;
-  }
-
-  .ws-chat-head > * {
-    margin: 0 12px;
-  }
-
-  .ws-chat-head > .ws-enlarge {
+  .ws-chat-head > .ws-enlarge,
+  .ws-chat-tools > .ws-enlarge {
     display: none;
   }
+}
 
-  .ws-tabs {
-    order: 3;
-    justify-content: space-around;
-    margin: 0;
-    border-top: 1px solid var(--border);
-  }
+.ws-last:has(#ws-panel-last:empty) {
+  display: none;
 }

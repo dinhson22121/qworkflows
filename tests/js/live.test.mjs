@@ -156,6 +156,24 @@ describe('syncRegions', () => {
     assert.equal(live.syncRegions(current, createDocument()), false);
     assert.equal(current.getElementById('ws-head-live').textContent, 'kept');
   });
+
+  test('syncs ws-panel-delegated and ws-panel-running without touching chat input', () => {
+    const current = docWithRegions({
+      'ws-panel-delegated': ['old'],
+      'ws-panel-running': [''],
+      'chat-input': ['draft'],
+    });
+    const next = docWithRegions({
+      'ws-panel-delegated': ['new'],
+      'ws-panel-running': ['dot'],
+      'chat-input': ['wiped'],
+    });
+
+    assert.equal(live.syncRegions(current, next), true);
+    assert.equal(current.getElementById('ws-panel-delegated').textContent, 'new');
+    assert.equal(current.getElementById('ws-panel-running').textContent, 'dot');
+    assert.equal(current.getElementById('chat-input').textContent, 'draft');
+  });
 });
 
 describe('syncIndicator', () => {
