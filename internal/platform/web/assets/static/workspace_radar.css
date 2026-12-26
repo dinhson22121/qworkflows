@@ -362,6 +362,21 @@ a.radar-card.is-waiting:not([aria-current="true"]) {
   content: "○ ";
 }
 
+.radar-type,
+.radar-model,
+.radar-state {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.radar-type {
+  padding-right: 10px;
+}
+
+.is-large .radar-type {
+  padding-right: 0;
+}
+
 .radar-narrow .radar-card.is-large .radar-title {
   display: flex;
   flex-direction: column;

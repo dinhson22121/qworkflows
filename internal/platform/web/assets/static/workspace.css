@@ -946,3 +946,35 @@ a.ws-icon-btn:hover,
 .ws-last:has(#ws-panel-last:empty) {
   display: none;
 }
+
+.chat-stop-icon {
+  display: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
+}
+
+@container ws-panel (min-width: 560px) and (max-width: 760px) {
+  .ws-chat-tools #chat-stop {
+    display: inline-grid;
+    place-items: center;
+    width: 32px;
+    padding: 0;
+  }
+
+  .ws-chat-tools .chat-stop-icon {
+    display: block;
+  }
+
+  .ws-chat-tools .chat-stop-label {
+    display: none;
+  }
+
+  .ws-chat-head:has(#chat-stop) {
+    gap: 4px;
+  }
+
+  .ws-chat-head:has(#chat-stop) .ws-tab {
+    padding: 0 7px;
+  }
+}

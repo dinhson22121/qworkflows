@@ -47,5 +47,5 @@
 {{end}}
 {{define "chat-lead-tools"}}
 <span id="chat-state" class="chat-state" data-state="{{.Conversation.State}}">{{.Conversation.StateLabel}}</span>
-<button id="chat-stop" type="button" class="chat-btn-ghost">{{call .T "chat.stop"}}</button>
+<button id="chat-stop" type="button" class="chat-btn-ghost" aria-label="{{call .T "chat.stop"}}" title="{{call .T "chat.stop"}}"><svg class="chat-stop-icon" viewBox="0 0 16 16" aria-hidden="true"><rect x="4" y="4" width="8" height="8" rx="1.5"/></svg><span class="chat-stop-label">{{call .T "chat.stop"}}</span></button>
 {{end}}
