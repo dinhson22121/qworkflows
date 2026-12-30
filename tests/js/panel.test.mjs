@@ -125,3 +125,10 @@ test('the graph marks the agent the panel shows, also after a refresh', () => {
 
   assert.equal(h.links[0].own['aria-current'], 'true');
 });
+
+test('a new lead opens on the chat tab whatever tab was used last', () => {
+  const h = page({ search: '?new=1', stored: { qw_ws_tab: 'console' } });
+
+  assert.equal(h.attributes['data-tab'], 'chat');
+  assert.equal(h.sessionStorage.getItem('qw_ws_tab'), 'chat');
+});
