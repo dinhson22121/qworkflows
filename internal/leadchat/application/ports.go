@@ -32,14 +32,15 @@ const (
 )
 
 type ProcessEvent struct {
-	Kind      ProcessEventKind
-	Text      string
-	ToolName  string
-	ToolUseID string
-	RequestID string
-	Input     map[string]any
-	IsError   bool
-	SessionID string
+	Kind         ProcessEventKind
+	Text         string
+	ToolName     string
+	ToolUseID    string
+	RequestID    string
+	Input        map[string]any
+	IsError      bool
+	SessionID    string
+	FromSubagent bool
 }
 
 type StartSpec struct {

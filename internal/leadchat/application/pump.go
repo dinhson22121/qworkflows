@@ -27,6 +27,10 @@ func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
 }
 
 func (s *Sessions) handle(sess *session, ev ProcessEvent) {
+	if ev.FromSubagent {
+		s.handleSubagent(sess, ev)
+		return
+	}
 	if ev.Kind != ProcTextDelta {
 		s.flushHeld(sess)
 	}
@@ -61,6 +65,12 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	}
 }
 
+func (s *Sessions) handleSubagent(sess *session, ev ProcessEvent) {
+	if ev.Kind == ProcToolResult {
+		s.settleApproval(sess, ev)
+	}
+}
+
 func (sess *session) becomeReady(cliSessionID string) bool {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
@@ -82,6 +92,10 @@ func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
 		Text:      domain.Truncate(s.redacted(ev.Text), toolResultRunes),
 		IsError:   ev.IsError,
 	})
+	s.settleApproval(sess, ev)
+}
+
+func (s *Sessions) settleApproval(sess *session, ev ProcessEvent) {
 	entry, approved := sess.takeApproval(ev.ToolUseID)
 	if !approved {
 		return
