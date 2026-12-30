@@ -4,6 +4,7 @@
   const REFRESHED_EVENT = 'qw:refreshed';
   const ROW_SELECTOR = 'a[data-search]';
   const PANEL_ID = 'ws-panel';
+  const NEW_LEAD_PARAM = 'new';
   const TAB_KEY = 'qw_ws_tab';
   const TABS = Object.freeze(['chat', 'console', 'activity']);
   const ADDRESS_PARAMS = Object.freeze(['lead', 'agent', 'new']);
@@ -134,6 +135,7 @@
   function bindPanel(env, doc) {
     keepAddress(env, doc);
     bindSelection(doc);
+    if (new URLSearchParams(env.location?.search ?? '').has(NEW_LEAD_PARAM)) store(env, 'sessionStorage', TAB_KEY, TABS[0]);
     bindChoice(env, { doc, hostId: PANEL_ID, attribute: 'tab', choices: TABS, area: 'sessionStorage', key: TAB_KEY, pressed: 'aria-selected' });
   }
 

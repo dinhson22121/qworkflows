@@ -34,6 +34,7 @@ type wireLine struct {
 	SessionID string          `json:"session_id"`
 	IsError   bool            `json:"is_error"`
 	RequestID string          `json:"request_id"`
+	ParentID  string          `json:"parent_tool_use_id"`
 	Event     json.RawMessage `json:"event"`
 	Message   json.RawMessage `json:"message"`
 	Request   json.RawMessage `json:"request"`
@@ -80,9 +81,9 @@ func parseLine(line []byte, seen *dedupeWindow) []application.ProcessEvent {
 	case lineSystem:
 		return single(parseSystem(w))
 	case lineStreamEvent:
-		return single(parseStreamEvent(w.Event))
+		return markSubagent(single(parseStreamEvent(w.Event)), w.ParentID)
 	case lineAssistant, lineUser:
-		return parseMessage(w.Type, w.Message, seen)
+		return markSubagent(parseMessage(w.Type, w.Message, seen), w.ParentID)
 	case lineControl:
 		return single(parseControl(w))
 	case lineControlResp:
@@ -92,6 +93,16 @@ func parseLine(line []byte, seen *dedupeWindow) []application.ProcessEvent {
 	default:
 		return nil
 	}
+}
+
+func markSubagent(events []application.ProcessEvent, parentID string) []application.ProcessEvent {
+	if parentID == "" {
+		return events
+	}
+	for i := range events {
+		events[i].FromSubagent = true
+	}
+	return events
 }
 
 func single(ev application.ProcessEvent, ok bool) []application.ProcessEvent {

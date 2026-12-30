@@ -193,11 +193,11 @@
 }
 
 .radar-card {
-  position: relative;
+  --radar-gap: 10px;
   display: flex;
   box-sizing: border-box;
   align-items: center;
-  gap: 10px;
+  gap: var(--radar-gap);
   width: 100%;
   height: 100%;
   padding: 0 10px;
@@ -242,9 +242,9 @@ a.radar-card.is-waiting:not([aria-current="true"]) {
 }
 
 .radar-team {
-  position: absolute;
-  top: 8px;
-  right: 8px;
+  flex: none;
+  align-self: flex-start;
+  margin: 8px 0 0 calc(-6px - var(--radar-gap));
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -387,7 +387,7 @@ a.radar-card.is-waiting:not([aria-current="true"]) {
 }
 
 .radar-card.is-dense {
-  gap: 8px;
+  --radar-gap: 8px;
   padding: 0 8px;
 }
 

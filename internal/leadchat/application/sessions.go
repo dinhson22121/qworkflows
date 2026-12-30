@@ -109,6 +109,17 @@ func (s *Sessions) ManagedCLISessionIDs() map[string]bool {
 	return ids
 }
 
+func (s *Sessions) StoppedCLISessionIDs() map[string]time.Time {
+	stopped := map[string]time.Time{}
+	for _, sess := range s.snapshot() {
+		info := sess.info()
+		if info.State == domain.StateStopped && info.CLISessionID != "" {
+			stopped[info.CLISessionID] = sess.stoppedTime()
+		}
+	}
+	return stopped
+}
+
 func (s *Sessions) redacted(text string) string {
 	if s.redact == nil {
 		return text

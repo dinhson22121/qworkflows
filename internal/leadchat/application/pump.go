@@ -27,6 +27,13 @@ func (s *Sessions) pump(sess *session, events <-chan ProcessEvent) {
 }
 
 func (s *Sessions) handle(sess *session, ev ProcessEvent) {
+	if ev.FromSubagent {
+		s.handleSubagent(sess, ev)
+		return
+	}
+	if startsLeadTurn(ev.Kind) && sess.startLeadTurn() {
+		s.notifyListChanged()
+	}
 	if ev.Kind != ProcTextDelta {
 		s.flushHeld(sess)
 	}
@@ -61,6 +68,12 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 	}
 }
 
+func (s *Sessions) handleSubagent(sess *session, ev ProcessEvent) {
+	if ev.Kind == ProcToolResult {
+		s.settleApproval(sess, ev)
+	}
+}
+
 func (sess *session) becomeReady(cliSessionID string) bool {
 	sess.mu.Lock()
 	defer sess.mu.Unlock()
@@ -82,6 +95,10 @@ func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
 		Text:      domain.Truncate(s.redacted(ev.Text), toolResultRunes),
 		IsError:   ev.IsError,
 	})
+	s.settleApproval(sess, ev)
+}
+
+func (s *Sessions) settleApproval(sess *session, ev ProcessEvent) {
 	entry, approved := sess.takeApproval(ev.ToolUseID)
 	if !approved {
 		return
@@ -91,6 +108,21 @@ func (s *Sessions) handleToolResult(sess *session, ev ProcessEvent) {
 		entry.Result = resultError
 	}
 	s.appendAudit(sess, entry)
+}
+
+func startsLeadTurn(kind ProcessEventKind) bool {
+	return kind == ProcTextDelta || kind == ProcAssistantText || kind == ProcToolUse
+}
+
+func (sess *session) startLeadTurn() bool {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.state != domain.StateIdle || sess.turnActive {
+		return false
+	}
+	sess.turnActive = true
+	updateStateLocked(sess, domain.StateBusy)
+	return true
 }
 
 func (sess *session) handleTurnEnd() bool {

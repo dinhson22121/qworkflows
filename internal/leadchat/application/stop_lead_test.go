@@ -4,6 +4,7 @@ import (
 	"errors"
 	"runtime"
 	"testing"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/leadchat/domain"
 )
@@ -105,5 +106,21 @@ func TestManagedCLISessionIDsListsEverySessionWithAnID(t *testing.T) {
 
 	if len(ids) != 1 || !ids["cli-1"] {
 		t.Fatalf("ManagedCLISessionIDs = %v", ids)
+	}
+}
+
+func TestStoppedCLISessionIDsListsStoppedLeadsWithStopTime(t *testing.T) {
+	clock := newManualClock()
+	h := newHarnessWith(t, nil, clock.Now)
+	info, _ := h.startAndInit()
+	clock.Advance(time.Minute)
+	if err := (StopLead{Sessions: h.sessions}).Execute(testUser, info.ID); err != nil {
+		t.Fatalf("StopLead: %v", err)
+	}
+
+	stopped := h.sessions.StoppedCLISessionIDs()
+
+	if len(stopped) != 1 || !stopped["cli-1"].Equal(clock.Now()) {
+		t.Fatalf("StoppedCLISessionIDs = %v, want only cli-1 at the stop time", stopped)
 	}
 }

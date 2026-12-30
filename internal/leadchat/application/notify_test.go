@@ -145,7 +145,7 @@ func TestNotifyFiresOnProcessExit(t *testing.T) {
 	}
 }
 
-func TestNotifyIgnoresTextDelta(t *testing.T) {
+func TestNotifyFiresOnceWhenLeadStartsTurnWithDeltas(t *testing.T) {
 	h, n := newNotifyHarness(t)
 	info, sub := startIdle(t, h, n)
 	before := n.count()
@@ -155,11 +155,11 @@ func TestNotifyIgnoresTextDelta(t *testing.T) {
 	h.proc.emit(ProcessEvent{Kind: ProcAssistantText, Text: "done"})
 	nextKind(t, sub.Live, domain.EventAssistant)
 
-	if got := n.count(); got != before {
-		t.Fatalf("notifications after delta = %d, want %d", got, before)
+	if got := n.count(); got != before+1 {
+		t.Fatalf("notifications after deltas = %d, want %d", got, before+1)
 	}
-	if got := h.infoOf(info.ID).State; got != domain.StateIdle {
-		t.Fatalf("state = %s, want idle", got)
+	if got := h.infoOf(info.ID).State; got != domain.StateBusy {
+		t.Fatalf("state = %s, want busy", got)
 	}
 }
 
@@ -192,6 +192,9 @@ func TestSessionsWorkWithoutNotifier(t *testing.T) {
 func TestPumpSkipsSignatureComputationForNonStateEvents(t *testing.T) {
 	h, n := newNotifyHarness(t)
 	_, sub := startIdle(t, h, n)
+	started := n.count()
+	h.proc.emit(ProcessEvent{Kind: ProcTextDelta, Text: "start "})
+	waitCountAbove(t, n, started)
 
 	h.sessions.notifyMu.Lock()
 	h.sessions.listSignature = "stale"

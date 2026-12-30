@@ -18,7 +18,7 @@ func TestSubscribeReplaysOnlyEventsAfterSeq(t *testing.T) {
 	if len(sub.Replay) != 2 || sub.Replay[0].Seq != 2 || sub.Replay[1].Seq != 3 {
 		t.Fatalf("replay = %+v", sub.Replay)
 	}
-	if sub.Info.ID != info.ID || sub.Info.State != domain.StateIdle {
+	if sub.Info.ID != info.ID || sub.Info.State != domain.StateBusy {
 		t.Fatalf("info = %+v", sub.Info)
 	}
 }

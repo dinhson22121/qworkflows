@@ -30,7 +30,7 @@ type leadchatModule struct {
 	audit    *leadchatinfra.FileAuditLog
 }
 
-func newLeadchatModule(cfg config.Config, agents agentsapp.ListAgents, publisher agentsapp.EventPublisher, renderer *web.Renderer, bundle *i18n.Bundle) (leadchatModule, error) {
+func newLeadchatModule(cfg config.Config, agents agentLister, publisher agentsapp.EventPublisher, renderer *web.Renderer, bundle *i18n.Bundle) (leadchatModule, error) {
 	logf("lead chat audit log: %s", cfg.AuditLogPath)
 	audit, err := leadchatinfra.NewFileAuditLog(cfg.AuditLogPath)
 	if err != nil {
@@ -107,7 +107,7 @@ func sessionEmail(r *http.Request) string {
 }
 
 type terminalAdapter struct {
-	agents   agentsapp.ListAgents
+	agents   agentLister
 	sessions *leadchatapp.Sessions
 }
 
@@ -127,7 +127,7 @@ func (a terminalAdapter) Execute(now time.Time) []leadchatapi.TerminalSession {
 }
 
 type recordedAgentsAdapter struct {
-	agents agentsapp.ListAgents
+	agents agentLister
 }
 
 func (a recordedAgentsAdapter) Recent(now time.Time) []leadchatapp.RecordedAgent {
