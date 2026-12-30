@@ -180,7 +180,7 @@ func TestSendMessageConcurrentSendsAllowExactlyOne(t *testing.T) {
 	}
 }
 
-func TestStrayResultWhileIdleLeavesStateIdle(t *testing.T) {
+func TestStrayResultWhileIdleProducesNoTurnEnd(t *testing.T) {
 	h := newHarness(t)
 	info, sub := h.startAndInit()
 
@@ -190,8 +190,8 @@ func TestStrayResultWhileIdleLeavesStateIdle(t *testing.T) {
 	if ev := nextEvent(t, sub.Live); ev.Kind != domain.EventAssistant {
 		t.Fatalf("stray result produced event %s, want it ignored", ev.Kind)
 	}
-	if got := h.infoOf(info.ID).State; got != domain.StateIdle {
-		t.Fatalf("state = %s, want idle", got)
+	if got := h.infoOf(info.ID).State; got != domain.StateBusy {
+		t.Fatalf("state = %s, want busy: the lead's own text starts a turn", got)
 	}
 }
 
@@ -224,7 +224,7 @@ func TestSecondResultAfterTurnEndIsIgnored(t *testing.T) {
 	if ev := nextEvent(t, sub.Live); ev.Kind != domain.EventAssistant {
 		t.Fatalf("stale result produced event %s, want it ignored", ev.Kind)
 	}
-	if got := h.infoOf(info.ID).State; got != domain.StateIdle {
-		t.Fatalf("state = %s, want idle", got)
+	if got := h.infoOf(info.ID).State; got != domain.StateBusy {
+		t.Fatalf("state = %s, want busy: the lead's own text starts a turn", got)
 	}
 }

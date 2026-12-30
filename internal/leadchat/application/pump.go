@@ -31,6 +31,9 @@ func (s *Sessions) handle(sess *session, ev ProcessEvent) {
 		s.handleSubagent(sess, ev)
 		return
 	}
+	if startsLeadTurn(ev.Kind) && sess.startLeadTurn() {
+		s.notifyListChanged()
+	}
 	if ev.Kind != ProcTextDelta {
 		s.flushHeld(sess)
 	}
@@ -105,6 +108,21 @@ func (s *Sessions) settleApproval(sess *session, ev ProcessEvent) {
 		entry.Result = resultError
 	}
 	s.appendAudit(sess, entry)
+}
+
+func startsLeadTurn(kind ProcessEventKind) bool {
+	return kind == ProcTextDelta || kind == ProcAssistantText || kind == ProcToolUse
+}
+
+func (sess *session) startLeadTurn() bool {
+	sess.mu.Lock()
+	defer sess.mu.Unlock()
+	if sess.state != domain.StateIdle || sess.turnActive {
+		return false
+	}
+	sess.turnActive = true
+	updateStateLocked(sess, domain.StateBusy)
+	return true
 }
 
 func (sess *session) handleTurnEnd() bool {
