@@ -854,6 +854,13 @@
     return [...nodes, ...buttons];
   }
 
+  function permissionNotice(row, ctx) {
+    if (row.questions.length > 0) {
+      return [];
+    }
+    return [el('span', 'chat-perm-notice', labelOf(ctx.labels, KEY_PERM_NOTICE))];
+  }
+
   function buildPermissionRow(row, ctx) {
     if (row.questions.length > 0 && row.decision === null) {
       return buildQuestionCard(row, ctx);
@@ -864,7 +871,7 @@
     card.append(
       el('span', 'chat-perm-title', row.toolName),
       el('span', 'chat-perm-summary', row.summary),
-      el('span', 'chat-perm-notice', labelOf(ctx.labels, KEY_PERM_NOTICE))
+      ...permissionNotice(row, ctx)
     );
     if (row.decision === null) {
       card.append(...buildPendingDecision(row, ctx));
