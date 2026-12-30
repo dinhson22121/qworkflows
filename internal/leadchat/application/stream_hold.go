@@ -66,7 +66,7 @@ func (s *Sessions) flushHeld(sess *session) {
 }
 
 func (s *Sessions) emitDeltaLocked(sess *session, text string) {
-	if text == "" {
+	if text == "" || sess.state == domain.StateStopped {
 		return
 	}
 	sess.emitLocked(domain.ChatEvent{Kind: domain.EventAssistantDelta, Text: s.lineOf(sess).Redact(text)})
