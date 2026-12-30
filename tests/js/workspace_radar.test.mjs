@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
@@ -61,4 +62,14 @@ test('ignores clicks elsewhere', () => {
   const page = setup();
   page.listeners.click({ target: { closest: () => null } });
   assert.equal(page.attrs['data-graph-view'], 'radar');
+});
+
+test('nothing inside a radar card gets its own layer, Safari draws those without the scale of the picture', () => {
+  const css = readFileSync(new URL('../../internal/platform/web/assets/static/workspace_radar.css', import.meta.url), 'utf8');
+  const cardRules = [...css.matchAll(/([^{}]*\.radar-(?:card|team|mark|body|title|type|model|sep|meta|task|status|state|tool|more)[^{}]*)\{([^{}]*)\}/g)];
+
+  assert.ok(cardRules.length > 10);
+  for (const [, selector, body] of cardRules) {
+    assert.doesNotMatch(body, /(?:^|\s)(?:position|opacity|transform|filter|will-change)\s*:/, selector.trim());
+  }
 });
