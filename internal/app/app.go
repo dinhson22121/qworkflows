@@ -73,24 +73,27 @@ func New(cfg config.Config) (*App, error) {
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		web.RenderNotFound(renderer, bundle, w, r)
 	})
-	chat, err := newLeadchatModule(cfg, agents.list, agents.publisher, renderer, bundle)
+	finished := &finishedAgents{list: agents.list}
+	chat, err := newLeadchatModule(cfg, finished, agents.publisher, renderer, bundle)
 	if err != nil {
 		return nil, err
 	}
+	finished.stopped = chat.sessions.StoppedCLISessionIDs
+	agents.apiDeps.List = finished
 	character, look := newCompanionCharacter(cfg)
-	card := newCompanionCard(cfg, agents.list, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
+	card := newCompanionCard(cfg, finished, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
 	card.character = look
 	chat.deps.Companion = card
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
-	overviewDeps := newDashboardDeps(cfg, agents.list, renderer, bundle, chat.deps.List)
+	overviewDeps := newDashboardDeps(cfg, finished, renderer, bundle, chat.deps.List)
 	overviewDeps.Character = look
 	dashboardapi.Register(mux, overviewDeps)
-	workspaceDeps := newWorkspaceDeps(cfg, agents.list, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)})
+	workspaceDeps := newWorkspaceDeps(cfg, finished, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)})
 	workspaceDeps.Panel = panelAdapter{panel: leadchatapi.NewPanel(chat.deps)}
 	dashboardapi.RegisterWorkspace(mux, workspaceDeps)
-	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, agents.list, renderer, bundle))
-	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, agents.list, renderer, bundle))
+	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, finished, renderer, bundle))
+	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, finished, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
 	companionapi.RegisterCharacter(mux, character)
 	var handler http.Handler = requireAuth(mux)

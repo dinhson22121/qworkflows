@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"time"
 
-	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
 	dashboardapp "github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	dashboarddomain "github.com/dinhson22121/qworkflows/internal/dashboard/domain"
@@ -17,7 +16,7 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-func newDashboardDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, leads leadchatapi.ListUseCase) dashboardapi.Deps {
+func newDashboardDeps(cfg config.Config, agents agentLister, renderer *web.Renderer, bundle *i18n.Bundle, leads leadchatapi.ListUseCase) dashboardapi.Deps {
 	budgets := dashboardinfra.BudgetFile{Path: cfg.BudgetFile}
 	overview := dashboardapp.BuildOverview{
 		Agents:      agents,
@@ -110,7 +109,7 @@ func (a companionCardAdapter) Render(r *http.Request, page web.Page) (template.H
 	return dashboardapi.RenderCompanionCard(a.renderer, page, ws.Companion, a.leads.Index(r), a.character)
 }
 
-func newCompanionCard(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, leads dashboardapi.ChatPanel, now func() time.Time) companionCardAdapter {
+func newCompanionCard(cfg config.Config, agents agentLister, renderer *web.Renderer, leads dashboardapi.ChatPanel, now func() time.Time) companionCardAdapter {
 	return companionCardAdapter{
 		workspace: dashboardapp.BuildWorkspace{Agents: agents, Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile}, Prices: pricesFrom(cfg)},
 		leads:     leads,
@@ -119,7 +118,7 @@ func newCompanionCard(cfg config.Config, agents agentsapp.ListAgents, renderer *
 	}
 }
 
-func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle, chat dashboardapi.ChatPanel) dashboardapi.WorkspaceDeps {
+func newWorkspaceDeps(cfg config.Config, agents agentLister, renderer *web.Renderer, bundle *i18n.Bundle, chat dashboardapi.ChatPanel) dashboardapi.WorkspaceDeps {
 	workspace := dashboardapp.BuildWorkspace{
 		Agents: agents,
 		Limits: dashboardinfra.LimitsFile{Path: cfg.LimitsFile},
@@ -128,7 +127,7 @@ func newWorkspaceDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *
 	return dashboardapi.WorkspaceDeps{Workspace: workspace, Chat: chat, Renderer: renderer, Bundle: bundle, Now: time.Now}
 }
 
-func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.HistoryDeps {
+func newHistoryDeps(cfg config.Config, agents agentLister, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.HistoryDeps {
 	history := dashboardapp.BuildHistory{
 		Agents: agents,
 		Prices: pricesFrom(cfg),
@@ -136,7 +135,7 @@ func newHistoryDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *we
 	return dashboardapi.HistoryDeps{History: history, Renderer: renderer, Bundle: bundle, HomeDir: cfg.HomeDir, Now: time.Now}
 }
 
-func newUsageDeps(cfg config.Config, agents agentsapp.ListAgents, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.UsageDeps {
+func newUsageDeps(cfg config.Config, agents agentLister, renderer *web.Renderer, bundle *i18n.Bundle) dashboardapi.UsageDeps {
 	usage := dashboardapp.BuildUsage{
 		Agents:      agents,
 		Prices:      pricesFrom(cfg),
