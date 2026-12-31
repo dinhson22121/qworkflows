@@ -399,6 +399,7 @@ summary:focus-visible {
   align-items: center;
   justify-content: space-between;
   gap: 6px;
+  min-width: 0;
   min-height: 40px;
   padding: 0 8px 0 12px;
   border: 1px solid var(--control-border);
@@ -410,6 +411,9 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
   padding: 6px 0;
   border: 0;
   background: none;
@@ -439,6 +443,9 @@ summary:focus-visible {
 
 .qw-alerts-label {
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
 }
 
 .qw-seg {
@@ -453,6 +460,7 @@ summary:focus-visible {
   display: inline-flex;
   align-items: center;
   gap: 2px;
+  flex: none;
 }
 
 .qw-lang-seg .qw-seg-item {
