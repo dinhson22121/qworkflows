@@ -61,6 +61,8 @@ type Graph struct {
 type GraphLead struct {
 	ID         string
 	Type       string
+	Tool       string
+	Project    string
 	Family     string
 	Model      string
 	Task       string

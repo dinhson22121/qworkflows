@@ -121,6 +121,8 @@
   "ws.radar.radar": "Radar",
   "ws.radar.tree": "Cây",
   "ws.radar.label": "Bạn ở giữa, lead xung quanh, subagent cạnh lead của nó",
+  "ws.radar.reset": "Đặt lại bố cục",
+  "ws.radar.move_hint": "Kéo để di chuyển, hoặc Alt + phím mũi tên",
   "ws.graph.title": "Sơ đồ giao việc",
   "ws.graph.sub": "giao việc · lead → subagent",
   "ws.graph.label": "Lead ở giữa, các subagent nối vào lead",
