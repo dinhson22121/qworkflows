@@ -504,3 +504,22 @@ a.radar-card.is-waiting:not([aria-current="true"]) {
 :root[data-graph-view="tree"] .radar-reset {
   display: none;
 }
+
+@container (max-width: 479px) {
+  .radar-reset {
+    position: absolute;
+    top: 100%;
+    right: -38px;
+    padding: 4px;
+    border-color: transparent;
+    color: var(--accent-ink);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 339px) {
+  .radar-choice:not(.radar-reset) {
+    gap: 0;
+    font-size: 0;
+  }
+}
