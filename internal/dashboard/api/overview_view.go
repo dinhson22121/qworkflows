@@ -4,17 +4,13 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
-const (
-	chatPath        = "/chat"
-	maxBubbleTicket = 3
-)
+const chatPath = "/chat"
 
 type overviewView struct {
 	web.Page
@@ -28,7 +24,6 @@ type overviewView struct {
 	More         string
 	Report       reportView
 	Insight      insightView
-	Companion    companionView
 	Sources      []sourceStatusView
 	LastSync     string
 }
@@ -84,7 +79,6 @@ func newOverviewView(page web.Page, ov application.Overview, waitingLeads []Wait
 		WorkingTitle: page.T("overview.v4.working", ov.WorkingCount),
 		Report:       newReportView(page, ov),
 		Insight:      newInsightView(page, ov, waiting, waitingHref),
-		Companion:    overviewCompanion(page, ov, chat, waiting),
 		Sources:      sources,
 		LastSync:     lastSync,
 	}
@@ -139,43 +133,6 @@ func cardState(page web.Page, card application.AgentCard, waiting bool) (string,
 		return page.T("overview.v4.idle"), "is-idle"
 	}
 	return page.T(keyActivityPrefix + card.Activity.Kind), "is-working"
-}
-
-func overviewCompanion(page web.Page, ov application.Overview, chat ChatPanelResult, waiting int) companionView {
-	view := newCompanionCard(page, ov.Companion, chat, "ov4-companion ws-companion", false)
-	view.Title = page.T("overview.v4.companion", view.Name)
-	view.Name, view.Watching = "", ""
-	view.Bubble = bubbleLine(page, ov, waiting)
-	if view.BubbleHref == "" {
-		view.BubbleLink = ""
-	}
-	return view
-}
-
-func bubbleLine(page web.Page, ov application.Overview, waiting int) string {
-	var lines []string
-	if waiting > 0 {
-		lines = append(lines, page.Count(waiting, "overview.v4.bubble.waiting.one", "overview.v4.bubble.waiting.other"))
-	}
-	lines = append(lines,
-		page.T("overview.v4.bubble.today", page.Compact(ov.Today.Tokens), usageCostOf(page, ov.Today).text(page)),
-		bubbleWork(page, ov))
-	if ov.Budget.Level != 0 {
-		lines = append(lines, page.T("overview.v4.bubble.budget."+levelName(ov.Budget.Level)))
-	}
-	return strings.Join(lines, " ")
-}
-
-func bubbleWork(page web.Page, ov application.Overview) string {
-	if ov.WorkingCount == 0 {
-		return page.T("overview.v4.bubble.nobody")
-	}
-	agents := page.Count(ov.WorkingCount, "overview.v4.bubble.agents.one", "overview.v4.bubble.agents.other")
-	tickets := ov.Tickets[:min(len(ov.Tickets), maxBubbleTicket)]
-	if len(tickets) == 0 {
-		return page.T("overview.v4.bubble.at_work", agents)
-	}
-	return page.T("overview.v4.bubble.at_work_on", agents, strings.Join(tickets, ", "))
 }
 
 func chatResultFromWaitingLeads(leads []WaitingLead) ChatPanelResult {

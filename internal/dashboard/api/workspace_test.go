@@ -188,7 +188,7 @@ func TestWorkspaceShowsTheGraphAndThePanelOfTheLatestAgent(t *testing.T) {
 			t.Errorf("body missing %s", want)
 		}
 	}
-	for _, gone := range []string{"data-companion-card", "data-message-box", "ws-agents-list", "companion_talk.js", "companion3d.js"} {
+	for _, gone := range []string{"data-message-box", "ws-agents-list"} {
 		if strings.Contains(body, gone) {
 			t.Errorf("workspace still has %s", gone)
 		}

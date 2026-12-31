@@ -13,9 +13,6 @@
   const REFRESH_MS = 1000;
   const REFRESH_EVENTS = ['agent_changed', 'message', 'tokens', 'leads_changed'];
   const HTML_ACCEPT = 'text/html';
-  const WIDE_QUERY = '(min-width: 1100px)';
-  const COMPANION_CARD_ATTR = 'data-companion-card';
-  const COMPANION_SYNC_IDS = ['ws-companion-subtitle', 'ws-companion-bubble', 'ws-companion-watching'];
 
   function normalize(text) {
     return String(text ?? '').trim().toLowerCase();
@@ -100,37 +97,10 @@
     const changes = [
       replaceRecent(doc, nextDoc),
       replaceContextIfAgent(doc, nextDoc),
-      ...COMPANION_SYNC_IDS.map((id) => root.QWChat.replaceKeepingDetails(doc.getElementById(id), nextDoc.getElementById(id))),
     ];
     if (changes.includes(true)) {
       root.QWPatch.announceRefresh(doc, win.CustomEvent);
     }
-  }
-
-  function mountCompanion(doc, win, card) {
-    if (card.hasAttribute(COMPANION_CARD_ATTR)) return;
-    card.setAttribute(COMPANION_CARD_ATTR, '');
-    root.QWCompanion?.mountCard({
-      document: doc,
-      get localStorage() {
-        return win.localStorage;
-      },
-      matchMedia: win.matchMedia.bind(win),
-      addEventListener: win.addEventListener.bind(win),
-      QWCompanion3D: win.QWCompanion3D,
-    }, card);
-  }
-
-  function gateCompanion(doc, win) {
-    const card = doc.querySelector(`[${COMPANION_CARD_ATTR}]`);
-    const media = typeof win.matchMedia === 'function' ? win.matchMedia(WIDE_QUERY) : null;
-    if (!card || !media || media.matches) return () => {};
-    card.removeAttribute(COMPANION_CARD_ATTR);
-    const mount = () => mountCompanion(doc, win, card);
-    media.addEventListener?.('change', () => {
-      if (media.matches) mount();
-    });
-    return mount;
   }
 
   function bindRefresh(doc, win) {
@@ -148,14 +118,13 @@
     REFRESH_EVENTS.forEach((type) => stream.addEventListener(type, schedule));
   }
 
-  function bindContextToggle(doc, onOpen) {
+  function bindContextToggle(doc) {
     const toggle = doc.getElementById(TOGGLE_ID);
     const shell = doc.querySelector(SHELL_SELECTOR);
     if (!toggle || !shell) return;
     const setOpen = (open) => {
       shell.classList.toggle(OPEN_CLASS, open);
       toggle.setAttribute('aria-expanded', String(open));
-      if (open) onOpen();
     };
     toggle.addEventListener('click', () => setOpen(!shell.classList.contains(OPEN_CLASS)));
     doc.addEventListener('keydown', (event) => {
@@ -177,11 +146,11 @@
 
   function boot(doc, win) {
     bindSearch(doc);
-    bindContextToggle(doc, gateCompanion(doc, win));
+    bindContextToggle(doc);
     bindRefresh(doc, win);
   }
 
-  const api = { normalize, matchesThread, applySearch, createThrottle, gateCompanion, bindContextToggle, bindRefresh };
+  const api = { normalize, matchesThread, applySearch, createThrottle, bindContextToggle, bindRefresh };
   root.QWChatPage = api;
   if (typeof module !== 'undefined') {
     module.exports = api;

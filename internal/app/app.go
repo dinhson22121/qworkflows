@@ -8,7 +8,6 @@ import (
 	"time"
 
 	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
-	companionapi "github.com/dinhson22121/qworkflows/internal/companion/api"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
 	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
@@ -80,14 +79,9 @@ func New(cfg config.Config) (*App, error) {
 	}
 	finished.stopped = chat.sessions.StoppedCLISessionIDs
 	agents.apiDeps.List = finished
-	character, look := newCompanionCharacter(cfg)
-	card := newCompanionCard(cfg, finished, renderer, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)}, time.Now)
-	card.character = look
-	chat.deps.Companion = card
 	requireAuth := registerAccounts(mux, accountsDeps)
 	agentsapi.Register(mux, agents.apiDeps)
 	overviewDeps := newDashboardDeps(cfg, finished, renderer, bundle, chat.deps.List)
-	overviewDeps.Character = look
 	dashboardapi.Register(mux, overviewDeps)
 	workspaceDeps := newWorkspaceDeps(cfg, finished, renderer, bundle, leadIndexAdapter{index: leadchatapi.NewLeadIndex(chat.deps)})
 	workspaceDeps.Panel = panelAdapter{panel: leadchatapi.NewPanel(chat.deps)}
@@ -95,7 +89,6 @@ func New(cfg config.Config) (*App, error) {
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, finished, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, finished, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
-	companionapi.RegisterCharacter(mux, character)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)

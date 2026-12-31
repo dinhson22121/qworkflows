@@ -7,16 +7,6 @@ import (
 	"github.com/dinhson22121/qworkflows/internal/dashboard/application"
 )
 
-func TestTheCompanionCardHasNoMessageArea(t *testing.T) {
-	body := getWorkspaceWith(t, application.Workspace{}, workspacePath, nil)
-
-	for _, gone := range []string{"data-message", "data-talk", "/static/lead_message.js", "/static/companion_talk.js"} {
-		if strings.Contains(body, gone) {
-			t.Errorf("workspace page still has %q", gone)
-		}
-	}
-}
-
 func TestBothWorkspaceCardsCanBeEnlarged(t *testing.T) {
 	body := getWorkspaceWith(t, application.Workspace{}, workspacePath, nil)
 

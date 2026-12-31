@@ -40,27 +40,18 @@ func mustLack(t *testing.T, body string, unwanted ...string) {
 	}
 }
 
-func TestOverviewShowsAgentsReportAndCompanion(t *testing.T) {
+func TestOverviewShowsAgentsAndReport(t *testing.T) {
 	body := overviewPage(t, richOverview(), "/", "en")
 
 	mustContain(t, body,
 		"Agents working (1)", "Lead · Opus 5.6", "Running tests", "744.5M tokens", "$1248.00", "go test ./...",
 		`href="/workspace?agent=lead-1"`, "&#43;2 in Workspace", "Finished", "Unpriced",
 		"$1482.50", "811.2M", "24.2K tok/min", "QES-163", `href="/usage"`,
-		`href="/?range=7d"`, `href="/?range=30d"`, "<svg", "<table", "data-companion-card", `id="budget-dialog"`,
+		`href="/?range=7d"`, `href="/?range=30d"`, "<svg", "<table", `id="budget-dialog"`,
 		`action="/budget"`, "~/.claude/projects", "Not found",
 	)
-	mustLack(t, body, xssPayload, "data-message-box", "data-talk", "lead_message.js", "companion_talk.js", "chat.js",
+	mustLack(t, body, xssPayload, "data-message-box", "data-talk", "lead_message.js", "chat.js",
 		"stale detail", `style="`, "progress")
-}
-
-func TestOverviewBubbleIsBuiltFromRealFigures(t *testing.T) {
-	ov := richOverview()
-	ov.Budget = application.BudgetStatus{Budget: domain.Budget{DailyUSD: 2000}, Level: domain.BudgetSafe, Spent: 1482.5}
-
-	body := overviewPage(t, ov, "/", "en")
-
-	mustContain(t, body, "Today: 811.2M tokens, $1482.50.", "1 agent at work on QES-163.", "Budget: within the limit.")
 }
 
 func TestOverviewSpendTileKeepsUnpricedOnItsOwnLine(t *testing.T) {
@@ -85,7 +76,7 @@ func TestOverviewAsksForTheRangeInTheAddress(t *testing.T) {
 func TestOverviewBudgetBarsOnlyWithABudget(t *testing.T) {
 	ov := richOverview()
 	without := overviewPage(t, ov, "/", "en")
-	mustContain(t, without, "Not set", "<dd>0 today</dd>", "<dd>–</dd>", `class="ov4-insight-grid"`, `class="ws-live"`, `data-ov-look`, `class="ov4-wrench"`, `class="ov4-area is-tokens"`, `class="ov4-area is-cost"`, `class="ov4-yaxis"`)
+	mustContain(t, without, "Not set", "<dd>0 today</dd>", "<dd>–</dd>", `class="ov4-insight-grid"`, `class="ws-live"`, `class="ov4-wrench"`, `class="ov4-area is-tokens"`, `class="ov4-area is-cost"`, `class="ov4-yaxis"`)
 	mustLack(t, without, "ov4-budget-bar")
 
 	ov.Budget = application.BudgetStatus{Budget: domain.Budget{DailyUSD: 2000, DailyTokens: 1_000_000_000}, Level: domain.BudgetWarn, Spent: 1700, Tokens: 100}
@@ -109,7 +100,7 @@ func TestOverviewWhenNothingRuns(t *testing.T) {
 
 	body := overviewPage(t, ov, "/", "en")
 
-	mustContain(t, body, "Agents working (0)", "No agent has worked in the last hour", "–", "Nobody is working right now.", "No usage recorded")
+	mustContain(t, body, "Agents working (0)", "No agent has worked in the last hour", "–", "No usage recorded")
 }
 
 func TestOverviewMarksAWaitingLead(t *testing.T) {
@@ -118,7 +109,7 @@ func TestOverviewMarksAWaitingLead(t *testing.T) {
 
 	body := overviewPage(t, ov, "/", "en", WaitingLead{LeadID: "lead-9", CLISessionID: "cli-1"})
 
-	mustContain(t, body, `href="/workspace?lead=lead-9"`, "Waiting for you", "1 lead is waiting for you.")
+	mustContain(t, body, `href="/workspace?lead=lead-9"`, "Waiting for you")
 }
 
 func TestOverviewSpeaksVietnamese(t *testing.T) {

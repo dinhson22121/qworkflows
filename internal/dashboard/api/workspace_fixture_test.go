@@ -65,7 +65,6 @@ func richWorkspace() application.Workspace {
 				},
 			}},
 		},
-		Companion: application.Companion{State: application.CompanionBusy, Situation: application.SituationWorking, Agent: application.WorkspaceAgent{ID: "agent-1", Type: "tdd-guide", Family: "haiku", Model: "claude-haiku-4-5", Activity: application.Activity{Kind: "testing"}}},
 		Console: []application.ConsoleLine{
 			{At: testNow, Type: "tdd-guide", Kind: "testing", Detail: "go test ./..."},
 		},

@@ -8,7 +8,6 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/terminal.css">
 <link rel="stylesheet" href="/static/chat.css">
-<link rel="stylesheet" href="/static/companion3d.css">
 {{template "nav" .}}
 <main class="chat-page">
   <div class="chat-shell" data-open="{{if eq .Conversation.Mode "empty"}}threads{{else}}conversation{{end}}">
@@ -75,7 +74,6 @@
         {{if .HistoryHref}}<a class="chat-link" href="{{.HistoryHref}}">{{call $.T "chat.context.history"}}</a>{{end}}
         {{end}}
       </section>
-      <div id="chat-companion-slot" class="chat-companion-slot">{{.CompanionHTML}}</div>
       <section id="chat-audit" class="chat-context chat-audit-region" aria-labelledby="chat-h-audit">
         {{with .Context}}{{if .ShowAudit}}
         <details class="chat-audit-details" data-details-key="audit">

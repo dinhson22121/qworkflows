@@ -8,19 +8,13 @@ qworkflows reads the transcripts that Claude Code and agy already write. It send
 
 | Page | What it is for |
 | --- | --- |
-| Overview | Agents at work, the usage and cost report of today, 7 or 30 days with a daily budget, and the companion |
-| Workspace | Running agents, a delegation graph, recent activity and a 3D companion that says what needs you. Terminal opens the conversation of an agent beside them |
+| Overview | Agents at work, the usage and cost report of today, 7 or 30 days with a daily budget |
+| Workspace | Running agents, a delegation graph, and recent activity. Terminal opens the conversation of an agent beside them |
 | Chat | Opens in Workspace. Start a lead in an allowed project, talk to it, allow or deny its actions |
 | History | All known agents, with search and filters |
 | Usage | Daily tokens and estimated cost; pick a day to see its models and most expensive runs |
 
 Costs are estimates at the API list price. On a claude.ai plan you do not pay these amounts.
-
-## Companion
-
-The 3D companion is served by qworkflows itself and makes no external requests. It stops when it is paused, hidden or off screen, follows the reduced motion setting of your system, and shows a picture when WebGL is not available.
-
-To use your own character, set `QW_COMPANION_VRM` to the absolute path of a VRM 1.0 file of up to 100 MB and restart; use only files whose licence allows your use. The file stays where it is, is served to signed-in users only, and a credit line shows under the card when the file asks for one. To replace the bundled character in your own build, replace `internal/platform/web/assets/static/models/companion.vrm` with another VRM file, ideally under 3 MB, and run `make build`. The source and licence of the included model are in `COMPANION-LICENSE` in the same folder.
 
 ## Install
 
@@ -61,7 +55,6 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_LIMITS_FILE` | See [Usage limits](#usage-limits) | `~/.qworkflows/limits.json` |
 | `QW_PRICES` | Extra or changed prices in USD per million tokens: `model=input/output/cacheRead` | API list price |
 | `QW_AUDIT_LOG` | Log of every approval and denial | `data/leadchat-audit.jsonl` |
-| `QW_COMPANION_VRM` | Absolute path of your own VRM 1.0 character, up to 100 MB; use only files whose licence allows your use | none, the bundled character |
 | `QW_REVOCATIONS_FILE` | Signed-out sessions | `data/session-revocations.jsonl` |
 
 ## Security

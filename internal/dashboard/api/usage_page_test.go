@@ -109,7 +109,7 @@ func TestUsagePageShowsTheStripLedgerAndTheChosenDay(t *testing.T) {
 		`href="/history?day=`+day+`"`,
 		`id="live"`, `/static/live.js`, `/static/usage.js`,
 	)
-	for _, gone := range []string{"data-companion-card", "export.csv", `type="date"`, "usage-projects-h"} {
+	for _, gone := range []string{"export.csv", `type="date"`, "usage-projects-h"} {
 		if strings.Contains(rec.Body.String(), gone) {
 			t.Errorf("the page still has %q", gone)
 		}

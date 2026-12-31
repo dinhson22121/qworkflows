@@ -29,9 +29,6 @@ Commands:
   statusline  save the usage limits that Claude Code sends to its status line
   version     print the version
   help        print this text
-
-Companion:
-  QW_COMPANION_VRM           absolute path of your own VRM 1.0 character, up to 100 MB
 `
 )
 
