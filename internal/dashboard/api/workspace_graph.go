@@ -96,12 +96,10 @@ func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelR
 		if chat.WaitingCLI[lead.ID] {
 			leadActivity.Kind = activityWait
 		}
-		leadNode := graphNodeFor(page, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index], agentSelectHref(lead.ID))
-		leadNode.ID = lead.ID
+		leadNode := graphNodeFor(page, lead.ID, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index])
 		group := graphLeadView{graphNodeView: leadNode}
 		for position, child := range lead.Subagents {
-			node := graphNodeFor(page, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position], agentSelectHref(child.ID))
-			node.ID = child.ID
+			node := graphNodeFor(page, child.ID, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position])
 			group.Subagents = append(group.Subagents, node)
 		}
 		view.Leads = append(view.Leads, group)
@@ -119,12 +117,13 @@ func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelR
 	return view
 }
 
-func graphNodeFor(page web.Page, agentType, model, family string, tokens int64, activity application.Activity, running bool, rect graphRect, href string) graphNodeView {
+func graphNodeFor(page web.Page, id, agentType, model, family string, tokens int64, activity application.Activity, running bool, rect graphRect) graphNodeView {
 	name := typeLabel(page, agentType)
 	modelLabel := agentModelLabel(page, model, family)
-	state := page.T(keyStatusFinished)
+	state, detail := page.T(keyStatusFinished), ""
 	if running {
 		state = page.T(keyActivityPrefix + activity.Kind)
+		detail = activity.Detail
 	}
 	meta := page.T(wsKeyAgentTokens, page.Compact(tokens))
 	tone := toneReplied
@@ -133,10 +132,11 @@ func graphNodeFor(page web.Page, agentType, model, family string, tokens int64, 
 	}
 	top := rect.Y
 	return graphNodeView{
+		ID:     id,
 		Tone:   tone,
 		Family: family,
-		Search: joinNonEmpty(" ", state, agentType, model, modelLabel),
-		Href:   href,
+		Search: joinNonEmpty(" ", name, modelLabel, model, agentType, id, state, detail),
+		Href:   agentSelectHref(id),
 		Title:  name + " · " + modelLabel + " · " + meta,
 		Name:   truncateRunes(name, graphMaxNameRunes),
 		Model:  truncateRunes(modelLabel, graphMaxModelRunes),

@@ -52,3 +52,9 @@ test('history cards on a phone drop the table edge padding from every cell', () 
   const phone = css.slice(css.indexOf('@media (max-width: 720px)'));
   assert.match(phone, /\.hist-table tbody td:first-child,\s*\.hist-table tbody td:last-child\s*\{\s*padding: 0;/);
 });
+
+test('the delegation tree keeps its own height on a phone', () => {
+  const css = readFileSync(new URL('workspace_radar.css', STATIC), 'utf8');
+  const phone = css.slice(css.indexOf('@media (max-width: 600px)'));
+  assert.match(phone, /\.ws-main:not\(\[data-enlarged="graph"\]\) \.ws-graph-scroll \{\s*flex: none;/);
+});

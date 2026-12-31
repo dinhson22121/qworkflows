@@ -647,7 +647,10 @@
   stroke-width: 2.5;
 }
 
-.ws-node-link.is-hidden,
+.ws-node-link.is-hidden {
+  opacity: 0.25;
+}
+
 .radar-card.is-hidden {
   display: none;
 }

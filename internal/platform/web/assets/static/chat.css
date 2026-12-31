@@ -238,7 +238,13 @@
   font-size: 13px;
 }
 
+.chat-context-toggle,
 .chat-open-workspace {
+  align-items: center;
+}
+
+.chat-open-workspace {
+  display: inline-flex;
   text-decoration: none;
 }
 
@@ -766,6 +772,10 @@
 
 .chat-audit-region {
   gap: 8px;
+}
+
+.chat-audit-region:not(:has(*)) {
+  display: none;
 }
 
 .chat-log .tm-row.tm-user {
