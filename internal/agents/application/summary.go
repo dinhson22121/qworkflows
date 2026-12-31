@@ -23,6 +23,7 @@ type Summary struct {
 	ModelFamily   string
 	Activity      Activity
 	Status        string
+	Open          bool
 	FirstSeen     time.Time
 	LastActivity  time.Time
 	LastFailureAt time.Time
@@ -89,6 +90,23 @@ func Summarize(a *domain.Agent, now time.Time) Summary {
 		summary.RecentTokens = totalTokens(a.UsageByRateSince(since))
 	}
 	return summary
+}
+
+func SummarizeOpen(a *domain.Agent, now time.Time, open map[string]bool) Summary {
+	summary := Summarize(a, now)
+	summary.Open = isOpenLead(a, open)
+	return summary
+}
+
+func isOpenLead(a *domain.Agent, open map[string]bool) bool {
+	return a.Kind == domain.KindLead && a.Sandbox == "" && open[a.ID]
+}
+
+func openSessionsOf(port OpenSessions) map[string]bool {
+	if port == nil {
+		return nil
+	}
+	return port.Open()
 }
 
 func totalTokens(byRate map[domain.UsageRate]domain.TokenUsage) int64 {

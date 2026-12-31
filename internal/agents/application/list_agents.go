@@ -7,14 +7,16 @@ import (
 )
 
 type ListAgents struct {
-	Repo AgentRepository
+	Repo     AgentRepository
+	Sessions OpenSessions
 }
 
 func (uc ListAgents) Execute(now time.Time) []Summary {
 	agents := uc.Repo.List()
+	open := openSessionsOf(uc.Sessions)
 	summaries := make([]Summary, 0, len(agents))
 	for _, agent := range agents {
-		summaries = append(summaries, Summarize(agent, now))
+		summaries = append(summaries, SummarizeOpen(agent, now, open))
 	}
 	slices.SortFunc(summaries, compareSummaries)
 	return summaries

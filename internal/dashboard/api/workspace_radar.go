@@ -99,12 +99,12 @@ func newRadarView(page web.Page, graph application.Graph, chat ChatPanelResult, 
 		if chat.WaitingCLI[lead.ID] {
 			activity.Kind = activityWait
 		}
-		leadView := radarAgentFor(page, lead.ID, lead.Type, lead.Model, lead.Family, lead.Tokens, activity, true)
+		leadView := radarAgentFor(page, lead.ID, lead.Type, lead.Model, lead.Family, lead.Tokens, activity, lead.Running, !lead.Running)
 		leadView.Task = lead.Task
 		agents[lead.ID] = leadView
 		entry := domain.RadarLead{RadarAgent: domain.RadarAgent{ID: lead.ID, FirstSeen: lead.FirstSeen}, Hidden: lead.Hidden}
 		for _, child := range lead.Subagents {
-			childView := radarAgentFor(page, child.ID, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running)
+			childView := radarAgentFor(page, child.ID, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, false)
 			childView.Task = child.Task
 			agents[child.ID] = childView
 			entry.Subagents = append(entry.Subagents, domain.RadarAgent{ID: child.ID, FirstSeen: child.FirstSeen})
@@ -124,7 +124,7 @@ func newRadarView(page web.Page, graph application.Graph, chat ChatPanelResult, 
 	}
 }
 
-func radarAgentFor(page web.Page, id, agentType, model, family string, tokens int64, activity application.Activity, running bool) radarAgentView {
+func radarAgentFor(page web.Page, id, agentType, model, family string, tokens int64, activity application.Activity, running, idle bool) radarAgentView {
 	view := radarAgentView{
 		ID:     id,
 		Href:   agentSelectHref(id),
@@ -144,9 +144,18 @@ func radarAgentFor(page web.Page, id, agentType, model, family string, tokens in
 	case radarClaudeNames[family]:
 		view.Mark = "C"
 	}
-	if !running {
+	if running || (idle && activity.Kind == activityWait) {
+		applyRadarActivity(page, &view, words, activity)
 		return view
 	}
+	if idle {
+		view.State = page.T(wsKeyGraphIdle)
+		view.Search = joinNonEmpty(" ", words, view.State)
+	}
+	return view
+}
+
+func applyRadarActivity(page web.Page, view *radarAgentView, words string, activity application.Activity) {
 	view.State = page.T(keyActivityPrefix + activity.Kind)
 	view.Filter = activityTone(activity.Kind)
 	view.Search = joinNonEmpty(" ", words, view.State, activity.Detail)
@@ -157,7 +166,6 @@ func radarAgentFor(page web.Page, id, agentType, model, family string, tokens in
 	default:
 		view.Tone, view.Tool = radarToneWorking, activity.Detail
 	}
-	return view
 }
 
 func radarCanvas(page web.Page, class string, layout domain.RadarLayout, agents map[string]radarAgentView) radarCanvasView {

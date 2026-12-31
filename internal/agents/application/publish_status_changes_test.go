@@ -27,7 +27,7 @@ func TestPublishStatusChangesReportsAnAgentThatOnlyWentQuiet(t *testing.T) {
 	lead := domain.NewLead("lead-1", "p")
 	lead.FirstSeen, lead.LastActivity = start, start
 	published := &recordedEvents{}
-	uc := NewPublishStatusChanges(statusRepo{agents: []*domain.Agent{lead}}, published)
+	uc := NewPublishStatusChanges(statusRepo{agents: []*domain.Agent{lead}}, published, nil)
 
 	uc.Execute(start.Add(time.Second))
 	uc.Execute(start.Add(2 * time.Second))

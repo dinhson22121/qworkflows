@@ -84,7 +84,7 @@ var reviewedDynamicCalls = map[string]int{
 	"internal/dashboard/api/overview_budget_view.go": 1,
 	"internal/dashboard/api/overview_view.go":        4,
 	"internal/dashboard/api/workspace_console.go":    1,
-	"internal/dashboard/api/workspace_graph.go":      1,
+	"internal/dashboard/api/workspace_graph.go":      2,
 	"internal/dashboard/api/workspace_panel.go":      1,
 	"internal/dashboard/api/workspace_radar.go":      1,
 	"internal/dashboard/api/workspace_view.go":       3,

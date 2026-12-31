@@ -27,7 +27,7 @@ func subIDs(lead GraphLead) []string {
 }
 
 func buildGraphFrom(all []agentsapp.Summary) Graph {
-	return buildGraph(all, filterAgents(all, isRunning), testNow)
+	return buildGraph(all, filterAgents(all, isGraphLead), testNow)
 }
 
 func TestBuildGraphListsRunningLeadsMostRecentFirst(t *testing.T) {

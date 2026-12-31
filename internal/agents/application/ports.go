@@ -36,6 +36,11 @@ type AgentRepository interface {
 	Each(visit func(*domain.Agent))
 }
 
+// OpenSessions reports the session ids that are open on this host.
+type OpenSessions interface {
+	Open() map[string]bool
+}
+
 type TranscriptLoader interface {
 	LoadMessages(sandbox, path string) ([]domain.Message, error)
 }

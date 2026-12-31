@@ -40,7 +40,8 @@ type agentsModule struct {
 func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bundle) agentsModule {
 	repo := agentsinfra.NewMemoryRepository()
 	broker := agentsinfra.NewBroker(brokerHistory, brokerBuffer)
-	list := agentsapp.ListAgents{Repo: repo}
+	sessions := &agentsinfra.OpenSessions{AgyDir: cfg.AgyDir, ClaudeDir: filepath.Dir(cfg.TranscriptsDir)}
+	list := agentsapp.ListAgents{Repo: repo, Sessions: sessions}
 	loader := agentsinfra.NewCachedTranscriptLoader(agentsinfra.FileTranscriptLoader{SandboxesDir: cfg.SandboxesDir})
 	get := agentsapp.GetAgent{Repo: repo, Loader: loader}
 	reading := agentsapp.NewReadingProgress(broker)
@@ -74,7 +75,7 @@ func newAgentsModule(cfg config.Config, renderer *web.Renderer, bundle *i18n.Bun
 		list:      list,
 		apiDeps:   agentsapi.Deps{Events: broker, List: list, Get: get, Reading: reading, Renderer: renderer, Bundle: bundle, Now: time.Now},
 		watcher:   newWatcher(hostSource, cfg.TranscriptsDir),
-		statuses:  agentsapp.NewPublishStatusChanges(repo, broker),
+		statuses:  agentsapp.NewPublishStatusChanges(repo, broker, sessions),
 		sandboxes: &agentsinfra.SandboxWatchers{Dir: cfg.SandboxesDir, NewWatcher: newWatcher},
 		snapshots: snapshots,
 		publisher: broker,

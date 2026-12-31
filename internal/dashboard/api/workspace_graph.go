@@ -96,10 +96,10 @@ func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelR
 		if chat.WaitingCLI[lead.ID] {
 			leadActivity.Kind = activityWait
 		}
-		leadNode := graphNodeFor(page, lead.ID, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, true, layout.Leads[index])
+		leadNode := graphNodeFor(page, lead.ID, lead.Type, lead.Model, lead.Family, lead.Tokens, leadActivity, lead.Running, !lead.Running, layout.Leads[index])
 		group := graphLeadView{graphNodeView: leadNode}
 		for position, child := range lead.Subagents {
-			node := graphNodeFor(page, child.ID, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, layout.Children[index][position])
+			node := graphNodeFor(page, child.ID, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, false, layout.Children[index][position])
 			group.Subagents = append(group.Subagents, node)
 		}
 		view.Leads = append(view.Leads, group)
@@ -117,19 +117,19 @@ func workspaceGraphViews(page web.Page, graph application.Graph, chat ChatPanelR
 	return view
 }
 
-func graphNodeFor(page web.Page, id, agentType, model, family string, tokens int64, activity application.Activity, running bool, rect graphRect) graphNodeView {
+func graphNodeFor(page web.Page, id, agentType, model, family string, tokens int64, activity application.Activity, running, idle bool, rect graphRect) graphNodeView {
 	name := typeLabel(page, agentType)
 	modelLabel := agentModelLabel(page, model, family)
-	state, detail := page.T(keyStatusFinished), ""
-	if running {
-		state = page.T(keyActivityPrefix + activity.Kind)
-		detail = activity.Detail
+	state, detail, tone := page.T(keyStatusFinished), "", toneReplied
+	switch {
+	case running:
+		state, detail, tone = page.T(keyActivityPrefix+activity.Kind), activity.Detail, activityTone(activity.Kind)
+	case idle && activity.Kind == activityWait:
+		state, tone = page.T(keyActivityPrefix+activity.Kind), activityTone(activity.Kind)
+	case idle:
+		state = page.T(wsKeyGraphIdle)
 	}
 	meta := page.T(wsKeyAgentTokens, page.Compact(tokens))
-	tone := toneReplied
-	if running {
-		tone = activityTone(activity.Kind)
-	}
 	top := rect.Y
 	return graphNodeView{
 		ID:     id,
