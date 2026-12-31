@@ -26,7 +26,7 @@ func TestLocalesHaveIdenticalKeySets(t *testing.T) {
 
 func TestTranslateFallsBackToDefaultThenKey(t *testing.T) {
 	b := mustLoad(t)
-	b.messages[VI]["only.vi"] = "chỉ vi"
+	b.messages[EN]["only.en"] = "only en"
 
 	cases := []struct {
 		lang Lang
@@ -34,8 +34,8 @@ func TestTranslateFallsBackToDefaultThenKey(t *testing.T) {
 		want string
 	}{
 		{EN, "login.google", "Sign in with Google"},
-		{EN, "only.vi", "chỉ vi"},
-		{EN, "missing.key", "missing.key"},
+		{VI, "only.en", "only en"},
+		{VI, "missing.key", "missing.key"},
 	}
 	for _, c := range cases {
 		if got := b.T(c.lang, c.key); got != c.want {
@@ -60,8 +60,18 @@ func TestFromRequestPrefersCookieThenAcceptLanguage(t *testing.T) {
 		{"cookie wins", "en", "vi", EN},
 		{"invalid cookie falls to header", "xx", "en-US,en;q=0.9", EN},
 		{"header vietnamese", "", "vi-VN,vi;q=0.9", VI},
-		{"unsupported header defaults", "", "fr-FR", DefaultLang},
-		{"no header defaults", "", "", DefaultLang},
+		{"higher quality wins", "", "en;q=0.1, vi;q=0.9", VI},
+		{"missing quality defaults to 1", "", "vi;q=0.9, en", EN},
+		{"tie keeps header order vi first", "", "vi;q=0.8, en;q=0.8", VI},
+		{"tie keeps header order en first", "", "en;q=0.8, vi;q=0.8", EN},
+		{"invalid quality treated as absent", "", "en;q=abc, vi;q=0.2", VI},
+		{"out of range quality treated as absent", "", "en;q=1.5, vi;q=0.2", VI},
+		{"negative quality treated as absent", "", "en;q=-0.1, vi;q=0.2", VI},
+		{"zero quality never chosen", "", "en;q=0, vi;q=0.1", VI},
+		{"zero quality vi falls back to english", "", "vi;q=0", EN},
+		{"wildcard chooses nothing by itself", "", "*;q=1.0", EN},
+		{"unsupported header defaults to english", "", "fr-FR", EN},
+		{"no header defaults to english", "", "", EN},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

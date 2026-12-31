@@ -24,10 +24,21 @@ func TestLoginPageRendersEnglishWhenLanguageCookieIsEnglish(t *testing.T) {
 	}
 }
 
-func TestLoginPageRendersVietnameseByDefault(t *testing.T) {
+func TestLoginPageRendersEnglishByDefault(t *testing.T) {
 	fx := newFixture(t, false)
 
 	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/login"))
+
+	body := rec.Body.String()
+	if !strings.Contains(body, `<html lang="en" data-theme="system">`) || !strings.Contains(body, "Sign in with Google") {
+		t.Fatalf("expected english login page by default, got body without en strings")
+	}
+}
+
+func TestLoginPageRendersVietnameseWhenLanguageCookieIsVietnamese(t *testing.T) {
+	fx := newFixture(t, false)
+
+	rec := fx.serve(fx.root, newRequest(http.MethodGet, "/login", &http.Cookie{Name: i18n.CookieName, Value: "vi"}))
 
 	body := rec.Body.String()
 	if !strings.Contains(body, `<html lang="vi" data-theme="system">`) || !strings.Contains(body, "Đăng nhập bằng Google") {

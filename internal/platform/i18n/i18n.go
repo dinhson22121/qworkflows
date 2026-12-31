@@ -4,8 +4,10 @@ import (
 	"embed"
 	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -19,7 +21,7 @@ const (
 	EN Lang = "en"
 
 	CookieName  = "qw_lang"
-	DefaultLang = VI
+	DefaultLang = EN
 )
 
 var supported = []Lang{VI, EN}
@@ -86,12 +88,51 @@ func FromRequest(r *http.Request) Lang {
 }
 
 func fromAcceptLanguage(header string) Lang {
+	bestLang := DefaultLang
+	bestQ := 0.0
 	for _, part := range strings.Split(header, ",") {
-		tag, _, _ := strings.Cut(strings.TrimSpace(part), ";")
-		primary, _, _ := strings.Cut(tag, "-")
-		if l, ok := Parse(primary); ok {
-			return l
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		tag, params, hasParams := strings.Cut(part, ";")
+		q := 1.0
+		if hasParams {
+			var ok bool
+			q, ok = parseQuality(params)
+			if !ok {
+				continue
+			}
+		}
+		if q <= 0 {
+			continue
+		}
+		primary, _, _ := strings.Cut(strings.TrimSpace(tag), "-")
+		if l, ok := Parse(primary); ok && q > bestQ {
+			bestLang = l
+			bestQ = q
 		}
 	}
-	return DefaultLang
+	return bestLang
+}
+
+func parseQuality(params string) (float64, bool) {
+	q := 1.0
+	seen := false
+	for _, item := range strings.Split(params, ";") {
+		k, v, ok := strings.Cut(strings.TrimSpace(item), "=")
+		if !ok || !strings.EqualFold(strings.TrimSpace(k), "q") {
+			continue
+		}
+		if seen {
+			return 0, false
+		}
+		seen = true
+		parsed, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+		if err != nil || math.IsNaN(parsed) || math.IsInf(parsed, 0) || parsed < 0 || parsed > 1 {
+			return 0, false
+		}
+		q = parsed
+	}
+	return q, true
 }
