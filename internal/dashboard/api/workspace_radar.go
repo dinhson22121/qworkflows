@@ -136,7 +136,8 @@ func radarAgentFor(page web.Page, id, agentType, model, family string, tokens in
 		Mark:   "•",
 	}
 	view.Family, view.Filter = family, toneReplied
-	view.Search = joinNonEmpty(" ", view.Type, view.Model, model, agentType, id)
+	words := joinNonEmpty(" ", view.Type, view.Model, model, agentType, id)
+	view.Search = joinNonEmpty(" ", words, view.State)
 	switch {
 	case family == familyGemini:
 		view.Mark = "G"
@@ -148,7 +149,7 @@ func radarAgentFor(page web.Page, id, agentType, model, family string, tokens in
 	}
 	view.State = page.T(keyActivityPrefix + activity.Kind)
 	view.Filter = activityTone(activity.Kind)
-	view.Search = joinNonEmpty(" ", view.Search, view.State, activity.Detail)
+	view.Search = joinNonEmpty(" ", words, view.State, activity.Detail)
 	switch activity.Kind {
 	case activityWait:
 		view.Tone = radarToneWaiting

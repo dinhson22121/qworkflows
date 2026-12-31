@@ -105,6 +105,11 @@
   .workspace-body .ws-graph {
     height: auto;
   }
+
+  .ws-main:not([data-enlarged="graph"]) .ws-graph-scroll {
+    flex: none;
+    max-height: 70vh;
+  }
 }
 
 .radar-glow-in {
