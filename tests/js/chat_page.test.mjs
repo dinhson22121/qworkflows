@@ -81,63 +81,38 @@ describe('chat page throttle', () => {
   });
 });
 
-describe('companion card below the wide layout', () => {
-  function setup({ wide = false } = {}) {
-    const attrs = new Set(['data-companion-card']);
-    const card = { hasAttribute: (n) => attrs.has(n), setAttribute: (n) => attrs.add(n), removeAttribute: (n) => attrs.delete(n) };
-    const media = { matches: wide, listeners: [], addEventListener(type, fn) { this.listeners.push(fn); } };
-    const mounted = [];
-    const previous = globalThis.QWCompanion;
-    globalThis.QWCompanion = { mountCard: (env, node) => mounted.push(node) };
-    const win = { matchMedia: () => media, addEventListener() {} };
-    const mount = page.gateCompanion({ querySelector: () => card }, win);
-    return { attrs, media, mounted, mount, restore: () => { globalThis.QWCompanion = previous; } };
-  }
-
-  test('mounts once when the drawer opens, and not again when the window widens', (t) => {
-    const s = setup();
-    t.after(s.restore);
-    assert.equal(s.attrs.has('data-companion-card'), false);
-    assert.equal(s.mounted.length, 0);
-
-    s.mount();
-    s.mount();
-    s.media.matches = true;
-    s.media.listeners.forEach((fn) => fn());
-
-    assert.equal(s.mounted.length, 1);
-  });
-
-  test('mounts when the window widens', (t) => {
-    const s = setup();
-    t.after(s.restore);
-    s.media.listeners.forEach((fn) => fn());
-    assert.equal(s.mounted.length, 0);
-    s.media.matches = true;
-    s.media.listeners.forEach((fn) => fn());
-    assert.equal(s.mounted.length, 1);
-  });
-
-  test('leaves the card to the companion script on a wide window', (t) => {
-    const s = setup({ wide: true });
-    t.after(s.restore);
-    s.mount();
-    assert.equal(s.attrs.has('data-companion-card'), true);
-    assert.equal(s.mounted.length, 0);
-  });
-
-  test('the drawer toggle tells its caller when the drawer opens', () => {
+describe('chat context drawer toggle', () => {
+  test('toggles the context drawer open and closed on click and Escape', () => {
     let click;
+    let keydown;
+    let focused = 0;
+    const attrs = {};
     const classes = new Set();
-    const toggle = { addEventListener: (type, fn) => { click = fn; }, setAttribute() {}, focus() {} };
-    const shell = { classList: { contains: (n) => classes.has(n), toggle: (n, on) => (on ? classes.add(n) : classes.delete(n)) } };
-    let opened = 0;
-    page.bindContextToggle({ getElementById: () => toggle, querySelector: () => shell, addEventListener() {} }, () => { opened += 1; });
+    const toggle = {
+      addEventListener: (type, fn) => { click = fn; },
+      setAttribute: (k, v) => { attrs[k] = v; },
+      focus: () => { focused += 1; },
+    };
+    const shell = {
+      classList: {
+        contains: (n) => classes.has(n),
+        toggle: (n, on) => (on ? classes.add(n) : classes.delete(n)),
+      },
+    };
+    page.bindContextToggle({
+      getElementById: () => toggle,
+      querySelector: () => shell,
+      addEventListener: (type, fn) => { if (type === 'keydown') keydown = fn; },
+    });
 
     click();
-    click();
+    assert.equal(classes.has('is-context-open'), true);
+    assert.equal(attrs['aria-expanded'], 'true');
 
-    assert.equal(opened, 1);
+    keydown({ key: 'Escape' });
+    assert.equal(classes.has('is-context-open'), false);
+    assert.equal(attrs['aria-expanded'], 'false');
+    assert.equal(focused, 1);
   });
 });
 

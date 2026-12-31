@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"log"
 	"net/http"
 	"strings"
@@ -40,7 +39,6 @@ type Deps struct {
 	Audit         AuditUseCase
 	Projects      ProjectsUseCase
 	Agents        application.RecordedAgents
-	Companion     CompanionCard
 	Terminal      TerminalLister
 	Redact        func(string) string
 	UserOf        func(*http.Request) string
@@ -49,10 +47,6 @@ type Deps struct {
 	Now           func() time.Time
 	Heartbeat     time.Duration
 	WriteDeadline time.Duration
-}
-
-type CompanionCard interface {
-	Render(r *http.Request, page web.Page) (template.HTML, error)
 }
 
 type handler struct {

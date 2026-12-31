@@ -233,10 +233,6 @@
   font-weight: 600;
 }
 
-.chat-companion-slot {
-  min-height: 0;
-}
-
 .chat-link {
   color: var(--accent-ink);
   font-size: 13px;
@@ -954,61 +950,6 @@
 
 .chat-thread-title {
   min-width: 0;
-}
-
-.chat-side .qw-companion {
-  flex: none;
-}
-
-.chat-side .qw-companion-stage {
-  flex: none;
-  height: 220px;
-  min-height: 220px;
-}
-
-.chat-side .qw-companion-bubble {
-  top: 6px;
-  right: 40px;
-  left: 8px;
-  width: fit-content;
-  max-width: none;
-  margin: 0 auto;
-  transform: none;
-  font-size: 12px;
-}
-
-.chat-side .qw-companion-bubble::after {
-  left: calc(50% + 16px);
-}
-
-.chat-side .qw-companion {
-  --c3d-head-top: 64px;
-}
-
-.chat-side .qw-companion .qw-companion-figure:not(.is-mounted) {
-  top: 82px;
-  height: auto;
-}
-
-.chat-side .qw-companion .qw-companion-figure:not(.is-mounted) .qw-companion-art {
-  height: 100%;
-  object-fit: contain;
-}
-
-.chat-side .qw-companion-figure.is-mounted {
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  width: auto;
-  height: auto;
-}
-
-.chat-side .qw-companion-toggle {
-  top: auto;
-  right: auto;
-  bottom: 10px;
-  left: 10px;
 }
 
 .chat-log .tm-row.tm-user {

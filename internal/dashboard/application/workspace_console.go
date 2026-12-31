@@ -41,3 +41,18 @@ func latestLeadOrAgent(running []agentsapp.Summary) string {
 	}
 	return ""
 }
+
+func latestAgent(agents []agentsapp.Summary, keep func(agentsapp.Summary) bool) (agentsapp.Summary, bool) {
+	var best agentsapp.Summary
+	found := false
+	for _, agent := range agents {
+		if !keep(agent) {
+			continue
+		}
+		if !found || agent.LastActivity.After(best.LastActivity) {
+			best = agent
+			found = true
+		}
+	}
+	return best, found
+}

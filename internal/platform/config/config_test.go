@@ -1,6 +1,7 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -435,23 +436,32 @@ func TestFromEnvIgnoresARemovedTeamMap(t *testing.T) {
 	}
 }
 
-func TestCompanionVRMSettingIsTrimmedAndEmptyByDefault(t *testing.T) {
-	def, err := FromEnv(envFrom(withEnv(map[string]string{})), "/home/dev")
-	if err != nil || def.CompanionVRM != "" {
-		t.Fatalf("default = %q, %v", def.CompanionVRM, err)
+func TestOldEnvWithRemovedCompanionVRMStartsCleanly(t *testing.T) {
+	workDir := t.TempDir()
+	home := t.TempDir()
+	secret := strings.Repeat("s", minSessionSecretBytes)
+	body := strings.Join([]string{
+		"GOOGLE_CLIENT_ID=client-id",
+		"GOOGLE_CLIENT_SECRET=client-secret",
+		"QW_ALLOWED_EMAILS=dev@example.com",
+		"QW_SESSION_SECRET=" + secret,
+		"QW_COMPANION_VRM=/some/old/model.vrm",
+		"QW_COMPANION_AGENT=maybe",
+		"QW_COMPANION_MODEL=",
+		"QW_COMPANION_DAILY_TOKENS=lots",
+	}, "\n") + "\n"
+	if err := os.WriteFile(filepath.Join(workDir, localEnvFile), []byte(body), privateFileMode); err != nil {
+		t.Fatal(err)
 	}
-
-	set, err := FromEnv(envFrom(withEnv(map[string]string{"QW_COMPANION_VRM": " /models/own.vrm "})), "/home/dev")
-
-	if err != nil || set.CompanionVRM != "/models/own.vrm" {
-		t.Fatalf("set = %q, %v", set.CompanionVRM, err)
+	settings, err := LoadSettings(workDir, home)
+	if err != nil {
+		t.Fatalf("LoadSettings() = %v", err)
 	}
-}
-
-func TestSettingsOfTheRemovedCompanionAgentDoNotStopTheStart(t *testing.T) {
-	old := withEnv(map[string]string{"QW_COMPANION_AGENT": "maybe", "QW_COMPANION_MODEL": "", "QW_COMPANION_DAILY_TOKENS": "lots"})
-
-	if _, err := FromEnv(envFrom(old), "/home/dev"); err != nil {
+	cfg, err := FromEnv(Lookup(settings.Values, func(string) string { return "" }), home)
+	if err != nil {
 		t.Fatalf("FromEnv() = %v", err)
+	}
+	if cfg.BaseURL != "http://127.0.0.1:8090" {
+		t.Fatalf("BaseURL = %q, want default", cfg.BaseURL)
 	}
 }

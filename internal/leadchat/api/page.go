@@ -1,7 +1,6 @@
 package api
 
 import (
-	"html/template"
 	"net/http"
 	"regexp"
 	"time"
@@ -24,7 +23,7 @@ const (
 )
 
 var (
-	chatScripts  = []string{"session.js", "typing.js", "terminal.js", "patch.js", "chat.js", "companion-motion.js", "companion-retarget.js", "companion-player.js", "companion-presence.js", "companion3d.js", "chat_page.js", "companion.js"}
+	chatScripts  = []string{"session.js", "typing.js", "terminal.js", "patch.js", "chat.js", "chat_page.js"}
 	agentIDRegex = regexp.MustCompile(`^[A-Za-z0-9._-]{1,128}$`)
 )
 
@@ -53,7 +52,6 @@ func (h handler) chatPage(w http.ResponseWriter, r *http.Request, user string) {
 		data.audit = h.deps.Audit.Execute(user, recentAuditFetch)
 	}
 	view := newChatPageView(page, h.deps.Redact, data)
-	view.CompanionHTML = h.companionCard(r, page)
 	h.deps.Renderer.Render(w, http.StatusOK, chatTemplate, view)
 }
 
@@ -71,15 +69,6 @@ func (h handler) selection(user, leadParam, agentParam string, showNew, listOnly
 		}
 	}
 	return data
-}
-
-func (h handler) companionCard(r *http.Request, page web.Page) template.HTML {
-	if h.deps.Companion == nil {
-		return ""
-	}
-	card, err := h.deps.Companion.Render(r, page)
-	logFailure("companion card", err)
-	return card
 }
 
 func validAgentID(raw string) string {

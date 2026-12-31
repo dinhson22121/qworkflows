@@ -134,19 +134,19 @@ describe('leads_changed', () => {
 
 describe('syncRegions', () => {
   test('patches the children of the synced regions only', () => {
-    const current = docWithRegions({ 'ws-companion-bubble': ['old'], unrelated: ['kept'] });
-    const next = docWithRegions({ 'ws-companion-bubble': ['new'], unrelated: ['other'] });
+    const current = docWithRegions({ 'ov-insight': ['old'], unrelated: ['kept'] });
+    const next = docWithRegions({ 'ov-insight': ['new'], unrelated: ['other'] });
 
     assert.equal(live.syncRegions(current, next), true);
-    assert.equal(current.getElementById('ws-companion-bubble').textContent, 'new');
+    assert.equal(current.getElementById('ov-insight').textContent, 'new');
     assert.equal(current.getElementById('unrelated').textContent, 'kept');
   });
 
   test('keeps a region whose content is unchanged so nothing is touched', () => {
-    const current = docWithRegions({ 'ws-companion-bubble': ['Mở hội thoại'] });
+    const current = docWithRegions({ 'ov-insight': ['Within the safe limit'] });
     const before = current.stats.mutations;
 
-    assert.equal(live.syncRegions(current, docWithRegions({ 'ws-companion-bubble': ['Mở hội thoại'] })), false);
+    assert.equal(live.syncRegions(current, docWithRegions({ 'ov-insight': ['Within the safe limit'] })), false);
     assert.equal(current.stats.mutations, before);
   });
 

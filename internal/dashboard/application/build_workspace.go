@@ -26,7 +26,6 @@ func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 		Graph:       buildGraph(recent, running, now),
 		Feed:        buildFeed(recent, now),
 		Console:     buildConsole(running),
-		Companion:   buildCompanion(running, recent, now),
 		Models:      models,
 		TotalTokens: totalTokens,
 		TotalCost:   totalCost,

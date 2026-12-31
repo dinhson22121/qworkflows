@@ -16,26 +16,19 @@ const (
 	wsKeyFeedStarted      = "ws.feed.started"
 	wsKeyFeedFinished     = "ws.feed.finished"
 	wsKeyChatTitle        = "ws.chat.title"
-	wsKeyCompanionName    = "ws.companion.name"
-	wsKeyCompanionState   = "ws.companion.state."
-	wsKeyCompanionLines   = "ws.companion.lines."
-	wsKeyCompanionOpen    = "ws.companion.open"
-	wsKeyCompanionAsk     = "ws.companion.approval"
-	wsKeyCompanionWatch   = "ws.companion.watch."
 	wsKeyAgentTokens      = "ws.agent.tokens"
 )
 
 const (
-	wsKeyFilterTone     = "ws.filter.tone."
-	wsKeyFilterAll      = "ws.filter.all"
-	wsKeyFilterStatus   = "ws.filter.status"
-	wsKeyFilterFamily   = "ws.filter.family"
-	wsKeyFilterClear    = "ws.filter.clear"
-	wsKeyFilterButton   = "ws.filter.button"
-	wsKeyShortcutMac    = "ws.shortcut.mac"
-	wsKeyShortcut       = "ws.shortcut.other"
-	wsKeyTerminal       = "ws.terminal.button"
-	wsKeyCompanionTitle = "ws.companion.title"
+	wsKeyFilterTone   = "ws.filter.tone."
+	wsKeyFilterAll    = "ws.filter.all"
+	wsKeyFilterStatus = "ws.filter.status"
+	wsKeyFilterFamily = "ws.filter.family"
+	wsKeyFilterClear  = "ws.filter.clear"
+	wsKeyFilterButton = "ws.filter.button"
+	wsKeyShortcutMac  = "ws.shortcut.mac"
+	wsKeyShortcut     = "ws.shortcut.other"
+	wsKeyTerminal     = "ws.terminal.button"
 )
 
 var filterFamilies = []string{"opus", "sonnet", "haiku", "fable", "mythos", "gemini", "other"}

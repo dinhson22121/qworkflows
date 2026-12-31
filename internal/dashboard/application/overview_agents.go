@@ -20,6 +20,10 @@ const (
 	rankFinished
 )
 
+func hasReplied(agent agentsapp.Summary) bool {
+	return agent.Activity.Kind == agentsapp.ActivityReplied
+}
+
 func cardRank(agent agentsapp.Summary) int {
 	switch {
 	case !isRunning(agent):

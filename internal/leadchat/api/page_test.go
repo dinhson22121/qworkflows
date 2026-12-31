@@ -5,7 +5,6 @@ import (
 	"go/parser"
 	"go/token"
 	"html"
-	"html/template"
 	"io/fs"
 	"net/http"
 	"net/http/httptest"
@@ -41,15 +40,6 @@ func (f fakeRecorded) Find(id string, _ time.Time) (application.RecordedAgent, b
 		}
 	}
 	return application.RecordedAgent{}, false
-}
-
-type fakeCompanion struct {
-	html template.HTML
-	err  error
-}
-
-func (f fakeCompanion) Render(*http.Request, web.Page) (template.HTML, error) {
-	return f.html, f.err
 }
 
 func xssEnv(t *testing.T) testEnv {
@@ -250,32 +240,6 @@ func TestChatPageRecentThreadsExcludeManagedLeadsAndAreCapped(t *testing.T) {
 		t.Fatalf("recent threads = %d, want %d", got, recentLimit)
 	}
 }
-
-func TestChatPageRendersCompanionCardOutsideContextRegion(t *testing.T) {
-	env := newEnv(t, func(d *Deps) {
-		d.Companion = fakeCompanion{html: template.HTML(`<section id="card-marker" data-companion-card></section>`)}
-	})
-	body := chatBody(t, env, "/chat?lead="+testLeadID)
-	slot := strings.Index(body, `id="chat-companion-slot"`)
-	ctx := strings.Index(body, `id="chat-context"`)
-	marker := strings.Index(body, `id="card-marker"`)
-	if slot < 0 || marker < slot || ctx < 0 || marker < ctx {
-		t.Fatalf("companion card not rendered in the slot after context (slot=%d ctx=%d card=%d)", slot, ctx, marker)
-	}
-}
-
-func TestChatPageSurvivesCompanionFailure(t *testing.T) {
-	env := newEnv(t, func(d *Deps) {
-		d.Companion = fakeCompanion{err: errCompanion{}}
-	})
-	if body := chatBody(t, env, "/chat?lead="+testLeadID); !strings.Contains(body, `id="chat-log"`) {
-		t.Fatal("companion error must not break the page")
-	}
-}
-
-type errCompanion struct{}
-
-func (errCompanion) Error() string { return "companion down" }
 
 func TestContextRowsOmitValuesThatDoNotExist(t *testing.T) {
 	page := web.Page{}

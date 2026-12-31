@@ -3,21 +3,10 @@ package web
 import (
 	"embed"
 	"io/fs"
-	"mime"
 	"net/http"
-	"strings"
 )
 
-const (
-	modelPathPrefix   = "/static/models/"
-	modelCacheControl = "public, max-age=604800"
-	assetCacheControl = "no-cache"
-)
-
-func init() {
-	_ = mime.AddExtensionType(".mjs", "text/javascript; charset=utf-8")
-	_ = mime.AddExtensionType(".vrm", "model/gltf-binary")
-}
+const assetCacheControl = "no-cache"
 
 //go:embed assets/templates assets/static
 var assets embed.FS
@@ -29,11 +18,7 @@ func StaticHandler() http.Handler {
 	}
 	files := http.StripPrefix("/static/", http.FileServerFS(sub))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		cacheControl := assetCacheControl
-		if strings.HasPrefix(r.URL.Path, modelPathPrefix) {
-			cacheControl = modelCacheControl
-		}
-		w.Header().Set("Cache-Control", cacheControl)
+		w.Header().Set("Cache-Control", assetCacheControl)
 		files.ServeHTTP(w, r)
 	})
 }

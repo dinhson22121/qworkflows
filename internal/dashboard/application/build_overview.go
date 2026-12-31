@@ -23,13 +23,11 @@ func (l listed) Execute(time.Time) []agentsapp.Summary { return l }
 
 func (b BuildOverview) Execute(query OverviewQuery, now time.Time) Overview {
 	all := b.Agents.Execute(now)
-	running := filterAgents(all, isRunning)
 	overview := b.report(all, query.Days, now)
 	overview.BurnPerMinute = burnPerMinute(all)
 	overview.Limits = BuildWorkspace{Limits: b.Limits}.limits(now)
 	overview.Budget = budgetStatus(loadBudget(b.Budgets), overview.Today, now)
 	overview.Sources = buildSourceStatuses(b.Sources, all)
-	overview.Companion = buildCompanion(running, all, now)
 	b.fillAgents(&overview, all, now)
 	return overview
 }

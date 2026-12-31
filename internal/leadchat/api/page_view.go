@@ -58,12 +58,11 @@ type conversationView struct {
 
 type chatPageView struct {
 	web.Page
-	CompanionHTML template.HTML
-	Groups        []threadGroupView
-	Conversation  conversationView
-	Context       contextView
-	Labels        string
-	MaxLength     int
+	Groups       []threadGroupView
+	Conversation conversationView
+	Context      contextView
+	Labels       string
+	MaxLength    int
 }
 
 type conversationBody struct {

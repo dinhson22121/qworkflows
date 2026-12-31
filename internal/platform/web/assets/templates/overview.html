@@ -1,7 +1,6 @@
 {{define "content"}}
 <link rel="stylesheet" href="/static/overview.css">
 <link rel="stylesheet" href="/static/workspace.css">
-<link rel="stylesheet" href="/static/companion3d.css">
 <link rel="stylesheet" href="/static/overview_v4.css">
 {{template "nav" .}}
 <main class="ov4-page">
@@ -88,13 +87,6 @@
     </div>
 
     <aside class="ov4-card ov4-side">
-      <div class="ov4-companion-wrap">
-        {{template "companion-card" .Companion}}
-        <div class="ov4-actions">
-          <button type="button" class="ov4-pill ov4-pat" data-ov-pat><svg class="ov4-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/></svg>{{call .T "overview.hub.pat"}}</button>
-          <button type="button" class="ov4-pill ov4-look" data-ov-look aria-pressed="true" data-label-on="{{call .T "overview.v4.look.on"}}" data-label-off="{{call .T "overview.v4.look.off"}}"><svg class="ov4-pill-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg><span class="ov4-pill-label">{{call .T "overview.v4.look.on"}}</span></button>
-        </div>
-      </div>
       <div id="ov-insight" class="ov4-insight">
         {{with .Insight}}
         <h2 class="ov4-box-title">{{call $.T "overview.v4.insight"}}</h2>

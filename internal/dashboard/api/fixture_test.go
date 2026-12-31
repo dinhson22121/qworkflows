@@ -58,7 +58,6 @@ func richOverview() application.Overview {
 			{Name: "Claude Code", Kind: application.SourceKindClaude, Path: "~/.claude/projects", Available: true, LastActivity: testNow.Add(-5 * time.Second)},
 			{Name: "agy", Kind: application.SourceKindAgy, Path: "~/.gemini/antigravity-cli"},
 		},
-		Companion: application.Companion{State: application.CompanionBusy, Situation: application.SituationWorking},
 	}
 }
 

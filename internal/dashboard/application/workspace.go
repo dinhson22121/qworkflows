@@ -13,7 +13,6 @@ type Workspace struct {
 	Graph       Graph
 	Feed        []FeedEntry
 	Console     []ConsoleLine
-	Companion   Companion
 	Models      []ModelUsage
 	TotalTokens int64
 	TotalCost   float64

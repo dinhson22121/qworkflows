@@ -48,7 +48,6 @@ type Overview struct {
 	Waiting       []string
 	Tickets       []string
 	Sources       []DataSource
-	Companion     Companion
 }
 
 type TrendPoint struct {
