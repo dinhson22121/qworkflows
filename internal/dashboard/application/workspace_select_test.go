@@ -12,21 +12,26 @@ func TestSelectAgentRules(t *testing.T) {
 	leadA := demoLead("lead-alice", agentsdomain.StatusRunning, testNow.Add(-time.Minute))
 	leadB := demoLead("lead-demo", agentsdomain.StatusRunning, testNow)
 	sub := demoSub("sub-alice", "lead-alice", agentsdomain.StatusRunning, testNow.Add(-time.Minute), testNow)
+	idle := demoLead("lead-idle", agentsdomain.StatusFinished, testNow.Add(-time.Hour))
+	idle.Open = true
 	tests := []struct {
 		name       string
 		running    []agentsapp.Summary
+		graphLeads []agentsapp.Summary
 		selectedID string
 		wantID     string
 	}{
-		{"matching running id is kept", []agentsapp.Summary{leadA, sub}, "sub-alice", "sub-alice"},
-		{"unknown id falls back to first running lead", []agentsapp.Summary{sub, leadA, leadB}, "missing", "lead-alice"},
-		{"empty id falls back to first running lead", []agentsapp.Summary{sub, leadB}, "", "lead-demo"},
-		{"no running lead falls back to first running agent", []agentsapp.Summary{sub}, "", "sub-alice"},
-		{"no running agents selects nothing", nil, "lead-alice", ""},
+		{"matching running id is kept", []agentsapp.Summary{leadA, sub}, []agentsapp.Summary{leadA}, "sub-alice", "sub-alice"},
+		{"unknown id falls back to first running lead", []agentsapp.Summary{sub, leadA, leadB}, []agentsapp.Summary{leadA, leadB}, "missing", "lead-alice"},
+		{"empty id falls back to first running lead", []agentsapp.Summary{sub, leadB}, []agentsapp.Summary{leadB}, "", "lead-demo"},
+		{"no running lead falls back to first running agent", []agentsapp.Summary{sub}, []agentsapp.Summary{}, "", "sub-alice"},
+		{"no running agents selects nothing", nil, nil, "lead-alice", ""},
+		{"open lead can be selected by id", []agentsapp.Summary{leadB}, []agentsapp.Summary{leadB, idle}, "lead-idle", "lead-idle"},
+		{"empty id never picks an open lead", nil, []agentsapp.Summary{idle}, "", ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got := selectAgent(tt.running, tt.selectedID)
+			got := selectAgent(tt.running, tt.graphLeads, tt.selectedID)
 
 			if got.ID != tt.wantID {
 				t.Fatalf("selected = %q, want %q", got.ID, tt.wantID)

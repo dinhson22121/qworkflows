@@ -332,6 +332,7 @@
   "ws.agent.tokens": "%s tokens",
   "ws.graph.root": "User / Dispatcher",
   "ws.graph.delegating": "Delegating",
+  "ws.graph.idle": "Idle",
   "ws.graph.hidden_leads": "+%d leads not shown",
   "ws.graph.hidden_subagents": "+%d subagents not shown",
   "ws.feed.sub": "Live stream",

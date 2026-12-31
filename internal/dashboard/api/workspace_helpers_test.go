@@ -71,7 +71,7 @@ func TestFilterOptionsCoverStatusesAndFamilies(t *testing.T) {
 
 func TestWorkspaceGraphShowsLeadWaitingForApproval(t *testing.T) {
 	page := mustWorkspacePage(t)
-	graph := application.Graph{Leads: []application.GraphLead{{ID: "cli-1", Type: "lead", Family: "opus", Activity: application.Activity{Kind: "editing"}}}}
+	graph := application.Graph{Leads: []application.GraphLead{{ID: "cli-1", Type: "lead", Family: "opus", Activity: application.Activity{Kind: "editing"}, Running: true}}}
 
 	view := workspaceGraphViews(page, graph, ChatPanelResult{WaitingCLI: map[string]bool{"cli-1": true}})
 

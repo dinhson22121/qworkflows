@@ -8,9 +8,9 @@ import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 )
 
-func buildGraph(all, running []agentsapp.Summary, now time.Time) Graph {
-	leads := filterAgents(running, isLead)
-	slices.SortStableFunc(leads, compareByActivity)
+func buildGraph(all, graphLeads []agentsapp.Summary, now time.Time) Graph {
+	leads := filterAgents(graphLeads, isLead)
+	slices.SortStableFunc(leads, compareLeads)
 	shownLeads := leads[:min(len(leads), maxGraphLeads)]
 	candidates := graphCandidates(all, leads, now)
 	visible := visibleSubagents(candidates, shownLeads)
@@ -68,6 +68,7 @@ func graphLead(lead agentsapp.Summary, visible []agentsapp.Summary) GraphLead {
 		Model:    lead.Model,
 		Task:     agentTask(lead),
 		Activity: lead.Activity,
+		Running:  isRunning(lead),
 		Tokens:   lead.Tokens.Total(),
 
 		FirstSeen: lead.FirstSeen,
@@ -102,6 +103,17 @@ func isGraphVisible(agent agentsapp.Summary, cutoff time.Time) bool {
 		return true
 	}
 	return isFinished(agent) && !agent.LastActivity.Before(cutoff)
+}
+
+func compareLeads(a, b agentsapp.Summary) int {
+	runningA, runningB := isRunning(a), isRunning(b)
+	switch {
+	case runningA && !runningB:
+		return -1
+	case runningB && !runningA:
+		return 1
+	}
+	return compareByActivity(a, b)
 }
 
 func compareByActivity(a, b agentsapp.Summary) int {

@@ -16,14 +16,15 @@ type BuildWorkspace struct {
 func (b BuildWorkspace) Execute(selectedID string, now time.Time) Workspace {
 	recent := filterRecent(b.Agents.Execute(now), now)
 	running := filterAgents(recent, isRunning)
+	graphLeads := filterAgents(recent, isGraphLead)
 	today := usageToday(recent)
 	models, totalTokens, totalCost := buildModels(today, b.Prices)
-	selected := selectAgent(running, selectedID)
+	selected := selectAgent(running, graphLeads, selectedID)
 	return Workspace{
 		KPIs:        buildWorkspaceKPIs(running, today, models),
 		Limits:      b.limits(now),
 		Agents:      workspaceAgents(running, selected.ID),
-		Graph:       buildGraph(recent, running, now),
+		Graph:       buildGraph(recent, graphLeads, now),
 		Feed:        buildFeed(recent, now),
 		Console:     buildConsole(running),
 		Models:      models,

@@ -67,6 +67,7 @@ type GraphLead struct {
 	Model      string
 	Task       string
 	Activity   Activity
+	Running    bool
 	Tokens     int64
 	Delegating bool
 	Subagents  []GraphNode
