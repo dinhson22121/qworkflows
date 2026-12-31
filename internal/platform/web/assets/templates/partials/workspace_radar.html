@@ -6,6 +6,7 @@
           <div class="radar-switch" role="group" aria-label="{{call .T "ws.radar.view"}}">
             <button type="button" class="radar-choice" data-graph-choice="radar" aria-pressed="true"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"></circle><circle cx="8" cy="8" r="3.5"></circle><circle cx="8" cy="8" r="0.8"></circle></svg>{{call .T "ws.radar.radar"}}</button>
             <button type="button" class="radar-choice" data-graph-choice="tree" aria-pressed="false"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="3" r="1.8"></circle><circle cx="3.5" cy="13" r="1.8"></circle><circle cx="12.5" cy="13" r="1.8"></circle><path d="M8 4.8V8M8 8L3.5 11.2M8 8l4.5 3.2"></path></svg>{{call .T "ws.radar.tree"}}</button>
+            <button type="button" class="radar-choice radar-reset" data-radar-reset hidden>{{call .T "ws.radar.reset"}}</button>
           </div>
           {{template "ws-enlarge" (call $.T "ws.enlarge")}}
         </header>
@@ -72,12 +73,13 @@
               {{end}}
             </defs>
             <g aria-hidden="true">
-              <circle class="radar-glow" cx="{{.OwnerX}}" cy="{{.OwnerY}}" r="{{.GlowR}}" fill="url(#{{.Glow}})"></circle>
               {{$x := .OwnerX}}{{$y := .OwnerY}}
               {{range .Rings}}<circle class="radar-ring" cx="{{$x}}" cy="{{$y}}" r="{{.}}"></circle>{{end}}
               {{range .Spokes}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}"></line>{{end}}
-              {{range .Lines}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" marker-end="url(#{{.Marker}})"></line>{{end}}
-              {{range .Sparks}}<circle class="radar-spark{{.Group}}" cx="{{.X}}" cy="{{.Y}}" r="3.5"></circle>{{end}}
+            </g>
+            <g class="radar-owner-node" data-radar-node="owner" data-radar-slot="owner" tabindex="0" role="img" aria-label="{{.Owner}}">
+              <title>{{.Hint}}</title>
+              <circle class="radar-glow" cx="{{.OwnerX}}" cy="{{.OwnerY}}" r="{{.GlowR}}" fill="url(#{{.Glow}})"></circle>
               <circle class="radar-owner" cx="{{.OwnerX}}" cy="{{.OwnerY}}" r="{{.OwnerR}}"></circle>
               <svg class="radar-owner-icon" x="{{.OwnerIconX}}" y="{{.OwnerIconY}}" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                 <circle cx="12" cy="8" r="4"></circle>
@@ -85,8 +87,12 @@
               </svg>
               <text class="radar-owner-name" x="{{.OwnerX}}" y="{{.OwnerTextY}}" text-anchor="middle">{{.Owner}}</text>
             </g>
+            <g aria-hidden="true">
+              {{range .Lines}}<line class="{{.Class}}" x1="{{.X1}}" y1="{{.Y1}}" x2="{{.X2}}" y2="{{.Y2}}" marker-end="url(#{{.Marker}})" data-from="{{.From}}" data-to="{{.To}}"></line>{{end}}
+              {{range .Sparks}}<circle class="radar-spark{{.Group}}" cx="{{.X}}" cy="{{.Y}}" r="3.5" data-from="{{.From}}" data-to="{{.To}}"></circle>{{end}}
+            </g>
             {{range .Cards}}
-            <foreignObject id="{{.Key}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}">
+            <foreignObject id="{{.Key}}" data-radar-node="{{.Node}}" data-radar-slot="{{.Slot}}" x="{{.X}}" y="{{.Y}}" width="{{.W}}" height="{{.H}}">
               {{if .More}}
               <span class="radar-card radar-more{{.Group}} {{.Density}}">{{.More}}</span>
               {{else}}{{$group := .Group}}{{$density := .Density}}{{with .Agent}}

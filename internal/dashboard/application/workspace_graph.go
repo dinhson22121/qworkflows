@@ -62,6 +62,8 @@ func graphLead(lead agentsapp.Summary, visible []agentsapp.Summary) GraphLead {
 	group := GraphLead{
 		ID:       lead.ID,
 		Type:     agentType(lead),
+		Tool:     lead.Tool,
+		Project:  lead.Project,
 		Family:   lead.ModelFamily,
 		Model:    lead.Model,
 		Task:     agentTask(lead),

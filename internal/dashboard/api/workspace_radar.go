@@ -14,6 +14,9 @@ const (
 	wsKeyRadarOwner  = "ws.radar.owner"
 	wsKeyRadarMore   = "ws.radar.more"
 	wsKeyRadarLabel  = "ws.radar.label"
+	wsKeyRadarHint   = "ws.radar.move_hint"
+	radarMoreSuffix  = "-more"
+	radarOwnerNode   = "owner"
 	radarToneWorking = "working"
 	radarToneWaiting = "waiting"
 	radarToneIdle    = "idle"
@@ -48,7 +51,7 @@ type radarCanvasView struct {
 	OwnerR, OwnerTextY   string
 	OwnerIconX           string
 	OwnerIconY           string
-	Owner, Label         string
+	Owner, Label, Hint   string
 	Density, Glow        string
 	GlowR                string
 	Rings                []string
@@ -62,10 +65,12 @@ type radarCanvasView struct {
 type radarLineView struct {
 	X1, Y1, X2, Y2 string
 	Class, Marker  string
+	From, To       string
 }
 
 type radarSparkView struct {
 	X, Y, Group string
+	From, To    string
 }
 
 type radarMarkerView struct {
@@ -76,6 +81,7 @@ type radarPoint struct{ X, Y float64 }
 
 type radarCardView struct {
 	Key, X, Y, W, H string
+	Node, Slot      string
 	More, Group     string
 	Density         string
 	Agent           radarAgentView
@@ -88,6 +94,7 @@ type radarAgentView struct {
 	State, Tone            string
 	Tokens, Tool           string
 	Search, Filter, Family string
+	Slot                   string
 	Selected               bool
 }
 
@@ -101,11 +108,13 @@ func newRadarView(page web.Page, graph application.Graph, chat ChatPanelResult, 
 		}
 		leadView := radarAgentFor(page, lead.ID, lead.Type, lead.Model, lead.Family, lead.Tokens, activity, lead.Running, !lead.Running)
 		leadView.Task = lead.Task
+		leadView.Slot = radarLeadSlot(lead)
 		agents[lead.ID] = leadView
 		entry := domain.RadarLead{RadarAgent: domain.RadarAgent{ID: lead.ID, FirstSeen: lead.FirstSeen}, Hidden: lead.Hidden}
 		for _, child := range lead.Subagents {
 			childView := radarAgentFor(page, child.ID, child.Type, child.Model, child.Family, child.Tokens, child.Activity, child.Running, false)
 			childView.Task = child.Task
+			childView.Slot = radarSubSlot(leadView.Slot, child.Type)
 			agents[child.ID] = childView
 			entry.Subagents = append(entry.Subagents, domain.RadarAgent{ID: child.ID, FirstSeen: child.FirstSeen})
 		}
@@ -173,6 +182,7 @@ func radarCanvas(page web.Page, class string, layout domain.RadarLayout, agents 
 		Class:      class,
 		Owner:      page.T(wsKeyRadarOwner),
 		Label:      page.T(wsKeyRadarLabel),
+		Hint:       page.T(wsKeyRadarHint),
 		Width:      formatCoord(layout.Width),
 		Height:     formatCoord(layout.Height),
 		OwnerX:     formatCoord(layout.OwnerX),
@@ -219,10 +229,10 @@ func radarAddEdge(canvas *radarCanvasView, layout domain.RadarLayout, card domai
 	half := radarPoint{card.W / 2, card.H / 2}
 	ownerCentre := radarPoint{layout.OwnerX, layout.OwnerY}
 	towards, start := ownerCentre, radarCircleEdge(ownerCentre, childCentre, domain.RadarOwnerRadius)
-	kind := " is-owner-line"
+	kind, from := " is-owner-line", radarOwnerNode
 	if parent, ok := leads[card.LeadID]; ok {
 		parentCentre := radarCentreOf(parent)
-		towards, kind = parentCentre, ""
+		towards, kind, from = parentCentre, "", card.LeadID
 		start = radarRectEdge(parentCentre, childCentre, radarPoint{parent.W / 2, parent.H / 2})
 	}
 	end := radarRectEdge(childCentre, towards, half)
@@ -236,10 +246,11 @@ func radarAddEdge(canvas *radarCanvasView, layout domain.RadarLayout, card domai
 	canvas.Lines = append(canvas.Lines, radarLineView{
 		X1: formatCoord(start.X), Y1: formatCoord(start.Y), X2: formatCoord(end.X), Y2: formatCoord(end.Y),
 		Class: class, Marker: fmt.Sprintf("%s-arrow%d", canvas.Class, index),
+		From: from, To: radarNodeID(card),
 	})
 	if working && math.Hypot(end.X-start.X, end.Y-start.Y) >= radarSparkLength {
 		mid := radarPoint{(start.X + end.X) / 2, (start.Y + end.Y) / 2}
-		canvas.Sparks = append(canvas.Sparks, radarSparkView{X: formatCoord(mid.X), Y: formatCoord(mid.Y), Group: group})
+		canvas.Sparks = append(canvas.Sparks, radarSparkView{X: formatCoord(mid.X), Y: formatCoord(mid.Y), Group: group, From: from, To: radarNodeID(card)})
 	}
 }
 
@@ -290,17 +301,35 @@ func radarMarkers(class string) []radarMarkerView {
 
 func radarCardFor(page web.Page, class string, card domain.RadarCard, agents map[string]radarAgentView) radarCardView {
 	view := radarCardView{
-		Key: class + "-" + card.ID,
-		X:   formatCoord(card.X),
-		Y:   formatCoord(card.Y),
-		W:   formatCoord(card.W),
-		H:   formatCoord(card.H),
+		Key:  class + "-" + card.ID,
+		Node: radarNodeID(card),
+		X:    formatCoord(card.X),
+		Y:    formatCoord(card.Y),
+		W:    formatCoord(card.W),
+		H:    formatCoord(card.H),
 	}
 	if card.More > 0 {
-		view.Key += "-more"
+		view.Key += radarMoreSuffix
 		view.More = page.T(wsKeyRadarMore, card.More)
+		view.Slot = "more|" + agents[card.LeadID].Slot
 		return view
 	}
 	view.Agent = agents[card.ID]
+	view.Slot = view.Agent.Slot
 	return view
+}
+
+func radarNodeID(card domain.RadarCard) string {
+	if card.More > 0 {
+		return card.ID + radarMoreSuffix
+	}
+	return card.ID
+}
+
+func radarLeadSlot(lead application.GraphLead) string {
+	return "lead|" + firstNonEmpty(lead.Tool, application.SourceClaudeCode) + "|" + lead.Project
+}
+
+func radarSubSlot(leadSlot, agentType string) string {
+	return "sub|" + leadSlot + "|" + agentType
 }

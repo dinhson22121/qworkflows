@@ -121,6 +121,8 @@
   "ws.radar.radar": "Radar",
   "ws.radar.tree": "Tree",
   "ws.radar.label": "You in the middle, leads around, each subagent beside its lead",
+  "ws.radar.reset": "Reset layout",
+  "ws.radar.move_hint": "Drag to move, or Alt + arrow keys",
   "ws.graph.title": "Delegation graph",
   "ws.graph.sub": "delegation · lead → subagent",
   "ws.graph.label": "Lead in the centre, subagents linked to it",

@@ -458,3 +458,68 @@ a.radar-card.is-waiting:not([aria-current="true"]) {
     stroke-dashoffset: -18;
   }
 }
+
+.radar-canvas [data-radar-node] {
+  cursor: grab;
+}
+
+.radar-canvas [data-radar-node].is-dragging {
+  cursor: grabbing;
+}
+
+.radar-canvas [data-radar-node].is-dragging .radar-card {
+  border-color: var(--accent);
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.radar-glow {
+  pointer-events: none;
+}
+
+.radar-canvas,
+.radar-canvas a {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.radar-owner-node {
+  cursor: grab;
+}
+
+.radar-owner-node:focus {
+  outline: none;
+}
+
+.radar-owner-node:focus-visible .radar-owner {
+  stroke: var(--focus);
+  stroke-width: 2;
+}
+
+.radar-reset[hidden] {
+  display: none;
+}
+
+:root[data-graph-view="tree"] .radar-reset {
+  display: none;
+}
+
+@container (max-width: 479px) {
+  .radar-reset {
+    position: absolute;
+    top: 100%;
+    right: -38px;
+    padding: 4px;
+    border-color: transparent;
+    color: var(--accent-ink);
+    white-space: nowrap;
+  }
+}
+
+@container (max-width: 339px) {
+  .radar-choice:not(.radar-reset) {
+    gap: 0;
+    font-size: 0;
+  }
+}
