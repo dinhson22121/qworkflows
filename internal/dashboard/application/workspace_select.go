@@ -6,9 +6,12 @@ import (
 	agentsapp "github.com/dinhson22121/qworkflows/internal/agents/application"
 )
 
-func selectAgent(running []agentsapp.Summary, selectedID string) agentsapp.Summary {
+func selectAgent(running, graphLeads []agentsapp.Summary, selectedID string) agentsapp.Summary {
 	if index := slices.IndexFunc(running, func(agent agentsapp.Summary) bool { return agent.ID == selectedID }); index >= 0 {
 		return running[index]
+	}
+	if index := slices.IndexFunc(graphLeads, func(agent agentsapp.Summary) bool { return agent.ID == selectedID }); index >= 0 {
+		return graphLeads[index]
 	}
 	if index := slices.IndexFunc(running, isLead); index >= 0 {
 		return running[index]

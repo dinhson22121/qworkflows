@@ -56,6 +56,7 @@ func richWorkspace() application.Workspace {
 				Family:     "opus",
 				Model:      "claude-opus-4-6",
 				Activity:   application.Activity{Kind: "thinking"},
+				Running:    true,
 				Tokens:     900,
 				Delegating: true,
 				Subagents: []application.GraphNode{

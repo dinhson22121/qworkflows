@@ -16,6 +16,10 @@ func filterRecent(all []agentsapp.Summary, now time.Time) []agentsapp.Summary {
 	})
 }
 
+func isGraphLead(agent agentsapp.Summary) bool {
+	return isLead(agent) && (isRunning(agent) || agent.Open)
+}
+
 func isRunning(agent agentsapp.Summary) bool {
 	return agent.Status == agentsapp.StatusRunning
 }
