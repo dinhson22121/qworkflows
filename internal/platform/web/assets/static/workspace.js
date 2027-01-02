@@ -6,7 +6,9 @@
   const PANEL_ID = 'ws-panel';
   const NEW_LEAD_PARAM = 'new';
   const TAB_KEY = 'qw_ws_tab';
-  const TABS = Object.freeze(['chat', 'console', 'activity']);
+  const TABS = Object.freeze(['chat', 'console', 'activity', 'pane']);
+  const TAB_CHANGE_EVENT = 'qw:tabchange';
+  const TABS_EVENT = 'qw:tabsavailable';
   const ADDRESS_PARAMS = Object.freeze(['lead', 'agent', 'new']);
   const HIDDEN_CLASS = 'is-hidden';
   const TOGGLE_ID = 'ws-filter-toggle';
@@ -89,6 +91,11 @@
     }
   }
 
+  function isChoiceAvailable(doc, attribute, value) {
+    const btn = doc.querySelector?.(`[role="tab"][data-${attribute}-choice="${value}"]`);
+    return !btn || !btn.hidden;
+  }
+
   function bindChoice(env, options) {
     const { doc, hostId, attribute, choices, area, key, pressed } = options;
     const host = doc.getElementById(hostId);
@@ -96,19 +103,43 @@
     let current = stored(env, area, key);
     if (!choices.includes(current)) current = choices[0];
     const paint = () => {
-      host.setAttribute(`data-${attribute}`, current);
+      const shown = isChoiceAvailable(doc, attribute, current) ? current : choices[0];
+      host.setAttribute(`data-${attribute}`, shown);
       doc.querySelectorAll(`[data-${attribute}-choice]`).forEach((button) => {
-        if (button.hasAttribute(pressed)) button.setAttribute(pressed, String(button.getAttribute(`data-${attribute}-choice`) === current));
+        if (button.hasAttribute(pressed)) button.setAttribute(pressed, String(button.getAttribute(`data-${attribute}-choice`) === shown));
       });
+    };
+    const choose = (value) => {
+      if (!choices.includes(value) || !isChoiceAvailable(doc, attribute, value)) return;
+      current = value;
+      store(env, area, key, current);
+      paint();
+      if (typeof doc.dispatchEvent === 'function' && typeof CustomEvent === 'function') {
+        doc.dispatchEvent(new CustomEvent(TAB_CHANGE_EVENT, { detail: { tab: current } }));
+      }
     };
     doc.addEventListener('click', (event) => {
       const chosen = event.target.closest?.(`[data-${attribute}-choice]`)?.getAttribute(`data-${attribute}-choice`);
-      if (!choices.includes(chosen)) return;
-      current = chosen;
-      store(env, area, key, current);
-      paint();
+      choose(chosen);
+    });
+    doc.addEventListener('keydown', (event) => {
+      const tab = event.target.closest?.(`[role="tab"][data-${attribute}-choice]`);
+      if (!tab) return;
+      const visible = Array.from(doc.querySelectorAll(`[role="tab"][data-${attribute}-choice]`)).filter((el) => !el.hidden);
+      const idx = visible.indexOf(tab);
+      if (idx < 0) return;
+      let next = -1;
+      if (event.key === 'ArrowRight') next = (idx + 1) % visible.length;
+      else if (event.key === 'ArrowLeft') next = (idx - 1 + visible.length) % visible.length;
+      else if (event.key === 'Home') next = 0;
+      else if (event.key === 'End') next = visible.length - 1;
+      if (next < 0) return;
+      event.preventDefault();
+      visible[next].focus();
+      choose(visible[next].getAttribute(`data-${attribute}-choice`));
     });
     doc.addEventListener(REFRESHED_EVENT, paint);
+    doc.addEventListener(TABS_EVENT, paint);
     paint();
   }
 

@@ -43,7 +43,16 @@ type Config struct {
 	SnapshotFile       string
 	BudgetFile         string
 	HistoryDays        int
+	TmuxMode           TmuxMode
 }
+
+type TmuxMode string
+
+const (
+	TmuxOff   TmuxMode = "off"
+	TmuxView  TmuxMode = "view"
+	TmuxWrite TmuxMode = "write"
+)
 
 type TokenPrice struct {
 	Input     float64
@@ -80,6 +89,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.HistoryDays = historyDays
+	cfg.TmuxMode, err = ParseTmuxMode(getenv("QW_TMUX"))
+	if err != nil {
+		return Config{}, err
+	}
 	cfg.RevocationsFile, err = filepath.Abs(cfg.RevocationsFile)
 	if err != nil {
 		return Config{}, fmt.Errorf("resolve QW_REVOCATIONS_FILE: %w", err)
@@ -100,6 +113,9 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.BaseURL = baseURL
+	if cfg.TmuxMode == TmuxWrite && !cfg.servesThisMachineOnly() {
+		return Config{}, errExposedTmux
+	}
 	return cfg, cfg.Validate()
 }
 
@@ -185,6 +201,17 @@ func parseTokenPrice(raw string) (TokenPrice, error) {
 	return TokenPrice{Input: rates[0], Output: rates[1], CacheRead: rates[2]}, nil
 }
 
+func ParseTmuxMode(raw string) (TmuxMode, error) {
+	switch mode := TmuxMode(strings.TrimSpace(raw)); mode {
+	case "":
+		return TmuxView, nil
+	case TmuxOff, TmuxView, TmuxWrite:
+		return mode, nil
+	default:
+		return "", errInvalidTmuxMode
+	}
+}
+
 func ParseHistoryDays(raw string) (int, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
@@ -203,6 +230,8 @@ var (
 	errInsecureBaseURL  = errors.New("QW_BASE_URL must use https unless the host is loopback (localhost, 127.0.0.1, ::1)")
 	errWildcardBind     = errors.New("QW_ADDR binds all interfaces: set QW_BASE_URL explicitly")
 	errInvalidListenAdr = errors.New("QW_ADDR must be host:port")
+	errExposedTmux      = errors.New("QW_TMUX=write needs loopback addresses in QW_ADDR and QW_BASE_URL (localhost, 127.0.0.1, ::1)")
+	errInvalidTmuxMode  = errors.New("QW_TMUX must be off, view or write")
 )
 
 func deriveBaseURL(addr string) (string, error) {
@@ -214,6 +243,15 @@ func deriveBaseURL(addr string) (string, error) {
 		return "", errWildcardBind
 	}
 	return "http://" + net.JoinHostPort(host, port), nil
+}
+
+func (c Config) servesThisMachineOnly() bool {
+	host, _, err := net.SplitHostPort(c.Addr)
+	if err != nil || !isLoopbackHost(host) {
+		return false
+	}
+	base, err := url.Parse(c.BaseURL)
+	return err == nil && isLoopbackHost(base.Hostname())
 }
 
 func isLoopbackHost(host string) bool {

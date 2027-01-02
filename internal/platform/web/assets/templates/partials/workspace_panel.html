@@ -9,6 +9,7 @@
       <button type="button" class="ws-tab" role="tab" id="ws-tab-chat" data-tab-choice="chat" aria-controls="ws-pane-chat" aria-selected="true">{{call .T "ws.panel.tab_chat"}}</button>
       <button type="button" class="ws-tab" role="tab" id="ws-tab-console" data-tab-choice="console" aria-controls="ws-pane-console" aria-selected="false">{{call .T "ws.console.title"}}<span id="ws-panel-running" class="ws-tab-dot-wrap">{{if .Panel.Running}}<span class="ws-tab-dot" aria-hidden="true"></span>{{end}}</span></button>
       <button type="button" class="ws-tab" role="tab" id="ws-tab-activity" data-tab-choice="activity" aria-controls="ws-pane-activity" aria-selected="false">{{call .T "ws.feed.title"}} <span id="ws-panel-count" class="ws-count">{{.Panel.Count}}</span></button>
+      <button type="button" class="ws-tab" role="tab" id="ws-tab-pane" data-tab-choice="pane" aria-controls="ws-pane-pane" aria-selected="false" hidden>{{call .T "ws.pane.title"}}</button>
     </div>
     <div class="ws-chat-tools">{{.Panel.Tools}}<a class="ws-icon-btn ws-open-several" href="{{.Panel.OpenHref}}" aria-label="{{call .T "ws.panel.open_several"}}" title="{{call .T "ws.panel.open_several"}}"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/></svg></a>{{template "ws-enlarge" (call .T "ws.enlarge")}}</div>
   </header>
@@ -40,6 +41,29 @@
           <li class="ws-empty">{{call .T "ws.feed.empty"}}</li>
           {{end}}
         </ol>
+      </div>
+    </div>
+    <div id="ws-pane-pane" class="ws-pane pane-root" role="tabpanel" aria-labelledby="ws-tab-pane" data-label-open="{{call .T "ws.pane.open"}}" data-label-ended="{{call .T "ws.pane.ended"}}" data-label-sent="{{call .T "ws.pane.sent"}}" data-label-stale="{{call .T "ws.pane.stale"}}" data-label-question-changed="{{call .T "ws.pane.question_changed"}}" data-label-key-up="{{call .T "ws.pane.key_up"}}" data-label-key-down="{{call .T "ws.pane.key_down"}}" data-label-key-enter="{{call .T "ws.pane.key_enter"}}" data-label-err-network="{{call .T "ws.pane.error.network"}}" data-label-err-unavailable="{{call .T "ws.pane.error.unavailable"}}" data-label-err-paste-unsent="{{call .T "ws.pane.error.paste_unsent"}}" data-label-err-busy="{{call .T "ws.pane.error.busy"}}" data-label-err-writing-off="{{call .T "ws.pane.error.writing_off"}}" data-label-err-question-open="{{call .T "ws.pane.error.question_open"}}" data-label-err-text-too-long="{{call .T "ws.pane.error.text_too_long"}}" data-label-err-generic="{{call .T "ws.pane.error.generic"}}">
+      <div class="pane-head">
+        <span class="pane-name ws-mono" id="ws-pane-name"></span>
+      </div>
+      <div class="pane-screen-wrap" id="ws-pane-screen-wrap">
+        <pre class="pane-screen" id="ws-pane-screen" tabindex="0" aria-live="off" aria-label="{{call .T "ws.pane.screen_label"}}"></pre>
+      </div>
+    </div>
+  </div>
+  <div class="pane-controls" id="ws-pane-controls" hidden>
+    <p class="pane-status" id="ws-pane-status" role="status" aria-live="polite" hidden></p>
+    <p class="pane-hint" id="ws-pane-readonly" hidden>{{call .T "ws.pane.readonly_hint"}}</p>
+    <p class="pane-hint" id="ws-pane-question-hint" hidden>{{call .T "ws.pane.question_hint"}}</p>
+    <p class="pane-hint" id="ws-pane-question-chat" hidden>{{call .T "ws.pane.question_chat"}} <button type="button" class="pane-open-btn" data-tab-choice="pane">{{call .T "ws.pane.open"}}</button></p>
+    <div class="pane-keys" id="ws-pane-keys" hidden></div>
+    <div class="pane-compose" id="ws-pane-compose" hidden>
+      <label class="ws-sr-only" for="ws-pane-input">{{call .T "ws.pane.input_label"}}</label>
+      <textarea class="pane-input" id="ws-pane-input" rows="2" placeholder="{{call .T "ws.pane.input_placeholder"}}"></textarea>
+      <div class="pane-actions">
+        <button type="button" class="pane-btn pane-btn-esc" id="ws-pane-esc">{{call .T "ws.pane.interrupt"}}</button>
+        <button type="button" class="pane-btn pane-btn-send" id="ws-pane-send">{{call .T "ws.pane.send"}}</button>
       </div>
     </div>
   </div>

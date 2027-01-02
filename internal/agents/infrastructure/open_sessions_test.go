@@ -98,6 +98,8 @@ func TestClaudeSessionIsOpenWhileItsProcessLives(t *testing.T) {
 	}
 }
 
+const maxClaudeSessionFile = 64 << 10
+
 func TestClaudeSessionFileRulesAreStrict(t *testing.T) {
 	claudeDir := t.TempDir()
 	alive := strconv.Itoa(os.Getpid())

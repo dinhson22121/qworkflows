@@ -10,6 +10,7 @@ import (
 	agentsapi "github.com/dinhson22121/qworkflows/internal/agents/api"
 	dashboardapi "github.com/dinhson22121/qworkflows/internal/dashboard/api"
 	leadchatapi "github.com/dinhson22121/qworkflows/internal/leadchat/api"
+	panesapi "github.com/dinhson22121/qworkflows/internal/panes/api"
 	"github.com/dinhson22121/qworkflows/internal/platform/config"
 	"github.com/dinhson22121/qworkflows/internal/platform/i18n"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
@@ -89,6 +90,7 @@ func New(cfg config.Config) (*App, error) {
 	dashboardapi.RegisterHistory(mux, newHistoryDeps(cfg, finished, renderer, bundle))
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, finished, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
+	panesapi.Register(mux, newPanesModule(cfg, finished, chat.audit).deps)
 	var handler http.Handler = requireAuth(mux)
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)
