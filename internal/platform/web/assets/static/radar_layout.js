@@ -32,12 +32,18 @@
     const liveOf = (drag) => (drag?.centre ? { id: drag.id, key: slotKey(drag.card.slot, drag.card.ordinal), cx: drag.centre.cx, cy: drag.centre.cy } : null);
     const save = () => writeStore(storageOf(win), state.store);
 
+    const is3D = () => doc.documentElement?.getAttribute?.('data-graph-view') === '3d';
+
     function updateReset() {
       const button = doc.querySelector(RESET);
-      if (button) button.hidden = !anyEntries(state.store);
+      if (button) button.hidden = !(anyEntries(state.store) || (is3D() && Boolean(root.QWRadar3D?.hasCustomAngle?.())));
     }
 
     function applyAll() {
+      if (is3D()) {
+        updateReset();
+        return;
+      }
       const drag = state.drag;
       if (!anyEntries(state.store) && !drag) {
         if (state.dirty) {
@@ -140,6 +146,7 @@
     }
 
     function onPointerDown(event) {
+      if (is3D()) return;
       const node = nodeAt(event.target);
       if (!node || event.button !== 0) return;
       clearPress();
@@ -217,6 +224,7 @@
     }
 
     function onKeyDown(event) {
+      if (is3D()) return undefined;
       if (event.key === 'Escape' && state.drag) return finishDrag(false);
       const step = ARROWS[event.key];
       const node = nodeAt(event.target);
