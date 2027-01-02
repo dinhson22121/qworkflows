@@ -2,7 +2,9 @@
   'use strict';
 
   const POLL_ACTIVE_MS = 1000;
+  const POLL_CHAT_MS = 2000;
   const POLL_IDLE_MS = 10000;
+  const NOTE_POLLS = 4;
   const MAX_BACKOFF_MS = 10000;
   const REQUEST_TIMEOUT_MS = 5000;
   const NEAR_BOTTOM_PX = 24;
@@ -26,10 +28,10 @@
     return Array.from(found).sort();
   }
 
-  function nextDelay(errors, active) {
+  function nextDelay(errors, active, base = POLL_ACTIVE_MS) {
     if (!active) return POLL_IDLE_MS;
-    if (errors <= 0) return POLL_ACTIVE_MS;
-    return Math.min(MAX_BACKOFF_MS, POLL_ACTIVE_MS * Math.pow(2, errors));
+    if (errors <= 0) return base;
+    return Math.min(MAX_BACKOFF_MS, base * Math.pow(2, errors));
   }
 
   function isNearBottom(el, threshold = NEAR_BOTTOM_PX) {
@@ -46,6 +48,7 @@
     return {
       open: d.labelOpen || '',
       ended: d.labelEnded || '',
+      sent: d.labelSent || '',
       stale: d.labelStale || '',
       questionChanged: d.labelQuestionChanged || '',
       keyUp: d.labelKeyUp || '',
@@ -165,6 +168,7 @@
       controls: doc.getElementById('ws-pane-controls'),
       readonly: doc.getElementById('ws-pane-readonly'),
       questionHint: doc.getElementById('ws-pane-question-hint'),
+      questionChat: doc.getElementById('ws-pane-question-chat'),
       keys: doc.getElementById('ws-pane-keys'),
       compose: doc.getElementById('ws-pane-compose'),
       input: doc.getElementById('ws-pane-input'),
@@ -176,12 +180,14 @@
   function applyControls(ctx) {
     const { doc, nodes, state, labels } = ctx;
     nodes.controls.hidden = !state.available;
+    nodes.controls.setAttribute('data-writable', String(state.available && state.writable && !state.ended));
     if (!state.available) return;
     const locked = state.ended || !state.writable;
     const hasQuestion = !state.ended && state.writable && state.question !== '';
     nodes.readonly.hidden = state.ended || state.writable;
     nodes.compose.hidden = locked;
     nodes.questionHint.hidden = !hasQuestion;
+    nodes.questionChat.hidden = !hasQuestion;
     nodes.keys.hidden = !hasQuestion;
     nodes.input.disabled = locked || hasQuestion;
     nodes.input.readOnly = state.sending;
@@ -211,16 +217,27 @@
     clearTimer(ctx);
     const { state, doc, nodes, timers } = ctx;
     if (state.stopped || !state.agentId || doc.hidden) return;
-    const open = nodes.panel.getAttribute('data-tab') === 'pane' && !state.ended;
+    const shown = nodes.panel.getAttribute('data-tab');
+    const chatting = shown === 'chat' && state.writable;
+    const open = (shown === 'pane' || chatting) && !state.ended;
     state.timer = timers.setTimeout(() => {
       state.timer = null;
       poll(ctx);
-    }, nextDelay(state.errors, open));
+    }, nextDelay(state.errors, open, chatting ? POLL_CHAT_MS : POLL_ACTIVE_MS));
   }
 
-  function showTab({ doc, win, nodes }) {
-    if (!nodes.tab.hidden) return;
-    nodes.tab.hidden = false;
+  function currentNote(state, added) {
+    if (added) {
+      state.note = { text: added, left: NOTE_POLLS };
+    } else if (state.note) {
+      state.note = state.note.left > 1 ? { ...state.note, left: state.note.left - 1 } : null;
+    }
+    return state.note?.text ?? '';
+  }
+
+  function setTabHidden({ doc, win, nodes }, hidden) {
+    if (nodes.tab.hidden === hidden) return;
+    nodes.tab.hidden = hidden;
     if (typeof win.CustomEvent === 'function') doc.dispatchEvent?.(new win.CustomEvent(TABS_EVENT));
   }
 
@@ -231,11 +248,11 @@
     state.errors = 0;
     state.writable = Boolean(data.writable);
     state.question = String(data.question || '');
-    showTab(ctx);
+    setTabHidden(ctx, false);
     nodes.name.textContent = String(data.name || '');
     nodes.wrap.classList.remove('is-stale');
     state.screen = writeScreen(nodes.screen, nodes.wrap, String(data.screen ?? ''), state.screen);
-    showStatus(nodes, statusNote);
+    showStatus(nodes, currentNote(state, statusNote));
     ensureOpenButton(doc, labels, true);
     applyControls(ctx);
   }
@@ -284,7 +301,7 @@
     }
   }
 
-  async function postAction(ctx, suffix, payload, onSuccess) {
+  async function postAction(ctx, suffix, payload, onSuccess, note = '') {
     const { state, fetchFn, win, timers, nodes, labels } = ctx;
     if (!state.agentId || state.sending || state.ended) return;
     state.sending = true;
@@ -303,19 +320,21 @@
       const body = await res.json().catch(() => ({}));
       if (reqAgent !== state.agentId) return;
       state.appliedSeq = Math.max(state.appliedSeq, seq);
-      handlePostResult(ctx, res, body, onSuccess);
+      handlePostResult(ctx, res, body, onSuccess, note);
     } catch {
       if (reqAgent === state.agentId) showStatus(nodes, labels.network);
     } finally {
-      state.sending = false;
-      applyControls(ctx);
+      if (reqAgent === state.agentId) {
+        state.sending = false;
+        applyControls(ctx);
+      }
     }
   }
 
-  function handlePostResult(ctx, res, body, onSuccess) {
+  function handlePostResult(ctx, res, body, onSuccess, note) {
     if (res.ok) {
       if (onSuccess) onSuccess();
-      applyData(ctx, body);
+      applyData(ctx, body, note);
     } else if (res.status === 404) {
       markEnded(ctx);
     } else if (res.status === 409 && body?.error === 'question_changed') {
@@ -332,7 +351,7 @@
   function sendMessage(ctx) {
     const text = ctx.nodes.input.value;
     if (!text.trim()) return;
-    postAction(ctx, '/messages', { text }, () => { ctx.nodes.input.value = ''; });
+    postAction(ctx, '/messages', { text }, () => { ctx.nodes.input.value = ''; }, ctx.labels.sent);
   }
 
   function sendKey(ctx, key) {
@@ -341,7 +360,11 @@
 
   function resetForAgent(ctx, nextId) {
     clearTimer(ctx);
+    ctx.drafts.set(ctx.state.agentId, ctx.nodes.input.value);
+    ctx.nodes.input.value = ctx.drafts.get(nextId) ?? '';
     Object.assign(ctx.state, {
+      note: null,
+      sending: false,
       agentId: nextId,
       available: false,
       ended: false,
@@ -351,7 +374,7 @@
       errors: 0,
       inFlight: false,
     });
-    ctx.nodes.tab.hidden = true;
+    setTabHidden(ctx, true);
     ctx.nodes.controls.hidden = true;
     ctx.nodes.screen.textContent = '';
     showStatus(ctx.nodes, '');
@@ -366,6 +389,7 @@
       ended: false,
       writable: false,
       question: '',
+      note: null,
       screen: null,
       inFlight: false,
       sending: false,
@@ -385,7 +409,7 @@
     const nodes = collectNodes(doc);
     if (!nodes.panel || !nodes.tab || !nodes.root || !nodes.screen || !fetchFn) return null;
 
-    const ctx = { doc, win, fetchFn, timers, nodes, labels: readLabels(nodes.root), state: createState(nodes.panel.dataset?.agentId || '') };
+    const ctx = { doc, win, fetchFn, timers, nodes, labels: readLabels(nodes.root), drafts: new Map(), state: createState(nodes.panel.dataset?.agentId || '') };
     nodes.send.addEventListener('click', () => sendMessage(ctx));
     nodes.esc.addEventListener('click', () => sendKey(ctx, 'escape'));
     nodes.input.addEventListener('keydown', (event) => {

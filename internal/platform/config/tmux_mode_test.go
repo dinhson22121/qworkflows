@@ -43,3 +43,28 @@ func TestFromEnvReadsTmuxModeAndFailsOnBadValue(t *testing.T) {
 		t.Fatal("bad QW_TMUX must stop the start")
 	}
 }
+
+func TestTmuxWriteStartsOnlyOnThisMachine(t *testing.T) {
+	cases := []struct {
+		addr, base, mode string
+		ok               bool
+	}{
+		{"127.0.0.1:8090", "", "write", true},
+		{"[::1]:8090", "http://localhost:8090", "write", true},
+		{"0.0.0.0:8090", "http://127.0.0.1:8090", "write", false},
+		{":8090", "http://127.0.0.1:8090", "write", false},
+		{"192.168.1.5:8090", "http://127.0.0.1:8090", "write", false},
+		{"127.0.0.1:8090", "https://qw.example.test", "write", false},
+		{"0.0.0.0:8090", "https://qw.example.test", "view", true},
+	}
+	for _, tc := range cases {
+		values := map[string]string{
+			"GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "s", "QW_ALLOWED_EMAILS": "a@b.c",
+			"QW_SESSION_SECRET": strings.Repeat("s", 32), "QW_ADDR": tc.addr, "QW_BASE_URL": tc.base, "QW_TMUX": tc.mode,
+		}
+		_, err := FromEnv(func(key string) string { return values[key] }, t.TempDir())
+		if (err == nil) != tc.ok {
+			t.Errorf("%s on %s as %s: err = %v, want ok = %v", tc.mode, tc.addr, tc.base, err, tc.ok)
+		}
+	}
+}

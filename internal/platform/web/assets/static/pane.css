@@ -103,9 +103,19 @@
 
 .pane-controls {
   display: flex;
+  flex: none;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  padding: 0 14px 12px;
+}
+
+.ws-panel:is([data-tab="console"], [data-tab="activity"]) .pane-controls,
+.ws-panel[data-tab="chat"] .pane-controls:not([data-writable="true"]),
+.ws-panel[data-tab="chat"] :is(#ws-pane-keys, #ws-pane-question-hint),
+.ws-panel[data-tab="pane"] #ws-pane-question-chat,
+.ws-panel:has(.pane-controls[data-writable="true"]) .chat-readonly {
+  display: none;
 }
 
 .pane-controls[hidden],

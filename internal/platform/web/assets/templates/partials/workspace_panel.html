@@ -43,26 +43,27 @@
         </ol>
       </div>
     </div>
-    <div id="ws-pane-pane" class="ws-pane pane-root" role="tabpanel" aria-labelledby="ws-tab-pane" data-label-open="{{call .T "ws.pane.open"}}" data-label-ended="{{call .T "ws.pane.ended"}}" data-label-stale="{{call .T "ws.pane.stale"}}" data-label-question-changed="{{call .T "ws.pane.question_changed"}}" data-label-key-up="{{call .T "ws.pane.key_up"}}" data-label-key-down="{{call .T "ws.pane.key_down"}}" data-label-key-enter="{{call .T "ws.pane.key_enter"}}" data-label-err-network="{{call .T "ws.pane.error.network"}}" data-label-err-unavailable="{{call .T "ws.pane.error.unavailable"}}" data-label-err-busy="{{call .T "ws.pane.error.busy"}}" data-label-err-writing-off="{{call .T "ws.pane.error.writing_off"}}" data-label-err-question-open="{{call .T "ws.pane.error.question_open"}}" data-label-err-text-too-long="{{call .T "ws.pane.error.text_too_long"}}" data-label-err-generic="{{call .T "ws.pane.error.generic"}}">
+    <div id="ws-pane-pane" class="ws-pane pane-root" role="tabpanel" aria-labelledby="ws-tab-pane" data-label-open="{{call .T "ws.pane.open"}}" data-label-ended="{{call .T "ws.pane.ended"}}" data-label-sent="{{call .T "ws.pane.sent"}}" data-label-stale="{{call .T "ws.pane.stale"}}" data-label-question-changed="{{call .T "ws.pane.question_changed"}}" data-label-key-up="{{call .T "ws.pane.key_up"}}" data-label-key-down="{{call .T "ws.pane.key_down"}}" data-label-key-enter="{{call .T "ws.pane.key_enter"}}" data-label-err-network="{{call .T "ws.pane.error.network"}}" data-label-err-unavailable="{{call .T "ws.pane.error.unavailable"}}" data-label-err-busy="{{call .T "ws.pane.error.busy"}}" data-label-err-writing-off="{{call .T "ws.pane.error.writing_off"}}" data-label-err-question-open="{{call .T "ws.pane.error.question_open"}}" data-label-err-text-too-long="{{call .T "ws.pane.error.text_too_long"}}" data-label-err-generic="{{call .T "ws.pane.error.generic"}}">
       <div class="pane-head">
         <span class="pane-name ws-mono" id="ws-pane-name"></span>
-        <p class="pane-status" id="ws-pane-status" role="status" aria-live="polite" hidden></p>
       </div>
       <div class="pane-screen-wrap" id="ws-pane-screen-wrap">
         <pre class="pane-screen" id="ws-pane-screen" tabindex="0" aria-live="off" aria-label="{{call .T "ws.pane.screen_label"}}"></pre>
       </div>
-      <div class="pane-controls" id="ws-pane-controls" hidden>
-        <p class="pane-hint" id="ws-pane-readonly" hidden>{{call .T "ws.pane.readonly_hint"}}</p>
-        <p class="pane-hint" id="ws-pane-question-hint" hidden>{{call .T "ws.pane.question_hint"}}</p>
-        <div class="pane-keys" id="ws-pane-keys" hidden></div>
-        <div class="pane-compose" id="ws-pane-compose" hidden>
-          <label class="ws-sr-only" for="ws-pane-input">{{call .T "ws.pane.input_label"}}</label>
-          <textarea class="pane-input" id="ws-pane-input" rows="2" placeholder="{{call .T "ws.pane.input_placeholder"}}"></textarea>
-          <div class="pane-actions">
-            <button type="button" class="pane-btn pane-btn-esc" id="ws-pane-esc">{{call .T "ws.pane.interrupt"}}</button>
-            <button type="button" class="pane-btn pane-btn-send" id="ws-pane-send">{{call .T "ws.pane.send"}}</button>
-          </div>
-        </div>
+    </div>
+  </div>
+  <div class="pane-controls" id="ws-pane-controls" hidden>
+    <p class="pane-status" id="ws-pane-status" role="status" aria-live="polite" hidden></p>
+    <p class="pane-hint" id="ws-pane-readonly" hidden>{{call .T "ws.pane.readonly_hint"}}</p>
+    <p class="pane-hint" id="ws-pane-question-hint" hidden>{{call .T "ws.pane.question_hint"}}</p>
+    <p class="pane-hint" id="ws-pane-question-chat" hidden>{{call .T "ws.pane.question_chat"}} <button type="button" class="pane-open-btn" data-tab-choice="pane">{{call .T "ws.pane.open"}}</button></p>
+    <div class="pane-keys" id="ws-pane-keys" hidden></div>
+    <div class="pane-compose" id="ws-pane-compose" hidden>
+      <label class="ws-sr-only" for="ws-pane-input">{{call .T "ws.pane.input_label"}}</label>
+      <textarea class="pane-input" id="ws-pane-input" rows="2" placeholder="{{call .T "ws.pane.input_placeholder"}}"></textarea>
+      <div class="pane-actions">
+        <button type="button" class="pane-btn pane-btn-esc" id="ws-pane-esc">{{call .T "ws.pane.interrupt"}}</button>
+        <button type="button" class="pane-btn pane-btn-send" id="ws-pane-send">{{call .T "ws.pane.send"}}</button>
       </div>
     </div>
   </div>

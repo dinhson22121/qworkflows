@@ -113,6 +113,9 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.BaseURL = baseURL
+	if cfg.TmuxMode == TmuxWrite && !cfg.servesThisMachineOnly() {
+		return Config{}, errExposedTmux
+	}
 	return cfg, cfg.Validate()
 }
 
@@ -227,6 +230,7 @@ var (
 	errInsecureBaseURL  = errors.New("QW_BASE_URL must use https unless the host is loopback (localhost, 127.0.0.1, ::1)")
 	errWildcardBind     = errors.New("QW_ADDR binds all interfaces: set QW_BASE_URL explicitly")
 	errInvalidListenAdr = errors.New("QW_ADDR must be host:port")
+	errExposedTmux      = errors.New("QW_TMUX=write needs loopback addresses in QW_ADDR and QW_BASE_URL (localhost, 127.0.0.1, ::1)")
 	errInvalidTmuxMode  = errors.New("QW_TMUX must be off, view or write")
 )
 
@@ -239,6 +243,15 @@ func deriveBaseURL(addr string) (string, error) {
 		return "", errWildcardBind
 	}
 	return "http://" + net.JoinHostPort(host, port), nil
+}
+
+func (c Config) servesThisMachineOnly() bool {
+	host, _, err := net.SplitHostPort(c.Addr)
+	if err != nil || !isLoopbackHost(host) {
+		return false
+	}
+	base, err := url.Parse(c.BaseURL)
+	return err == nil && isLoopbackHost(base.Hostname())
 }
 
 func isLoopbackHost(host string) bool {

@@ -139,6 +139,7 @@ function makeFixture(agentId = 'lead-1') {
   const paneRoot = makeEl('div', 'ws-pane-pane');
   paneRoot.dataset = {
     labelOpen: 'Open terminal',
+    labelSent: 'Sent.',
     labelEnded: 'The session has ended.',
     labelStale: 'Showing previous screen.',
     labelQuestionChanged: 'The question changed.',
@@ -164,6 +165,7 @@ function makeFixture(agentId = 'lead-1') {
   readonlyEl.hidden = true;
   const questionHintEl = makeEl('p', 'ws-pane-question-hint');
   questionHintEl.hidden = true;
+  const questionChatEl = makeEl('p', 'ws-pane-question-chat');
   const keysEl = makeEl('div', 'ws-pane-keys');
   keysEl.hidden = true;
   const composeEl = makeEl('div', 'ws-pane-compose');
@@ -185,6 +187,7 @@ function makeFixture(agentId = 'lead-1') {
     ['ws-pane-controls', controlsEl],
     ['ws-pane-readonly', readonlyEl],
     ['ws-pane-question-hint', questionHintEl],
+    ['ws-pane-question-chat', questionChatEl],
     ['ws-pane-keys', keysEl],
     ['ws-pane-compose', composeEl],
     ['ws-pane-input', inputEl],
@@ -232,6 +235,7 @@ function makeFixture(agentId = 'lead-1') {
     controlsEl,
     readonlyEl,
     questionHintEl,
+    questionChatEl,
     keysEl,
     composeEl,
     inputEl,
@@ -603,5 +607,41 @@ describe('pane bind lifecycle', () => {
     const { events, timers } = await opened([view()]);
     await timers.advance(1000);
     assert.deepEqual(events, [false]);
+  });
+
+  test('the chat tab keeps the question state fresh while writing is on', async () => {
+    const { fx, timers } = await opened([view({ question: '' }), view({ question: '' }), view()]);
+    fx.panel.setAttribute('data-tab', 'chat');
+    fx.doc.dispatchEvent({ type: 'qw:tabchange' });
+    await timers.advance(2000);
+    assert.equal(fx.controlsEl.dataset.writable, 'true');
+    assert.equal(fx.questionChatEl.hidden, false);
+    assert.equal(fx.inputEl.disabled, true);
+  });
+
+  test('a sent note stays for some refreshes and then goes', async () => {
+    const { fx, timers } = await opened([view({ question: '' })]);
+    fx.inputEl.value = 'hi';
+    fx.sendBtn.click();
+    await timers.advance(0);
+    assert.equal(fx.statusEl.textContent, 'Sent.');
+    await timers.advance(1000);
+    assert.equal(fx.statusEl.textContent, 'Sent.');
+    for (let round = 0; round < 4; round++) await timers.advance(1000);
+    assert.equal(fx.statusEl.hidden, true);
+  });
+
+  test('a draft stays with its own lead', async () => {
+    const { fx, timers } = await opened([view({ question: '' })]);
+    const go = async (id) => {
+      fx.panel.setAttribute('data-agent-id', id);
+      fx.doc.dispatchEvent({ type: 'qw:refreshed' });
+      await timers.advance(0);
+    };
+    fx.inputEl.value = 'for lead one';
+    await go('lead-2');
+    assert.equal(fx.inputEl.value, '');
+    await go('lead-1');
+    assert.equal(fx.inputEl.value, 'for lead one');
   });
 });
