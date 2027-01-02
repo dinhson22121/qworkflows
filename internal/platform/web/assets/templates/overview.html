@@ -156,5 +156,35 @@
     </table>
   </div>
 </figure>
+{{with .Models}}{{template "ov4-models" .}}{{end}}
 {{end}}
+{{end}}
+{{define "ov4-models"}}
+<div class="ov4-mchart">
+  <h4 class="ov4-mtitle">{{.Title}}</h4>
+  <div class="ov4-legend ov4-mlegend">
+    {{range .Legend}}<span class="ov4-mkey"><i class="ov4-swatch {{.Class}}" aria-hidden="true"></i>{{.Name}} <span class="ov4-mval">{{.Tokens}}</span></span>{{end}}
+  </div>
+  <div class="ov4-plot-wrap">
+    <div class="ov4-yaxis" aria-hidden="true"><span>{{.TokenMax}}</span><span>{{.TokenMid}}</span><span>0</span></div>
+    <div class="ov4-plot-main">
+      <div class="ov4-plot ov4-mstack" data-columns="{{.Columns}}">
+        <svg viewBox="0 0 600 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path class="ov4-grid" d="M0 6H600M0 60H600M0 114H600"/>
+          {{range .Paths}}<path class="ov4-seg {{.Class}}" d="{{.D}}"/>{{end}}
+        </svg>
+        <div class="ov4-cols">
+          {{range .Tips}}<span class="ov4-col {{.Side}}" tabindex="0" role="img" aria-label="{{.Aria}}" data-focus-key="{{.Key}}"><span class="ov4-tip" aria-hidden="true"><strong>{{.Label}}</strong><span>{{.Total}}</span>{{range .Lines}}<span class="ov4-tip-model"><i class="ov4-swatch {{.Class}}"></i>{{.Name}} <span>{{.Tokens}}</span></span>{{end}}</span></span>{{end}}
+        </div>
+      </div>
+      <div class="ov4-ticks" aria-hidden="true">{{range .Ticks}}<span>{{.}}</span>{{end}}</div>
+    </div>
+  </div>
+  <div class="ws-sr-only">
+    <table>
+      <thead><tr><th scope="col">{{.TimeHead}}</th><th scope="col">{{.TokenAxis}}</th>{{range .Heads}}<th scope="col">{{.}}</th>{{end}}</tr></thead>
+      <tbody>{{range .Rows}}<tr><th scope="row">{{.Label}}</th><td>{{.Total}}</td>{{range .Cells}}<td>{{.}}</td>{{end}}</tr>{{end}}</tbody>
+    </table>
+  </div>
+</div>
 {{end}}

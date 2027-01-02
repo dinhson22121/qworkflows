@@ -1,5 +1,39 @@
 :root {
   --ov4-cost: color-mix(in srgb, var(--fam-sonnet) 85%, var(--ink));
+  --ov4-m1: #257de0;
+  --ov4-m2: #f47230;
+  --ov4-m3: #00b894;
+  --ov4-m4: #f2a600;
+  --ov4-m5: #ee7fac;
+  --ov4-m6: #008a17;
+  --ov4-m7: #6a4ce2;
+  --ov4-m8: #ec4647;
+  --ov4-m-other: color-mix(in srgb, var(--ink-muted) 55%, transparent);
+  --ov4-bar: 12px;
+}
+
+:root[data-theme="dark"] {
+  --ov4-m1: #338ced;
+  --ov4-m2: #e76624;
+  --ov4-m3: #00a888;
+  --ov4-m4: #d28e05;
+  --ov4-m5: #e24d8b;
+  --ov4-m6: #0aac23;
+  --ov4-m7: #9887ef;
+  --ov4-m8: #eb6263;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    --ov4-m1: #338ced;
+    --ov4-m2: #e76624;
+    --ov4-m3: #00a888;
+    --ov4-m4: #d28e05;
+    --ov4-m5: #e24d8b;
+    --ov4-m6: #0aac23;
+    --ov4-m7: #9887ef;
+    --ov4-m8: #eb6263;
+  }
 }
 
 .ov4-page {
@@ -676,3 +710,73 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+.ov4-mchart {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.ov4-mtitle {
+  margin: 0;
+  font: 600 12px/1.4 var(--sans);
+  color: var(--ink-soft);
+}
+
+.ov4-mlegend {
+  justify-content: flex-start;
+  font-size: 11.5px;
+}
+
+.ov4-mkey,
+.ov4-tip-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.ov4-mval {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov4-tip-model {
+  gap: 6px;
+  font-size: 12px;
+}
+
+.ov4-tip-model > span {
+  margin-left: auto;
+  padding-left: 10px;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov4-swatch {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: var(--ov4-c);
+}
+
+.ov4-mstack .ov4-seg {
+  stroke: var(--ov4-c);
+  stroke-width: var(--ov4-bar, 12px);
+  stroke-linecap: butt;
+}
+
+.is-m1 { --ov4-c: var(--ov4-m1); }
+.is-m2 { --ov4-c: var(--ov4-m2); }
+.is-m3 { --ov4-c: var(--ov4-m3); }
+.is-m4 { --ov4-c: var(--ov4-m4); }
+.is-m5 { --ov4-c: var(--ov4-m5); }
+.is-m6 { --ov4-c: var(--ov4-m6); }
+.is-m7 { --ov4-c: var(--ov4-m7); }
+.is-m8 { --ov4-c: var(--ov4-m8); }
+.is-other { --ov4-c: var(--ov4-m-other); }

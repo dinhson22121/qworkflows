@@ -57,6 +57,8 @@ type UsageReport struct {
 	Models          []UsageShare
 	UnpricedModels  []string
 	Chosen          UsageDayDetail
+	history         map[string]ModelHistory
+	dailyModels     []map[string]int64
 }
 
 type BuildUsage struct {
@@ -94,7 +96,7 @@ func (b BuildUsage) newAccum(query UsageQuery, now time.Time) usageAccum {
 	available := availableUsageRanges(historyDays)
 	days := normalizeUsageDays(query.Days, available)
 	acc := usageAccum{
-		report:    UsageReport{Days: days, AvailableRanges: available},
+		report:    UsageReport{Days: days, AvailableRanges: available, history: map[string]ModelHistory{}},
 		dayIndex:  map[string]int{},
 		families:  map[string]UsageTally{},
 		models:    map[string]UsageTally{},
@@ -103,6 +105,7 @@ func (b BuildUsage) newAccum(query UsageQuery, now time.Time) usageAccum {
 	}
 	for i, date := range domain.LastDays(now, days) {
 		acc.report.Daily = append(acc.report.Daily, UsageDay{Date: date})
+		acc.report.dailyModels = append(acc.report.dailyModels, nil)
 		acc.dayIndex[date.Format(domain.DayLayout)] = i
 	}
 	acc.choose(query.Day)
@@ -147,6 +150,7 @@ func (b BuildUsage) addAgent(acc *usageAccum, agent agentsapp.Summary) {
 	var own UsageTally
 	onChosen := int64(0)
 	for day, byRate := range agent.UsageByDay {
+		acc.noteHistory(day, byRate)
 		index, inPeriod := acc.dayIndex[day]
 		if !inPeriod {
 			continue
@@ -155,6 +159,7 @@ func (b BuildUsage) addAgent(acc *usageAccum, agent agentsapp.Summary) {
 			one := b.tally(rate, usage)
 			acc.addRate(rate.Model, one)
 			acc.report.Daily[index].add(one)
+			acc.report.dailyModels[index] = addModelTokens(acc.report.dailyModels[index], agentsapp.ModelDisplayName(rate.Model), one.Tokens)
 			own.add(one)
 			addTo(acc.allModels, agentsapp.ModelDisplayName(rate.Model), one)
 			if day == acc.chosenKey {
@@ -168,6 +173,21 @@ func (b BuildUsage) addAgent(acc *usageAccum, agent agentsapp.Summary) {
 	}
 	if onChosen > 0 {
 		acc.report.Chosen.Agents++
+	}
+}
+
+func (acc *usageAccum) noteHistory(day string, byRate map[agentsapp.UsageRate]agentsapp.TokenUsage) {
+	for rate, usage := range byRate {
+		name := agentsapp.ModelDisplayName(rate.Model)
+		if usage.Total() == 0 {
+			continue
+		}
+		entry := acc.report.history[name]
+		entry.Tokens += usage.Total()
+		if entry.FirstDay == "" || day < entry.FirstDay {
+			entry.FirstDay = day
+		}
+		acc.report.history[name] = entry
 	}
 }
 

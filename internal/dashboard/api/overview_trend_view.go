@@ -30,6 +30,7 @@ type trendView struct {
 	CostDots  string
 	Columns   []trendColumn
 	Ticks     []string
+	Models    *modelStackView
 }
 
 type trendColumn struct {
@@ -68,7 +69,7 @@ func newTrendView(page web.Page, ov application.Overview) trendView {
 	var tokens, cost, tokenDots, costDots strings.Builder
 	var firstX, lastX float64
 	for i, point := range ov.Trend {
-		x := (float64(i) + 0.5) * trendWidth / float64(len(ov.Trend))
+		x := columnX(i, len(ov.Trend))
 		if i == 0 {
 			firstX = x
 		}
@@ -81,6 +82,7 @@ func newTrendView(page web.Page, ov application.Overview) trendView {
 	view.TokenArea, view.CostArea = areaPath(view.TokenPath, firstX, lastX), areaPath(view.CostPath, firstX, lastX)
 	view.TokenDots, view.CostDots = tokenDots.String(), costDots.String()
 	view.Ticks = trendTicks(view.Columns)
+	view.Models = newModelStackView(page, ov, maxTokens, view.Ticks)
 	return view
 }
 
