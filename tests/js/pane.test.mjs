@@ -218,7 +218,14 @@ function makeFixture(agentId = 'lead-1') {
   };
 
   let assignedUrl = null;
+  const stored = new Map();
+  const sessionStorage = {
+    getItem: (key) => stored.get(key) ?? null,
+    setItem: (key, value) => stored.set(key, value),
+    removeItem: (key) => stored.delete(key),
+  };
   const win = {
+    sessionStorage,
     location: { assign: (u) => { assignedUrl = u; } },
     get assignedUrl() { return assignedUrl; },
   };
@@ -650,5 +657,18 @@ describe('pane bind lifecycle', () => {
   test('a yes or no question offers y and n', async () => {
     const { fx } = await opened([view({ keys: ['y', 'n', 'enter'] })]);
     assert.deepEqual(fx.keysEl.children.map((btn) => btn.dataset.paneKey), ['y', 'n', 'enter']);
+  });
+
+  test('a draft survives a page load and goes once it is sent', async () => {
+    const { fx, timers } = await opened([view({ question: '' })]);
+    fx.inputEl.value = 'half written';
+    fx.inputEl.dispatchEvent({ type: 'input' });
+    fx.inputEl.value = '';
+    const again = pane.bind({ doc: fx.doc, win: fx.win, timers, fetchFn: async () => view({ question: '' }) });
+    assert.equal(fx.inputEl.value, 'half written');
+    again.stop();
+    fx.sendBtn.click();
+    await timers.advance(0);
+    assert.equal(fx.win.sessionStorage.getItem('qw_pane_draft:lead-1'), null);
   });
 });

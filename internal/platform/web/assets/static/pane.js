@@ -5,6 +5,7 @@
   const POLL_CHAT_MS = 2000;
   const POLL_IDLE_MS = 10000;
   const NOTE_POLLS = 4;
+  const DRAFT_KEY_PREFIX = 'qw_pane_draft:';
   const MAX_BACKOFF_MS = 10000;
   const REQUEST_TIMEOUT_MS = 5000;
   const NEAR_BOTTOM_PX = 24;
@@ -341,10 +342,30 @@
     }
   }
 
+  function readDraft(win, agentId) {
+    try {
+      return win.sessionStorage.getItem(DRAFT_KEY_PREFIX + agentId) ?? '';
+    } catch {
+      return '';
+    }
+  }
+
+  function saveDraft(win, agentId, text) {
+    try {
+      if (text) win.sessionStorage.setItem(DRAFT_KEY_PREFIX + agentId, text);
+      else win.sessionStorage.removeItem(DRAFT_KEY_PREFIX + agentId);
+    } catch {
+      return;
+    }
+  }
+
   function sendMessage(ctx) {
     const text = ctx.nodes.input.value;
     if (!text.trim()) return;
-    postAction(ctx, '/messages', { text }, () => { ctx.nodes.input.value = ''; }, ctx.labels.sent);
+    postAction(ctx, '/messages', { text }, () => {
+      ctx.nodes.input.value = '';
+      saveDraft(ctx.win, ctx.state.agentId, '');
+    }, ctx.labels.sent);
   }
 
   function sendKey(ctx, key) {
@@ -353,8 +374,8 @@
 
   function resetForAgent(ctx, nextId) {
     clearTimer(ctx);
-    ctx.drafts.set(ctx.state.agentId, ctx.nodes.input.value);
-    ctx.nodes.input.value = ctx.drafts.get(nextId) ?? '';
+    saveDraft(ctx.win, ctx.state.agentId, ctx.nodes.input.value);
+    ctx.nodes.input.value = readDraft(ctx.win, nextId);
     Object.assign(ctx.state, {
       note: null,
       sending: false,
@@ -404,9 +425,11 @@
     const nodes = collectNodes(doc);
     if (!nodes.panel || !nodes.tab || !nodes.root || !nodes.screen || !fetchFn) return null;
 
-    const ctx = { doc, win, fetchFn, timers, nodes, labels: readLabels(nodes.root), drafts: new Map(), state: createState(nodes.panel.dataset?.agentId || '') };
+    const ctx = { doc, win, fetchFn, timers, nodes, labels: readLabels(nodes.root), state: createState(nodes.panel.dataset?.agentId || '') };
     nodes.send.addEventListener('click', () => sendMessage(ctx));
     nodes.esc.addEventListener('click', () => sendKey(ctx, 'escape'));
+    nodes.input.value = readDraft(win, ctx.state.agentId);
+    nodes.input.addEventListener('input', () => saveDraft(win, ctx.state.agentId, nodes.input.value));
     nodes.input.addEventListener('keydown', (event) => {
       if (!shouldSendOnKeydown(event)) return;
       event.preventDefault();
