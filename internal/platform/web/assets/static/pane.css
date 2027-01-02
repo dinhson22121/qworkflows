@@ -1,3 +1,32 @@
+#ws-tab-pane[hidden] {
+  display: none;
+}
+
+.ws-chat-head:has(#ws-tab-pane:not([hidden])) {
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  padding: 10px 12px 0 16px;
+}
+
+.ws-chat-head:has(#ws-tab-pane:not([hidden])) .ws-tabs {
+  flex: 1 0 100%;
+  order: 3;
+  min-width: 0;
+  margin-left: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.ws-chat-head:has(#ws-tab-pane:not([hidden])) .ws-tab {
+  flex: none;
+  min-height: 40px;
+}
+
+.ws-chat-head:has(#ws-tab-pane:not([hidden])) .ws-chat-tools {
+  margin-left: auto;
+}
+
 .ws-panel[data-tab="pane"] #ws-pane-pane {
   visibility: visible;
 }
