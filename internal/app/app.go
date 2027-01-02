@@ -91,9 +91,27 @@ func New(cfg config.Config) (*App, error) {
 	dashboardapi.RegisterUsage(mux, newUsageDeps(cfg, finished, renderer, bundle))
 	leadchatapi.Register(mux, chat.deps)
 	panesapi.Register(mux, newPanesModule(cfg, finished, chat.audit).deps)
+	remote, remoteErr := maybeRemoteRuntime(cfg, chat.audit)
+	if remoteErr != nil {
+		log.Printf("remote access is off: %v", remoteErr)
+	}
+	registerDevices(mux, cfg, remote, remoteErr, renderer, bundle)
 	var handler http.Handler = requireAuth(mux)
+	if remote != nil {
+		remote.attach(requireAuth(mux))
+	}
 	handler = web.RequireSameOrigin(cfg.BaseURL, handler)
 	handler = web.CanonicalHost(cfg.BaseURL, handler)
 	handler = web.SecurityHeaders(handler, cfg.SecureCookies())
-	return &App{Handler: handler, background: []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, agents.runSnapshots, chat.run}}, nil
+	if cfg.BaseIsLoopback() {
+		handler = web.RefuseForwarded(handler)
+	}
+	if cfg.Remote.Enabled() {
+		handler = devicesNavHandler(handler)
+	}
+	background := []func(context.Context){agents.run, agents.sandboxes.Run, agents.runAgy, agents.runStatusClock, agents.runSnapshots, chat.run}
+	if remote != nil {
+		background = append(background, remote.run)
+	}
+	return &App{Handler: handler, background: background}, nil
 }

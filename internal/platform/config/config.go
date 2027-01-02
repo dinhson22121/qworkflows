@@ -44,6 +44,7 @@ type Config struct {
 	BudgetFile         string
 	HistoryDays        int
 	TmuxMode           TmuxMode
+	Remote             RemoteSettings
 }
 
 type TmuxMode string
@@ -113,6 +114,10 @@ func FromEnv(getenv func(string) string, homeDir string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.BaseURL = baseURL
+	cfg.Remote, err = parseRemote(getenv, homeDir, cfg)
+	if err != nil {
+		return Config{}, err
+	}
 	if cfg.TmuxMode == TmuxWrite && !cfg.servesThisMachineOnly() {
 		return Config{}, errExposedTmux
 	}
@@ -296,4 +301,8 @@ func valueOr(v, fallback string) string {
 		return fallback
 	}
 	return strings.TrimSpace(v)
+}
+
+func (c Config) BaseIsLoopback() bool {
+	return isLoopbackBase(c.BaseURL)
 }

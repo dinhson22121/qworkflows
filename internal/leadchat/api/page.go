@@ -37,6 +37,7 @@ type pageData struct {
 	selectedID string
 	agent      *application.RecordedAgent
 	showNew    bool
+	viewOnly   bool
 }
 
 func (h handler) chatPage(w http.ResponseWriter, r *http.Request, user string) {
@@ -45,6 +46,7 @@ func (h handler) chatPage(w http.ResponseWriter, r *http.Request, user string) {
 	page := web.NewPage(h.deps.Bundle, r, chatTitleKey, chatBodyClass, chatScripts...).WithNav(navChat)
 	listOnly := query.Get(queryThreads) == "1"
 	data := h.selection(user, query.Get(queryLead), query.Get(queryAgent), query.Get(queryNew) == "1", listOnly, now)
+	data.viewOnly = web.AccessFrom(r.Context()).ViewOnly
 	projects, models := h.deps.Projects.Execute()
 	data.projects = projects
 	data.models = models

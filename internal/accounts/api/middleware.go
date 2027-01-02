@@ -7,14 +7,16 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/accounts/domain"
 	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
-	apiPathPrefix   = "/api/"
-	eventStreamType = "text/event-stream"
+	apiPathPrefix         = "/api/"
+	eventStreamType       = "text/event-stream"
+	devicePrincipalPrefix = "device:"
 )
 
 var publicRoutePatterns = []string{
@@ -40,6 +42,10 @@ func RequireAuth(deps Deps, mux *http.ServeMux) func(http.Handler) http.Handler 
 				next.ServeHTTP(w, r)
 				return
 			}
+			if access := web.AccessFrom(r.Context()); access.Remote {
+				next.ServeHTTP(w, r.WithContext(devicePrincipal(r.Context(), access)))
+				return
+			}
 			session, err := deps.CurrentUser.Execute(cookies.sessionToken(r))
 			if err != nil {
 				rejectSession(w, r, cookies, err)
@@ -56,6 +62,17 @@ func RequireAuth(deps Deps, mux *http.ServeMux) func(http.Handler) http.Handler 
 			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}
+}
+
+func DevicePrincipalKey(deviceName, deviceID string) string {
+	return devicePrincipalPrefix + deviceName + "#" + deviceID
+}
+
+func devicePrincipal(ctx context.Context, access web.Access) context.Context {
+	key := DevicePrincipalKey(access.DeviceName, access.DeviceID)
+	session := domain.NewSession(access.DeviceID, key, access.DeviceName, time.Now())
+	ctx = context.WithValue(ctx, sessionContextKey{}, session)
+	return web.WithAccount(ctx, web.Account{Name: access.DeviceName})
 }
 
 func rejectSession(w http.ResponseWriter, r *http.Request, cookies cookieSet, err error) {

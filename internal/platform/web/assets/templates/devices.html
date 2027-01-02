@@ -1,0 +1,111 @@
+{{define "content"}}
+<link rel="stylesheet" href="/static/devices.css">
+{{template "nav" .}}
+<main class="dev-page">
+  <header class="dev-head">
+    <h1 class="qw-page-title">{{call .T "devices.heading"}}</h1>
+    <p class="qw-page-sub">{{call .T "devices.subtitle"}}</p>
+  </header>
+
+  {{if .Notice}}<p class="dev-notice" role="status">{{call .T .Notice}}</p>{{end}}
+  {{if .Error}}<p class="dev-error" role="alert">{{call .T .Error}}</p>{{end}}
+
+  {{if not .Configured}}
+  <section class="dev-card" aria-labelledby="dev-setup-h">
+    <h2 id="dev-setup-h" class="dev-card-title">{{call .T "devices.not_set_up.title"}}</h2>
+    <p>{{call .T "devices.not_set_up.body"}}</p>
+    <ul>
+      <li><code>QW_REMOTE_ADDR</code> · <code>QW_REMOTE_URL</code></li>
+      <li><code>QW_REMOTE_DIR</code></li>
+    </ul>
+  </section>
+  {{else}}
+
+  <section class="dev-card" aria-labelledby="dev-status-h">
+    <h2 id="dev-status-h" class="dev-card-title">{{call .T "devices.status.heading"}}</h2>
+    <dl class="dev-facts">
+      <dt>{{call .T "devices.status.address"}}</dt><dd><code>{{.Origin}}</code></dd>
+      <dt>{{call .T "devices.status.listen"}}</dt><dd><code>{{.ListenAddr}}</code></dd>
+      <dt>{{call .T "devices.status.state"}}</dt>
+      <dd>{{if .RuntimeError}}<span class="dev-error">{{call .T "devices.status.error"}}: {{.RuntimeError}}</span>{{else if .Listening}}{{call .T "devices.status.listening"}}{{else}}{{call .T "devices.status.off"}}{{end}}</dd>
+    </dl>
+    {{if .Blocked}}<p class="dev-warn">{{call .T "devices.status.blocked"}}</p>{{end}}
+    <form method="post" action="/devices/block" class="dev-inline">
+      <input type="hidden" name="blocked" value="{{if .Blocked}}0{{else}}1{{end}}">
+      <button type="submit" class="dev-btn{{if not .Blocked}} dev-btn-danger{{end}}">{{if .Blocked}}{{call .T "devices.allow.button"}}{{else}}{{call .T "devices.block.button"}}{{end}}</button>
+    </form>
+  </section>
+
+  {{if .Added}}
+  <section class="dev-card dev-added" aria-labelledby="dev-added-h">
+    <h2 id="dev-added-h" class="dev-card-title">{{call .T "devices.added.heading"}} · {{.Added.Name}}</h2>
+    <p>{{call .T "devices.added.once"}}</p>
+    <p class="dev-password"><span>{{call .T "devices.added.password"}}</span> <code data-password>{{.Added.Password}}</code></p>
+    <ol class="dev-steps">
+      <li>{{call .T (printf "devices.added.steps.%s" .Added.Kind)}}</li>
+    </ol>
+    <ul class="dev-files">
+      {{range .Added.Files}}
+      <li>
+        <form method="post" action="/devices/download" class="dev-inline">
+          <input type="hidden" name="token" value="{{$.Added.Token}}">
+          <input type="hidden" name="file" value="{{.Name}}">
+          <button type="submit" class="dev-btn">{{call $.T "devices.added.download"}} {{.Name}}</button>
+        </form>
+      </li>
+      {{end}}
+    </ul>
+    {{if .Added.HasCmds}}
+    <h3 class="dev-sub">{{call .T "devices.added.commands"}}</h3>
+    <pre class="dev-pre" id="dev-commands" tabindex="0">{{.Added.Commands}}</pre>
+    <button type="button" class="dev-btn" data-copy="dev-commands" data-copied="{{call .T "devices.copied"}}">{{call .T "devices.copy"}}</button>
+    {{end}}
+  </section>
+  {{end}}
+
+  <section class="dev-card" aria-labelledby="dev-add-h">
+    <h2 id="dev-add-h" class="dev-card-title">{{call .T "devices.add.heading"}}</h2>
+    <form method="post" action="/devices" class="dev-form">
+      <label>{{call .T "devices.add.name"}} <input name="name" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9 ._\-]*"></label>
+      <label>{{call .T "devices.add.kind"}}
+        <select name="kind">{{range .Kinds}}<option value="{{.Value}}">{{call $.T .Label}}</option>{{end}}</select>
+      </label>
+      <label>{{call .T "devices.add.access"}}
+        <select name="access"><option value="view">{{call .T "devices.access.view"}}</option><option value="write">{{call .T "devices.access.write"}}</option></select>
+      </label>
+      <button type="submit" class="dev-btn dev-btn-primary">{{call .T "devices.add.submit"}}</button>
+    </form>
+  </section>
+
+  <section class="dev-card" aria-labelledby="dev-list-h">
+    <h2 id="dev-list-h" class="dev-card-title">{{call .T "devices.list.heading"}}</h2>
+    {{if .NoDevices}}<p>{{call .T "devices.list.empty"}}</p>{{else}}
+    <ul class="dev-list">
+      {{range .Rows}}
+      <li class="dev-row">
+        <div class="dev-row-main">
+          <strong>{{.Name}}</strong>
+          <span class="dev-tag">{{call $.T .AccessLabel}}</span>
+        </div>
+        <dl class="dev-facts">
+          <dt>{{call $.T "devices.col.added"}}</dt><dd>{{.Added}}</dd>
+          <dt>{{call $.T "devices.col.expires"}}</dt><dd>{{.Expires}}</dd>
+          <dt>{{call $.T "devices.col.last_seen"}}</dt><dd>{{if .LastSeen}}{{.LastSeen}} · {{.LastAddr}}{{else}}{{call $.T "devices.never"}}{{end}}</dd>
+        </dl>
+        <div class="dev-actions">
+          <form method="post" action="/devices/{{.ID}}/access" class="dev-inline">
+            <input type="hidden" name="access" value="{{.NextAccess}}">
+            <button type="submit" class="dev-btn">{{call $.T .NextLabel}}</button>
+          </form>
+          <form method="post" action="/devices/{{.ID}}/remove" class="dev-inline" data-confirm="{{call $.T "devices.remove.confirm"}}">
+            <button type="submit" class="dev-btn dev-btn-danger">{{call $.T "devices.remove"}}</button>
+          </form>
+        </div>
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+  </section>
+  {{end}}
+</main>
+{{end}}
