@@ -21,7 +21,7 @@ const (
 	liveScript        = "live.js"
 )
 
-var overviewScripts = []string{sessionScript, patchScript, liveScript}
+var overviewScripts = []string{sessionScript, patchScript, liveScript, "overview_models.js"}
 
 type OverviewUseCase interface {
 	Execute(query application.OverviewQuery, now time.Time) application.Overview

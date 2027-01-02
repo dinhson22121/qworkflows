@@ -35,20 +35,21 @@ func (b BuildOverview) Execute(query OverviewQuery, now time.Time) Overview {
 func (b BuildOverview) report(all []agentsapp.Summary, requested int, now time.Time) Overview {
 	usage := BuildUsage{Agents: listed(all), Prices: b.Prices, HistoryDays: b.HistoryDays}
 	report := usage.Execute(UsageQuery{Days: requested}, now)
+	slots := ModelSlots(report.history)
 	overview := Overview{Ranges: append([]int{todayRange}, report.AvailableRanges...)}
 	today := report.Daily[len(report.Daily)-1]
 	overview.Today = today.UsageTally
 	if requested != report.Days {
 		overview.Days, overview.Total, overview.Models = todayRange, today.UsageTally, report.Chosen.Models
-		overview.Trend = usage.hourlyTrend(all, now)
+		overview.Trend = usage.hourlyTrend(all, now, slots)
 		overview.Top = usage.topSpenders(all, []time.Time{today.Date})
 		return overview
 	}
 	overview.Days, overview.Total, overview.Models = report.Days, report.Total, report.Models
 	var dates []time.Time
-	for _, day := range report.Daily {
+	for i, day := range report.Daily {
 		dates = append(dates, day.Date)
-		overview.Trend = append(overview.Trend, TrendPoint{At: day.Date, Tokens: day.Tokens, Cost: day.Cost})
+		overview.Trend = append(overview.Trend, TrendPoint{At: day.Date, Tokens: day.Tokens, Cost: day.Cost, Models: stackSegments(report.dailyModels[i], slots)})
 	}
 	overview.Top = usage.topSpenders(all, dates)
 	return overview

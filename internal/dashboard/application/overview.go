@@ -54,6 +54,7 @@ type TrendPoint struct {
 	At     time.Time
 	Tokens int64
 	Cost   float64
+	Models []ModelSegment
 }
 
 type SpendGroup struct {

@@ -12,8 +12,9 @@ import (
 
 const maxSpendGroups = 3
 
-func (b BuildUsage) hourlyTrend(all []agentsapp.Summary, now time.Time) []TrendPoint {
+func (b BuildUsage) hourlyTrend(all []agentsapp.Summary, now time.Time, slots map[string]int) []TrendPoint {
 	points := make([]TrendPoint, now.Hour()+1)
+	byHour := make([]map[string]int64, len(points))
 	for hour := range points {
 		points[hour].At = time.Date(now.Year(), now.Month(), now.Day(), hour, 0, 0, 0, now.Location())
 	}
@@ -25,7 +26,13 @@ func (b BuildUsage) hourlyTrend(all []agentsapp.Summary, now time.Time) []TrendP
 			one := b.tallyRates(byRate)
 			points[hour].Tokens += one.Tokens
 			points[hour].Cost += one.Cost
+			for rate, usage := range byRate {
+				byHour[hour] = addModelTokens(byHour[hour], agentsapp.ModelDisplayName(rate.Model), usage.Total())
+			}
 		}
+	}
+	for hour := range points {
+		points[hour].Models = stackSegments(byHour[hour], slots)
 	}
 	return points
 }
