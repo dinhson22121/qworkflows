@@ -38,9 +38,13 @@ type remoteAudit struct {
 
 func (a remoteAudit) Record(event, deviceID, deviceName string) {
 	log.Printf("remote audit: event=%s device=%s name=%q", event, deviceID, deviceName)
+	user := allDevices
+	if deviceID != "" {
+		user = accountsapi.DevicePrincipalKey(deviceName, deviceID)
+	}
 	err := a.audit.Append(leadchatdomain.AuditEntry{
 		At:      a.now(),
-		User:    accountsapi.DevicePrincipalKey(deviceName, deviceID),
+		User:    user,
 		Tool:    remoteAuditTool,
 		Summary: event,
 		Outcome: leadchatdomain.AuditAllow,
@@ -54,6 +58,7 @@ func (a remoteAudit) Record(event, deviceID, deviceName string) {
 const (
 	remoteAuditTool = "remote"
 	bySystemRemote  = "system"
+	allDevices      = "all devices"
 )
 
 func newRemoteRuntime(cfg config.Config, audit entryAppender) (*remoteRuntime, error) {
