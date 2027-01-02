@@ -52,6 +52,8 @@ func activityOf(a *domain.Agent) Activity {
 const (
 	weekWindow   = 7 * 24 * time.Hour
 	RecentWindow = 15 * time.Minute
+
+	FinishedSubagentLinger = 30 * time.Second
 )
 
 func Summarize(a *domain.Agent, now time.Time) Summary {
