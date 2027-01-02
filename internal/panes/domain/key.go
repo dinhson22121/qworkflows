@@ -7,7 +7,8 @@ const (
 	KeyEnter  Key = "enter"
 	KeyUp     Key = "up"
 	KeyDown   Key = "down"
-	KeyTab    Key = "tab"
+	KeyYes    Key = "y"
+	KeyNo     Key = "n"
 )
 
 const (
@@ -20,7 +21,8 @@ var namedKeys = map[string]Key{
 	string(KeyEnter):  KeyEnter,
 	string(KeyUp):     KeyUp,
 	string(KeyDown):   KeyDown,
-	string(KeyTab):    KeyTab,
+	string(KeyYes):    KeyYes,
+	string(KeyNo):     KeyNo,
 }
 
 func ParseKey(raw string) (Key, bool) {
@@ -37,8 +39,8 @@ func (k Key) NeedsQuestion() bool {
 	return k != KeyEscape
 }
 
-func (k Key) IsChoice() bool {
-	return isChoiceKey(k)
+func (k Key) IsLiteral() bool {
+	return isChoiceKey(k) || k == KeyYes || k == KeyNo
 }
 
 func isChoiceKey(k Key) bool {

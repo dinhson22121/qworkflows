@@ -2,6 +2,7 @@ package application
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"github.com/dinhson22121/qworkflows/internal/panes/domain"
@@ -35,18 +36,10 @@ func (p Ports) deliver(ctx context.Context, sessionID string, act action) (PaneV
 	if err := p.Journal.Record(act.input); err != nil {
 		return PaneView{}, err
 	}
-	again, raw, err := p.find(ctx, sessionID)
+	again, err := p.recheckAndSend(ctx, sessionID, first, act)
 	if err != nil {
-		return PaneView{}, err
-	}
-	if again != first {
-		return PaneView{}, ErrNotFound
-	}
-	if err := act.check(raw); err != nil {
-		return PaneView{}, err
-	}
-	if err := act.send(ctx, again); err != nil {
-		return PaneView{}, err
+		act.input.Outcome = OutcomeFailed
+		return PaneView{}, errors.Join(err, p.Journal.Record(act.input))
 	}
 	p.Pause(pauseAfterInput)
 	after, err := p.Screen.Capture(ctx, again)
@@ -54,6 +47,20 @@ func (p Ports) deliver(ctx context.Context, sessionID string, act action) (PaneV
 		return PaneView{}, err
 	}
 	return viewOf(again, after, p.Redact, p.Writable), nil
+}
+
+func (p Ports) recheckAndSend(ctx context.Context, sessionID string, first domain.Target, act action) (domain.Target, error) {
+	again, raw, err := p.find(ctx, sessionID)
+	if err != nil {
+		return domain.Target{}, err
+	}
+	if again != first {
+		return domain.Target{}, ErrNotFound
+	}
+	if err := act.check(raw); err != nil {
+		return domain.Target{}, err
+	}
+	return again, act.send(ctx, again)
 }
 
 func (p Ports) find(ctx context.Context, sessionID string) (domain.Target, Capture, error) {

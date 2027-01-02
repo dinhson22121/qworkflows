@@ -16,6 +16,7 @@ var (
 	ErrUnavailable     = errors.New("tmux is unavailable")
 	ErrWritingOff      = errors.New("writing to panes is off")
 	ErrQuestionOpen    = errors.New("a question is open in the pane")
+	ErrPasteUnsent     = errors.New("text was pasted but not sent")
 	ErrQuestionChanged = errors.New("the question is no longer open")
 	ErrKeyNotAllowed   = errors.New("key is not allowed")
 	ErrPaneBusy        = errors.New("pane is in copy mode")
@@ -47,6 +48,7 @@ const (
 	OutcomeSent      Outcome = "sent"
 	OutcomeAnswered  Outcome = "answered"
 	OutcomeCancelled Outcome = "cancelled"
+	OutcomeFailed    Outcome = "failed"
 )
 
 type Input struct {
@@ -94,16 +96,23 @@ type PaneView struct {
 	Columns  int
 	Writable bool
 	Question string
+	Keys     []string
 	Tool     string
 }
 
 func viewOf(target domain.Target, raw Capture, redact Redactor, writable bool) PaneView {
+	question := domain.ReadQuestion(raw.Text)
+	keys := make([]string, 0, len(question.Keys))
+	for _, key := range question.Keys {
+		keys = append(keys, string(key))
+	}
 	return PaneView{
 		Name:     target.Name,
 		Screen:   trimBlankTail(redact(raw.Text)),
 		Columns:  raw.Columns,
 		Writable: writable,
-		Question: domain.Question(raw.Text),
+		Question: question.ID,
+		Keys:     keys,
 		Tool:     target.Tool,
 	}
 }

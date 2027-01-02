@@ -367,6 +367,7 @@
   "ws.pane.error.network": "Could not reach the server.",
   "ws.pane.error.unavailable": "Terminal is temporarily unavailable.",
   "ws.pane.error.busy": "Terminal is busy (copy mode).",
+  "ws.pane.error.paste_unsent": "A question opened while sending. The text is in the lead's input but was not sent: check the terminal.",
   "ws.pane.error.writing_off": "Writing is turned off (set QW_TMUX=write).",
   "ws.pane.error.question_open": "Answer the open question with the buttons below.",
   "ws.pane.error.text_too_long": "Message is too long (max 8000 characters).",

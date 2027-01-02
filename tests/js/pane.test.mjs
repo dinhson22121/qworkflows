@@ -256,13 +256,6 @@ function jsonResp(status, body) {
 }
 
 describe('pane pure helpers', () => {
-  test('extractOptionDigits finds only digits 1-9 that appear as options on screen', () => {
-    const screen = 'Allow tool?\n❯ 1. Yes\n  2. Yes, always\n  3) No\nLine 42 has numbers 5 and 8';
-    assert.deepEqual(pane.extractOptionDigits(screen), ['1', '2', '3']);
-    assert.deepEqual(pane.extractOptionDigits('│ ❯ 1. Yes │\n│   2. No  │\n3 files changed'), ['1', '2']);
-    assert.deepEqual(pane.extractOptionDigits('plain output without options'), []);
-  });
-
   test('nextDelay returns 1s active, backs off up to 10s on errors, 10s inactive', () => {
     assert.equal(pane.nextDelay(0, true), 1000);
     assert.equal(pane.nextDelay(1, true), 2000);
@@ -445,7 +438,7 @@ describe('pane bind lifecycle', () => {
         sent.push({ url, method: init?.method || 'GET', body: init?.body ? JSON.parse(init.body) : null });
         if ((init?.method || 'GET') === 'GET') {
           if (mode === 'question') {
-            return jsonResp(200, { name: 'p1', screen: 'Pick:\n1. Allow\n2. Deny', columns: 80, writable: true, question: 'q-42' });
+            return jsonResp(200, { name: 'p1', screen: 'Pick:\n1. Allow\n2. Deny', columns: 80, writable: true, question: 'q-42', keys: ['up', 'down', 'enter', '1', '2'] });
           }
           return jsonResp(200, { name: 'p1', screen: 'ready', columns: 80, writable: true, question: '' });
         }
@@ -585,7 +578,7 @@ describe('pane bind lifecycle', () => {
     return { fx, timers, events };
   }
 
-  const view = (over) => jsonResp(200, { name: 'p1', screen: '❯ 1. Yes\n  2. No', columns: 80, writable: true, question: 'q', ...over });
+  const view = (over) => jsonResp(200, { name: 'p1', screen: '❯ 1. Yes\n  2. No', columns: 80, writable: true, question: 'q', keys: ['up', 'down', 'enter', '1', '2'], ...over });
 
   test('the answer buttons stay the same elements while the question stays', async () => {
     const { fx, timers } = await opened([view()]);
@@ -643,5 +636,19 @@ describe('pane bind lifecycle', () => {
     assert.equal(fx.inputEl.value, '');
     await go('lead-1');
     assert.equal(fx.inputEl.value, 'for lead one');
+  });
+
+  test('answer buttons are never disabled, so the keyboard focus stays', async () => {
+    const { fx, timers } = await opened([view(), view(), view({ question: 'q2' })]);
+    fx.keysEl.children[1].click();
+    assert.equal(fx.keysEl.children[1].disabled, false);
+    assert.equal(fx.keysEl.children[1].getAttribute('aria-disabled'), 'true');
+    await timers.advance(0);
+    assert.equal(fx.keysEl.children[1].getAttribute('aria-disabled'), 'false');
+  });
+
+  test('a yes or no question offers y and n', async () => {
+    const { fx } = await opened([view({ keys: ['y', 'n', 'enter'] })]);
+    assert.deepEqual(fx.keysEl.children.map((btn) => btn.dataset.paneKey), ['y', 'n', 'enter']);
   });
 });

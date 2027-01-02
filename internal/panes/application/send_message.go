@@ -36,8 +36,8 @@ func (s SendMessage) pasteAndEnter(ctx context.Context, target domain.Target, te
 	if err != nil {
 		return err
 	}
-	if err := requireNoQuestion(raw); err != nil {
-		return err
+	if requireNoQuestion(raw) != nil {
+		return ErrPasteUnsent
 	}
 	return s.Keyboard.Press(ctx, target, domain.KeyEnter)
 }

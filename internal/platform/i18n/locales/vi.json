@@ -367,6 +367,7 @@
   "ws.pane.error.network": "Không kết nối được tới máy chủ.",
   "ws.pane.error.unavailable": "Terminal tạm thời không sẵn sàng.",
   "ws.pane.error.busy": "Terminal đang bận (chế độ copy).",
+  "ws.pane.error.paste_unsent": "Câu hỏi bật lên lúc đang gửi. Nội dung đã nằm trong ô nhập của lead nhưng chưa gửi: hãy xem Terminal.",
   "ws.pane.error.writing_off": "Đang tắt chế độ ghi (đặt QW_TMUX=write).",
   "ws.pane.error.question_open": "Hãy trả lời câu hỏi đang mở bằng các nút bên dưới.",
   "ws.pane.error.text_too_long": "Tin nhắn quá dài (tối đa 8000 ký tự).",

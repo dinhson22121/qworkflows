@@ -202,7 +202,7 @@ func TestPressKeyEscapeWorksWithoutAQuestion(t *testing.T) {
 func TestPressKeyEnterAndArrowsNeedTheCurrentQuestion(t *testing.T) {
 	w := newWorld(questionScreen)
 	press := PressKey{Ports: w.ports(true)}
-	for _, raw := range []string{"enter", "up", "down", "tab"} {
+	for _, raw := range []string{"enter", "up", "down", "2"} {
 		if _, err := press.Execute(context.Background(), "u", "s1", raw, ""); !errors.Is(err, ErrKeyNotAllowed) {
 			t.Errorf("%s without question err = %v", raw, err)
 		}
@@ -234,8 +234,11 @@ func TestSendMessageNeverPressesEnterOnAQuestionThatJustOpened(t *testing.T) {
 	after := newWorld(idleScreen)
 	after.screen.later = []string{idleScreen, questionScreen}
 	_, err = SendMessage{Ports: after.ports(true)}.Execute(context.Background(), "u", "s1", "hi")
-	if !errors.Is(err, ErrQuestionOpen) || len(after.keyboard.pressed) != 0 {
+	if !errors.Is(err, ErrPasteUnsent) || len(after.keyboard.pressed) != 0 {
 		t.Fatalf("after paste: err = %v, pressed = %v", err, after.keyboard.pressed)
+	}
+	if last := after.journal.inputs[len(after.journal.inputs)-1]; len(after.journal.inputs) != 2 || last.Outcome != OutcomeFailed {
+		t.Fatalf("journal = %+v", after.journal.inputs)
 	}
 }
 
@@ -298,5 +301,27 @@ func TestConcurrentSendsToOneSessionDoNotRace(t *testing.T) {
 	wg.Wait()
 	if len(w.keyboard.pasted) != 20 || len(w.journal.inputs) != 20 {
 		t.Fatalf("pasted = %d, journaled = %d", len(w.keyboard.pasted), len(w.journal.inputs))
+	}
+}
+
+func TestPressKeyRefusesKeysTheQuestionDoesNotOffer(t *testing.T) {
+	w := newWorld(questionScreen)
+	for _, raw := range []string{"3", "y"} {
+		_, err := PressKey{Ports: w.ports(true)}.Execute(context.Background(), "u", "s1", raw, domain.Question(questionScreen))
+		if !errors.Is(err, ErrKeyNotAllowed) || len(w.keyboard.pressed) != 0 {
+			t.Errorf("%s: err = %v, pressed = %v", raw, err, w.keyboard.pressed)
+		}
+	}
+}
+
+func TestPressKeyAnswersAYesNoQuestion(t *testing.T) {
+	const screen = "Overwrite? (y/n)"
+	w := newWorld(screen)
+	view, err := PressKey{Ports: w.ports(true)}.Execute(context.Background(), "u", "s1", "y", domain.Question(screen))
+	if err != nil || len(w.keyboard.pressed) != 1 || w.journal.inputs[0].Outcome != OutcomeAnswered {
+		t.Fatalf("err = %v, pressed = %v", err, w.keyboard.pressed)
+	}
+	if strings.Join(view.Keys, " ") != "y n enter" {
+		t.Errorf("keys = %v", view.Keys)
 	}
 }

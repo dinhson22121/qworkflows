@@ -12,20 +12,10 @@
   const REFRESHED_EVENT = 'qw:refreshed';
   const TAB_CHANGE_EVENT = 'qw:tabchange';
   const TABS_EVENT = 'qw:tabsavailable';
-  const OPTION_LINE = /^[\s│|]*(?:[❯›>●•*-]\s*)?([1-9])[.)]\s/;
   const QWSession = root.QWSession ?? (typeof require === 'function' ? require('./session.js') : null);
 
   function buildPaneUrl(agentId, suffix = '') {
     return '/api/panes/' + encodeURIComponent(String(agentId ?? '')) + suffix;
-  }
-
-  function extractOptionDigits(screen) {
-    const found = new Set();
-    for (const line of String(screen ?? '').split(/\r?\n/)) {
-      const match = OPTION_LINE.exec(line);
-      if (match) found.add(match[1]);
-    }
-    return Array.from(found).sort();
   }
 
   function nextDelay(errors, active, base = POLL_ACTIVE_MS) {
@@ -57,6 +47,7 @@
       network: d.labelErrNetwork || '',
       unavailable: d.labelErrUnavailable || '',
       busy: d.labelErrBusy || '',
+      pasteUnsent: d.labelErrPasteUnsent || '',
       writingOff: d.labelErrWritingOff || '',
       questionOpen: d.labelErrQuestionOpen || '',
       textTooLong: d.labelErrTextTooLong || '',
@@ -68,6 +59,7 @@
     const map = {
       pane_unavailable: labels.unavailable,
       pane_busy: labels.busy,
+      paste_unsent: labels.pasteUnsent,
       writing_off: labels.writingOff,
       question_open: labels.questionOpen,
       question_changed: labels.questionChanged,
@@ -106,19 +98,17 @@
     return text;
   }
 
-  function renderKeyButtons(doc, keysEl, screen, labels, busy, onKey) {
-    const defs = [
-      { key: 'up', label: '↑', aria: labels.keyUp },
-      { key: 'down', label: '↓', aria: labels.keyDown },
-      { key: 'enter', label: labels.keyEnter, aria: labels.keyEnter },
-    ];
-    for (const digit of extractOptionDigits(screen)) {
-      defs.push({ key: digit, label: digit, aria: digit });
-    }
+  function renderKeyButtons(doc, keysEl, keys, labels, busy, onKey) {
+    const named = {
+      up: { label: '↑', aria: labels.keyUp },
+      down: { label: '↓', aria: labels.keyDown },
+      enter: { label: labels.keyEnter, aria: labels.keyEnter },
+    };
+    const defs = keys.map((key) => ({ key, ...(named[key] ?? { label: key, aria: key }) }));
     const shown = defs.map((def) => def.key).join(' ');
     if (keysEl.getAttribute('data-keys') === shown) {
       Array.from(keysEl.children).forEach((btn) => {
-        btn.disabled = busy;
+        btn.setAttribute('aria-disabled', String(busy));
       });
       return;
     }
@@ -129,7 +119,7 @@
       btn.classList.add('pane-btn', 'pane-key-btn');
       btn.setAttribute('data-pane-key', def.key);
       btn.setAttribute('aria-label', def.aria);
-      btn.disabled = busy;
+      btn.setAttribute('aria-disabled', String(busy));
       btn.textContent = def.label;
       btn.addEventListener('click', () => onKey(def.key));
       return btn;
@@ -194,10 +184,12 @@
     nodes.send.disabled = locked || hasQuestion || state.sending;
     nodes.esc.disabled = locked || state.sending;
     if (hasQuestion) {
-      renderKeyButtons(doc, nodes.keys, state.screen ?? '', labels, state.sending, (key) => sendKey(ctx, key));
+      renderKeyButtons(doc, nodes.keys, state.keys, labels, state.sending, (key) => sendKey(ctx, key));
     } else {
+      const answered = nodes.keys.contains?.(doc.activeElement);
       nodes.keys.removeAttribute('data-keys');
       nodes.keys.replaceChildren();
+      if (answered && !nodes.input.disabled) nodes.input.focus();
     }
   }
 
@@ -248,6 +240,7 @@
     state.errors = 0;
     state.writable = Boolean(data.writable);
     state.question = String(data.question || '');
+    state.keys = Array.isArray(data.keys) ? data.keys.map(String) : [];
     setTabHidden(ctx, false);
     nodes.name.textContent = String(data.name || '');
     nodes.wrap.classList.remove('is-stale');
@@ -344,7 +337,7 @@
         poll(ctx);
       }
     } else {
-      showStatus(ctx.nodes, errorMessage(body?.error, ctx.labels));
+      showStatus(ctx.nodes, currentNote(ctx.state, errorMessage(body?.error, ctx.labels)));
     }
   }
 
@@ -370,6 +363,7 @@
       ended: false,
       writable: false,
       question: '',
+      keys: [],
       screen: null,
       errors: 0,
       inFlight: false,
@@ -389,6 +383,7 @@
       ended: false,
       writable: false,
       question: '',
+      keys: [],
       note: null,
       screen: null,
       inFlight: false,
@@ -442,7 +437,7 @@
     };
   }
 
-  const api = { buildPaneUrl, extractOptionDigits, nextDelay, isNearBottom, shouldSendOnKeydown, errorMessage, bind };
+  const api = { buildPaneUrl, nextDelay, isNearBottom, shouldSendOnKeydown, errorMessage, bind };
   root.QWPane = api;
   if (typeof module !== 'undefined') {
     module.exports = api;

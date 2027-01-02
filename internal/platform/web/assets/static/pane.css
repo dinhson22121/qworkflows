@@ -205,7 +205,8 @@
   outline-offset: 2px;
 }
 
-.pane-btn:disabled {
+.pane-btn:disabled,
+.pane-btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }

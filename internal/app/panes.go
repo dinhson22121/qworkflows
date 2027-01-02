@@ -109,6 +109,8 @@ func auditOutcomeOf(outcome panesapp.Outcome) leadchatdomain.AuditOutcome {
 		return leadchatdomain.AuditAnswered
 	case panesapp.OutcomeCancelled:
 		return leadchatdomain.AuditCancelled
+	case panesapp.OutcomeFailed:
+		return leadchatdomain.AuditDeliveryFailed
 	default:
 		return leadchatdomain.AuditAllow
 	}

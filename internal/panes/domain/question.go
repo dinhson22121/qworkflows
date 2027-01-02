@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -33,13 +34,26 @@ type choice struct {
 	cursor bool
 }
 
+type OpenQuestion struct {
+	ID   string
+	Keys []Key
+}
+
+func (q OpenQuestion) Accepts(key Key) bool {
+	return slices.Contains(q.Keys, key)
+}
+
 func Question(screen string) string {
+	return ReadQuestion(screen).ID
+}
+
+func ReadQuestion(screen string) OpenQuestion {
 	lines := trimmedLines(screen)
 	if len(lines) == 0 {
-		return ""
+		return OpenQuestion{}
 	}
 	if yesNoSuffix.MatchString(lines[len(lines)-1]) {
-		return digest(lines[len(lines)-1:])
+		return OpenQuestion{ID: digest(lines[len(lines)-1:]), Keys: []Key{KeyYes, KeyNo, KeyEnter}}
 	}
 	return choiceQuestion(lines)
 }
@@ -55,21 +69,31 @@ func trimmedLines(screen string) []string {
 	return lines
 }
 
-func choiceQuestion(lines []string) string {
+func choiceQuestion(lines []string) OpenQuestion {
 	choices := parseChoices(lines)
 	cursor := lastCursor(choices)
 	if cursor < 0 {
-		return ""
+		return OpenQuestion{}
 	}
 	run := choiceRun(choices, cursor)
 	if len(run) < minChoices {
-		return ""
+		return OpenQuestion{}
 	}
 	first, last := run[0].line, run[len(run)-1].line
 	if isRule(lines, first-1) || hasInputBox(lines[last+1:]) {
-		return ""
+		return OpenQuestion{}
 	}
-	return digest(lines[max(first-questionLeadLines, 0) : last+1])
+	return OpenQuestion{ID: digest(lines[max(first-questionLeadLines, 0) : last+1]), Keys: choiceKeys(run)}
+}
+
+func choiceKeys(run []choice) []Key {
+	keys := []Key{KeyUp, KeyDown, KeyEnter}
+	for _, c := range run {
+		if key := Key(strconv.Itoa(c.number)); isChoiceKey(key) {
+			keys = append(keys, key)
+		}
+	}
+	return keys
 }
 
 func isRule(lines []string, at int) bool {

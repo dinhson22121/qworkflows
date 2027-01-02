@@ -119,7 +119,7 @@ func TestAgyHolderIsFoundEvenWhenLsofExitsWithAnError(t *testing.T) {
 	t.Setenv("PATH", bin+":/bin:/usr/bin")
 	procs := map[int]process{42: {pid: 42, comm: agyCommand}, 43: {pid: 43, comm: agyCommand}}
 
-	pid, err := Locator{AgyDir: t.TempDir()}.agyHolder(context.Background(), "s1", procs)
+	pid, err := Locator{AgyDir: t.TempDir(), Runner: Runner{Timeout: time.Minute}}.agyHolder(context.Background(), "s1", procs)
 	if err != nil || pid != 42 {
 		t.Fatalf("pid = %d, err = %v", pid, err)
 	}

@@ -20,7 +20,6 @@ var tmuxKeyNames = map[domain.Key]string{
 	domain.KeyEnter:  "Enter",
 	domain.KeyUp:     "Up",
 	domain.KeyDown:   "Down",
-	domain.KeyTab:    "Tab",
 }
 
 type Keyboard struct {
@@ -54,7 +53,7 @@ func (k Keyboard) Paste(ctx context.Context, target domain.Target, text string) 
 
 func (k Keyboard) Press(ctx context.Context, target domain.Target, key domain.Key) error {
 	name, ok := tmuxKeyNames[key]
-	if !ok && key.IsChoice() {
+	if !ok && key.IsLiteral() {
 		name, ok = string(key), true
 	}
 	if !ok || !validTarget(target) {

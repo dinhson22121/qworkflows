@@ -24,8 +24,14 @@ func (p PressKey) Execute(ctx context.Context, user, sessionID, rawKey, question
 	return p.deliver(ctx, sessionID, action{
 		input: Input{User: user, SessionID: sessionID, Summary: string(key), Outcome: outcomeOf(key)},
 		check: func(raw Capture) error {
-			if key.NeedsQuestion() && domain.Question(raw.Text) != question {
+			open := domain.ReadQuestion(raw.Text)
+			switch {
+			case !key.NeedsQuestion():
+				return nil
+			case open.ID != question:
 				return ErrQuestionChanged
+			case !open.Accepts(key):
+				return ErrKeyNotAllowed
 			}
 			return nil
 		},
@@ -39,7 +45,7 @@ func outcomeOf(key domain.Key) Outcome {
 	switch {
 	case key == domain.KeyEscape:
 		return OutcomeCancelled
-	case key.IsChoice(), key == domain.KeyEnter:
+	case key.IsLiteral(), key == domain.KeyEnter:
 		return OutcomeAnswered
 	default:
 		return OutcomeSent

@@ -8,18 +8,19 @@ import (
 )
 
 type paneJSON struct {
-	Name     string `json:"name"`
-	Screen   string `json:"screen"`
-	Columns  int    `json:"columns"`
-	Writable bool   `json:"writable"`
-	Question string `json:"question"`
-	Tool     string `json:"tool"`
+	Name     string   `json:"name"`
+	Screen   string   `json:"screen"`
+	Columns  int      `json:"columns"`
+	Writable bool     `json:"writable"`
+	Question string   `json:"question"`
+	Keys     []string `json:"keys"`
+	Tool     string   `json:"tool"`
 }
 
 func paneOf(view application.PaneView) paneJSON {
 	return paneJSON{
 		Name: view.Name, Screen: view.Screen, Columns: view.Columns,
-		Writable: view.Writable, Question: view.Question, Tool: view.Tool,
+		Writable: view.Writable, Question: view.Question, Keys: view.Keys, Tool: view.Tool,
 	}
 }
 

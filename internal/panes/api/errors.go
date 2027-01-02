@@ -18,6 +18,7 @@ const (
 	codePaneNotFound    = "pane_not_found"
 	codeQuestionOpen    = "question_open"
 	codeQuestionChanged = "question_changed"
+	codePasteUnsent     = "paste_unsent"
 	codePaneBusy        = "pane_busy"
 	codePaneUnavailable = "pane_unavailable"
 	codeInternal        = "internal_error"
@@ -40,6 +41,7 @@ var useCaseErrors = []errorMapping{
 	{application.ErrKeyNotAllowed, http.StatusBadRequest, codeKeyNotAllowed},
 	{application.ErrQuestionOpen, http.StatusConflict, codeQuestionOpen},
 	{application.ErrQuestionChanged, http.StatusConflict, codeQuestionChanged},
+	{application.ErrPasteUnsent, http.StatusConflict, codePasteUnsent},
 	{application.ErrPaneBusy, http.StatusConflict, codePaneBusy},
 }
 

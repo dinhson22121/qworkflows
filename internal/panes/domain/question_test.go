@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -150,5 +151,19 @@ func TestQuestionIdChangesWithTheChoicesBelowTheCursor(t *testing.T) {
 	other := strings.Replace(claudeEditQuestion, "3. No", "3. Never", 1)
 	if Question(other) == Question(claudeEditQuestion) {
 		t.Error("different choices gave the same id")
+	}
+}
+
+func TestQuestionOffersOnlyItsOwnKeys(t *testing.T) {
+	cases := map[string][]Key{
+		"1. Fetch\n2. Build\n3. Test\nDone.\n\nDeploy?\n❯ 1. Proceed\n  2. Cancel\n": {KeyUp, KeyDown, KeyEnter, "1", "2"},
+		"Overwrite the file? (y/n)": {KeyYes, KeyNo, KeyEnter},
+		agyCommandQuestion:          {KeyUp, KeyDown, KeyEnter, "1", "2", "3"},
+		claudeNoQuestion:            nil,
+	}
+	for screen, want := range cases {
+		if got := ReadQuestion(screen).Keys; !slices.Equal(got, want) {
+			t.Errorf("keys = %v, want %v for:\n%s", got, want, screen)
+		}
 	}
 }

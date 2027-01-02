@@ -86,6 +86,7 @@ func TestPaneJournalOutcomes(t *testing.T) {
 		panesapp.OutcomeSent:      leadchatdomain.AuditAllow,
 		panesapp.OutcomeAnswered:  leadchatdomain.AuditAnswered,
 		panesapp.OutcomeCancelled: leadchatdomain.AuditCancelled,
+		panesapp.OutcomeFailed:    leadchatdomain.AuditDeliveryFailed,
 	}
 	for outcome, want := range cases {
 		if got := auditOutcomeOf(outcome); got != want {
