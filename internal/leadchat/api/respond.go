@@ -13,6 +13,7 @@ const (
 	codeUnsupportedMedia    = "unsupported_media_type"
 	codeBodyTooLarge        = "body_too_large"
 	codeUnauthorized        = "unauthorized"
+	codeViewOnly            = "view_only"
 	codeNotFound            = "not_found"
 	codeInvalidProject      = "invalid_project"
 	codeInvalidModel        = "invalid_model"

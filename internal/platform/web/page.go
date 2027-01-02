@@ -20,6 +20,7 @@ type Page struct {
 	Lang         string
 	Theme        string
 	ActiveNav    string
+	NavDevices   bool
 	NavLanguages []NavOption
 	NavThemes    []NavOption
 	Title        string
@@ -65,6 +66,7 @@ func NewPage(bundle *i18n.Bundle, r *http.Request, titleKey, bodyClass string, s
 	return Page{
 		Lang:         string(lang),
 		Theme:        string(theme),
+		NavDevices:   DevicesNavFrom(r.Context()),
 		NavLanguages: langs,
 		NavThemes:    themes,
 		Title:        translate(titleKey),

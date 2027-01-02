@@ -11,6 +11,7 @@ import (
 
 	"github.com/dinhson22121/qworkflows/internal/panes/application"
 	"github.com/dinhson22121/qworkflows/internal/panes/domain"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const testUser = "owner@example.com"
@@ -237,5 +238,38 @@ func TestDefaultUserOfIsNoUser(t *testing.T) {
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/panes/s-1", nil))
 	if rec.Code != http.StatusUnauthorized {
 		t.Fatalf("status = %d", rec.Code)
+	}
+}
+
+func viewOnlyRequest(t *testing.T, r rig, method, path, body string) *httptest.ResponseRecorder {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Test-User", testUser)
+	req = req.WithContext(web.WithAccess(req.Context(), web.Access{Remote: true, DeviceID: "d", DeviceName: "Phone", ViewOnly: true}))
+	rec := httptest.NewRecorder()
+	r.mux.ServeHTTP(rec, req)
+	return rec
+}
+
+func TestViewOnlyDeviceSeesReadOnlyPaneAndCannotWrite(t *testing.T) {
+	r := newRig(t)
+
+	view := viewOnlyRequest(t, r, http.MethodGet, "/api/panes/s-1", "")
+	var got paneJSON
+	if err := json.Unmarshal(view.Body.Bytes(), &got); err != nil || view.Code != http.StatusOK || got.Writable {
+		t.Fatalf("view status=%d writable=%v body=%s", view.Code, got.Writable, view.Body)
+	}
+	send := viewOnlyRequest(t, r, http.MethodPost, "/api/panes/s-1/messages", `{"text":"hi"}`)
+	keys := viewOnlyRequest(t, r, http.MethodPost, "/api/panes/s-1/keys", `{"key":"1","question":"q"}`)
+
+	if send.Code != http.StatusForbidden || errorCode(t, send) != codeWritingOff {
+		t.Errorf("send status=%d body=%s", send.Code, send.Body)
+	}
+	if keys.Code != http.StatusForbidden || errorCode(t, keys) != codeWritingOff {
+		t.Errorf("keys status=%d body=%s", keys.Code, keys.Body)
+	}
+	if r.send.text != "" || r.press.key != "" {
+		t.Error("view-only device reached a write use case")
 	}
 }

@@ -45,6 +45,7 @@ type conversationView struct {
 	Chips         []chipView
 	WorkspaceHref string
 	ViewOnlyNote  string
+	ReadOnly      bool
 	ID            string
 	State         string
 	StateLabel    string
@@ -87,6 +88,7 @@ func newChatPageView(page web.Page, redact func(string) string, data pageData) c
 		Labels:    chatLabelsJSON(page),
 	}
 	view.Conversation = conversationFor(page, data)
+	view.Conversation.ReadOnly = data.viewOnly
 	view.Context = contextFor(page, redact, data)
 	return view
 }

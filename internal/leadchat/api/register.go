@@ -57,14 +57,14 @@ type userHandler func(w http.ResponseWriter, r *http.Request, user string)
 
 func Register(mux *http.ServeMux, deps Deps) {
 	h := handler{deps: withDefaults(deps)}
-	mux.HandleFunc(routeChatPage, h.guard(h.chatPage))
-	mux.HandleFunc(routeListLeads, h.guard(h.listLeads))
-	mux.HandleFunc(routeStartLead, h.guard(h.startLead))
-	mux.HandleFunc(routeAudit, h.guard(h.auditLog))
-	mux.HandleFunc(routeSendMessage, h.guard(h.sendMessage))
-	mux.HandleFunc(routeDecide, h.guard(h.decide))
-	mux.HandleFunc(routeStop, h.guard(h.stop))
-	mux.HandleFunc(routeEvents, h.guard(h.events))
+	mux.HandleFunc(routeChatPage, h.guard(h.chatPage, false))
+	mux.HandleFunc(routeListLeads, h.guard(h.listLeads, false))
+	mux.HandleFunc(routeStartLead, h.guard(h.startLead, true))
+	mux.HandleFunc(routeAudit, h.guard(h.auditLog, false))
+	mux.HandleFunc(routeSendMessage, h.guard(h.sendMessage, true))
+	mux.HandleFunc(routeDecide, h.guard(h.decide, true))
+	mux.HandleFunc(routeStop, h.guard(h.stop, true))
+	mux.HandleFunc(routeEvents, h.guard(h.events, false))
 }
 
 func withDefaults(deps Deps) Deps {
@@ -90,12 +90,16 @@ func identity(s string) string {
 	return s
 }
 
-func (h handler) guard(next userHandler) http.HandlerFunc {
+func (h handler) guard(next userHandler, writes bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(headerCacheControl, cacheNoStore)
 		user := h.userOf(r)
 		if user == "" {
 			writeError(w, http.StatusUnauthorized, codeUnauthorized)
+			return
+		}
+		if writes && web.AccessFrom(r.Context()).ViewOnly {
+			writeError(w, http.StatusForbidden, codeViewOnly)
 			return
 		}
 		next(w, r, user)

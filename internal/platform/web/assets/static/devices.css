@@ -1,0 +1,201 @@
+.dev-page {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 48px;
+  color: var(--ink);
+  box-sizing: border-box;
+  overflow-x: hidden;
+}
+
+.dev-head {
+  display: grid;
+  gap: 6px;
+}
+
+.dev-card {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-soft);
+  min-width: 0;
+}
+
+.dev-card-title {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.dev-sub {
+  margin: 8px 0 0;
+  font-size: 0.95rem;
+}
+
+.dev-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.dev-facts dt {
+  color: var(--ink-muted);
+}
+
+.dev-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.dev-form {
+  display: grid;
+  gap: 10px;
+}
+
+.dev-form label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+}
+
+.dev-form input,
+.dev-form select {
+  min-height: 40px;
+  padding: 6px 10px;
+  border: 1px solid var(--control-border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.dev-btn {
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.dev-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.dev-btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--ink-on-strong);
+}
+
+.dev-btn-danger {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.dev-inline {
+  display: inline;
+  margin: 0;
+}
+
+.dev-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dev-row {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.dev-row-main {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.dev-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.8rem;
+}
+
+.dev-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dev-pre {
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--term-bg);
+  color: var(--term-ink);
+  font-family: var(--mono);
+  font-size: 0.82rem;
+  white-space: pre;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.dev-steps,
+.dev-files {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.dev-password code {
+  font-family: var(--mono);
+  font-size: 1rem;
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+}
+
+.dev-notice,
+.dev-warn {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--ok-bg);
+  color: var(--ok-strong);
+}
+
+.dev-warn {
+  background: var(--warn-bg);
+  color: var(--warn-strong);
+}
+
+.dev-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+@media (max-width: 389px) {
+  .dev-facts {
+    grid-template-columns: 1fr;
+  }
+}

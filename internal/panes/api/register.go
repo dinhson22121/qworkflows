@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	"github.com/dinhson22121/qworkflows/internal/panes/application"
+	"github.com/dinhson22121/qworkflows/internal/platform/web"
 )
 
 const (
@@ -45,17 +46,21 @@ type userHandler func(w http.ResponseWriter, r *http.Request, user string)
 
 func Register(mux *http.ServeMux, deps Deps) {
 	h := handler{deps: deps}
-	mux.HandleFunc(routePane, h.guard(h.view))
-	mux.HandleFunc(routeMessages, h.guard(h.sendMessage))
-	mux.HandleFunc(routeKeys, h.guard(h.pressKey))
+	mux.HandleFunc(routePane, h.guard(h.view, false))
+	mux.HandleFunc(routeMessages, h.guard(h.sendMessage, true))
+	mux.HandleFunc(routeKeys, h.guard(h.pressKey, true))
 }
 
-func (h handler) guard(next userHandler) http.HandlerFunc {
+func (h handler) guard(next userHandler, writes bool) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set(headerCache, cacheNoStore)
 		user := h.userOf(r)
 		if user == "" {
 			writeError(w, http.StatusUnauthorized, codeUnauthorized)
+			return
+		}
+		if writes && web.AccessFrom(r.Context()).ViewOnly {
+			writeError(w, http.StatusForbidden, codeWritingOff)
 			return
 		}
 		next(w, r, user)
@@ -74,6 +79,9 @@ func (h handler) view(w http.ResponseWriter, r *http.Request, _ string) {
 	if err != nil {
 		writeUseCaseError(w, err)
 		return
+	}
+	if web.AccessFrom(r.Context()).ViewOnly {
+		view.Writable = false
 	}
 	writeJSON(w, http.StatusOK, paneOf(view))
 }
