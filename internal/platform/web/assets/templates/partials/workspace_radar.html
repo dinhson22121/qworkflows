@@ -5,6 +5,7 @@
           <p class="ws-card-sub ws-muted">{{call .T "ws.graph.sub"}}</p>
           <div class="radar-switch" role="group" aria-label="{{call .T "ws.radar.view"}}">
             <button type="button" class="radar-choice" data-graph-choice="radar" aria-pressed="true"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="6.5"></circle><circle cx="8" cy="8" r="3.5"></circle><circle cx="8" cy="8" r="0.8"></circle></svg>{{call .T "ws.radar.radar"}}</button>
+            <button type="button" class="radar-choice" data-graph-choice="3d" aria-pressed="false"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2L14 5.5V10.5L8 14L2 10.5V5.5Z"></path><path d="M2 5.5L8 9L14 5.5M8 9V14"></path></svg>{{call .T "ws.radar.3d"}}</button>
             <button type="button" class="radar-choice" data-graph-choice="tree" aria-pressed="false"><svg class="radar-choice-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><circle cx="8" cy="3" r="1.8"></circle><circle cx="3.5" cy="13" r="1.8"></circle><circle cx="12.5" cy="13" r="1.8"></circle><path d="M8 4.8V8M8 8L3.5 11.2M8 8l4.5 3.2"></path></svg>{{call .T "ws.radar.tree"}}</button>
             <button type="button" class="radar-choice radar-reset" data-radar-reset hidden>{{call .T "ws.radar.reset"}}</button>
           </div>
@@ -15,6 +16,7 @@
           <p class="ws-empty">{{call .T "ws.agents.empty"}}</p>
           {{else}}
           {{range .Radar.Canvases}}{{template "radar-canvas" .}}{{end}}
+          <p id="radar-3d-hint" class="radar-3d-hint ws-muted ws-small">{{call .T "ws.radar.3d_hint"}}</p>
           {{if .Graph.HiddenLeads}}<p class="ws-muted ws-small ws-graph-note">{{.Graph.HiddenLeads}}</p>{{end}}
           {{end}}
         </div>
@@ -60,7 +62,7 @@
 {{end}}
 
 {{define "radar-canvas"}}
-          <svg class="radar-canvas {{.Class}} {{.Density}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="{{.Label}}" focusable="false">
+          <svg class="radar-canvas {{.Class}} {{.Density}}" viewBox="0 0 {{.Width}} {{.Height}}" role="group" aria-label="{{.Label}}" data-label-3d="{{.Label3D}}" focusable="false">
             <defs>
               <radialGradient id="{{.Glow}}">
                 <stop class="radar-glow-in" offset="0"></stop>

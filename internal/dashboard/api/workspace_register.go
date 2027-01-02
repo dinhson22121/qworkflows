@@ -22,7 +22,7 @@ const (
 	navWorkspace       = "workspace"
 )
 
-var workspaceScripts = []string{"session.js", "typing.js", "terminal.js", "patch.js", "live.js", "chat.js", "enlarge.js", "workspace.js", "radar_layout_model.js", "radar_layout_paint.js", "radar_layout.js", "workspace_radar.js", "pane.js"}
+var workspaceScripts = []string{"session.js", "typing.js", "terminal.js", "patch.js", "live.js", "chat.js", "enlarge.js", "workspace.js", "radar_layout_model.js", "radar_layout_paint.js", "radar_layout.js", "radar_3d_model.js", "radar_3d_paint.js", "workspace_radar.js", "radar_3d.js", "pane.js"}
 
 type ChatPanelResult struct {
 	LeadByCLISession map[string]string
