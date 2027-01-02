@@ -56,6 +56,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 | `QW_PRICES` | Extra or changed prices in USD per million tokens: `model=input/output/cacheRead` | API list price |
 | `QW_AUDIT_LOG` | Log of every approval and denial | `data/leadchat-audit.jsonl` |
 | `QW_REVOCATIONS_FILE` | Signed-out sessions | `data/session-revocations.jsonl` |
+| `QW_TMUX` | Panes of host leads in tmux: `off`, `view` (read the screen), `write` (read and type) | `view` |
 
 ## Security
 
@@ -63,6 +64,7 @@ Environment variables win over the settings file. The settings file is `.env` in
 - Known secret formats and values of secret-looking keys are hidden in conversations. This is pattern matching, so an unusual secret can still show.
 - A lead started in Chat works in one allowed project. Common read-only actions run at once, everything else waits for your approval, and each decision is logged.
 - Conversations contain your code and commands. Keep the default loopback address, or put an https proxy in front.
+- Panes are reachable only for host leads that run in a tmux pane in the foreground. With `QW_TMUX=write`, text and keys are typed into that pane: a message is refused while a question is open, a key must answer the question you saw, every input is logged with its masked text, and control characters are removed so nothing can leave the paste. Keep `QW_TMUX=view` unless you want to type into a lead from the browser.
 
 ## Sandboxes
 

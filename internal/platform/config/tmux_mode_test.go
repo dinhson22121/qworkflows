@@ -1,0 +1,45 @@
+package config
+
+import (
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestTmuxModeDefaultsToView(t *testing.T) {
+	mode, err := ParseTmuxMode("  ")
+	if err != nil || mode != TmuxView {
+		t.Fatalf("mode = %q, %v", mode, err)
+	}
+}
+
+func TestTmuxModeAcceptsOnlyTheThreeValues(t *testing.T) {
+	for raw, want := range map[string]TmuxMode{"off": TmuxOff, " write ": TmuxWrite, "view": TmuxView} {
+		if mode, err := ParseTmuxMode(raw); err != nil || mode != want {
+			t.Errorf("ParseTmuxMode(%q) = %q, %v", raw, mode, err)
+		}
+	}
+	for _, raw := range []string{"on", "WRITE", "1"} {
+		if _, err := ParseTmuxMode(raw); err == nil {
+			t.Errorf("ParseTmuxMode(%q) accepted", raw)
+		}
+	}
+}
+
+func TestFromEnvReadsTmuxModeAndFailsOnBadValue(t *testing.T) {
+	values := map[string]string{"GOOGLE_CLIENT_ID": "id", "GOOGLE_CLIENT_SECRET": "s", "QW_ALLOWED_EMAILS": "a@b.c", "QW_SESSION_SECRET": strings.Repeat("s", 32)}
+	home := t.TempDir()
+	cfg, err := FromEnv(func(key string) string { return values[key] }, home)
+	if err != nil || cfg.TmuxMode != TmuxView {
+		t.Fatalf("default mode = %q, %v", cfg.TmuxMode, err)
+	}
+	values["QW_TMUX"] = "write"
+	cfg, err = FromEnv(func(key string) string { return values[key] }, filepath.Join(home, "x"))
+	if err != nil || cfg.TmuxMode != TmuxWrite {
+		t.Fatalf("write mode = %q, %v", cfg.TmuxMode, err)
+	}
+	values["QW_TMUX"] = "yes please"
+	if _, err := FromEnv(func(key string) string { return values[key] }, home); err == nil {
+		t.Fatal("bad QW_TMUX must stop the start")
+	}
+}

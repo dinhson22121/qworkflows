@@ -1,24 +1,21 @@
 package infrastructure
 
 import (
-	"encoding/json"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"github.com/dinhson22121/qworkflows/internal/shared/sessions"
 )
 
 const (
-	openSessionsTTL      = 2 * time.Second
-	agyPresenceDir       = "presence"
-	agyLockSuffix        = ".lock"
-	claudeSessionsDir    = "sessions"
-	claudeSessionSuffix  = ".json"
-	maxClaudeSessionFile = 64 << 10
+	openSessionsTTL = 2 * time.Second
+	agyPresenceDir  = "presence"
+	agyLockSuffix   = ".lock"
 )
 
 type OpenSessions struct {
@@ -29,11 +26,6 @@ type OpenSessions struct {
 	mu        sync.Mutex
 	cached    map[string]bool
 	checkedAt time.Time
-}
-
-type claudeSession struct {
-	PID       int    `json:"pid"`
-	SessionID string `json:"sessionId"`
 }
 
 func (s *OpenSessions) Open() map[string]bool {
@@ -93,40 +85,11 @@ func flockHeld(path string) bool {
 }
 
 func markClaudeSessions(open map[string]bool, claudeDir string) {
-	if claudeDir == "" {
-		return
-	}
-	dir := filepath.Join(claudeDir, claudeSessionsDir)
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		if !entry.Type().IsRegular() || filepath.Ext(entry.Name()) != claudeSessionSuffix {
-			continue
-		}
-		session, ok := readClaudeSession(filepath.Join(dir, entry.Name()))
-		if ok && session.SessionID != "" && processAlive(session.PID) {
+	for _, session := range sessions.ClaudeSessions(claudeDir) {
+		if session.SessionID != "" && processAlive(session.PID) {
 			open[session.SessionID] = true
 		}
 	}
-}
-
-func readClaudeSession(path string) (claudeSession, bool) {
-	file, err := os.Open(path)
-	if err != nil {
-		return claudeSession{}, false
-	}
-	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, maxClaudeSessionFile))
-	if err != nil {
-		return claudeSession{}, false
-	}
-	var session claudeSession
-	if err := json.Unmarshal(data, &session); err != nil {
-		return claudeSession{}, false
-	}
-	return session, true
 }
 
 func processAlive(pid int) bool {
