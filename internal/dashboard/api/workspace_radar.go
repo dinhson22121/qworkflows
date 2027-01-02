@@ -16,7 +16,6 @@ const (
 	wsKeyRadarLabel   = "ws.radar.label"
 	wsKeyRadarLabel3D = "ws.radar.3d_label"
 	wsKeyRadarHint    = "ws.radar.move_hint"
-	wsKeyRadarHint3D  = "ws.radar.3d_hint"
 	radarMoreSuffix   = "-more"
 	radarOwnerNode    = "owner"
 	radarToneWorking  = "working"
@@ -54,7 +53,7 @@ type radarCanvasView struct {
 	OwnerIconX           string
 	OwnerIconY           string
 	Owner, Label, Hint   string
-	Label3D, Hint3D      string
+	Label3D              string
 	Density, Glow        string
 	GlowR                string
 	Rings                []string
@@ -187,7 +186,6 @@ func radarCanvas(page web.Page, class string, layout domain.RadarLayout, agents 
 		Label:      page.T(wsKeyRadarLabel),
 		Hint:       page.T(wsKeyRadarHint),
 		Label3D:    page.T(wsKeyRadarLabel3D),
-		Hint3D:     page.T(wsKeyRadarHint3D),
 		Width:      formatCoord(layout.Width),
 		Height:     formatCoord(layout.Height),
 		OwnerX:     formatCoord(layout.OwnerX),

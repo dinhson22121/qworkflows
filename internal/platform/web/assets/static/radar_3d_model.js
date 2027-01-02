@@ -4,13 +4,14 @@
   const DEFAULT_TILT = 48;
   const MIN_TILT = 35;
   const MAX_TILT = 65;
-  const MIN_SCALE = 0.8;
-  const MAX_SCALE = 1.1;
+  const MIN_SCALE = 0.84;
+  const MIN_SCALE_SPARSE = 0.92;
+  const MAX_SCALE = 1.08;
   const CAMERA_DIST = 1800;
-  const LEAD_HEIGHT = 56;
-  const SUBAGENT_HEIGHT = 20;
-  const STAGE_PAD = 10;
-  const CARD_GAP = 6;
+  const LEAD_HEIGHT = 64;
+  const SUBAGENT_HEIGHT = 22;
+  const STAGE_PAD = 6;
+  const CARD_GAP = 4;
   const RING_STEPS = 48;
   const RESOLVE_PASSES = 36;
   const SPARK_MIN = 36;
@@ -109,10 +110,12 @@
     return { x: px + camera.cx, y: py + camera.cy, z };
   }
 
-  function stageSize(canvas, cardCount) {
-    if (cardCount <= 3) return { width: Math.max(canvas.width, 540), height: Math.max(canvas.height, 480) };
-    if (cardCount <= 8) return { width: Math.max(canvas.width, 720), height: Math.max(canvas.height, 580) };
-    return { width: Math.max(canvas.width, 780), height: Math.max(canvas.height, 640) };
+  function stageSize(canvas) {
+    return { width: canvas.width, height: canvas.height };
+  }
+
+  function minCardScale(cardCount) {
+    return cardCount <= 8 ? MIN_SCALE_SPARSE : MIN_SCALE;
   }
 
   function ringPoints(center, radius, camera, steps = RING_STEPS) {
@@ -124,39 +127,41 @@
     return points;
   }
 
-  function emptyBounds() {
-    return { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
-  }
-
-  function includeBox(bounds, x, y, hw, hh) {
-    bounds.minX = Math.min(bounds.minX, x - hw);
-    bounds.minY = Math.min(bounds.minY, y - hh);
-    bounds.maxX = Math.max(bounds.maxX, x + hw);
-    bounds.maxY = Math.max(bounds.maxY, y + hh);
-  }
-
-  function computeFit(bounds, viewBox, pad = STAGE_PAD) {
-    const spanX = Math.max(1, bounds.maxX - bounds.minX);
-    const spanY = Math.max(1, bounds.maxY - bounds.minY);
-    const availW = Math.max(1, viewBox.width - pad * 2);
-    const availH = Math.max(1, viewBox.height - pad * 2);
-    const scale = Math.min(availW / spanX, availH / spanY, 1.25);
-    const midX = (bounds.minX + bounds.maxX) / 2;
-    const midY = (bounds.minY + bounds.maxY) / 2;
-    return { scale, tx: viewBox.width / 2 - midX * scale, ty: viewBox.height / 2 - midY * scale };
+  function radialFit(scene, camera, viewBox) {
+    const cx = scene.canvas.width / 2;
+    const cy = scene.canvas.height / 2;
+    const minS = minCardScale(scene.cards.length);
+    let maxR = Math.max(1, scene.owner.r);
+    let maxHW = scene.owner.r;
+    let maxHH = scene.owner.r;
+    let maxLift = 0;
+    scene.cards.forEach((card) => {
+      const r = Math.hypot(card.x + card.w / 2 - cx, card.y + card.h / 2 - cy);
+      const z = card.z ?? (card.isLead ? LEAD_HEIGHT : SUBAGENT_HEIGHT);
+      maxR = Math.max(maxR, r);
+      maxHW = Math.max(maxHW, (card.w * MAX_SCALE) / 2);
+      maxHH = Math.max(maxHH, (card.h * MAX_SCALE) / 2);
+      maxLift = Math.max(maxLift, z * camera.sinT);
+    });
+    const availX = Math.max(20, viewBox.width / 2 - STAGE_PAD - maxHW * 0.92);
+    const availY = Math.max(20, viewBox.height / 2 - STAGE_PAD - maxHH * 0.92);
+    const spreadX = availX / Math.max(1, maxR * 1.06);
+    const spreadY = availY / Math.max(1, maxR * camera.cosT * 1.06 + maxLift * 0.5);
+    const scale = clamp(Math.min(spreadX, spreadY), 0.52, 1.15);
+    const ty = viewBox.height / 2 - cy * scale + maxLift * scale * 0.35;
+    return { scale, minS, tx: viewBox.width / 2 - cx * scale, ty };
   }
 
   function applyFit(point, fit) {
     return { x: point.x * fit.scale + fit.tx, y: point.y * fit.scale + fit.ty };
   }
 
-  function cardScale(rawScale, fitScale, viewBox, card) {
-    const base = clamp(rawScale, MIN_SCALE, MAX_SCALE);
+  function cardScale(rawScale, minS, viewBox, card) {
     const maxW = (viewBox.width - STAGE_PAD * 2) / Math.max(1, card.w);
     const maxH = (viewBox.height - STAGE_PAD * 2) / Math.max(1, card.h);
     const limit = Math.min(maxW, maxH);
-    if (limit < MIN_SCALE) return Math.max(0.25, limit);
-    return clamp(base * Math.min(1, fitScale), MIN_SCALE, Math.min(MAX_SCALE, limit));
+    if (limit < minS) return Math.max(0.25, limit);
+    return clamp(rawScale, minS, Math.min(MAX_SCALE, limit));
   }
 
   function clampCardBox(item, viewBox) {
@@ -166,37 +171,32 @@
     item.y = clamp(item.y, STAGE_PAD + hh, viewBox.height - STAGE_PAD - hh);
   }
 
+  function nudgeAxis(a, b, ox, oy, vertical) {
+    if (vertical) {
+      const dir = b.y >= a.y ? 1 : -1;
+      a.y -= (oy / 2) * dir;
+      b.y += (oy / 2) * dir;
+      return;
+    }
+    const dir = b.x >= a.x ? 1 : -1;
+    a.x -= (ox / 2) * dir;
+    b.x += (ox / 2) * dir;
+  }
+
   function nudgePair(a, b, viewBox) {
     const ox = (a.bw + b.bw) / 2 + CARD_GAP - Math.abs(b.x - a.x);
     const oy = (a.bh + b.bh) / 2 + CARD_GAP - Math.abs(b.y - a.y);
     if (ox <= 0 || oy <= 0) return false;
-    const prevAx = a.x;
-    const prevAy = a.y;
-    const prevBx = b.x;
-    const prevBy = b.y;
-    const moveY = () => {
-      const dir = b.y >= a.y ? 1 : -1;
-      a.y -= (oy / 2) * dir;
-      b.y += (oy / 2) * dir;
-    };
-    const moveX = () => {
-      const dir = b.x >= a.x ? 1 : -1;
-      a.x -= (ox / 2) * dir;
-      b.x += (ox / 2) * dir;
-    };
-    if (oy <= ox * 1.15) moveY();
-    else moveX();
+    const snap = [a.x, a.y, b.x, b.y];
+    const preferY = oy <= ox * 1.15;
+    nudgeAxis(a, b, ox, oy, preferY);
     clampCardBox(a, viewBox);
     clampCardBox(b, viewBox);
     const stillX = (a.bw + b.bw) / 2 + CARD_GAP - Math.abs(b.x - a.x);
     const stillY = (a.bh + b.bh) / 2 + CARD_GAP - Math.abs(b.y - a.y);
     if (stillX > 0.5 && stillY > 0.5) {
-      a.x = prevAx;
-      a.y = prevAy;
-      b.x = prevBx;
-      b.y = prevBy;
-      if (oy <= ox * 1.15) moveX();
-      else moveY();
+      [a.x, a.y, b.x, b.y] = snap;
+      nudgeAxis(a, b, ox, oy, !preferY);
       clampCardBox(a, viewBox);
       clampCardBox(b, viewBox);
     }
@@ -219,7 +219,7 @@
       let moved = false;
       for (let i = 0; i < items.length; i += 1) {
         if (items[i].hidden) continue;
-        if (pass < RESOLVE_PASSES - 6 && nudgeFromOwner(items[i], owner, viewBox)) moved = true;
+        if (pass < RESOLVE_PASSES - 8 && nudgeFromOwner(items[i], owner, viewBox)) moved = true;
         for (let j = i + 1; j < items.length; j += 1) {
           if (items[j].hidden) continue;
           if (nudgePair(items[i], items[j], viewBox)) moved = true;
@@ -279,23 +279,21 @@
     return { rings, spokes, owner, cards };
   }
 
-  function sceneBounds(raw, ownerR) {
-    const bounds = emptyBounds();
-    raw.rings.forEach((pts) => pts.forEach((p) => includeBox(bounds, p.x, p.y, 2, 2)));
-    includeBox(bounds, raw.owner.x, raw.owner.y, ownerR * raw.owner.scale, ownerR * raw.owner.scale);
-    raw.cards.forEach((item) => {
-      const s = item.top.scale;
-      includeBox(bounds, item.foot.x, item.foot.y, 8, 5);
-      includeBox(bounds, item.top.x, item.top.y, (item.card.w * s) / 2, (item.card.h * s) / 2);
-    });
-    return bounds;
+  function finalizeCard(item) {
+    return {
+      ...item,
+      left: item.x - item.bw / 2,
+      top: item.y - item.bh / 2,
+      stemX: item.x,
+      stemY: item.y + item.bh / 2,
+    };
   }
 
-  function buildCards(raw, fit, owner, viewBox) {
+  function buildCards(raw, fit, owner, viewBox, resolve) {
     const items = raw.cards.map((item) => {
       const foot = applyFit(item.foot, fit);
       const top = applyFit(item.top, fit);
-      const scale = cardScale(item.top.rawScale, fit.scale, viewBox, item.card);
+      const scale = cardScale(item.top.rawScale, fit.minS, viewBox, item.card);
       const bw = item.card.w * scale;
       const bh = item.card.h * scale;
       const placed = {
@@ -316,26 +314,65 @@
       clampCardBox(placed, viewBox);
       return placed;
     });
-    resolveOverlaps(items, owner, viewBox);
-    return items.map((item) => ({
-      ...item,
-      left: item.x - item.bw / 2,
-      top: item.y - item.bh / 2,
-      stemX: item.x,
-      stemY: item.y + item.bh / 2,
-    }));
+    if (resolve) resolveOverlaps(items, owner, viewBox);
+    return items.map(finalizeCard);
   }
 
-  function projectScene(scene, angle) {
-    const viewBox = scene.viewBox ?? scene.canvas;
+  function easeOutCubic(t) {
+    const u = clamp(t, 0, 1);
+    return 1 - (1 - u) ** 3;
+  }
+
+  function blendCards(pureCards, resolvedCards, factor) {
+    const t = clamp(factor, 0, 1);
+    if (t <= 0) return pureCards;
+    if (t >= 1) return resolvedCards;
+    return pureCards.map((pure, index) => {
+      const target = resolvedCards[index] ?? pure;
+      const x = pure.x + (target.x - pure.x) * t;
+      const y = pure.y + (target.y - pure.y) * t;
+      return finalizeCard({ ...pure, x, y });
+    });
+  }
+
+  function applyOffsets(pureCards, offsets, factor, viewBox) {
+    const t = clamp(factor, 0, 1);
+    if (t <= 0 || !offsets) return pureCards;
+    return pureCards.map((pure) => {
+      const off = offsets.get(pure.id);
+      if (!off) return pure;
+      const placed = { ...pure, x: pure.x + off.dx * t, y: pure.y + off.dy * t };
+      clampCardBox(placed, viewBox);
+      return finalizeCard(placed);
+    });
+  }
+
+  function offsetMap(pureCards, shownCards) {
+    const map = new Map();
+    let maxDist = 0;
+    pureCards.forEach((pure, index) => {
+      const shown = shownCards[index] ?? pure;
+      const dx = shown.x - pure.x;
+      const dy = shown.y - pure.y;
+      maxDist = Math.max(maxDist, Math.hypot(dx, dy));
+      map.set(pure.id, { dx, dy });
+    });
+    return { map, maxDist };
+  }
+
+  function projectScene(scene, angle, options = {}) {
+    const resolve = options.resolve ?? true;
+    const blend = options.blend ?? (resolve ? 1 : 0);
+    const offsets = options.offsets ?? null;
+    const viewBox = scene.viewBox ?? stageSize(scene.canvas);
     const center = { x: scene.canvas.width / 2, y: scene.canvas.height / 2 };
     const camera = makeCamera(center, angle);
     const raw = rawScene(scene, camera);
-    const fit = computeFit(sceneBounds(raw, scene.owner.r), viewBox);
+    const fit = radialFit(scene, camera, viewBox);
     const rings = raw.rings.map((pts) => pts.map((p) => applyFit(p, fit)));
     const spokes = raw.spokes.map((s) => ({ start: applyFit(s.start, fit), end: applyFit(s.end, fit) }));
     const ownerPos = applyFit(raw.owner, fit);
-    const ownerR = scene.owner.r * clamp(raw.owner.scale * Math.min(1, fit.scale), 0.72, 1.05);
+    const ownerR = scene.owner.r * clamp(raw.owner.scale * Math.min(1, fit.scale), 0.72, 1.0);
     const owner = {
       x: clamp(ownerPos.x, STAGE_PAD + ownerR, viewBox.width - STAGE_PAD - ownerR),
       y: clamp(ownerPos.y, STAGE_PAD + ownerR, viewBox.height - STAGE_PAD - ownerR),
@@ -343,9 +380,14 @@
       scale: ownerR / Math.max(1, scene.owner.r),
       depth: raw.owner.depth,
     };
-    const cards = buildCards(raw, fit, owner, viewBox);
+    const pureCards = buildCards(raw, fit, owner, viewBox, false);
+    const cards = blend <= 0
+      ? pureCards
+      : offsets
+        ? applyOffsets(pureCards, offsets, blend, viewBox)
+        : blendCards(pureCards, buildCards(raw, fit, owner, viewBox, true), blend);
     const order = [...cards].sort((a, b) => a.depth - b.depth).map((c) => c.id);
-    return { viewBox, camera, fit, rings, spokes, owner, cards, order };
+    return { viewBox, camera, fit, rings, spokes, owner, pureCards, cards, order };
   }
 
   function ringPath(points) {
@@ -366,6 +408,7 @@
     MIN_TILT,
     MAX_TILT,
     MIN_SCALE,
+    MIN_SCALE_SPARSE,
     MAX_SCALE,
     LEAD_HEIGHT,
     SUBAGENT_HEIGHT,
@@ -382,8 +425,13 @@
     projectPoint,
     unprojectPoint,
     stageSize,
+    minCardScale,
     ringPoints,
     ringPath,
+    easeOutCubic,
+    blendCards,
+    applyOffsets,
+    offsetMap,
     edgePoint,
     lineEnds,
     sparkAt,

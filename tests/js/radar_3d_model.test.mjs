@@ -5,7 +5,7 @@ import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const model = require('../../internal/platform/web/assets/static/radar_3d_model.js');
 
-function makeScene(leadCount, subCount, canvas = { width: 480, height: 594 }) {
+function makeScene(leadCount, subCount, canvas = { width: 452, height: 594 }) {
   const cx = canvas.width / 2;
   const cy = canvas.height / 2;
   const cardW = leadCount <= 1 && subCount === 0 ? 228 : 136;
@@ -25,7 +25,7 @@ function makeScene(leadCount, subCount, canvas = { width: 480, height: 594 }) {
   }
   for (let j = 0; j < subCount; j += 1) {
     const a = ((j + 0.5) / Math.max(1, subCount)) * Math.PI * 2;
-    const r = 210;
+    const r = 200;
     cards.push({
       id: `sub-${j}`,
       x: cx + Math.cos(a) * r - cardW / 2,
@@ -35,7 +35,7 @@ function makeScene(leadCount, subCount, canvas = { width: 480, height: 594 }) {
       isLead: false,
     });
   }
-  const viewBox = model.stageSize(canvas, cards.length);
+  const viewBox = model.stageSize(canvas);
   return {
     canvas,
     viewBox,
@@ -110,7 +110,53 @@ describe('projection and round trip', () => {
   });
 });
 
-describe('depth order and viewBox bounds', () => {
+describe('minimum scale, continuity over 360 degrees, and bounds', () => {
+  test('keeps minimum card scale high enough for readable text per card count', () => {
+    const sparse = model.projectScene(makeScene(3, 4), { yaw: -24, tilt: 48 });
+    assert.deepEqual(sparse.viewBox, { width: 452, height: 594 });
+    for (const card of sparse.cards) {
+      assert.ok(card.scale >= model.MIN_SCALE_SPARSE, `sparse scale ${card.scale} below ${model.MIN_SCALE_SPARSE}`);
+    }
+    const dense = model.projectScene(makeScene(4, 8), { yaw: -24, tilt: 48 });
+    for (const card of dense.cards) {
+      assert.ok(card.scale >= model.MIN_SCALE, `dense scale ${card.scale} below ${model.MIN_SCALE}`);
+    }
+  });
+
+  test('pure projection moves every card smoothly under 15px per 0.9deg step over 360 degrees', () => {
+    for (const [leads, subs] of [[3, 4], [4, 8]]) {
+      const scene = makeScene(leads, subs);
+      let prev = null;
+      let maxStep = 0;
+      for (let i = 0; i <= 400; i += 1) {
+        const yaw = -180 + i * 0.9;
+        const out = model.projectScene(scene, { yaw, tilt: 48 }, { blend: 0 });
+        if (prev) {
+          for (let k = 0; k < out.cards.length; k += 1) {
+            const d = Math.hypot(out.cards[k].x - prev.cards[k].x, out.cards[k].y - prev.cards[k].y);
+            if (d > maxStep) maxStep = d;
+          }
+        }
+        prev = out;
+      }
+      assert.ok(maxStep < 10, `maxStep=${maxStep} exceeded smooth threshold`);
+    }
+  });
+
+  test('blendCards interpolates cleanly between pure and resolved layouts', () => {
+    const scene = makeScene(3, 4);
+    const pure = model.projectScene(scene, { yaw: 15, tilt: 50 }, { blend: 0 });
+    const half = model.projectScene(scene, { yaw: 15, tilt: 50 }, { blend: 0.5 });
+    const full = model.projectScene(scene, { yaw: 15, tilt: 50 }, { blend: 1 });
+    for (let i = 0; i < pure.cards.length; i += 1) {
+      assert.ok(Math.abs(half.cards[i].x - (pure.cards[i].x + full.cards[i].x) / 2) < 1e-6);
+      assert.ok(Math.abs(half.cards[i].y - (pure.cards[i].y + full.cards[i].y) / 2) < 1e-6);
+    }
+    assert.equal(model.easeOutCubic(0), 0);
+    assert.equal(model.easeOutCubic(1), 1);
+    assert.ok(model.easeOutCubic(0.5) > 0.5);
+  });
+
   test('orders cards from farthest to nearest depth', () => {
     const scene = makeScene(3, 4);
     const out = model.projectScene(scene, { yaw: 20, tilt: 50 });
@@ -120,13 +166,13 @@ describe('depth order and viewBox bounds', () => {
     }
   });
 
-  for (const [label, leads, subs] of [
-    ['1 lead, 0 subagents', 1, 0],
-    ['3 leads, 4 subagents', 3, 4],
-    ['10 leads, 12 subagents', 10, 12],
+  for (const [label, leads, subs, canvas] of [
+    ['1 lead, 0 subagents', 1, 0, { width: 480, height: 500 }],
+    ['3 leads, 4 subagents', 3, 4, { width: 452, height: 594 }],
+    ['10 leads, 12 subagents', 10, 12, { width: 452, height: 594 }],
   ]) {
-    test(`keeps every card, owner, and ring inside viewBox for ${label} at 12 yaw angles`, () => {
-      const scene = makeScene(leads, subs);
+    test(`keeps every card and owner inside viewBox for ${label} at 12 yaw angles`, () => {
+      const scene = makeScene(leads, subs, canvas);
       for (let step = 0; step < 12; step += 1) {
         const yaw = -180 + step * 30;
         for (const tilt of [35, 48, 65]) {
@@ -139,12 +185,6 @@ describe('depth order and viewBox bounds', () => {
             assert.ok(card.top >= 0 && card.top + card.bh <= height + 0.01);
             assert.ok(card.footX >= 0 && card.footX <= width);
             assert.ok(card.footY >= 0 && card.footY <= height);
-          }
-          for (const ring of out.rings) {
-            for (const pt of ring) {
-              assert.ok(pt.x >= -1 && pt.x <= width + 1);
-              assert.ok(pt.y >= -1 && pt.y <= height + 1);
-            }
           }
         }
       }

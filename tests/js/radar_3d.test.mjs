@@ -76,13 +76,19 @@ function buildRadarSvg() {
   }, [element('g', {}, [...rings, ...spokes]), owner, lines, card1, card2]);
 }
 
-function setup(view = '3d', { blockedStorage = false } = {}) {
+function setup(view = '3d', { blockedStorage = false, reducedMotion = false, clock = null } = {}) {
   const { win, doc, body } = createWindow();
   enhanceDoc(doc);
   if (blockedStorage) {
     Object.defineProperty(win, 'localStorage', {
       get() { throw new Error('blocked'); },
     });
+  }
+  if (reducedMotion) {
+    win.matchMedia = (query) => ({ matches: query === '(prefers-reduced-motion: reduce)' });
+  }
+  if (clock) {
+    win.performance = { now: () => clock.now };
   }
   const reset = element('button', { 'data-radar-reset': '' });
   reset.hidden = true;
@@ -91,6 +97,17 @@ function setup(view = '3d', { blockedStorage = false } = {}) {
   doc.documentElement.setAttribute('data-graph-view', view);
   const ctrl = radar3d.bind(win);
   return { win, doc, body, svg, reset, ctrl };
+}
+
+function stepFrame(win, ts) {
+  while (win.frames.length) {
+    const fn = win.frames.shift();
+    if (fn) {
+      fn(ts);
+      return true;
+    }
+  }
+  return false;
 }
 
 describe('radar 3D binding', () => {
@@ -223,5 +240,112 @@ describe('radar 3D binding', () => {
     ctrl.apply();
     assert.equal(svg.querySelectorAll('.radar-3d-stem').length, 1);
     assert.equal(svg.querySelectorAll('.radar-3d-shadow').length, 1);
+  });
+
+  test('starting a drag blends smoothly out of blend 1 and reaches 0 across frames', () => {
+    const clock = { now: 100 };
+    const { win, svg, ctrl } = setup('3d', { clock });
+    assert.equal(ctrl.getBlend(), 1);
+    win.emit('pointerdown', { target: svg, button: 0, pointerId: 3, clientX: 100, clientY: 100 });
+    win.emit('pointermove', { target: svg, pointerId: 3, clientX: 120, clientY: 105 });
+    clock.now += 16;
+    assert.equal(stepFrame(win, clock.now), true);
+    const first = ctrl.getBlend();
+    assert.ok(first > 0 && first < 1, `expected 0 < blend < 1 on first drag frame, got ${first}`);
+    for (let i = 1; i <= 10; i += 1) {
+      win.emit('pointermove', { target: svg, pointerId: 3, clientX: 120 + i * 5, clientY: 105 });
+      clock.now += 16;
+      stepFrame(win, clock.now);
+    }
+    assert.equal(ctrl.getBlend(), 0);
+  });
+
+  test('eases blend back to 1 over frames after drag release', () => {
+    const clock = { now: 0 };
+    const { win, svg, ctrl } = setup('3d', { clock });
+    win.emit('pointerdown', { target: svg, button: 0, pointerId: 4, clientX: 100, clientY: 100 });
+    for (let i = 1; i <= 10; i += 1) {
+      win.emit('pointermove', { target: svg, pointerId: 4, clientX: 100 + i * 10, clientY: 100 + i * 2 });
+      clock.now += 16;
+      stepFrame(win, clock.now);
+    }
+    assert.equal(ctrl.getBlend(), 0);
+    win.emit('pointerup', { target: svg, pointerId: 4, clientX: 200, clientY: 120 });
+    assert.equal(ctrl.getBlend(), 0);
+
+    clock.now += 60;
+    assert.equal(stepFrame(win, clock.now), true);
+    const mid1 = ctrl.getBlend();
+    assert.ok(mid1 > 0 && mid1 < 1, `expected intermediate blend, got ${mid1}`);
+
+    clock.now += 60;
+    assert.equal(stepFrame(win, clock.now), true);
+    const mid2 = ctrl.getBlend();
+    assert.ok(mid2 > mid1 && mid2 < 1, `expected increasing blend, got ${mid2} after ${mid1}`);
+
+    clock.now += 100;
+    assert.equal(stepFrame(win, clock.now), true);
+    assert.equal(ctrl.getBlend(), 1);
+    assert.equal(stepFrame(win, clock.now + 16), false);
+  });
+
+  test('reduced motion settles blend to 1 immediately on drag release without easing frames', () => {
+    const clock = { now: 0 };
+    const { win, svg, ctrl } = setup('3d', { reducedMotion: true, clock });
+    win.emit('pointerdown', { target: svg, button: 0, pointerId: 5, clientX: 100, clientY: 100 });
+    for (let i = 1; i <= 8; i += 1) {
+      win.emit('pointermove', { target: svg, pointerId: 5, clientX: 100 + i * 10, clientY: 100 });
+      clock.now += 16;
+      stepFrame(win, clock.now);
+    }
+    assert.ok(ctrl.getBlend() < 1);
+    win.emit('pointerup', { target: svg, pointerId: 5, clientX: 180, clientY: 100 });
+    assert.equal(ctrl.getBlend(), 1);
+    assert.equal(stepFrame(win, clock.now + 16), false);
+  });
+
+  test('preserves focused card, normal clicks, and qw:refreshed during active easing', () => {
+    const clock = { now: 0 };
+    const { win, doc, svg, ctrl } = setup('3d', { clock });
+    const card = svg.querySelector('[data-radar-node="lead-1"]');
+    const link = card.querySelector('a.radar-card');
+    win.emit('pointerdown', { target: svg, button: 0, pointerId: 6, clientX: 100, clientY: 100 });
+    for (let i = 1; i <= 8; i += 1) {
+      win.emit('pointermove', { target: svg, pointerId: 6, clientX: 100 + i * 10, clientY: 100 });
+      clock.now += 16;
+      stepFrame(win, clock.now);
+    }
+    win.emit('pointerup', { target: svg, pointerId: 6, clientX: 180, clientY: 100 });
+    win.runTimers();
+
+    doc.activeElement = link;
+    let movedFocused = false;
+    const origInsert = svg.insertBefore.bind(svg);
+    const origAppend = svg.append.bind(svg);
+    svg.insertBefore = (node, ref) => {
+      if (node === card) movedFocused = true;
+      return origInsert(node, ref);
+    };
+    svg.append = (...nodes) => {
+      if (nodes.includes(card)) movedFocused = true;
+      return origAppend(...nodes);
+    };
+
+    clock.now += 50;
+    assert.equal(stepFrame(win, clock.now), true);
+    assert.ok(ctrl.getBlend() > 0 && ctrl.getBlend() < 1);
+    assert.equal(movedFocused, false);
+    assert.equal(doc.activeElement, link);
+
+    const click = win.emit('click', { target: link });
+    assert.equal(click.defaultPrevented, false);
+
+    win.emit('qw:refreshed');
+    assert.equal(doc.activeElement, link);
+
+    clock.now += 200;
+    assert.equal(stepFrame(win, clock.now), true);
+    assert.equal(ctrl.getBlend(), 1);
+    assert.equal(movedFocused, false);
   });
 });
