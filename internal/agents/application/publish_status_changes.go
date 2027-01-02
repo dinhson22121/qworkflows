@@ -12,6 +12,7 @@ type PublishStatusChanges struct {
 	sessions  OpenSessions
 	last      map[string]domain.Status
 	lastOpen  map[string]bool
+	lingering map[string]bool
 }
 
 func NewPublishStatusChanges(repo AgentRepository, publisher EventPublisher, sessions OpenSessions) *PublishStatusChanges {
@@ -21,6 +22,7 @@ func NewPublishStatusChanges(repo AgentRepository, publisher EventPublisher, ses
 		sessions:  sessions,
 		last:      map[string]domain.Status{},
 		lastOpen:  map[string]bool{},
+		lingering: map[string]bool{},
 	}
 }
 
@@ -34,11 +36,25 @@ func (uc *PublishStatusChanges) Execute(now time.Time) {
 		previousOpen := uc.lastOpen[agent.ID]
 		uc.last[agent.ID] = status
 		uc.lastOpen[agent.ID] = isOpen
-		if known && (previous != status || previousOpen != isOpen) {
+		left := uc.leftTheGraph(agent, status, now)
+		if known && (previous != status || previousOpen != isOpen || left) {
 			changed = append(changed, SummarizeOpen(agent, now, open))
 		}
 	})
 	for _, summary := range changed {
 		uc.publisher.Publish(Event{Kind: EventAgentChanged, AgentID: summary.ID, Summary: &summary})
 	}
+}
+
+func (uc *PublishStatusChanges) leftTheGraph(agent *domain.Agent, status domain.Status, now time.Time) bool {
+	lingers := agent.Kind == domain.KindSubagent &&
+		status == domain.StatusFinished &&
+		now.Sub(agent.LastActivity) <= FinishedSubagentLinger
+	if lingers {
+		uc.lingering[agent.ID] = true
+		return false
+	}
+	left := uc.lingering[agent.ID] && status == domain.StatusFinished
+	delete(uc.lingering, agent.ID)
+	return left
 }

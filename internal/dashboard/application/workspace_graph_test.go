@@ -48,7 +48,7 @@ func TestBuildGraphAttachesSubagentsOnlyToTheirLead(t *testing.T) {
 	all := []agentsapp.Summary{
 		alice, bob,
 		demoSub("sub-a", alice.ID, agentsdomain.StatusRunning, testNow, testNow),
-		demoSub("sub-b", bob.ID, agentsdomain.StatusFinished, testNow.Add(-time.Minute), testNow.Add(-time.Minute)),
+		demoSub("sub-b", bob.ID, agentsdomain.StatusFinished, testNow.Add(-time.Minute), testNow.Add(-graphWindow/2)),
 		demoSub("sub-orphan", "lead-gone", agentsdomain.StatusRunning, testNow, testNow),
 	}
 
@@ -127,7 +127,7 @@ func TestBuildGraphCapKeepsRunningAndMostRecentSubagents(t *testing.T) {
 	for index := range maxGraphNodes {
 		id := "old-" + strconv.Itoa(index)
 		first := testNow.Add(-time.Duration(60-index) * time.Second)
-		all = append(all, demoSub(id, lead.ID, agentsdomain.StatusFinished, first, testNow.Add(-time.Minute)))
+		all = append(all, demoSub(id, lead.ID, agentsdomain.StatusFinished, first, testNow.Add(-graphWindow/2)))
 	}
 	all = append(all,
 		demoSub("late-running", lead.ID, agentsdomain.StatusRunning, testNow, testNow),
